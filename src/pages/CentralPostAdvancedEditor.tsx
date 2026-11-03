@@ -714,7 +714,13 @@ export default function CentralPostAdvancedEditor() {
       | 'dica_rapida'
       | 'aniversario_comunidade'
       | 'convite_evento'
-      | 'resultado_ranking',
+      | 'resultado_ranking'
+      | 'abertura_matriculas'
+      | 'prova_social_numeros'
+      | 'dica_estudo_semana'
+      | 'comunicado_importante'
+      | 'bastidores_aula'
+      | 'promocao_relampago',
   ) => {
     const timestamp = Date.now()
 
@@ -1257,6 +1263,354 @@ export default function CentralPostAdvancedEditor() {
       setSelectedBlockId(comBlocks[0].id)
       setModelsDialogOpen(false)
       toast.success('Modelo "Comunicado Oficial" aplicado!')
+    } else if (modelType === 'abertura_matriculas') {
+      const matriculasBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🎓 MATRÍCULAS OFICIALMENTE ABERTAS • MUDARCURSO',
+          meta: {
+            subtitle: 'Condições exclusivas de primeiro lote liberadas por tempo limitado!',
+            badgeText: 'Lote 1 Confirmado',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '⚡ Bônus Exclusivo de Abertura: Os primeiros 20 inscritos ganham mentoria individual de currículo e 500 XP de boas-vindas!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'A jornada profissional que você sempre sonhou começa agora. Tenha acesso a formações com aulas 100% práticas, certificados reconhecidos, laboratórios interativos e o acompanhamento pedagógico contínuo da Donna.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'Decisões rápidas constroem carreiras sólidas. Dê o passo que separa o plano da realização profissional.',
+          meta: { author: 'Coordenação Pedagógica MudarCurso' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🎯 Garantir Minha Vaga no Primeiro Lote',
+          meta: { url: '/catalogo' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Abertura de Matrículas: Seu Próximo Salto Profissional Começa Hoje 🎓',
+        subtitle: 'Condições exclusivas de primeiro lote liberadas com mentoria e bônus de XP!',
+        canvas_bg_color: '#1e3a8a',
+        post_bg_color: '#eff6ff',
+        border_color: '#3b82f6',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 30,
+      }))
+      setBlocks(matriculasBlocks)
+      setSelectedBlockId(matriculasBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Abertura de Matrículas" aplicado ao canvas! 🎓')
+    } else if (modelType === 'prova_social_numeros') {
+      const socialBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'heading',
+          content: '📊 Nosso Impacto em Números: Mais de 5.000 Vidas Transformadas!',
+          styles: { ...paragraphStyles, fontSizePx: 26, fontWeight: 'bold' },
+        },
+        {
+          id: `block-sub-${timestamp}`,
+          type: 'subtitle',
+          content:
+            'Metodologia comprovada por milhares de alunos aprovados e certificados em todo o país 📈',
+          styles: { ...paragraphStyles, fontSizePx: 16, fontWeight: 'medium' },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🏆 Nossos Marcos Consolidados:\n• +5.400 certificados oficiais emitidos\n• 94% de taxa de aprovação nas avaliações práticas\n• Média de 4,9/5 de satisfação na Comunidade',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Estes números são o reflexo da dedicação de cada aluno e do suporte 24h da Donna com feedback personalizado em tempo real. Venha somar seu resultado à nossa galeria de aprovados!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🚀 Conhecer Histórias de Sucesso no Feed',
+          meta: { url: '/comunidade/feed' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Prova Social em Números: +5.000 Vidas Transformadas 📊',
+        subtitle: 'Dados reais de satisfação, aprovação e certificação da nossa comunidade',
+        canvas_bg_color: '#065f46',
+        post_bg_color: '#ecfdf5',
+        border_color: '#10b981',
+        border_radius_px: 14,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(socialBlocks)
+      setSelectedBlockId(socialBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Prova Social com Números" aplicado!')
+    } else if (modelType === 'dica_estudo_semana') {
+      const semanaBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🧠 PLANO DE ESTUDO DA SEMANA • FOCO & EFICIÊNCIA',
+          meta: {
+            subtitle: 'Como planejar seus 30 minutos diários para dobrar o rendimento',
+            badgeText: 'Método Semanal',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '💡 Dica da Donna: O segredo da constância não é estudar muito em um dia, é estudar com intenção todos os dias.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Cronograma Sugerido para esta semana:\n• Segunda a Quarta: 1 aula com mapa mental na Sala de Aula\n• Quinta: 1 simulado cronometrado para testar retenção\n• Sexta: Revisão dos erros com a Donna no Assistente\n• Fim de semana: Conquista de medalhas e desafios na Comunidade',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-poll-${timestamp}`,
+          type: 'poll',
+          content: 'Qual horário você tem maior rendimento para estudar?',
+          meta: {
+            question: 'Qual horário você tem maior rendimento para estudar?',
+            options: [
+              { id: 'opt-1', text: 'Pela manhã antes do trabalho/rotina', votes: 41 },
+              { id: 'opt-2', text: 'À tarde nos intervalos e almoço', votes: 22 },
+              { id: 'opt-3', text: 'À noite com silêncio e calma', votes: 58 },
+            ],
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '📅 Abrir Meu Calendário de Estudos',
+          meta: { url: '/comunidade/calendario' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Dica de Estudo da Semana: O Cronograma Ideal de 30 Minutos 🧠',
+        subtitle: 'Estrutura simples e eficiente para manter sua ofensiva viva e produtiva',
+        canvas_bg_color: '#581c87',
+        post_bg_color: '#faf5ff',
+        border_color: '#a855f7',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(semanaBlocks)
+      setSelectedBlockId(semanaBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Dica de Estudo da Semana" aplicado!')
+    } else if (modelType === 'comunicado_importante') {
+      const avisoBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '⚠️ COMUNICADO IMPORTANTE • ATENÇÃO AOS PRAZOS',
+          meta: {
+            subtitle: 'Atualização crítica sobre encerramento de turmas e envio de certificados',
+            badgeText: 'Aviso Crítico',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🔔 Atenção: Alunos com aulas pendentes têm até o próximo domingo para concluir as atividades e garantir a emissão automática do certificado.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Lembramos que todos os certificados emitidos na Comunidade contam com código de autenticidade rastreável e carga horária válida para prova de títulos e faculdade. Não deixe para a última hora!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '📜 Concluir Minhas Aulas Pendentes',
+          meta: { url: '/comunidade/sala-de-aula' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Comunicado Importante: Prazo Final para Certificação ⚠️',
+        subtitle: 'Orientações oficiais da coordenação sobre conclusão de módulos e emissão',
+        canvas_bg_color: '#7f1d1d',
+        post_bg_color: '#fef2f2',
+        border_color: '#ef4444',
+        border_radius_px: 12,
+        border_width_px: 2,
+        padding_px: 30,
+        margin_px: 26,
+      }))
+      setBlocks(avisoBlocks)
+      setSelectedBlockId(avisoBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Comunicado Importante" aplicado!')
+    } else if (modelType === 'bastidores_aula') {
+      const bastidoresBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'heading',
+          content: '🎬 Bastidores da Aula: Como Criamos Nossos Conteúdos Práticos',
+          styles: { ...paragraphStyles, fontSizePx: 25, fontWeight: 'bold' },
+        },
+        {
+          id: `block-sub-${timestamp}`,
+          type: 'subtitle',
+          content:
+            'Conheça os bastidores da produção de aulas, laboratórios de prática e inteligência pedagógica 🎥',
+          styles: { ...paragraphStyles, fontSizePx: 16, fontWeight: 'medium' },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '✨ Curiosidade: Cada aula do MudarCurso passa por 4 revisões técnicas antes de ir ao ar, garantindo exemplos do mundo real e alinhamento com editais.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Nesta semana gravamos as novas atualizações dos cursos com exercícios práticos aplicados a ferramentas reais de escritório e resolução passo a passo de questões de concurso.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '💬 Deixar Minha Sugestão de Novo Conteúdo',
+          meta: { url: '/comunidade/feed' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Bastidores da Aula: Como Construímos Seus Laboratórios Práticos 🎬',
+        subtitle: 'Transparência e dedicação na produção pedagógica da nossa equipe',
+        canvas_bg_color: '#1e293b',
+        post_bg_color: '#f8fafc',
+        border_color: '#64748b',
+        border_radius_px: 14,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(bastidoresBlocks)
+      setSelectedBlockId(bastidoresBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Bastidores da Aula" aplicado!')
+    } else if (modelType === 'promocao_relampago') {
+      const promoBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '⚡ PROMOÇÃO RELÂMPAGO • 48 HORAS DE OPORTUNIDADE',
+          meta: {
+            subtitle: 'Acesso completo com condições especiais e bônus de aceleração',
+            badgeText: 'Últimas 48h',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🔥 Oferta Especial: Matricule-se em qualquer formação nesta janela e receba acesso integral à Trilha Concursos + Pacote de Simulados com IA!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Não perca esta oportunidade de se capacitar com a melhor comunidade de aprendizagem prática do Brasil. Parcelamento facilitado e garantia incondicional de satisfação.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '⚡ Aproveitar Condição Especial Agora',
+          meta: { url: '/catalogo' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Promoção por Tempo Determinado',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Promoção Relâmpago: 48 Horas para Acelerar Sua Carreira ⚡',
+        subtitle: 'Condição especial com bônus de trilha e simulados liberados!',
+        canvas_bg_color: '#701a75',
+        post_bg_color: '#fdf4ff',
+        border_color: '#d946ef',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 30,
+      }))
+      setBlocks(promoBlocks)
+      setSelectedBlockId(promoBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Promoção Relâmpago" aplicado ao canvas! ⚡')
     }
   }
 
@@ -2817,6 +3171,132 @@ export default function CentralPostAdvancedEditor() {
                 className="w-full rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white"
               >
                 Aplicar Comunicado
+              </Button>
+            </div>
+
+            {/* Modelo Novo 10: Abertura de Matrículas */}
+            <div className="rounded-2xl border border-blue-200 dark:border-blue-900/60 p-4 bg-blue-50/40 dark:bg-blue-950/20 hover:border-blue-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  🎓
+                </div>
+                <h4 className="font-black text-sm text-foreground">Abertura de Matrículas</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Lote 1 liberado, bônus para os primeiros inscritos, mentoria e CTA direto para
+                  inscrição.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('abertura_matriculas')}
+                className="w-full rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Aplicar Matrículas
+              </Button>
+            </div>
+
+            {/* Modelo Novo 11: Prova Social com Números */}
+            <div className="rounded-2xl border border-teal-200 dark:border-teal-900/60 p-4 bg-teal-50/40 dark:bg-teal-950/20 hover:border-teal-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-teal-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  📊
+                </div>
+                <h4 className="font-black text-sm text-foreground">Prova Social com Números</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Métricas consolidadas (+5.400 certificados, 94% aprovação, 4,9 estrelas) para
+                  gerar autoridade.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('prova_social_numeros')}
+                className="w-full rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white"
+              >
+                Aplicar Prova Social
+              </Button>
+            </div>
+
+            {/* Modelo Novo 12: Dica de Estudo da Semana */}
+            <div className="rounded-2xl border border-purple-200 dark:border-purple-900/60 p-4 bg-purple-50/40 dark:bg-purple-950/20 hover:border-purple-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-purple-700 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  🧠
+                </div>
+                <h4 className="font-black text-sm text-foreground">Dica de Estudo da Semana</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Planejamento de 30 minutos diários, enquete sobre melhor horário e link para o
+                  calendário.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('dica_estudo_semana')}
+                className="w-full rounded-xl text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white"
+              >
+                Aplicar Dica Semanal
+              </Button>
+            </div>
+
+            {/* Modelo Novo 13: Comunicado Importante */}
+            <div className="rounded-2xl border border-red-200 dark:border-red-900/60 p-4 bg-red-50/40 dark:bg-red-950/20 hover:border-red-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  ⚠️
+                </div>
+                <h4 className="font-black text-sm text-foreground">Comunicado Importante</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Aviso de prazos finais, emissão de certificados oficiais e orientação da
+                  coordenação.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('comunicado_importante')}
+                className="w-full rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white"
+              >
+                Aplicar Urgência
+              </Button>
+            </div>
+
+            {/* Modelo Novo 14: Bastidores da Aula */}
+            <div className="rounded-2xl border border-slate-300 dark:border-slate-800 p-4 bg-slate-50/60 dark:bg-slate-900/40 hover:border-slate-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-slate-700 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  🎬
+                </div>
+                <h4 className="font-black text-sm text-foreground">Bastidores da Aula</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Transparência na produção pedagógica, 4 revisões técnicas e convite para sugestões
+                  no feed.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('bastidores_aula')}
+                className="w-full rounded-xl text-xs font-bold bg-slate-700 hover:bg-slate-800 text-white"
+              >
+                Aplicar Bastidores
+              </Button>
+            </div>
+
+            {/* Modelo Novo 15: Promoção Relâmpago */}
+            <div className="rounded-2xl border border-fuchsia-200 dark:border-fuchsia-900/60 p-4 bg-fuchsia-50/40 dark:bg-fuchsia-950/20 hover:border-fuchsia-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-fuchsia-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  ⚡
+                </div>
+                <h4 className="font-black text-sm text-foreground">Promoção Relâmpago</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Janela de 48 horas com oferta especial, bônus de simulados com IA e chamada de
+                  conversão.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('promocao_relampago')}
+                className="w-full rounded-xl text-xs font-bold bg-fuchsia-600 hover:bg-fuchsia-700 text-white"
+              >
+                Aplicar Promoção
               </Button>
             </div>
           </div>

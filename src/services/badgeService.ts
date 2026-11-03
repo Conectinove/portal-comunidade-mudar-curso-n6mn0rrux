@@ -10,6 +10,9 @@ export interface BadgeEvaluationContext {
   streak_days?: number
   posts_count?: number
   comments_count?: number
+  certificates_count?: number
+  courses_completed?: number
+  tracks_completed?: number
 }
 
 /**
@@ -61,6 +64,9 @@ export async function fetchUserEvaluationMetrics(userId?: string): Promise<Badge
   let quizCount = 0
   let postsCount = 0
   let commentsCount = 0
+  let certCount = 0
+  let coursesCount = 0
+  let tracksCount = 0
 
   try {
     // 1. Dados de usuário (xp_total e streak)
@@ -135,6 +141,43 @@ export async function fetchUserEvaluationMetrics(userId?: string): Promise<Badge
         /* ignore */
       }
     }
+
+    // 7. Certificados emitidos
+    try {
+      const certRes = await pb.collection('certificates').getList(1, 1, {
+        filter: `user = "${uid}"`,
+        requestKey: null,
+      })
+      certCount = certRes.totalItems
+    } catch {
+      /* ignore */
+    }
+
+    // 8. Cursos concluídos (matrículas concluídas ou histórico)
+    try {
+      const enrollRes = await pb.collection('enrollments').getList(1, 1, {
+        filter: `student = "${uid}" && (status_aluno = "concluido" || status_aluno = "formado")`,
+        requestKey: null,
+      })
+      coursesCount = enrollRes.totalItems
+      if (coursesCount === 0 && certCount > 0) {
+        // Se possui certificados oficiais, conta como curso concluído
+        coursesCount = certCount
+      }
+    } catch {
+      if (certCount > 0) coursesCount = certCount
+    }
+
+    // 9. Trilhas concluídas
+    try {
+      const trackRes = await pb.collection('learning_tracks').getList(1, 1, {
+        filter: `user = "${uid}" && status = "concluida"`,
+        requestKey: null,
+      })
+      tracksCount = trackRes.totalItems
+    } catch {
+      /* ignore */
+    }
   } catch (err) {
     console.warn('Erro ao buscar métricas para avaliação de badges:', err)
   }
@@ -147,6 +190,9 @@ export async function fetchUserEvaluationMetrics(userId?: string): Promise<Badge
     quiz_attempts: quizCount,
     posts_count: postsCount,
     comments_count: commentsCount,
+    certificates_count: certCount,
+    courses_completed: coursesCount,
+    tracks_completed: tracksCount,
   }
 }
 
@@ -160,6 +206,7 @@ export interface Badge {
   icon: string
   unlocked: boolean
   points: number
+  tier?: 'bronze' | 'prata' | 'ouro' | 'diamante'
   criterion_type?: string
 }
 
@@ -178,6 +225,7 @@ export async function fetchUserBadges(userId?: string): Promise<Badge[]> {
       icon: b.icon || '🏆',
       unlocked: earnedIds.has(b.id),
       points: Number(b.xp_reward || b.target_value || 50),
+      tier: (b.tier as any) || 'bronze',
       criterion_type: b.criterion_type,
     }))
   } catch (err) {
@@ -274,6 +322,9 @@ export async function evaluateAndAwardBadges(
       quiz_attempts: overrides?.quiz_attempts ?? baseMetrics.quiz_attempts ?? 0,
       posts_count: overrides?.posts_count ?? baseMetrics.posts_count ?? 0,
       comments_count: overrides?.comments_count ?? baseMetrics.comments_count ?? 0,
+      certificates_count: overrides?.certificates_count ?? baseMetrics.certificates_count ?? 0,
+      courses_completed: overrides?.courses_completed ?? baseMetrics.courses_completed ?? 0,
+      tracks_completed: overrides?.tracks_completed ?? baseMetrics.tracks_completed ?? 0,
     }
 
     const newlyAwarded: UserBadgeRecord[] = []

@@ -591,6 +591,13 @@ export type BadgeCriterionType =
   | 'typing_sessions'
   | 'quiz_attempts'
   | 'streak_days'
+  | 'posts_count'
+  | 'comments_count'
+  | 'certificates_count'
+  | 'courses_completed'
+  | 'tracks_completed'
+
+export type BadgeTier = 'bronze' | 'prata' | 'ouro' | 'diamante'
 
 export type BadgeRecord = RecordModel & {
   user?: string
@@ -602,6 +609,8 @@ export type BadgeRecord = RecordModel & {
   color: string
   criterion_type?: BadgeCriterionType
   target_value?: number
+  tier?: BadgeTier
+  xp_reward?: number
   active?: boolean
 }
 

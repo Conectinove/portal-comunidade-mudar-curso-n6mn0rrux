@@ -67,6 +67,7 @@ const Notificacoes = lazy(() => import('@/pages/Notificacoes'))
 
 import { getPageSeoOverrides } from '@/services/marketingSeoService'
 import { trackPageView } from '@/services/portalAnalyticsService'
+import { AnalyticsScriptInjector } from '@/components/common/AnalyticsScriptInjector'
 
 function RouteTitleManager() {
   const location = useLocation()
@@ -213,6 +214,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <RouteTitleManager />
+      <AnalyticsScriptInjector />
       <TooltipProvider>
         <ThemeProvider>
           <AuthProvider>

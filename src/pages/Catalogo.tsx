@@ -37,6 +37,7 @@ import { MetodoMudarSection } from '@/components/classroom/MetodoMudarSection'
 import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogModal'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
 import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import pb from '@/lib/pocketbase/client'
 import type { CourseRecord, ClassroomLessonRecord } from '@/types/community'
 import { cn } from '@/lib/utils'
@@ -303,6 +304,37 @@ export default function Catalogo() {
     sortBy !== 'relevancia'
 
   const activeTrackMeta = TRACK_TABS.find((t) => t.id === activeTrack) || TRACK_TABS[0]
+
+  // Metadados dinâmicos e dados estruturados JSON-LD do Catálogo
+  usePageMeta({
+    title: 'Catálogo de Cursos — MudarCurso · Formações Práticas',
+    description:
+      'Explore o catálogo completo da Comunidade MudarCurso com 35+ cursos práticos em Marketing, Informática, Redação e Concursos com certificado oficial.',
+    canonicalUrl: '/catalogo',
+    ogImage: '/og-image.png',
+    keywords: 'cursos online, informática para concursos, redação nota 1000, serpro, certificados',
+    breadcrumbs: [
+      { name: 'Início', path: '/home' },
+      { name: 'Catálogo de Cursos', path: '/catalogo' },
+    ],
+    jsonLdExtra: {
+      '@type': 'ItemList',
+      name: 'Catálogo de Cursos Oficiais MudarCurso',
+      description: 'Formações práticas com certificado e acompanhamento',
+      numberOfItems: courses.length,
+      itemListElement: courses.slice(0, 10).map((c, idx) => ({
+        '@type': 'Course',
+        position: idx + 1,
+        name: c.title || 'Curso MudarCurso',
+        description: c.description || 'Curso prático com certificado oficial',
+        provider: {
+          '@type': 'Organization',
+          name: 'Comunidade MudarCurso',
+          sameAs: 'https://www.mudarcurso.com.br',
+        },
+      })),
+    },
+  })
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-violet-500 selection:text-white">

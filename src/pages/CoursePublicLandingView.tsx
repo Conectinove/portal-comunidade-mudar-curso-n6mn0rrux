@@ -83,13 +83,31 @@ export const CoursePublicLandingView: React.FC = () => {
     description:
       course?.description ||
       'Formação profissional prática com certificação oficial reconhecida, exercícios e professor com IA na Comunidade MudarCurso.',
-    canonicalUrl: `/curso/${effectiveSlug}`,
+    canonicalUrl: `/cursos/${effectiveSlug}`,
     ogType: 'article',
+    ogImage: course?.course_cover || '/og-image.png',
+    keywords: `curso ${course?.title || 'profissionalizante'}, certificado oficial, mudarcurso, formacao`,
     breadcrumbs: [
-      { name: 'Início', path: '/' },
-      { name: 'Catálogo', path: '/catalogo' },
-      { name: course?.title || effectiveSlug, path: `/curso/${effectiveSlug}` },
+      { name: 'Início', path: '/home' },
+      { name: 'Catálogo de Cursos', path: '/catalogo' },
+      { name: course?.title || effectiveSlug, path: `/cursos/${effectiveSlug}` },
     ],
+    jsonLdExtra: {
+      '@type': 'Course',
+      name: course?.title || 'Curso Profissionalizante MudarCurso',
+      description: course?.description || 'Formação prática com certificado e mentoria',
+      provider: {
+        '@type': 'Organization',
+        name: 'Comunidade MudarCurso',
+        sameAs: 'https://www.mudarcurso.com.br',
+      },
+      offers: {
+        '@type': 'Offer',
+        price: course?.price || 0,
+        priceCurrency: 'BRL',
+        availability: 'https://schema.org/InStock',
+      },
+    },
   })
 
   // Carrega dados do curso, customização e aulas

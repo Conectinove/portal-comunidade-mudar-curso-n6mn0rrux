@@ -19,6 +19,10 @@ import {
   Crown,
   Calendar,
   CheckCircle2,
+  MessageSquare,
+  MessagesSquare,
+  MessageSquarePlus,
+  CalendarCheck,
 } from 'lucide-react'
 import {
   Dialog,
@@ -54,6 +58,10 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Crown,
   Award,
   Medal,
+  MessageSquare,
+  MessagesSquare,
+  MessageSquarePlus,
+  CalendarCheck,
 }
 
 interface CommunityBadgesShowcaseCardProps {
@@ -169,8 +177,48 @@ export function CommunityBadgesShowcaseCard({
         return target === 1 ? 'dia de ofensiva' : 'dias de ofensiva'
       case 'xp_total':
         return 'XP acumulado'
+      case 'posts_count':
+        return target === 1 ? 'post no feed' : 'posts no feed'
+      case 'comments_count':
+        return target === 1 ? 'comentário' : 'comentários'
+      case 'certificates_count':
+        return target === 1 ? 'certificado emitido' : 'certificados emitidos'
+      case 'courses_completed':
+        return target === 1 ? 'curso concluído' : 'cursos concluídos'
+      case 'tracks_completed':
+        return target === 1 ? 'trilha concluída' : 'trilhas concluídas'
       default:
         return 'pontos'
+    }
+  }
+
+  const getTierBadge = (tier?: string) => {
+    switch (tier) {
+      case 'ouro':
+        return (
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 px-1.5 py-0.2 text-[9px] font-black uppercase tracking-wider">
+            🥇 Ouro
+          </span>
+        )
+      case 'prata':
+        return (
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-slate-300/30 text-slate-700 dark:text-slate-300 border border-slate-400/30 px-1.5 py-0.2 text-[9px] font-black uppercase tracking-wider">
+            🥈 Prata
+          </span>
+        )
+      case 'diamante':
+        return (
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-400/40 px-1.5 py-0.2 text-[9px] font-black uppercase tracking-wider">
+            💎 Diamante
+          </span>
+        )
+      case 'bronze':
+      default:
+        return (
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-700/15 text-amber-800 dark:text-amber-400 border border-amber-700/30 px-1.5 py-0.2 text-[9px] font-black uppercase tracking-wider">
+            🥉 Bronze
+          </span>
+        )
     }
   }
 
@@ -334,8 +382,15 @@ export function CommunityBadgesShowcaseCard({
                         {badge.nome || badge.label || badge.key}
                       </strong>
 
+                      <div className="flex items-center justify-between gap-1 mt-1">
+                        {getTierBadge(badge.tier)}
+                        <span className="text-[9px] font-bold text-violet-600 dark:text-violet-400">
+                          +{badge.xp_reward || 50} XP
+                        </span>
+                      </div>
+
                       {isEarned ? (
-                        <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
+                        <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1">
                           <CheckCircle2 className="h-2.5 w-2.5" />
                           <span>Conquistado</span>
                         </p>
@@ -357,16 +412,19 @@ export function CommunityBadgesShowcaseCard({
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="rounded-xl p-2.5 max-w-xs text-xs space-y-1">
-                  <p className="font-black text-foreground">
-                    {badge.nome || badge.label || badge.key}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-black text-foreground">
+                      {badge.nome || badge.label || badge.key}
+                    </p>
+                    {getTierBadge(badge.tier)}
+                  </div>
                   <p className="text-[11px] text-muted-foreground leading-snug">
                     {badge.description}
                   </p>
                   <div className="pt-1 text-[10px] font-bold text-violet-600 dark:text-violet-400">
                     {isEarned
-                      ? `✓ Desbloqueado em ${userBadge?.earned_at ? new Date(userBadge.earned_at).toLocaleDateString('pt-BR') : 'data anterior'}`
-                      : `Meta: ${currentVal} de ${targetVal} ${getCriterionUnitLabel(badge.criterion_type, targetVal)} (${badgeProgress}%)`}
+                      ? `✓ Desbloqueado em ${userBadge?.earned_at ? new Date(userBadge.earned_at).toLocaleDateString('pt-BR') : 'data anterior'} (+${badge.xp_reward || 50} XP)`
+                      : `Meta: ${currentVal} de ${targetVal} ${getCriterionUnitLabel(badge.criterion_type, targetVal)} (${badgeProgress}%) • Recompensa: +${badge.xp_reward || 50} XP`}
                   </div>
                 </TooltipContent>
               </Tooltip>
@@ -416,6 +474,10 @@ export function CommunityBadgesShowcaseCard({
                           >
                             {isEarned ? '✓ Conquistado' : 'Bloqueado'}
                           </Badge>
+                          {getTierBadge(selectedBadge.tier)}
+                          <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">
+                            +{selectedBadge.xp_reward || 50} XP
+                          </span>
                           <span className="text-[11px] font-bold text-muted-foreground">
                             Meta: {targetVal}{' '}
                             {getCriterionUnitLabel(selectedBadge.criterion_type, targetVal)}

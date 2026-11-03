@@ -38,6 +38,10 @@ import { updateUserProfile } from '@/services/community'
 import { getUserPermissions, USER_ROLES, type UserRole } from '@/lib/roles'
 import { PortfolioEditorTab } from '@/components/community/PortfolioEditorTab'
 import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
+import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBadgesShowcaseCard'
+import { StudentRecentActivitySection } from '@/components/community/StudentRecentActivitySection'
+import { StudentCoursesProgressSection } from '@/components/community/StudentCoursesProgressSection'
+import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 
 // Trilhas de interesse disponíveis no Portal Comunidade MudarCurso
@@ -103,6 +107,13 @@ export default function Perfil() {
   const [saving, setSaving] = useState(false)
   const [savingAvatarQuick, setSavingAvatarQuick] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  // Cálculo de progresso para o próximo nível (cada nível exige 200 XP na escala padrão)
+  const currentLevel = user?.level || 1
+  const currentXp = user?.xp_total || 0
+  const xpForNextLevel = currentLevel * 200
+  const xpCurrentInLevel = currentXp % 200
+  const levelProgressPct = Math.min(100, Math.round((xpCurrentInLevel / 200) * 100))
 
   // Carrega posição real do usuário no ranking da coleção users
   useEffect(() => {
@@ -514,6 +525,23 @@ export default function Perfil() {
                       {loadingRank ? 'Carregando ranking…' : `#${rankPosition || 1} no Ranking`}
                     </span>
                   </Link>
+                </div>
+
+                {/* Barra de Progresso para o Próximo Nível */}
+                <div className="pt-3 max-w-xl">
+                  <div className="flex items-center justify-between text-[11px] font-black text-violet-200 pb-1">
+                    <span className="flex items-center gap-1">
+                      <Sparkles className="h-3 w-3 text-amber-300" />
+                      Rumo ao Nível {currentLevel + 1}
+                    </span>
+                    <span className="font-mono">
+                      {xpCurrentInLevel} / 200 XP ({levelProgressPct}%)
+                    </span>
+                  </div>
+                  <Progress
+                    value={levelProgressPct}
+                    className="h-2 rounded-full bg-black/30 [&>div]:bg-gradient-to-r [&>div]:from-amber-400 [&>div]:to-pink-400"
+                  />
                 </div>
               </div>
             </div>
@@ -1000,6 +1028,15 @@ export default function Perfil() {
               </div>
             </Surface>
           </form>
+
+          {/* Seção 4: Vitrine de Medalhas & Conquistas Desbloqueadas */}
+          <CommunityBadgesShowcaseCard userId={user?.id} />
+
+          {/* Seção 5: Cursos em Andamento com Progresso */}
+          <StudentCoursesProgressSection userId={user?.id} />
+
+          {/* Seção 6: Histórico / Atividade Recente (Posts, Comentários, Aulas) */}
+          <StudentRecentActivitySection userId={user?.id} />
         </>
       )}
 
