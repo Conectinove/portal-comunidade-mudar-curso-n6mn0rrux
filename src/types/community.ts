@@ -391,6 +391,7 @@ export type PostRecord = RecordModel & {
   broadcast_status?: PostBroadcastStatus
   advanced_settings?: Record<string, unknown>
   published_at?: string
+  scheduled_at?: string
   image?: string
   community?: string
   likes_count: number

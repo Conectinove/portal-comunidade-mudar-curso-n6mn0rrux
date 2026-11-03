@@ -20,6 +20,7 @@ import {
   Globe,
   Lock,
   MessageCircle,
+  MessageSquare,
   Share2,
   Sparkles,
   User,
@@ -30,6 +31,11 @@ import {
   type CentralPost,
   type CentralPostStyles,
 } from '@/services/centralNewsletterService'
+import { PostCommentsSection } from '@/components/community/PostCommentsSection'
+import { listComments, addComment, deleteComment } from '@/services/community'
+import type { CommentRecord } from '@/types/community'
+import { notifyPostCommented, notifyCommentReplied } from '@/services/feedNotificationService'
+import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 
 export default function CentralPostPublicView() {
   const { id } = useParams<{ id: string }>()
@@ -45,6 +51,12 @@ export default function CentralPostPublicView() {
   const [copied, setCopied] = useState(false)
   const trackedViewRef = useRef(false)
   const trackedReadRef = useRef(false)
+
+  // Comentários do post
+  const [comments, setComments] = useState<CommentRecord[]>([])
+  const [commentsLoading, setCommentsLoading] = useState(false)
+  const [guestAuthOpen, setGuestAuthOpen] = useState(false)
+  const [guestActionText, setGuestActionText] = useState('comentar')
 
   useEffect(() => {
     let isMounted = true
@@ -111,6 +123,20 @@ export default function CentralPostPublicView() {
 
         if (isMounted) {
           setPost(data)
+          // Carregar comentários da publicação
+          if (record?.id) {
+            setCommentsLoading(true)
+            listComments(record.id)
+              .then((list) => {
+                if (isMounted) setComments(list)
+              })
+              .catch((err) => {
+                console.warn('Erro ao carregar comentários do post central:', err)
+              })
+              .finally(() => {
+                if (isMounted) setCommentsLoading(false)
+              })
+          }
           // Rastrear visualização real
           if (!trackedViewRef.current && record?.id) {
             trackedViewRef.current = true
@@ -204,6 +230,83 @@ export default function CentralPostPublicView() {
     if (!post) return
     const text = `📰 *${post.title}*\n${post.subtitle ? `${post.subtitle}\n\n` : '\n'}Leia no Portal MudarCurso:\n${window.location.href}`
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank')
+  }
+
+  // Handlers de Comentários
+  const handleAddComment = async (text: string) => {
+    if (!post?.id) return
+    if (!user) {
+      setGuestActionText('comentar')
+      setGuestAuthOpen(true)
+      return
+    }
+
+    try {
+      const { comment, isPending } = await addComment(post.id, text)
+      setComments((prev) => [...prev, comment])
+      if (isPending) {
+        toast.info('Comentário enviado e aguardando aprovação.')
+      } else {
+        toast.success('Comentário publicado! +5 XP 🎉')
+      }
+
+      // Disparar notificação in-app para o autor
+      void notifyPostCommented({
+        postId: post.id,
+        postAuthorId: (post as any).author || undefined,
+        commenterName: user.name || 'Membro da Comunidade',
+        commentSnippet: text,
+        postTitle: post.title,
+      })
+    } catch (err: any) {
+      console.error('Erro ao adicionar comentário:', err)
+      toast.error(err?.message || 'Não foi possível enviar o comentário.')
+    }
+  }
+
+  const handleAddReply = async (parentId: string, text: string) => {
+    if (!post?.id) return
+    if (!user) {
+      setGuestActionText('responder comentário')
+      setGuestAuthOpen(true)
+      return
+    }
+
+    try {
+      const parentComment = comments.find((c) => c.id === parentId)
+      const { comment, isPending } = await addComment(post.id, text, parentId)
+      setComments((prev) => [...prev, comment])
+      if (isPending) {
+        toast.info('Resposta enviada e aguardando aprovação.')
+      } else {
+        toast.success('Resposta enviada! +5 XP 🎉')
+      }
+
+      // Notificar quem foi respondido
+      if (parentComment?.author) {
+        void notifyCommentReplied({
+          postId: post.id,
+          parentAuthorId: parentComment.author,
+          replierName: user.name || 'Membro da Comunidade',
+          replySnippet: text,
+          postTitle: post.title,
+        })
+      }
+    } catch (err: any) {
+      console.error('Erro ao responder comentário:', err)
+      toast.error(err?.message || 'Não foi possível enviar a resposta.')
+    }
+  }
+
+  const handleCommentDeleted = async (commentId: string) => {
+    try {
+      await deleteComment(commentId)
+      setComments((prev) => prev.filter((c) => c.id !== commentId && c.parent !== commentId))
+      toast.success('Comentário excluído.')
+    } catch (err: any) {
+      console.error('Erro ao excluir comentário:', err)
+      toast.error('Erro ao excluir comentário.')
+    }
   }
 
   if (loading) {
@@ -495,9 +598,48 @@ export default function CentralPostPublicView() {
                   isEditing={false}
                 />
               </div>
-            )}{' '}
+            )}
+
+          {/* Seção de Comentários Integrada no Post Público */}
+          <div className="mt-10 pt-8 border-t border-black/10 dark:border-white/10">
+            <div className="flex items-center gap-2 mb-6">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                <MessageSquare className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-black text-foreground">Comentários da Comunidade</h3>
+                <p className="text-xs text-muted-foreground">
+                  Participe da conversa, tire dúvidas e compartilhe sua visão sobre este tema.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-violet-100 bg-card p-4 sm:p-6 shadow-xs dark:border-violet-900/40">
+              <PostCommentsSection
+                postId={post.id}
+                comments={comments}
+                loading={commentsLoading}
+                onAddComment={handleAddComment}
+                onAddReply={handleAddReply}
+                onCommentDeleted={handleCommentDeleted}
+                onRequireAuth={(action) => {
+                  setGuestActionText(action)
+                  setGuestAuthOpen(true)
+                }}
+                isAdmin={Boolean(permissions.canAccessAdmin || permissions.canAccessGestao)}
+              />
+            </div>
+          </div>
         </article>
       </main>
+
+      {/* Diálogo de Login para Visitante ao Tentar Comentar */}
+      <GuestAuthDialog
+        open={guestAuthOpen}
+        onOpenChange={setGuestAuthOpen}
+        actionText={guestActionText}
+        feature="comentar"
+      />
 
       {/* Modal de Compartilhamento */}
       <CentralPostShareModal
