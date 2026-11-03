@@ -27,6 +27,7 @@ import {
   Check,
   Eye,
   SlidersHorizontal,
+  Star,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -836,14 +837,20 @@ export default function Catalogo() {
                         {/* Corpo do Card da Vitrine */}
                         <div className="p-4 sm:p-5 space-y-3">
                           <div className="space-y-1.5">
-                            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                              <span
-                                className="w-2 h-2 rounded-full inline-block"
-                                style={{ backgroundColor: accentColor }}
-                              />
-                              <span>Fonte {fontFamily}</span>
-                              <span>·</span>
-                              <span>Método MUDAR</span>
+                            <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className="w-2 h-2 rounded-full inline-block"
+                                  style={{ backgroundColor: accentColor }}
+                                />
+                                <span>{track.name}</span>
+                              </div>
+                              <div className="flex items-center gap-1 text-amber-500 font-black">
+                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                <span>
+                                  {course.rating ? Number(course.rating).toFixed(1) : 'Novo'}
+                                </span>
+                              </div>
                             </div>
 
                             <h3 className="text-base sm:text-lg font-black text-foreground tracking-tight leading-snug group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">

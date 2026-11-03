@@ -862,8 +862,13 @@ export const CoursePublicLandingView: React.FC = () => {
       >
         <div className="max-w-5xl mx-auto">
           <CourseReviewsSection
+            courseId={course?.id}
+            courseTitle={course?.title}
             instructorName={course?.instructor_name || 'Instrutor MudarCurso'}
             instructorId={course?.id}
+            isEnrolled={isUserEnrolled}
+            isAdmin={isUserAdmin}
+            accentColor={accentColor}
           />
         </div>
       </section>

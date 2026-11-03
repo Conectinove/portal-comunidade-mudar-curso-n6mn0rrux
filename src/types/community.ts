@@ -1389,6 +1389,21 @@ export interface CourseLabTaskRecord {
   updated: string
 }
 
+export interface CourseReviewRecord {
+  id: string
+  course: string
+  user: string
+  user_name?: string
+  rating: number
+  comment?: string
+  created: string
+  updated: string
+  expand?: {
+    user?: UserRecord
+    course?: CourseRecord
+  }
+}
+
 export interface CourseClassRecord {
   id: string
   name: string

@@ -24,7 +24,14 @@ import {
   DollarSign as PriceIcon,
   Settings,
   Sliders,
+  Trash2,
+  MessageSquare,
 } from 'lucide-react'
+import {
+  getCourseReviewsSummary,
+  deleteCourseReview,
+  type CourseReviewsSummary,
+} from '@/services/courseReviewsService'
 import {
   Dialog,
   DialogContent,
@@ -71,6 +78,15 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
     avaliacao: 4.9,
     certificados: 0,
   })
+
+  // Avaliações reais do curso para moderação
+  const [reviewsSummary, setReviewsSummary] = useState<CourseReviewsSummary>({
+    average: 0,
+    total: 0,
+    distribution: [5, 4, 3, 2, 1].map((s) => ({ stars: s, count: 0, percent: 0 })),
+    reviews: [],
+  })
+  const [loadingReviews, setLoadingReviews] = useState(false)
 
   // Formulário de Informações e Loja
   const [formData, setFormData] = useState({
@@ -143,6 +159,14 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
           totalCertificates = Math.floor(totalPaid * 0.4)
         }
 
+        // Carrega média e avaliações reais
+        setLoadingReviews(true)
+        const revSummary = await getCourseReviewsSummary(course.id)
+        setReviewsSummary(revSummary)
+        setLoadingReviews(false)
+
+        const realRating = revSummary.total > 0 ? revSummary.average : course.rating || 0
+
         setKpis({
           matriculados: totalEnrolled || course.total_students || 0,
           pagos: totalPaid || Math.floor((course.total_students || 0) * 0.85),
@@ -150,16 +174,43 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
           receitaTotal:
             totalRevenue ||
             (course.total_students ? course.total_students * (course.price || 497) : 0),
-          avaliacao: course.rating || 4.9,
+          avaliacao: realRating,
           certificados: totalCertificates,
         })
       } catch (err) {
         console.warn('Erro ao carregar KPIs do curso:', err)
+        setLoadingReviews(false)
       }
     }
 
     void loadKpis()
   }, [course])
+
+  const handleDeleteReviewByAdmin = async (reviewId: string) => {
+    if (!course) return
+    if (!confirm('Deseja excluir esta avaliação do curso (ação de moderação)?')) return
+
+    try {
+      await deleteCourseReview(reviewId, course.id)
+      toast({
+        title: 'Avaliação excluída',
+        description: 'A avaliação foi removida com sucesso.',
+      })
+      // Recarrega o resumo
+      const updatedSummary = await getCourseReviewsSummary(course.id)
+      setReviewsSummary(updatedSummary)
+      setKpis((prev) => ({
+        ...prev,
+        avaliacao: updatedSummary.total > 0 ? updatedSummary.average : 0,
+      }))
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao excluir',
+        description: 'Não foi possível moderar esta avaliação.',
+      })
+    }
+  }
 
   if (!course) return null
 
@@ -349,9 +400,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                       <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
                     </div>
                     <div className="text-xl font-black mt-2 text-amber-500">
-                      {kpis.avaliacao.toFixed(1)} ★
+                      {kpis.avaliacao > 0 ? kpis.avaliacao.toFixed(1) : '0.0'} ★
                     </div>
-                    <span className="text-[10px] text-muted-foreground">Média das avaliações</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {reviewsSummary.total}{' '}
+                      {reviewsSummary.total === 1 ? 'avaliação' : 'avaliações'}
+                    </span>
                   </div>
 
                   <div className="p-3.5 rounded-2xl border border-border bg-card shadow-xs flex flex-col justify-between">
@@ -857,9 +911,9 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
             </div>
           )}
 
-          {/* TAB 4: ALUNOS */}
+          {/* TAB 4: ALUNOS & AVALIAÇÕES */}
           {activeTab === 'alunos' && (
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div className="p-4 rounded-2xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
@@ -874,6 +928,107 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                   Consulte a lista de alunos com status de pagamento no Asaas, progresso no
                   laboratório e certificados emitidos.
                 </p>
+              </div>
+
+              {/* Seção de Moderação de Avaliações */}
+              <div className="p-5 rounded-2xl border border-border bg-card space-y-4">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-amber-500" />
+                    <h4 className="text-xs font-extrabold text-foreground uppercase tracking-wider">
+                      Avaliações & Satisfação dos Alunos ({reviewsSummary.total})
+                    </h4>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-500">
+                    <Star className="w-3.5 h-3.5 fill-amber-500" />
+                    <span>
+                      Média {reviewsSummary.total > 0 ? reviewsSummary.average.toFixed(1) : '0.0'} /
+                      5.0
+                    </span>
+                  </div>
+                </div>
+
+                {/* Distribuição por estrelas */}
+                <div className="grid grid-cols-5 gap-2 p-3 rounded-xl bg-muted/40 text-center">
+                  {reviewsSummary.distribution.map((dist) => (
+                    <div key={dist.stars} className="space-y-1">
+                      <div className="text-[11px] font-bold text-muted-foreground flex items-center justify-center gap-1">
+                        <span>{dist.stars}</span>
+                        <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                      </div>
+                      <div className="text-xs font-extrabold text-foreground">{dist.count}</div>
+                      <div className="text-[10px] text-muted-foreground">{dist.percent}%</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Lista de Avaliações para Moderação */}
+                {loadingReviews ? (
+                  <p className="text-xs text-muted-foreground text-center py-4">
+                    Carregando avaliações...
+                  </p>
+                ) : reviewsSummary.reviews.length > 0 ? (
+                  <div className="space-y-2.5 pt-2">
+                    {reviewsSummary.reviews.map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="p-3.5 rounded-xl border border-border bg-background/80 flex items-start justify-between gap-3"
+                      >
+                        <div className="space-y-1 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-foreground">
+                              {rev.user_name || 'Aluno MudarCurso'}
+                            </span>
+                            <div className="flex items-center gap-0.5 text-amber-400">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`w-3 h-3 ${
+                                    s <= rev.rating
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-muted-foreground/30'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <span className="text-[10px] text-muted-foreground">
+                              {rev.created ? new Date(rev.created).toLocaleDateString('pt-BR') : ''}
+                            </span>
+                          </div>
+
+                          {rev.comment ? (
+                            <p className="text-xs text-muted-foreground italic">"{rev.comment}"</p>
+                          ) : (
+                            <p className="text-[11px] text-muted-foreground/60 italic">
+                              Sem comentário em texto
+                            </p>
+                          )}
+                        </div>
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDeleteReviewByAdmin(rev.id)}
+                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 px-2 text-xs rounded-lg"
+                          title="Excluir avaliação (Moderar spam/ofensivo)"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-1" />
+                          <span>Excluir</span>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-6 space-y-1">
+                    <p className="text-xs font-bold text-muted-foreground">
+                      Nenhuma avaliação cadastrada ainda.
+                    </p>
+                    <p className="text-[11px] text-muted-foreground/70">
+                      Assim que alunos matriculados avaliarem o curso, os depoimentos aparecerão
+                      aqui.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
