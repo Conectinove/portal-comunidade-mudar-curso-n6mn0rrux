@@ -402,6 +402,12 @@ export default function Layout() {
         setNotifications(prevList)
       }
     }
+
+    // Extrai origem se existir [origem:/caminho] e redireciona
+    const match = item.body?.match(/\[origem:([^\]]+)\]/)
+    if (match && match[1]) {
+      navigate(match[1])
+    }
   }
 
   const quickActions = user
@@ -685,12 +691,19 @@ export default function Layout() {
                         <button
                           key={item.id}
                           onClick={() => void readNotification(item)}
-                          className={cn('notification-item', !item.read && 'unread')}
+                          className={cn(
+                            'notification-item text-left w-full cursor-pointer hover:bg-violet-50/70 dark:hover:bg-white/5 transition',
+                            !item.read && 'unread',
+                          )}
                         >
                           <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-500" />
-                          <span>
-                            <strong>{item.title}</strong>
-                            <small>{item.body}</small>
+                          <span className="min-w-0 flex-1">
+                            <strong className="block text-xs font-black text-foreground">
+                              {item.title}
+                            </strong>
+                            <small className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+                              {item.body?.replace(/\s*\[origem:[^\]]+\]/, '')}
+                            </small>
                           </span>
                         </button>
                       ))

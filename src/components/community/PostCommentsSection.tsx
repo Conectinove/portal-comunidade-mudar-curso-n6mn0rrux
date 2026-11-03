@@ -209,6 +209,17 @@ export function PostCommentsSection({
       if (ok) {
         setReplyText('')
         setReplyingTo(null)
+        // Notificar autor do comentário pai
+        try {
+          const { notifyCommentReplied } = await import('@/services/feedNotificationService')
+          void notifyCommentReplied({
+            parentCommentId: parent.id,
+            actorName: user?.name || 'Um membro',
+            replySnippet: trimmed,
+          })
+        } catch {
+          /* no-op */
+        }
         // Telemetria
         try {
           trackPortalEvent('social_comment_create', {

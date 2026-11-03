@@ -1083,6 +1083,26 @@ export async function togglePostLike(postId: string, liked: boolean): Promise<bo
     return false
   }
   await pb.collection('post_likes').create({ post: postId, user: userId })
+
+  // Creditar XP ao autor do post por curtida recebida
+  try {
+    const postRecord = await pb
+      .collection('posts')
+      .getOne(postId, { fields: 'author' })
+      .catch(() => null)
+    if (postRecord?.author && postRecord.author !== userId) {
+      const { awardXp } = await import('@/services/xpService')
+      await awardXp({
+        userId: postRecord.author,
+        actionType: 'feed_like_received',
+        description: 'Curtida recebida em publicação',
+        referenceId: postId,
+      })
+    }
+  } catch {
+    /* no-op */
+  }
+
   return true
 }
 
