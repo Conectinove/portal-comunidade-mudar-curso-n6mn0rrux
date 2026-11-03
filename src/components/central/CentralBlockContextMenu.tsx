@@ -4,6 +4,7 @@ import {
   MessageSquare,
   Palette,
   Eye,
+  EyeOff,
   Anchor,
   RotateCcw,
   Copy,
@@ -12,6 +13,8 @@ import {
   ChevronRight,
   Check,
   Sparkles,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react'
 import {
   CentralBlock,
@@ -34,6 +37,9 @@ interface CentralBlockContextMenuProps {
   onDuplicate: (blockId: string) => void
   onCopyToClipboard: (blockId: string) => void
   onDelete: (blockId: string) => void
+  onMoveUp?: (blockId: string) => void
+  onMoveDown?: (blockId: string) => void
+  onToggleEnabled?: (blockId: string) => void
   onClose: () => void
 }
 
@@ -340,6 +346,61 @@ export function CentralBlockContextMenu({
         <ClipboardCopy className="h-4 w-4 text-muted-foreground group-hover:text-violet-600 shrink-0" />
         <span className="truncate">Copiar para a área de trans...</span>
       </button>
+
+      {/* Mover para cima / Mover para baixo */}
+      {onMoveUp && (
+        <button
+          type="button"
+          onClick={() => {
+            onMoveUp(block.id)
+            onClose()
+          }}
+          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group"
+        >
+          <ArrowUp className="h-4 w-4 text-muted-foreground group-hover:text-violet-600 shrink-0" />
+          <span className="truncate">Mover para cima</span>
+        </button>
+      )}
+
+      {onMoveDown && (
+        <button
+          type="button"
+          onClick={() => {
+            onMoveDown(block.id)
+            onClose()
+          }}
+          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group"
+        >
+          <ArrowDown className="h-4 w-4 text-muted-foreground group-hover:text-violet-600 shrink-0" />
+          <span className="truncate">Mover para baixo</span>
+        </button>
+      )}
+
+      {/* Desabilitar / Ativar bloco */}
+      {onToggleEnabled && (
+        <button
+          type="button"
+          onClick={() => {
+            onToggleEnabled(block.id)
+            onClose()
+          }}
+          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group"
+        >
+          {block.enabled === false ? (
+            <>
+              <Eye className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span className="truncate text-emerald-600 font-bold">Reativar bloco</span>
+            </>
+          ) : (
+            <>
+              <EyeOff className="h-4 w-4 text-amber-600 shrink-0" />
+              <span className="truncate text-amber-700 dark:text-amber-400">
+                Desabilitar / Ocultar
+              </span>
+            </>
+          )}
+        </button>
+      )}
 
       <div className="h-px bg-border/80 my-1" />
 

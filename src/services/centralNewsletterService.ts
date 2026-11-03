@@ -7,6 +7,7 @@ export interface CentralParagraphStyles {
   lineHeightEm: number
   color: string
   gapPx: number
+  textAlign?: 'left' | 'center' | 'right' | 'justify'
 }
 
 export const DEFAULT_PARAGRAPH_STYLES: CentralParagraphStyles = {
@@ -16,6 +17,7 @@ export const DEFAULT_PARAGRAPH_STYLES: CentralParagraphStyles = {
   lineHeightEm: 1.5,
   color: '#532299',
   gapPx: 6,
+  textAlign: 'left',
 }
 
 export interface CentralPostStyles {
@@ -73,6 +75,7 @@ export interface CentralBlock {
   anchor?: string
   comment?: string
   visibility?: 'all' | 'subscribers' | 'paid_only' | 'members'
+  enabled?: boolean
 }
 
 export interface CentralPost {
@@ -297,9 +300,11 @@ export async function saveCentralPost(
   const incomingStyles: Partial<CentralPostStyles & { blocks?: CentralBlock[] }> =
     postData.advanced_styles || {}
   const rawBlocks =
-    incomingStyles.blocks && incomingStyles.blocks.length > 0
-      ? incomingStyles.blocks
-      : INITIAL_POST_BLOCKS
+    postData.content_blocks && postData.content_blocks.length > 0
+      ? postData.content_blocks
+      : incomingStyles.blocks && incomingStyles.blocks.length > 0
+        ? incomingStyles.blocks
+        : INITIAL_POST_BLOCKS
 
   const styles: CentralPostStyles & { blocks?: CentralBlock[] } = {
     ...DEFAULT_POST_STYLES,
@@ -361,6 +366,7 @@ export async function saveCentralPost(
     border_radius_px: styles.borderRadius,
     border_width_px: styles.borderWidth,
     advanced_styles: styles,
+    content_blocks: styles.blocks,
     ...(postData.recipients_count !== undefined
       ? { recipients_count: postData.recipients_count }
       : {}),
@@ -456,6 +462,8 @@ async function syncCentralPostToFeed(
     border_radius_px: centralRecord.border_radius_px ?? 10,
     border_width_px: centralRecord.border_width_px ?? 0,
     advanced_styles: centralRecord.advanced_styles || {},
+    content_blocks: centralRecord.content_blocks || centralRecord.advanced_styles?.blocks || [],
+    blocks: centralRecord.content_blocks || centralRecord.advanced_styles?.blocks || [],
   }
 
   if (effectiveStatus === 'publicado') {

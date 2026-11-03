@@ -1,5 +1,17 @@
 import React from 'react'
-import { Type, Droplet, Layers, ChevronRight, ChevronDown, Square, Maximize2 } from 'lucide-react'
+import {
+  Type,
+  Droplet,
+  Layers,
+  ChevronRight,
+  ChevronDown,
+  Square,
+  Maximize2,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+} from 'lucide-react'
 import { CentralParagraphStyles } from '@/services/centralNewsletterService'
 import {
   Select,
@@ -101,6 +113,65 @@ export function CentralParagraphStylePanel({
                 className="w-10 text-center font-bold text-xs bg-transparent border-0 p-0 focus:outline-none"
               />
               <span className="text-[10px] text-muted-foreground font-mono ml-1">em</span>
+            </div>
+          </div>
+
+          {/* Alinhamento de Texto */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-muted-foreground">Alinhamento</span>
+            <div className="inline-flex items-center p-0.5 rounded-lg border border-border bg-card">
+              <button
+                type="button"
+                onClick={() => onChange('textAlign', 'left')}
+                className={cn(
+                  'p-1.5 rounded-md transition',
+                  (styles.textAlign || 'left') === 'left'
+                    ? 'bg-violet-600 text-white'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                title="Alinhar à esquerda"
+              >
+                <AlignLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange('textAlign', 'center')}
+                className={cn(
+                  'p-1.5 rounded-md transition',
+                  styles.textAlign === 'center'
+                    ? 'bg-violet-600 text-white'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                title="Centralizar"
+              >
+                <AlignCenter className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange('textAlign', 'right')}
+                className={cn(
+                  'p-1.5 rounded-md transition',
+                  styles.textAlign === 'right'
+                    ? 'bg-violet-600 text-white'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                title="Alinhar à direita"
+              >
+                <AlignRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange('textAlign', 'justify')}
+                className={cn(
+                  'p-1.5 rounded-md transition',
+                  styles.textAlign === 'justify'
+                    ? 'bg-violet-600 text-white'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                title="Justificado"
+              >
+                <AlignJustify className="h-3.5 w-3.5" />
+              </button>
             </div>
           </div>
         </div>

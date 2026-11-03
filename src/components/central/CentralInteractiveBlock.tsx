@@ -1029,10 +1029,12 @@ export function CentralInteractiveBlock({
         lineHeight: mergedStyles.lineHeightEm,
         color: mergedStyles.color,
         marginBottom: `${mergedStyles.gapPx}px`,
+        textAlign: mergedStyles.textAlign || 'left',
       }}
       className={cn(
         'transition-all cursor-text rounded-xl p-2 relative group',
         isQuote ? 'border-l-4 border-violet-500 pl-4 italic bg-white/30 dark:bg-black/10' : '',
+        block.enabled === false ? 'opacity-40 grayscale line-through' : '',
         isSelected
           ? 'bg-violet-500/10 ring-1 ring-violet-500/40'
           : 'hover:bg-black/5 dark:hover:bg-white/5',
