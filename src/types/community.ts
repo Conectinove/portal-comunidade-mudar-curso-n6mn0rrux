@@ -1324,6 +1324,47 @@ export interface CourseRecord {
   layout_settings?: Record<string, any>
   addons_settings?: Record<string, any>
   content_blocks?: MagicAuthorBlock[]
+  original_price?: number
+  is_destaque_home?: boolean
+  is_promocao_semana?: boolean
+  instructor_name?: string
+  course_level?: string
+  course_duration_hours?: number
+  script_whatsapp?: string
+  proposal_template?: string
+  reels_script?: string
+  card_text?: string
+  short_message?: string
+  bio_profissional?: string
+  created: string
+  updated: string
+}
+
+export interface CourseForumThreadRecord {
+  id: string
+  title: string
+  content: string
+  category?: 'Geral' | 'Dúvidas' | 'Dicas' | 'Grupo de Estudo' | string
+  course: string
+  user: string
+  answers_count?: number
+  is_pinned?: boolean
+  is_resolved?: boolean
+  created: string
+  updated: string
+  expand?: {
+    user?: UserRecord
+    course?: CourseRecord
+  }
+}
+
+export interface CourseLabTaskRecord {
+  id: string
+  user: string
+  course: string
+  lesson_id?: string
+  task_key: string
+  completed: boolean
   created: string
   updated: string
 }

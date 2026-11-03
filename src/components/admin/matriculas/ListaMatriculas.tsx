@@ -736,7 +736,7 @@ export function ListaMatriculas({
                     variant="default"
                     onClick={(e) => {
                       e.stopPropagation()
-                      onOpenEnrollmentModal && onOpenEnrollmentModal(enr)
+                      onOpenEnrollmentModal?.(enr)
                     }}
                     className="h-7 px-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black gap-1 shadow-2xs"
                   >
