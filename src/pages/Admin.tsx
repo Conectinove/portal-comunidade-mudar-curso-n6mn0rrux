@@ -131,6 +131,16 @@ const AdminEvasaoReportTab = lazyWithRetry(() =>
     default: m.AdminEvasaoReportTab,
   })),
 )
+const AdminDesafiosTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminDesafiosTab').then((m) => ({
+    default: m.AdminDesafiosTab,
+  })),
+)
+const AdminRelatoriosAlunoTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminRelatoriosAlunoTab').then((m) => ({
+    default: m.AdminRelatoriosAlunoTab,
+  })),
+)
 const AdminSalesGoalsTab = lazyWithRetry(() =>
   import('@/components/admin/AdminSalesGoalsTab').then((m) => ({ default: m.AdminSalesGoalsTab })),
 )
@@ -1366,6 +1376,27 @@ export default function Admin() {
           </TabsTrigger>
           {isAdmin && (
             <TabsTrigger
+              value="desafios"
+              className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-amber-500/20 via-violet-600/20 to-pink-600/20 text-amber-800 dark:text-amber-300 data-[state=active]:from-amber-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
+              Desafios
+              <Badge className="bg-amber-400 text-stone-900 font-black text-[9px] px-1 py-0 uppercase">
+                Master
+              </Badge>
+            </TabsTrigger>
+          )}
+          {(isAdmin || user?.role === 'vendedor') && (
+            <TabsTrigger
+              value="relatorios-aluno"
+              className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600/20 via-teal-600/20 to-indigo-600/20 text-emerald-800 dark:text-emerald-300 data-[state=active]:from-emerald-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white shadow-xs"
+            >
+              <BarChart2 className="h-3.5 w-3.5 text-emerald-600" />
+              Relatórios de Aluno
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger
               value="evasao-report"
               className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-rose-600/20 via-pink-600/15 to-violet-600/15 text-rose-800 dark:text-rose-300 data-[state=active]:from-rose-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
             >
@@ -1594,6 +1625,24 @@ export default function Admin() {
             </div>
           </Suspense>
         </TabsContent>
+
+        {/* TAB: DESAFIOS DA COMUNIDADE (EXCLUSIVO ADMIN MASTER - FRENTE 1) */}
+        {isAdmin && (
+          <TabsContent value="desafios" className="space-y-4">
+            <Suspense fallback={<AdminTabFallback label="Desafios" />}>
+              <AdminDesafiosTab />
+            </Suspense>
+          </TabsContent>
+        )}
+
+        {/* TAB: RELATÓRIOS DE ENGAJAMENTO DO ALUNO (ADMIN MASTER & VENDEDOR - FRENTE 2) */}
+        {(isAdmin || user?.role === 'vendedor') && (
+          <TabsContent value="relatorios-aluno" className="space-y-4">
+            <Suspense fallback={<AdminTabFallback label="Relatórios de Aluno" />}>
+              <AdminRelatoriosAlunoTab />
+            </Suspense>
+          </TabsContent>
+        )}
 
         {/* TAB: RELATÓRIO DE EVASÃO DE ALUNOS (EXCLUSIVO ADMIN MASTER) */}
         {isAdmin && (

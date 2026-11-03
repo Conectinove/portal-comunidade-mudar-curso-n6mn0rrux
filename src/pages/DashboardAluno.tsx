@@ -92,6 +92,11 @@ import {
   ExternalCertificationRecord,
 } from '@/services/externalCertificationsService'
 import { MyCertificationsSection } from '@/components/student/MyCertificationsSection'
+import { ChallengesSection } from '@/components/community/ChallengesSection'
+import {
+  listActiveCommunityChallenges,
+  type CommunityChallengeWithProgress,
+} from '@/services/challengeService'
 import {
   getUserTypingGoal,
   saveUserTypingGoal,
@@ -153,6 +158,8 @@ export default function DashboardAluno() {
   const [achievements, setAchievements] = useState<AchievementRecord[]>([])
   const [badges, setBadges] = useState<BadgeRecord[]>([])
   const [rewards, setRewards] = useState<RewardRecord[]>([])
+  const [challenges, setChallenges] = useState<CommunityChallengeWithProgress[]>([])
+  const [challengesLoading, setChallengesLoading] = useState(true)
   const [loading, setLoading] = useState(true)
 
   // Certificações externas (frente 1)
@@ -260,6 +267,7 @@ export default function DashboardAluno() {
         fetchedAchievements,
         fetchedBadges,
         fetchedRewards,
+        fetchedChallenges,
       ] = await Promise.all([
         listClassroomLessons().catch(() => []),
         listUserLessonProgress().catch(() => []),
@@ -276,6 +284,7 @@ export default function DashboardAluno() {
         listAchievements().catch(() => []),
         listBadges(user?.id).catch(() => []),
         listRewards().catch(() => []),
+        listActiveCommunityChallenges(user?.id).catch(() => []),
       ])
 
       setLessons(fetchedLessons)
@@ -293,6 +302,8 @@ export default function DashboardAluno() {
       setAchievements(fetchedAchievements)
       setBadges(fetchedBadges)
       setRewards(fetchedRewards)
+      setChallenges(fetchedChallenges)
+      setChallengesLoading(false)
     } catch (err) {
       console.error('Erro ao carregar central do aluno:', err)
       toast.error('Erro ao carregar algumas informações do seu dashboard.')
@@ -1180,6 +1191,14 @@ export default function DashboardAluno() {
               </div>
             )}
           </div>
+
+          {/* Desafios Ativos com Progresso Real (Frente 1) */}
+          <ChallengesSection
+            challenges={challenges}
+            loading={challengesLoading}
+            title="Desafios da Comunidade"
+            subtitle="Cumpra as metas semanais, ganhe XP e suba de nível na comunidade"
+          />
 
           {/* Missões e Metas da Semana */}
           <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-3.5">

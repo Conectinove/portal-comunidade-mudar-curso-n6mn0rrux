@@ -720,9 +720,416 @@ export default function CentralPostAdvancedEditor() {
       | 'dica_estudo_semana'
       | 'comunicado_importante'
       | 'bastidores_aula'
-      | 'promocao_relampago',
+      | 'promocao_relampago'
+      // 6 Novos Modelos Temáticos de Eventos (Frente 3)
+      | 'convite_aula_aberta'
+      | 'webinar_ao_vivo'
+      | 'formatura_turma'
+      | 'meetup_comunidade'
+      | 'lancamento_evento_presencial'
+      | 'resultado_sorteio',
   ) => {
     const timestamp = Date.now()
+
+    // 6 NOVOS MODELOS TEMÁTICOS DE EVENTO (Frente 3)
+    if (modelType === 'convite_aula_aberta') {
+      const aulaAbertaBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🎓 AULA ABERTA GRATUITA • PORTAS ABERTAS COM A DONNA',
+          meta: {
+            subtitle:
+              'Aprenda na prática os fundamentos que o mercado exige com mentoria ao vivo e material exclusivo',
+            badgeText: 'Acesso Livre',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '✨ Aula 100% gratuita para toda a comunidade! Traga seu caderno ou notebook para acompanhar a prática em tempo real.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Seja bem-vindo a este encontro especial! Nesta aula aberta, você vai vivenciar a metodologia interativa do MudarCurso: exercícios comentados passo a passo, laboratório prático e canal aberto para tirar todas as suas dúvidas diretamente com nossos professores.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'A porta de entrada para uma nova carreira começa quando você decide dar o primeiro passo em direção ao conhecimento aplicado.',
+          meta: { author: 'Donna • Assistente Pedagógica' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🎟️ Reservar Minha Vaga na Aula Aberta',
+          meta: { url: '/comunidade/calendario' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Aula Aberta Oficial',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Convite Especial: Aula Aberta Gratuita com a Donna 🎓',
+        subtitle: 'Participe ao vivo, pratique com a turma e receba material exclusivo!',
+        canvas_bg_color: '#1e1b4b',
+        post_bg_color: '#f5f3ff',
+        border_color: '#6366f1',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 32,
+      }))
+      setBlocks(aulaAbertaBlocks)
+      setSelectedBlockId(aulaAbertaBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Convite para Aula Aberta" aplicado com sucesso! 🎓')
+      return
+    } else if (modelType === 'webinar_ao_vivo') {
+      const webinarBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🎙️ WEBINAR AO VIVO • IMERSÃO & TIRA-DÚVIDAS',
+          meta: {
+            subtitle:
+              'Sessão interativa com transmissão em tempo real, premiação de XP e plantão consultivo',
+            badgeText: 'Ao Vivo com a Donna',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '⚡ Bônus Especial: Todos os alunos presentes ao vivo receberão +100 XP direto no perfil e crachá comemorativo de participação!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Prepare suas perguntas! Nosso webinar ao vivo reúne toda a comunidade para discutir estratégias de estudo acelerado, técnicas de fixação para provas e concursos, além de análise ao vivo dos laboratórios de prática desenvolvidos pelos próprios alunos.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-poll-${timestamp}`,
+          type: 'poll',
+          content: 'Qual tema você quer ver aprofundado durante o webinar?',
+          meta: {
+            question: 'Qual tema você quer ver aprofundado durante o webinar?',
+            options: [
+              {
+                id: 'opt-w1',
+                text: 'Técnicas de redação e argumentação para nota máxima',
+                votes: 48,
+              },
+              { id: 'opt-w2', text: 'Informática e rotinas práticas de escritório', votes: 35 },
+              { id: 'opt-w3', text: 'Como montar uma rotina imbatível de estudos', votes: 62 },
+            ],
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🔔 Adicionar Webinar ao Meu Calendário',
+          meta: { url: '/comunidade/calendario' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Webinar ao Vivo: Imersão Prática e Respostas em Tempo Real 🎙️',
+        subtitle: 'Encontro interativo da semana com plantão pedagógico e bônus em XP!',
+        canvas_bg_color: '#0f172a',
+        post_bg_color: '#f8fafc',
+        border_color: '#38bdf8',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(webinarBlocks)
+      setSelectedBlockId(webinarBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Webinar ao Vivo" aplicado! 🎙️')
+      return
+    } else if (modelType === 'formatura_turma') {
+      const formaturaBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🏆 FORMATURA OFICIAL • CELEBRAÇÃO DOS NOSSOS CONCLUINTES',
+          meta: {
+            subtitle:
+              'Homenagem solene aos alunos que concluíram a jornada formativa e conquistaram sua certificação',
+            badgeText: 'Parabéns Concluintes!',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🎖️ Uma vitória compartilhada! Cada certificado emitido representa dedicação, disciplina diária e superação de limites.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Hoje o coração da Comunidade MudarCurso bate mais forte! Celebramos a formatura de mais uma turma que completou todos os módulos, simulados cronometrados e laboratórios de prática. Vocês provaram que com método e perseverança, nenhuma meta é inalcançável.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'O diploma é um papel, mas a competência e a confiança que vocês construíram aqui ninguém pode tirar. Parabéns, profissionais do futuro!',
+          meta: { author: 'Coordenação Pedagógica • MudarCurso' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '📜 Emitir Meu Certificado Digital Oficial',
+          meta: { url: '/certificados' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Solenidade de Formatura',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Formatura de Turma: Celebrando Cada Conquista e Diploma 🏆',
+        subtitle: 'Parabéns a todos os formandos por completarem esta importante jornada!',
+        canvas_bg_color: '#451a03',
+        post_bg_color: '#fffbeb',
+        border_color: '#f59e0b',
+        border_radius_px: 18,
+        border_width_px: 2,
+        padding_px: 36,
+        margin_px: 30,
+      }))
+      setBlocks(formaturaBlocks)
+      setSelectedBlockId(formaturaBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Formatura de Turma" aplicado! 🏆')
+      return
+    } else if (modelType === 'meetup_comunidade') {
+      const meetupBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🤝 MEETUP DA COMUNIDADE • CONEXÃO, NETWORKING & TROCA',
+          meta: {
+            subtitle:
+              'Encontro descontraído entre alunos, monitores e professores para fortalecer laços e parcerias',
+            badgeText: 'Networking & Troca',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '💡 Venha conhecer quem estuda na mesma trilha que você, formar grupos de estudos e trocar experiências de carreira!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'O Meetup da Comunidade é o momento perfeito para quebrar o isolamento dos estudos e se conectar com pessoas que compartilham os mesmos sonhos profissionais. Teremos dinâmicas rápidas de quebra-gelo, espaço aberto para apresentação de portfólios e dicas práticas de quem já atua na área.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '💬 Entrar no Grupo do Meetup no Feed',
+          meta: { url: '/comunidade/feed' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Meetup da Comunidade: Networking, Parcerias e Conexões 🤝',
+        subtitle:
+          'Conecte-se com colegas de turma, compartilhe aprendizados e expanda seus contatos!',
+        canvas_bg_color: '#134e4a',
+        post_bg_color: '#f0fdfa',
+        border_color: '#14b8a6',
+        border_radius_px: 14,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(meetupBlocks)
+      setSelectedBlockId(meetupBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Meetup da Comunidade" aplicado! 🤝')
+      return
+    } else if (modelType === 'lancamento_evento_presencial') {
+      const presencialBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🏢 EVENTO PRESENCIAL OFICIAL • IMERSÃO NA SEDE',
+          meta: {
+            subtitle:
+              'Vivência presencial com laboratórios guiados, dinâmicas em equipe e networking presencial',
+            badgeText: 'Vagas Presenciais Limitadas',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '📍 Local: Polo Central MudarCurso • Credenciamento a partir das 08h com kit de boas-vindas para todos os inscritos!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'É com imensa alegria que abrimos as inscrições para o nosso próximo Grande Encontro Presencial! Um dia inteiro dedicado a workshops práticos, mentorias presenciais com professores, simulado diagnóstico impresso e certificado com carga horária estendida.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '📍 Garantir Minha Credencial Presencial',
+          meta: { url: '/comunidade/calendario' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Evento Presencial',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Lançamento de Evento Presencial: Imersão, Prática e Conexão 🏢',
+        subtitle: 'Vagas presenciais abertas para uma experiência imersiva inesquecível!',
+        canvas_bg_color: '#3b0764',
+        post_bg_color: '#faf5ff',
+        border_color: '#a855f7',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 30,
+      }))
+      setBlocks(presencialBlocks)
+      setSelectedBlockId(presencialBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Lançamento de Evento Presencial" aplicado! 🏢')
+      return
+    } else if (modelType === 'resultado_sorteio') {
+      const sorteioBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🎁 RESULTADO DO SORTEIO • PARABÉNS AOS GANHADORES',
+          meta: {
+            subtitle:
+              'Divulgação oficial dos alunos contemplados na campanha comemorativa da Comunidade',
+            badgeText: 'Sorteio Oficial Auditado',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🎉 Parabéns aos ganhadores! O resgate do prêmio e os bônus de XP já foram creditados diretamente nos perfis dos alunos.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Nosso sorteio comemorativo foi um sucesso absoluto com mais de 1.200 participações de alunos com ofensiva ativa! Agradecemos de coração a cada um que participou compartilhando resumos, concluindo aulas e inspirando a comunidade.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'Participar ativamente da comunidade traz recompensas reais: conhecimento, novas amizades e prêmios que aceleram sua trajetória!',
+          meta: { author: 'Equipe de Gamificação • MudarCurso' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🏆 Ver Mais Desafios & Recompensas Ativas',
+          meta: { url: '/comunidade/conquistas' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Resultado de Sorteio: Confira Quem Ganhou os Prêmios e Bônus de XP 🎁',
+        subtitle: 'Divulgação oficial dos contemplados na premiação comemorativa!',
+        canvas_bg_color: '#701a75',
+        post_bg_color: '#fdf4ff',
+        border_color: '#e879f9',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 30,
+      }))
+      setBlocks(sorteioBlocks)
+      setSelectedBlockId(sorteioBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Resultado de Sorteio" aplicado! 🎁')
+      return
+    }
 
     if (modelType === 'lancamento_turma') {
       const lancamentoBlocks: CentralBlock[] = [

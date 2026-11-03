@@ -27,6 +27,11 @@ import { StudentProfileHeader } from '@/components/community/StudentProfileHeade
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { listAchievements, listBadges } from '@/services/community'
+import {
+  listActiveCommunityChallenges,
+  type CommunityChallengeWithProgress,
+} from '@/services/challengeService'
+import { ChallengesSection } from '@/components/community/ChallengesSection'
 import type { AchievementRecord, BadgeRecord } from '@/types/community'
 
 interface DefaultAchievementItem {
@@ -156,6 +161,8 @@ export default function Conquistas() {
 
   const [achievements, setAchievements] = useState<AchievementRecord[]>([])
   const [badges, setBadges] = useState<BadgeRecord[]>([])
+  const [challenges, setChallenges] = useState<CommunityChallengeWithProgress[]>([])
+  const [challengesLoading, setChallengesLoading] = useState(true)
   const [guestDialogOpen, setGuestDialogOpen] = useState(false)
   const [guestDialogTitle, setGuestDialogTitle] = useState<string | undefined>()
   const [guestDialogDescription, setGuestDialogDescription] = useState<string | undefined>()
@@ -172,11 +179,13 @@ export default function Conquistas() {
   // Carregamento discreto dos dados do PocketBase
   useEffect(() => {
     let mounted = true
-    Promise.all([listAchievements(), listBadges(user?.id)])
-      .then(([a, b]) => {
+    Promise.all([listAchievements(), listBadges(user?.id), listActiveCommunityChallenges(user?.id)])
+      .then(([a, b, c]) => {
         if (mounted) {
           setAchievements(a || [])
           setBadges(b || [])
+          setChallenges(c || [])
+          setChallengesLoading(false)
         }
       })
       .catch((err) => {
@@ -265,6 +274,15 @@ export default function Conquistas() {
     <div className="space-y-4 pb-12">
       {/* Header Convidativo com variante visitante se não-logado */}
       <StudentProfileHeader user={user} redirectPath="/comunidade/conquistas" />
+
+      {/* Seção Desafios da Comunidade com Progresso Real (Frente 1) */}
+      <ChallengesSection
+        challenges={challenges}
+        loading={challengesLoading}
+        title="Desafios da Comunidade"
+        subtitle="Complete os desafios da semana para desbloquear XP, subir de nível e acelerar seu crachá"
+        showAllLink={false}
+      />
 
       {/* Banner vitrine caso visitante */}
       {!user && (
