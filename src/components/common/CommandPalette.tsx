@@ -21,6 +21,8 @@ import {
   Award,
   BookOpenCheck,
   ShieldAlert,
+  MessageSquare,
+  Compass,
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -30,11 +32,22 @@ import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import pb from '@/lib/pocketbase/client'
 
+export type FilterChip = 'tudo' | 'posts' | 'eventos' | 'grupos' | 'cursos' | 'membros'
+
 interface CommandItem {
   id: string
   title: string
   subtitle?: string
-  category: 'Rotas do Portal' | 'Cursos & Programas' | 'Turmas' | 'Ações Rápidas'
+  category:
+    | 'Rotas do Portal'
+    | 'Cursos & Programas'
+    | 'Turmas'
+    | 'Ações Rápidas'
+    | 'Posts'
+    | 'Eventos'
+    | 'Grupos'
+    | 'Membros'
+  itemType?: FilterChip
   icon: React.ComponentType<{ className?: string }>
   shortcut?: string
   keywords?: string[]
@@ -59,6 +72,7 @@ export function CommandPalette({
   const permissions = getUserPermissions(user)
 
   const [query, setQuery] = useState('')
+  const [activeChip, setActiveChip] = useState<FilterChip>('tudo')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [courses, setCourses] = useState<Array<{ id: string; title: string; category?: string }>>(
     [],
@@ -66,11 +80,20 @@ export function CommandPalette({
   const [classes, setClasses] = useState<Array<{ id: string; name: string; courseName?: string }>>(
     [],
   )
+  const [posts, setPosts] = useState<Array<{ id: string; title: string; communityName?: string }>>(
+    [],
+  )
+  const [events, setEvents] = useState<Array<{ id: string; title: string; date?: string }>>([])
+  const [communities, setCommunities] = useState<
+    Array<{ id: string; name: string; slug?: string }>
+  >([])
+  const [members, setMembers] = useState<Array<{ id: string; name: string; role?: string }>>([])
 
-  // Busca cursos e turmas reais do banco de dados quando o modal é aberto
+  // Busca cursos, turmas, posts, eventos, comunidades e membros reais quando o modal é aberto
   useEffect(() => {
     if (!open) {
       setQuery('')
+      setActiveChip('tudo')
       setSelectedIndex(0)
       return
     }
@@ -78,7 +101,7 @@ export function CommandPalette({
     let isMounted = true
     const fetchData = async () => {
       try {
-        const [cList, clsList] = await Promise.allSettled([
+        const [cList, clsList, pList, eList, commList, mList] = await Promise.allSettled([
           pb.collection('courses').getList(1, 20, {
             fields: 'id,title,category,published',
             sort: 'title',
@@ -86,6 +109,23 @@ export function CommandPalette({
           pb.collection('course_classes').getList(1, 20, {
             fields: 'id,name,course,expand.course.title',
             expand: 'course',
+            sort: '-created',
+          }),
+          pb.collection('posts').getList(1, 15, {
+            fields: 'id,title,expand.community.display_name',
+            expand: 'community',
+            sort: '-created',
+          }),
+          pb.collection('events').getList(1, 10, {
+            fields: 'id,title,event_date',
+            sort: '-created',
+          }),
+          pb.collection('communities').getList(1, 10, {
+            fields: 'id,display_name,slug',
+            sort: 'display_name',
+          }),
+          pb.collection('users').getList(1, 15, {
+            fields: 'id,name,role',
             sort: '-created',
           }),
         ])
@@ -112,6 +152,49 @@ export function CommandPalette({
                 courseName: expand?.course?.title || '',
               }
             }),
+          )
+        }
+
+        if (pList.status === 'fulfilled') {
+          setPosts(
+            pList.value.items.map((p) => {
+              const expand = p.expand as { community?: { display_name?: string } } | undefined
+              return {
+                id: p.id,
+                title: p.title || 'Post da comunidade',
+                communityName: expand?.community?.display_name || 'Comunidade',
+              }
+            }),
+          )
+        }
+
+        if (eList.status === 'fulfilled') {
+          setEvents(
+            eList.value.items.map((ev) => ({
+              id: ev.id,
+              title: ev.title || 'Evento da Comunidade',
+              date: ev.event_date || '',
+            })),
+          )
+        }
+
+        if (commList.status === 'fulfilled') {
+          setCommunities(
+            commList.value.items.map((cm) => ({
+              id: cm.id,
+              name: cm.display_name || 'Grupo de Estudos',
+              slug: cm.slug || '',
+            })),
+          )
+        }
+
+        if (mList.status === 'fulfilled') {
+          setMembers(
+            mList.value.items.map((m) => ({
+              id: m.id,
+              name: m.name || 'Membro da Comunidade',
+              role: m.role || 'aluno',
+            })),
           )
         }
       } catch (err) {

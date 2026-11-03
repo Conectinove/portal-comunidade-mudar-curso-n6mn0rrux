@@ -925,16 +925,46 @@ export function RedditAdminComposerModal({
               </div>
 
               {isScheduled && (
-                <div className="rounded-xl border border-pink-200 bg-pink-50/50 p-2.5 dark:border-pink-900/40 dark:bg-pink-950/20">
-                  <label className="block text-[11px] font-bold text-pink-900 dark:text-pink-200 mb-1">
-                    Data e horário da publicação automática (cron a cada 2-5 min):
-                  </label>
-                  <Input
-                    type="datetime-local"
-                    value={scheduledAt}
-                    onChange={(e) => setScheduledAt(e.target.value)}
-                    className="h-9 rounded-xl border-pink-300 bg-white text-xs font-bold dark:border-pink-900 dark:bg-slate-900"
-                  />
+                <div className="rounded-xl border border-pink-200 bg-pink-50/50 p-3 dark:border-pink-900/40 dark:bg-pink-950/20 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-[11px] font-bold text-pink-900 dark:text-pink-200">
+                      Data e horário da publicação automática:
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduledAt('')
+                        setIsScheduled(false)
+                      }}
+                      className="text-[10px] font-bold text-rose-600 hover:text-rose-800 dark:text-rose-400 hover:underline"
+                    >
+                      Limpar agendamento
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="datetime-local"
+                      value={scheduledAt}
+                      onChange={(e) => setScheduledAt(e.target.value)}
+                      className="h-9 flex-1 rounded-xl border-pink-300 bg-white text-xs font-bold dark:border-pink-900 dark:bg-slate-900"
+                    />
+                    {scheduledAt && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setScheduledAt('')}
+                        className="h-9 px-2 text-xs font-bold text-muted-foreground hover:text-foreground"
+                        title="Limpar data/hora"
+                      >
+                        Limpar
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-pink-800/80 dark:text-pink-300/80">
+                    O post será salvo como <strong>agendado</strong> e o cron publicará sozinho
+                    quando o horário chegar.
+                  </p>
                 </div>
               )}
             </div>

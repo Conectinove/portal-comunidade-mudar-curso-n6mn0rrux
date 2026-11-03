@@ -328,24 +328,43 @@ export function PostAdvancedConfigModal({
                         Ao atingir a data/hora agendada, o robô do servidor publicará o post
                         automaticamente e criará o espelho no Feed da Comunidade.
                       </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setFormData({
-                            ...formData,
-                            status: 'rascunho',
-                            scheduled_at: '',
-                          })
-                          toast.info(
-                            'Agendamento cancelado. O post voltará para Rascunho ao salvar.',
-                          )
-                        }}
-                        className="text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 shrink-0 h-8"
-                      >
-                        Cancelar Agendamento
-                      </Button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {formData.scheduled_at && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setFormData({
+                                ...formData,
+                                scheduled_at: '',
+                              })
+                              toast.info('Data e hora limpas.')
+                            }}
+                            className="text-[11px] font-bold text-muted-foreground hover:text-foreground h-8"
+                          >
+                            Limpar Data
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setFormData({
+                              ...formData,
+                              status: 'rascunho',
+                              scheduled_at: '',
+                            })
+                            toast.info(
+                              'Agendamento cancelado. O post voltará para Rascunho ao salvar.',
+                            )
+                          }}
+                          className="text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 h-8"
+                        >
+                          Cancelar Agendamento
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 )}

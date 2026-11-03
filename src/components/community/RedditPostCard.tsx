@@ -754,6 +754,14 @@ export function RedditPostCard({
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">
                 {relativeTime(post.created)}
               </span>
+              {post.status === 'agendado' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300 border border-pink-200 dark:border-pink-900">
+                  <Calendar className="h-2.5 w-2.5" />
+                  {post.scheduled_at
+                    ? `Agendado para ${new Date(post.scheduled_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${new Date(post.scheduled_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                    : 'Agendado'}
+                </span>
+              )}
               {isHidden && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                   <EyeOff className="h-2.5 w-2.5" /> Oculto
