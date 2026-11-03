@@ -677,6 +677,7 @@ export async function createPost(
     twitter_description?: string
     twitter_image?: string
     pin_to_top?: boolean
+    scheduled_at?: string
   },
 ): Promise<PostRecord> {
   const userId = pb.authStore.record?.id
@@ -685,7 +686,10 @@ export async function createPost(
   data.append('author', userId)
   data.append('content', content)
   data.append('likes_count', '0')
-  if (requireApproval !== undefined) {
+  if (extra?.scheduled_at) {
+    data.append('scheduled_at', extra.scheduled_at)
+    data.append('status', 'agendado')
+  } else if (requireApproval !== undefined) {
     data.append('status', requireApproval ? 'pendente' : 'publicado')
   }
   if (extra?.post_type) data.append('post_type', extra.post_type)
@@ -1287,6 +1291,9 @@ export async function deleteCommentRecord(commentId: string): Promise<boolean> {
     }
   }
 }
+
+/** Alias para compatibilidade com CentralPostPublicView e componentes do Feed */
+export const deleteComment = deleteCommentRecord
 
 /**
  * Curtir ou descurtir um comentário do post.
