@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-03T16:16:34.269Z",
+  "generatedAt": "2026-11-03T16:44:44.602Z",
   "collections": [
     {
       "name": "users",
@@ -16259,6 +16259,134 @@
         "CREATE UNIQUE INDEX idx_comm_chal_comp_uniq ON community_challenge_completions (challenge, user)",
         "CREATE INDEX idx_comm_chal_comp_user ON community_challenge_completions (user)",
         "CREATE INDEX idx_comm_chal_comp_challenge ON community_challenge_completions (challenge)"
+      ]
+    },
+    {
+      "name": "lab_quick_start_progress",
+      "type": "base",
+      "apiRules": {
+        "list": "user = @request.auth.id",
+        "view": "user = @request.auth.id",
+        "create": "@request.auth.id != ''",
+        "update": "user = @request.auth.id",
+        "delete": "user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "course_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "lesson_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "completed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "score",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attempts",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "answers",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_lab_qs_progress_unique ON lab_quick_start_progress (user, course_id, lesson_id)",
+        "CREATE INDEX idx_lab_qs_progress_user ON lab_quick_start_progress (user)"
+      ]
+    },
+    {
+      "name": "lab_canvas_states",
+      "type": "base",
+      "apiRules": {
+        "list": "user = @request.auth.id",
+        "view": "user = @request.auth.id",
+        "create": "@request.auth.id != ''",
+        "update": "user = @request.auth.id",
+        "delete": "user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "course_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "state_json",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_lab_canvas_states_unique ON lab_canvas_states (user, course_id)",
+        "CREATE INDEX idx_lab_canvas_states_user ON lab_canvas_states (user)"
       ]
     }
   ]

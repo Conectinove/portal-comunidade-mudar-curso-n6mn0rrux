@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   Keyboard,
@@ -12,6 +12,7 @@ import {
   Shield,
   BookOpen,
   FolderOpen,
+  Palette as PaletteIcon,
   Sparkles,
   Flame,
   Layers,
@@ -21,8 +22,11 @@ import {
   Clock,
   Compass,
 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Award } from 'lucide-react'
+import { QUICK_START_LESSONS } from '@/components/typing/labQuickStartContent'
+import { listQuickStartProgress } from '@/services/labQuickStartProgress'
+import pb from '@/lib/pocketbase/client'
+import type { QuickStartLesson } from '@/components/typing/labQuickStartContent'
 
 export interface LabSidebarProps {
   isProfessor: boolean
@@ -82,6 +86,35 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
   // Rótulos EXATOS pedidos pelo usuário:
   // Grupo 1 — PRATICAR DIGITAÇÃO:
   // Modo Corrida · Praticar Digitação · Curso 30 Dias · Textos & Exercícios · Modo Corrida (60s) · Meu Desempenho · Ranking de WPM · Tutor IA · Config. Teclado.
+  // Progresso real do bloco "Início Rápido" (por usuário), para o badge 0/4.
+  const [quickStartDone, setQuickStartDone] = useState(0)
+  const totalQuickStartLessons = QUICK_START_LESSONS.length
+
+  useEffect(() => {
+    let active = true
+    const loadProgress = async () => {
+      try {
+        const records = await listQuickStartProgress(pb.authStore.record?.id)
+        if (!active) return
+        const done = new Set(records.filter((r) => r.completed).map((r) => r.lesson_id))
+        setQuickStartDone(
+          QUICK_START_LESSONS.filter((l: QuickStartLesson) => done.has(l.id)).length,
+        )
+      } catch {
+        /* silencioso: sidebar não deve falhar por causa do progresso */
+      }
+    }
+    loadProgress()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadProgress()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [location.pathname])
+
   const grupo1Items: SidebarItem[] = [
     {
       id: 'praticar',
@@ -89,6 +122,13 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
       icon: Keyboard,
       tabKey: 'praticar',
       href: '/typing-lab',
+    },
+    {
+      id: 'inicio-rapido',
+      label: `Início Rápido`,
+      icon: Compass,
+      href: '/typing-lab/inicio-rapido',
+      badge: `${quickStartDone}/${totalQuickStartLessons}`,
     },
     {
       id: 'modo-corrida',
@@ -213,6 +253,12 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
       label: 'Editor de Aulas',
       icon: BookOpen,
       href: '/typing-lab/editor-aulas',
+    },
+    {
+      id: 'canvas-artes',
+      label: 'Canva — Artes Avançadas',
+      icon: PaletteIcon,
+      href: '/typing-lab/canvas-artes',
     },
     {
       id: 'biblioteca-arquivos',

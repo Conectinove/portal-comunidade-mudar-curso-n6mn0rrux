@@ -188,6 +188,8 @@ import { initMenuLayout } from '@/services/portfolio'
 const PortfolioPublicView = lazy(() => import('@/pages/PortfolioPublicView'))
 const TypingLabPage = lazy(() => import('@/pages/TypingLab'))
 const LabCustomPageView = lazy(() => import('@/pages/LabCustomPageView'))
+const LabQuickStartPage = lazy(() => import('@/pages/LabQuickStartPage'))
+const LabCanvasPage = lazy(() => import('@/pages/LabCanvasPage'))
 const SitemapRedirect = lazy(() => import('@/pages/SitemapRedirect'))
 const RobotsTxtView = lazy(() => import('@/pages/RobotsTxtView'))
 const HomePublica = lazy(() => import('@/pages/HomePublica'))
@@ -263,6 +265,8 @@ export default function App() {
                 <Route path="/p/:slug" element={<PostPublicView />} />
                 <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
                 <Route path="/typing-lab" element={<TypingLabPage />} />
+                <Route path="/typing-lab/inicio-rapido" element={<LabQuickStartPage />} />
+                <Route path="/typing-lab/canvas-artes" element={<LabCanvasPage />} />
                 <Route path="/typing-lab/:slug" element={<LabCustomPageView />} />
                 <Route path="/series" element={<SeriesPublicView />} />
                 <Route path="/blog/series" element={<SeriesPublicView />} />
