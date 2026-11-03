@@ -1211,6 +1211,10 @@ export default function TypingLabPage() {
     liveWpmEnabled,
   ])
 
+  // Nível do aluno no laboratório: cada 100 XP acumulados = 1 nível
+  const userLevel = Math.floor(userXp / 100) + 1
+  const xpIntoLevel = userXp % 100
+
   // Timer Tick e registro de Speed Timeline a cada segundo
   useEffect(() => {
     if (isTypingActive && !isFinished && !isPaused) {
@@ -1899,21 +1903,21 @@ export default function TypingLabPage() {
 
             {/* Grid de 4 Estatísticas do Aluno (Cards raio 20px, sombra suave, número grande, rótulo, ícone — 4 colunas desktop / 2x2 abaixo) */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {/* Stat 1: Sessões Concluídas */}
+              {/* Stat 1: Total XP */}
               <div className="rounded-[20px] border border-violet-100 dark:border-neutral-800 bg-violet-50/40 dark:bg-neutral-800/50 p-4 sm:p-5 shadow-xs flex flex-col justify-between transition hover:shadow-sm">
                 <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 mb-2">
-                  <span className="text-xs font-bold tracking-tight">Sessões Concluídas</span>
+                  <span className="text-xs font-bold tracking-tight">Total XP</span>
                   <div className="w-9 h-9 rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 flex items-center justify-center shadow-2xs">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                 </div>
                 <div className="space-y-0.5">
                   <div className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-white">
-                    {completedSessions}
+                    {userXp}
                   </div>
                   <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                    {dailyGoals?.sessionsCompletedToday ?? 0} hoje · meta de{' '}
-                    {dailyGoals?.targetSessions ?? 3}
+                    {completedSessions} sessões concluídas ·{' '}
+                    {dailyGoals?.sessionsCompletedToday ?? 0} hoje
                   </div>
                 </div>
               </div>
@@ -1980,6 +1984,27 @@ export default function TypingLabPage() {
                   <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                     {userXp} XP acumulado no laboratório
                   </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Progresso de nível: 0/100 XP por nível com XP real acumulado do banco */}
+            <div className="rounded-2xl border border-violet-100 dark:border-neutral-800 bg-white dark:bg-neutral-800/50 p-4 flex items-center gap-4">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-600 to-pink-500 text-white flex items-center justify-center font-black text-lg shrink-0 shadow-xs">
+                {userLevel}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-xs font-black text-neutral-900 dark:text-white">
+                    Progresso de nível — Nível {userLevel}
+                  </span>
+                  <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 shrink-0">
+                    {xpIntoLevel}/100 XP
+                  </span>
+                </div>
+                <Progress value={xpIntoLevel} className="h-2.5" />
+                <div className="text-[10px] text-neutral-400 mt-1">
+                  Cada 100 XP sobe 1 nível. Total acumulado: {userXp} XP.
                 </div>
               </div>
             </div>
