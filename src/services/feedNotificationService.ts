@@ -300,168 +300,168 @@ export async function notifyNewEventCreated(params: {
 }
 
 /**
+ * Notifica seguidores/comunidade sobre novo post no feed
+ */
+export async function notifyNewPostCreated(params: {
+  postId: string
+  actorName: string
+  postTitle?: string
+  postSnippet?: string
+}): Promise<void> {
+  try {
+    const currentUserId = pb.authStore?.record?.id || ''
+    const usersList = await pb.collection('users').getList(1, 100, {
+      filter: 'disabled = false',
+      fields: 'id',
+      requestKey: null,
+    })
+
+    const targetUsers = usersList.items.filter((u) => u.id !== currentUserId).slice(0, 50)
+    const titleSnippet = params.postTitle ? `"${params.postTitle}"` : 'uma nova publicação'
+
+    await Promise.all(
+      targetUsers.map((u) =>
+        createInAppNotification({
+          userId: u.id,
+          title: `✍️ ${params.actorName} publicou no Feed`,
+          body: `${params.actorName} compartilhou ${titleSnippet}. Venha conferir e participar da conversa! [origem:/comunidade/feed?post=${params.postId}]`,
+        }).catch(() => {}),
+      ),
+    )
+  } catch (err) {
+    console.warn('[feedNotificationService] notifyNewPostCreated err:', err)
+  }
+}
+
+/**
+ * Notifica o aluno quando uma conquista ou crachá é desbloqueado
+ */
+export async function notifyAchievementUnlocked(params: {
+  userId?: string
+  achievementTitle: string
+  xpReward?: number
+  icon?: string
+}): Promise<void> {
+  try {
+    const targetUserId = params.userId || pb.authStore?.record?.id
+    if (!targetUserId) return
+
+    const xpText = params.xpReward ? ` (+${params.xpReward} XP)` : ''
+    await createInAppNotification({
+      userId: targetUserId,
+      title: `${params.icon || '🎖️'} Conquista Desbloqueada: ${params.achievementTitle}!`,
+      body: `Parabéns! Você alcançou um novo marco na sua jornada acadêmica${xpText}. [origem:/comunidade/conquistas]`,
+    })
+  } catch (err) {
+    console.warn('[feedNotificationService] notifyAchievementUnlocked err:', err)
+  }
+}
+
+/**
+ * Notifica subida de nível do aluno
+ */
+export async function notifyLevelUp(params: {
+  userId?: string
+  newLevel: number
+  levelTitle?: string
+}): Promise<void> {
+  try {
+    const targetUserId = params.userId || pb.authStore?.record?.id
+    if (!targetUserId) return
+
+    const titleSuffix = params.levelTitle ? ` (${params.levelTitle})` : ''
+    await createInAppNotification({
+      userId: targetUserId,
+      title: `⚡ Subiu de Nível! Você agora é Nível ${params.newLevel}${titleSuffix}`,
+      body: `Sua consistência está gerando resultados! Continue participando das aulas e desafios para alcançar o próximo nível. [origem:/dashboard]`,
+    })
+  } catch (err) {
+    console.warn('[feedNotificationService] notifyLevelUp err:', err)
+  }
+}
+
+/**
+ * Notifica conclusão de aula
+ */
+export async function notifyLessonCompleted(params: {
+  userId?: string
+  lessonTitle: string
+  courseName?: string
+  lessonId?: string
+  xpGained?: number
+}): Promise<void> {
+  try {
+    const targetUserId = params.userId || pb.authStore?.record?.id
+    if (!targetUserId) return
+
+    const courseText = params.courseName ? ` do curso ${params.courseName}` : ''
+    const xpText = params.xpGained ? ` Você ganhou +${params.xpGained} XP!` : ''
+    const origin = params.lessonId
+      ? `/comunidade/sala-de-aula?aula=${params.lessonId}`
+      : '/comunidade/sala-de-aula'
+
+    await createInAppNotification({
+      userId: targetUserId,
+      title: `🎓 Parabéns! Aula concluída: ${params.lessonTitle}`,
+      body: `Você finalizou com sucesso a aula${courseText}.${xpText} [origem:${origin}]`,
+    })
+  } catch (err) {
+    console.warn('[feedNotificationService] notifyLessonCompleted err:', err)
+  }
+}
+
+/**
+ * Notifica novo material disponível na turma do aluno
+ */
+export async function notifyNewMaterialAdded(params: {
+  userId?: string
+  materialTitle: string
+  courseName?: string
+}): Promise<void> {
+  try {
+    const targetUserId = params.userId || pb.authStore?.record?.id
+    if (!targetUserId) return
+
+    const courseText = params.courseName ? ` em ${params.courseName}` : ''
+    await createInAppNotification({
+      userId: targetUserId,
+      title: `📥 Novo material de apoio: ${params.materialTitle}`,
+      body: `Um novo material complementar foi liberado para download${courseText}. [origem:/comunidade/materiais]`,
+    })
+  } catch (err) {
+    console.warn('[feedNotificationService] notifyNewMaterialAdded err:', err)
+  }
+}
+
+/**
+ * Notifica desbloqueio de aula ou mensagem pedagógica em /aluno/codigo
+ */
+export async function notifyClassroomUnlocked(params: {
+  userId?: string
+  classroomTitle: string
+  lessonCode?: string
+}): Promise<void> {
+  try {
+    const targetUserId = params.userId || pb.authStore?.record?.id
+    if (!targetUserId) return
+
+    const origin = params.lessonCode ? `/aluno/${params.lessonCode}` : '/aluno'
+    await createInAppNotification({
+      userId: targetUserId,
+      title: `🔓 Nova aula desbloqueada: ${params.classroomTitle}`,
+      body: `Sua próxima etapa foi liberada na Sala do Aluno. Clique para começar! [origem:${origin}]`,
+    })
+  } catch (err) {
+    console.warn('[feedNotificationService] notifyClassroomUnlocked err:', err)
+  }
+}
+
+/**
  * Marca todas as notificações do usuário como lidas.
  */
 export async function markAllNotificationsAsRead(userId?: string): Promise<number> {
   const targetUser = userId || pb.authStore?.record?.id
   if (!targetUser) return 0
-
-  /**
-   * Notifica seguidores/comunidade sobre novo post no feed
-   */
-  export async function notifyNewPostCreated(params: {
-    postId: string
-    actorName: string
-    postTitle?: string
-    postSnippet?: string
-  }): Promise<void> {
-    try {
-      const currentUserId = pb.authStore?.record?.id || ''
-      const usersList = await pb.collection('users').getList(1, 100, {
-        filter: 'disabled = false',
-        fields: 'id',
-        requestKey: null,
-      })
-
-      const targetUsers = usersList.items.filter((u) => u.id !== currentUserId).slice(0, 50)
-      const titleSnippet = params.postTitle ? `"${params.postTitle}"` : 'uma nova publicação'
-
-      await Promise.all(
-        targetUsers.map((u) =>
-          createInAppNotification({
-            userId: u.id,
-            title: `✍️ ${params.actorName} publicou no Feed`,
-            body: `${params.actorName} compartilhou ${titleSnippet}. Venha conferir e participar da conversa! [origem:/comunidade/feed?post=${params.postId}]`,
-          }).catch(() => {}),
-        ),
-      )
-    } catch (err) {
-      console.warn('[feedNotificationService] notifyNewPostCreated err:', err)
-    }
-  }
-
-  /**
-   * Notifica o aluno quando uma conquista ou crachá é desbloqueado
-   */
-  export async function notifyAchievementUnlocked(params: {
-    userId?: string
-    achievementTitle: string
-    xpReward?: number
-    icon?: string
-  }): Promise<void> {
-    try {
-      const targetUserId = params.userId || pb.authStore?.record?.id
-      if (!targetUserId) return
-
-      const xpText = params.xpReward ? ` (+${params.xpReward} XP)` : ''
-      await createInAppNotification({
-        userId: targetUserId,
-        title: `${params.icon || '🎖️'} Conquista Desbloqueada: ${params.achievementTitle}!`,
-        body: `Parabéns! Você alcançou um novo marco na sua jornada acadêmica${xpText}. [origem:/comunidade/conquistas]`,
-      })
-    } catch (err) {
-      console.warn('[feedNotificationService] notifyAchievementUnlocked err:', err)
-    }
-  }
-
-  /**
-   * Notifica subida de nível do aluno
-   */
-  export async function notifyLevelUp(params: {
-    userId?: string
-    newLevel: number
-    levelTitle?: string
-  }): Promise<void> {
-    try {
-      const targetUserId = params.userId || pb.authStore?.record?.id
-      if (!targetUserId) return
-
-      const titleSuffix = params.levelTitle ? ` (${params.levelTitle})` : ''
-      await createInAppNotification({
-        userId: targetUserId,
-        title: `⚡ Subiu de Nível! Você agora é Nível ${params.newLevel}${titleSuffix}`,
-        body: `Sua consistência está gerando resultados! Continue participando das aulas e desafios para alcançar o próximo nível. [origem:/dashboard]`,
-      })
-    } catch (err) {
-      console.warn('[feedNotificationService] notifyLevelUp err:', err)
-    }
-  }
-
-  /**
-   * Notifica conclusão de aula
-   */
-  export async function notifyLessonCompleted(params: {
-    userId?: string
-    lessonTitle: string
-    courseName?: string
-    lessonId?: string
-    xpGained?: number
-  }): Promise<void> {
-    try {
-      const targetUserId = params.userId || pb.authStore?.record?.id
-      if (!targetUserId) return
-
-      const courseText = params.courseName ? ` do curso ${params.courseName}` : ''
-      const xpText = params.xpGained ? ` Você ganhou +${params.xpGained} XP!` : ''
-      const origin = params.lessonId
-        ? `/comunidade/sala-de-aula?aula=${params.lessonId}`
-        : '/comunidade/sala-de-aula'
-
-      await createInAppNotification({
-        userId: targetUserId,
-        title: `🎓 Parabéns! Aula concluída: ${params.lessonTitle}`,
-        body: `Você finalizou com sucesso a aula${courseText}.${xpText} [origem:${origin}]`,
-      })
-    } catch (err) {
-      console.warn('[feedNotificationService] notifyLessonCompleted err:', err)
-    }
-  }
-
-  /**
-   * Notifica novo material disponível na turma do aluno
-   */
-  export async function notifyNewMaterialAdded(params: {
-    userId?: string
-    materialTitle: string
-    courseName?: string
-  }): Promise<void> {
-    try {
-      const targetUserId = params.userId || pb.authStore?.record?.id
-      if (!targetUserId) return
-
-      const courseText = params.courseName ? ` em ${params.courseName}` : ''
-      await createInAppNotification({
-        userId: targetUserId,
-        title: `📥 Novo material de apoio: ${params.materialTitle}`,
-        body: `Um novo material complementar foi liberado para download${courseText}. [origem:/comunidade/materiais]`,
-      })
-    } catch (err) {
-      console.warn('[feedNotificationService] notifyNewMaterialAdded err:', err)
-    }
-  }
-
-  /**
-   * Notifica desbloqueio de aula ou mensagem pedagógica em /aluno/codigo
-   */
-  export async function notifyClassroomUnlocked(params: {
-    userId?: string
-    classroomTitle: string
-    lessonCode?: string
-  }): Promise<void> {
-    try {
-      const targetUserId = params.userId || pb.authStore?.record?.id
-      if (!targetUserId) return
-
-      const origin = params.lessonCode ? `/aluno/${params.lessonCode}` : '/aluno'
-      await createInAppNotification({
-        userId: targetUserId,
-        title: `🔓 Nova aula desbloqueada: ${params.classroomTitle}`,
-        body: `Sua próxima etapa foi liberada na Sala do Aluno. Clique para começar! [origem:${origin}]`,
-      })
-    } catch (err) {
-      console.warn('[feedNotificationService] notifyClassroomUnlocked err:', err)
-    }
-  }
 
   try {
     const unread = await pb.collection<NotificationRecord>('notifications').getFullList({
