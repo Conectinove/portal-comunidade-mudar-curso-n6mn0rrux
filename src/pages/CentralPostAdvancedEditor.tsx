@@ -727,9 +727,452 @@ export default function CentralPostAdvancedEditor() {
       | 'formatura_turma'
       | 'meetup_comunidade'
       | 'lancamento_evento_presencial'
-      | 'resultado_sorteio',
+      | 'resultado_sorteio'
+      // 6 Novos Modelos Oficiais de Eventos da Comunidade
+      | 'evento_convite_aula_vivo'
+      | 'evento_workshop_especial'
+      | 'evento_encontro_comunidade'
+      | 'evento_live_semanal'
+      | 'evento_avaliacao_semana'
+      | 'evento_formatura_certificacao',
   ) => {
     const timestamp = Date.now()
+
+    // 6 MODELOS DE EVENTOS DA COMUNIDADE (Convite Aula ao Vivo, Workshop, Encontro, Live Semanal, Avaliação, Formatura)
+    if (modelType === 'evento_convite_aula_vivo') {
+      const aulaVivoBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🔴 AULA AO VIVO CONFIRMADA • COMUNIDADE MUDARCURSO',
+          meta: {
+            subtitle: 'Transmissão ao vivo interativa com resolução prática e mentoria',
+            badgeText: 'Aula ao Vivo',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '📅 Data e Horário: Próxima Quinta-feira às 19h30 (Horário de Brasília)\n👨‍🏫 Professor Responsável: Coordenação Pedagógica & Mentoria Donna\n⚡ Bônus: +150 XP para alunos que participarem da transmissão ao vivo!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Nesta aula ao vivo especial, vamos trabalhar na prática os exercícios e técnicas que mais geram dúvidas na nossa trilha de aprendizado. Prepare suas perguntas e traga seu caderno ou notebook para acompanhar a resolução passo a passo em tempo real!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'Aprender ao vivo em comunidade acelera em até 3x a fixação do conteúdo porque você tira suas dúvidas no momento exato em que elas surgem.',
+          meta: { author: 'Donna • Assistente Pedagógica' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🎟️ Garantir minha vaga',
+          meta: { url: '/calendario' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Transmissão Oficial ao Vivo',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Convite para Aula ao Vivo: Prática, Dúvidas e Mentoria 🔴',
+        subtitle: 'Reserve sua vaga para o encontro ao vivo com nossos professores!',
+        canvas_bg_color: '#1e1b4b',
+        post_bg_color: '#f5f3ff',
+        border_color: '#6366f1',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 32,
+      }))
+      setBlocks(aulaVivoBlocks)
+      setSelectedBlockId(aulaVivoBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Convite para Aula ao Vivo" aplicado com sucesso! 🔴')
+      return
+    } else if (modelType === 'evento_workshop_especial') {
+      const workshopBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🛠️ WORKSHOP ESPECIAL PRÁTICO • IMERSÃO INTENSIVA',
+          meta: {
+            subtitle: 'Tema: Do Zero ao Portfólio Profissional com Ferramentas do Mercado',
+            badgeText: 'Carga Horária: 4 Horas Certificadas',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🎯 Tema do Workshop: Do Planejamento à Execução Prática no Mercado de Trabalho\n⏱️ Carga Horária: 4 horas de imersão direta com certificado oficial complementar\n📜 Material de Apoio: Apostila em PDF e modelos editáveis inclusos para todos os inscritos.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'O Workshop Especial foi estruturado para quem deseja ir além da teoria e construir uma entrega real. Durante a sessão, construiremos juntos projetos guiados, discutiremos casos do cotidiano profissional e avaliaremos os melhores caminhos para acelerar sua contratação.',
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'Um workshop prático vale mais do que semanas de teoria solta: você sai com a competência instalada e pronta para aplicar.',
+          meta: { author: 'Coordenação Pedagógica • MudarCurso' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '✍️ Inscrever-se',
+          meta: { url: '/calendario' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Workshop Especial Certificado',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Workshop Especial: Do Zero ao Portfólio Profissional 🛠️',
+        subtitle: 'Tema aprofundado, 4 horas de carga horária e certificado incluso!',
+        canvas_bg_color: '#0f172a',
+        post_bg_color: '#f8fafc',
+        border_color: '#0ea5e9',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(workshopBlocks)
+      setSelectedBlockId(workshopBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Workshop Especial" aplicado! 🛠️')
+      return
+    } else if (modelType === 'evento_encontro_comunidade') {
+      const encontroBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🤝 ENCONTRO DA COMUNIDADE • NETWORKING E TROCA DE EXPERIÊNCIAS',
+          meta: {
+            subtitle: 'Conexão entre alunos de todas as trilhas, mentoria aberta e parcerias',
+            badgeText: 'Networking Aberto',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '📋 Programa do Encontro:\n• 19h00: Abertura e Dinâmica de Quebra-Gelo em Grupos\n• 19h30: Mesa Redonda: Histórias Reais de Transição de Carreira\n• 20h15: Salas Temáticas de Networking por Trilha (Informática, Redação, Concursos)\n• 20h45: Encerramento com sorteio de mentorias individuais da Donna!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Estudar não precisa ser uma jornada solitária! Nosso Encontro da Comunidade foi desenhado para aproximar quem tem os mesmos objetivos. Venha trocar ideias, tirar dúvidas, encontrar parceiros de estudos e fazer conexões valiosas para a sua carreira.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'Se quer ir rápido, vá sozinho. Se quer ir longe, venha com a Comunidade MudarCurso!',
+          meta: { author: 'Membros Ativos da Comunidade' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🤝 Confirmar presença',
+          meta: { url: '/calendario' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Encontro Oficial de Networking',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Encontro da Comunidade: Networking, Programa e Parcerias 🤝',
+        subtitle: 'Conecte-se com colegas de turma e impulsione seus estudos em grupo!',
+        canvas_bg_color: '#134e4a',
+        post_bg_color: '#f0fdfa',
+        border_color: '#14b8a6',
+        border_radius_px: 14,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(encontroBlocks)
+      setSelectedBlockId(encontroBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Encontro da Comunidade" aplicado! 🤝')
+      return
+    } else if (modelType === 'evento_live_semanal') {
+      const liveBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🎙️ LIVE SEMANAL COM A DONNA • TIRA-DÚVIDAS & TENDÊNCIAS',
+          meta: {
+            subtitle: 'Título: Como Destacar Seu Perfil e Conquistar Vagas Sem Medo',
+            badgeText: 'Toda Terça às 20h',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '📌 Título da Live: Como Destacar Seu Perfil e Conquistar Vagas Sem Medo\n👤 Convidado Especial: Prof. Convidado & Mentor de Carreira da Conectinove\n⏰ Horário Oficial: Terça-feira às 20h00 em ponto no canal da Comunidade!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Toda semana temos um encontro marcado com temas quentes que vão além da sala de aula: postura profissional, dicas para entrevistas, como criar um portfólio atraente e como usar a IA da Donna para acelerar sua produtividade nos estudos.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-poll-${timestamp}`,
+          type: 'poll',
+          content: 'O que você mais gostaria de perguntar ao nosso convidado?',
+          meta: {
+            question: 'O que você mais gostaria de perguntar ao nosso convidado?',
+            options: [
+              {
+                id: 'opt-l1',
+                text: 'Como montar um currículo campeão sem experiência prévia',
+                votes: 45,
+              },
+              {
+                id: 'opt-l2',
+                text: 'Dicas práticas para perder o nervosismo em entrevistas',
+                votes: 52,
+              },
+              {
+                id: 'opt-l3',
+                text: 'Como negociar salário e oportunidades de promoção',
+                votes: 38,
+              },
+            ],
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🔔 Ativar lembrete',
+          meta: { url: '/calendario' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Live Semanal: Como Destacar Seu Perfil e Conquistar Vagas 🎙️',
+        subtitle: 'Convidado especial, dicas de ouro e tira-dúvidas ao vivo!',
+        canvas_bg_color: '#312e81',
+        post_bg_color: '#eef2ff',
+        border_color: '#818cf8',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(liveBlocks)
+      setSelectedBlockId(liveBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Live Semanal" aplicado! 🎙️')
+      return
+    } else if (modelType === 'evento_avaliacao_semana') {
+      const avaliacaoBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🎯 AVALIAÇÃO DA SEMANA • DESAFIO DE CONHECIMENTO',
+          meta: {
+            subtitle: 'Quiz cronometrado especial: teste seus conhecimentos e suba no ranking',
+            badgeText: 'Prêmio: +250 XP & Badge Exclusiva',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🏆 Prêmio do Desafio: +250 XP direto no perfil e Badge Oficial "Mestre da Semana"\n⏳ Prazo Limite: Domingo às 23h59 (não deixe para a última hora!)\n📝 Formato: 10 questões práticas de múltipla escolha com feedback da Donna.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Chegou a hora de provar que você dominou as aulas desta semana! A Avaliação da Semana é um desafio interativo que reforça a memória de longo prazo e coloca seu nome no topo do Ranking da Comunidade. Alunos que completam a avaliação semanalmente concluem suas trilhas 40% mais rápido.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'O teste não serve para julgar o que você não sabe, mas para iluminar exatamente onde você pode crescer mais rápido.',
+          meta: { author: 'Laboratório de Gamificação • MudarCurso' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🎯 Participar',
+          meta: { url: '/desafios' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Desafio Semanal com Recompensa de XP',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Avaliação da Semana: Participe do Desafio e Ganhe +250 XP 🎯',
+        subtitle: 'Quiz cronometrado da comunidade com prazo até domingo!',
+        canvas_bg_color: '#4c1d95',
+        post_bg_color: '#faf5ff',
+        border_color: '#c084fc',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 30,
+      }))
+      setBlocks(avaliacaoBlocks)
+      setSelectedBlockId(avaliacaoBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Avaliação da Semana" aplicado! 🎯')
+      return
+    } else if (modelType === 'evento_formatura_certificacao') {
+      const formaturaCertBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🎓 FORMATURA E CERTIFICAÇÃO • HOMENAGEM AOS FORMANDOS',
+          meta: {
+            subtitle: 'Celebração solene de conclusão de curso e emissão dos certificados oficiais',
+            badgeText: 'Turma Formada • Parabéns!',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🌟 Homenagem aos Formandos: Mais de 120 alunos concluíram todas as etapas formativas com nota máxima nos laboratórios!\n📜 Certificação Válida em Todo o Brasil: Documento emitido com código de autenticidade e carga horária oficial.\n🏅 Galeria de Honra: Os alunos com maior ofensiva e pontuação no ranking agora fazem parte do mural de formandos da Comunidade!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Hoje celebramos uma vitória inesquecível! Chegar até aqui exigiu noites de dedicação, superação de desafios diários e muita constância. Vocês não apenas concluíram as aulas: vocês transformaram suas habilidades e estão prontos para atuar com maestria no mercado de trabalho.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'O diploma reconhece seu esforço, mas a competência e a confiança que você conquistou são o verdadeiro passaporte para o seu futuro. Parabéns, formandos!',
+          meta: { author: 'Coordenação Pedagógica & Mentoria Donna' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🎓 Ver formandos',
+          meta: { url: '/certificados' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Solenidade de Formatura e Certificação',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Formatura e Certificação: Homenagem aos Nossos Formandos 🎓',
+        subtitle: 'Celebramos a conquista dos alunos que concluíram a jornada com sucesso!',
+        canvas_bg_color: '#451a03',
+        post_bg_color: '#fffbeb',
+        border_color: '#f59e0b',
+        border_radius_px: 18,
+        border_width_px: 2,
+        padding_px: 36,
+        margin_px: 30,
+      }))
+      setBlocks(formaturaCertBlocks)
+      setSelectedBlockId(formaturaCertBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Formatura e Certificação" aplicado! 🎓')
+      return
+    }
 
     // 6 NOVOS MODELOS TEMÁTICOS DE EVENTO (Frente 3)
     if (modelType === 'convite_aula_aberta') {
@@ -3395,6 +3838,168 @@ export default function CentralPostAdvancedEditor() {
           </DialogHeader>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 py-3 max-h-[60vh] overflow-y-auto pr-1">
+            {/* ========================================================= */}
+            {/* 6 MODELOS DE EVENTOS DA COMUNIDADE */}
+            {/* ========================================================= */}
+
+            {/* Modelo Evento 1: Convite para Aula ao Vivo */}
+            <div className="rounded-2xl border border-indigo-300 dark:border-indigo-800 p-4 bg-indigo-100/50 dark:bg-indigo-950/40 hover:border-indigo-500 transition flex flex-col justify-between space-y-3 shadow-xs">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-8 w-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                    🔴
+                  </div>
+                  <Badge className="bg-indigo-600 text-white font-black text-[9px] px-1.5 py-0">
+                    Evento
+                  </Badge>
+                </div>
+                <h4 className="font-black text-sm text-foreground">Convite para Aula ao Vivo</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Data e hora em destaque, professor responsável, mentoria e botão direto "Garantir
+                  minha vaga".
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('evento_convite_aula_vivo')}
+                className="w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                Aplicar Aula ao Vivo
+              </Button>
+            </div>
+
+            {/* Modelo Evento 2: Workshop Especial */}
+            <div className="rounded-2xl border border-sky-300 dark:border-sky-800 p-4 bg-sky-100/50 dark:bg-sky-950/40 hover:border-sky-500 transition flex flex-col justify-between space-y-3 shadow-xs">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-8 w-8 rounded-xl bg-sky-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                    🛠️
+                  </div>
+                  <Badge className="bg-sky-600 text-white font-black text-[9px] px-1.5 py-0">
+                    Evento
+                  </Badge>
+                </div>
+                <h4 className="font-black text-sm text-foreground">Workshop Especial</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Tema aprofundado, carga horária de 4h certificada e chamada direta "Inscrever-se".
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('evento_workshop_especial')}
+                className="w-full rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white"
+              >
+                Aplicar Workshop
+              </Button>
+            </div>
+
+            {/* Modelo Evento 3: Encontro da Comunidade */}
+            <div className="rounded-2xl border border-teal-300 dark:border-teal-800 p-4 bg-teal-100/50 dark:bg-teal-950/40 hover:border-teal-500 transition flex flex-col justify-between space-y-3 shadow-xs">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-8 w-8 rounded-xl bg-teal-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                    🤝
+                  </div>
+                  <Badge className="bg-teal-600 text-white font-black text-[9px] px-1.5 py-0">
+                    Evento
+                  </Badge>
+                </div>
+                <h4 className="font-black text-sm text-foreground">Encontro da Comunidade</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Networking, programa completo do encontro e botão direto "Confirmar presença".
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('evento_encontro_comunidade')}
+                className="w-full rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white"
+              >
+                Aplicar Encontro
+              </Button>
+            </div>
+
+            {/* Modelo Evento 4: Live Semanal */}
+            <div className="rounded-2xl border border-violet-300 dark:border-violet-800 p-4 bg-violet-100/50 dark:bg-violet-950/40 hover:border-violet-500 transition flex flex-col justify-between space-y-3 shadow-xs">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-8 w-8 rounded-xl bg-violet-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                    🎙️
+                  </div>
+                  <Badge className="bg-violet-600 text-white font-black text-[9px] px-1.5 py-0">
+                    Evento
+                  </Badge>
+                </div>
+                <h4 className="font-black text-sm text-foreground">Live Semanal</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Título da live, convidado especial, horário marcado e botão direto "Ativar
+                  lembrete".
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('evento_live_semanal')}
+                className="w-full rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white"
+              >
+                Aplicar Live Semanal
+              </Button>
+            </div>
+
+            {/* Modelo Evento 5: Avaliação da Semana */}
+            <div className="rounded-2xl border border-purple-300 dark:border-purple-800 p-4 bg-purple-100/50 dark:bg-purple-950/40 hover:border-purple-500 transition flex flex-col justify-between space-y-3 shadow-xs">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-8 w-8 rounded-xl bg-purple-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                    🎯
+                  </div>
+                  <Badge className="bg-purple-600 text-white font-black text-[9px] px-1.5 py-0">
+                    Evento
+                  </Badge>
+                </div>
+                <h4 className="font-black text-sm text-foreground">Avaliação da Semana</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Quiz e desafio da comunidade, prêmio em XP (+250 XP), prazo limite e CTA
+                  "Participar".
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('evento_avaliacao_semana')}
+                className="w-full rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+              >
+                Aplicar Avaliação
+              </Button>
+            </div>
+
+            {/* Modelo Evento 6: Formatura e Certificação */}
+            <div className="rounded-2xl border border-amber-300 dark:border-amber-800 p-4 bg-amber-100/50 dark:bg-amber-950/40 hover:border-amber-500 transition flex flex-col justify-between space-y-3 shadow-xs">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-8 w-8 rounded-xl bg-amber-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                    🎓
+                  </div>
+                  <Badge className="bg-amber-600 text-white font-black text-[9px] px-1.5 py-0">
+                    Evento
+                  </Badge>
+                </div>
+                <h4 className="font-black text-sm text-foreground">Formatura e Certificação</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Homenagem solene aos formandos concluintes, certificados oficiais e CTA "Ver
+                  formandos".
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('evento_formatura_certificacao')}
+                className="w-full rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                Aplicar Formatura
+              </Button>
+            </div>
+
+            {/* ========================================================= */}
+            {/* MODELOS GERAIS DA COMUNIDADE */}
+            {/* ========================================================= */}
+
             {/* Modelo Novo 1: Lançamento de Turma */}
             <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900/60 p-4 bg-indigo-50/40 dark:bg-indigo-950/20 hover:border-indigo-400 transition flex flex-col justify-between space-y-3">
               <div className="space-y-1.5">

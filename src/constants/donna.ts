@@ -17,3 +17,12 @@ export const DONNA_WHATSAPP_DISPLAY = '+55 (69) 99268-0811'
  * Link direto wa.me para abertura rápida de conversa
  */
 export const DONNA_WHATSAPP_URL = `https://wa.me/${DONNA_WHATSAPP_NUMBER}`
+
+/**
+ * Objeto de compatibilidade para canais e comunicação oficial da Donna
+ */
+export const DONNA_COMMUNICATION = {
+  phone: DONNA_WHATSAPP_NUMBER,
+  phoneDisplay: DONNA_WHATSAPP_DISPLAY,
+  whatsappUrl: DONNA_WHATSAPP_URL,
+}

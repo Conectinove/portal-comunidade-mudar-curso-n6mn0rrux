@@ -14,7 +14,7 @@
  */
 
 import pb from '@/lib/pocketbase/client'
-import { cachedFetch } from '@/lib/queryCache'
+import { fetchWithCache } from '@/lib/queryCache'
 
 export type EngagementRiskLevel = 'engajado' | 'morno' | 'em_risco' | 'critico'
 
@@ -107,7 +107,7 @@ export function computeEngagementScore(params: {
  * Busca e calcula o relatório de engajamento de todos os alunos em lote
  */
 export async function getStudentsEngagementReports(): Promise<StudentEngagementSummary[]> {
-  return cachedFetch(
+  return fetchWithCache(
     'admin:students:engagement_reports:v1',
     async () => {
       // Consultas paralelas em lote com Promise.allSettled
@@ -314,7 +314,7 @@ export async function getStudentsEngagementReports(): Promise<StudentEngagementS
       // Ordena por score crescente (prioriza alunos que precisam de atenção)
       return reports.sort((a, b) => a.engagementScore - b.engagementScore)
     },
-    30 * 1000, // 30s cache
+    { ttlMs: 30 * 1000 },
   )
 }
 

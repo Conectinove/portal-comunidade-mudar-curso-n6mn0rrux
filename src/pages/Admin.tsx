@@ -1391,7 +1391,7 @@ export default function Admin() {
               value="relatorios-aluno"
               className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-emerald-600/20 via-teal-600/20 to-indigo-600/20 text-emerald-800 dark:text-emerald-300 data-[state=active]:from-emerald-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white shadow-xs"
             >
-              <BarChart2 className="h-3.5 w-3.5 text-emerald-600" />
+              <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
               Relatórios de Aluno
             </TabsTrigger>
           )}

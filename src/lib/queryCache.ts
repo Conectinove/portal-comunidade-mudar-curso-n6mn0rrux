@@ -65,6 +65,19 @@ export async function fetchWithCache<T>(
 }
 
 /**
+ * Alias com suporte a TTL numérico direto para compatibilidade de chamadas cachedFetch(key, fetcher, ttlMs)
+ */
+export async function cachedFetch<T>(
+  key: string,
+  fetcher: () => Promise<T>,
+  ttlMsOrOptions?: number | FetchWithCacheOptions,
+): Promise<T> {
+  const options: FetchWithCacheOptions =
+    typeof ttlMsOrOptions === 'number' ? { ttlMs: ttlMsOrOptions } : (ttlMsOrOptions ?? {})
+  return fetchWithCache(key, fetcher, options)
+}
+
+/**
  * Invalida uma chave específica ou todas as chaves que começam com um prefixo.
  *
  * @param keyOrPrefix Nome exato ou prefixo da chave a invalidar (ex: 'crm_')

@@ -9,7 +9,7 @@
  */
 
 import pb from '@/lib/pocketbase/client'
-import { cachedFetch, invalidateCache } from '@/lib/queryCache'
+import { fetchWithCache, invalidateCache } from '@/lib/queryCache'
 import { awardXp } from '@/services/xpService'
 import { notifyAchievementUnlocked } from '@/services/feedNotificationService'
 import { fetchUserEvaluationMetrics } from '@/services/badgeService'
@@ -209,7 +209,7 @@ export async function listActiveCommunityChallenges(
 ): Promise<CommunityChallengeWithProgress[]> {
   const targetUid = userId || pb.authStore.record?.id
 
-  return cachedFetch(
+  return fetchWithCache(
     `challenges:active:${targetUid || 'anon'}`,
     async () => {
       // 1. Busca desafios ativos
@@ -312,7 +312,7 @@ export async function listActiveCommunityChallenges(
 
       return results
     },
-    30 * 1000, // 30s cache
+    { ttlMs: 30 * 1000 },
   )
 }
 
@@ -324,7 +324,7 @@ export async function listActiveCommunityChallenges(
  * Lista todos os desafios cadastrados para o Painel Admin Master
  */
 export async function listAllCommunityChallengesAdmin(): Promise<CommunityChallenge[]> {
-  return cachedFetch(
+  return fetchWithCache(
     'challenges:admin:all',
     async () => {
       return await pb.collection<CommunityChallenge>('community_challenges').getFullList({
@@ -332,7 +332,7 @@ export async function listAllCommunityChallengesAdmin(): Promise<CommunityChalle
         requestKey: null,
       })
     },
-    20 * 1000,
+    { ttlMs: 20 * 1000 },
   )
 }
 

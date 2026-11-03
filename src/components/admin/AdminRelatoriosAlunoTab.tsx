@@ -40,7 +40,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { DONNA_COMMUNICATION } from '@/constants/donna'
+import { DONNA_WHATSAPP_NUMBER, DONNA_WHATSAPP_DISPLAY } from '@/constants/donna'
 import {
   getStudentsEngagementReports,
   exportEngagementReportsToCsv,
@@ -133,7 +133,7 @@ export function AdminRelatoriosAlunoTab() {
 
   // Abertura do WhatsApp Oficial da Donna
   const handleOpenWhatsApp = (student: StudentEngagementSummary) => {
-    const rawNumber = DONNA_COMMUNICATION.phone || '5569992680811'
+    const rawNumber = DONNA_WHATSAPP_NUMBER
     const message = encodeURIComponent(
       `Olá ${student.name.split(' ')[0]}! Tudo bem? Aqui é da coordenação da Comunidade MudarCurso. Notamos seu progresso e gostaríamos de saber como podemos te apoiar nos seus estudos hoje! 🚀`,
     )
@@ -600,7 +600,7 @@ export function AdminRelatoriosAlunoTab() {
                   className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs flex items-center gap-1.5"
                 >
                   <Phone className="h-3.5 w-3.5" />
-                  Chamar no WhatsApp ({DONNA_COMMUNICATION.phoneDisplay})
+                  Chamar no WhatsApp ({DONNA_WHATSAPP_DISPLAY})
                 </Button>
 
                 <Button
