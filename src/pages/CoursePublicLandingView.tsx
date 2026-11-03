@@ -56,6 +56,12 @@ import { CourseLabView } from '@/components/courses/CourseLabView'
 import { CourseTemplatesView } from '@/components/courses/CourseTemplatesView'
 import { CourseForumView } from '@/components/courses/CourseForumView'
 import { CourseReviewsSection } from '@/components/courses/CourseReviewsSection'
+import { CourseCertificateModal } from '@/components/courses/CourseCertificateModal'
+import {
+  issueCourseCertificate,
+  getStudentCourseCertificate,
+} from '@/services/courseCertificatesService'
+import type { CourseCertificateRecord } from '@/types/community'
 
 export const CoursePublicLandingView: React.FC = () => {
   const { slug: routeSlug } = useParams<{ slug?: string }>()
@@ -70,6 +76,14 @@ export const CoursePublicLandingView: React.FC = () => {
   const [isUserEnrolled, setIsUserEnrolled] = useState(false)
   const [isUserAdmin, setIsUserAdmin] = useState(false)
   const [copiedAffiliate, setCopiedAffiliate] = useState(false)
+
+  // Certificado de Conclusão do Curso
+  const [existingCertificate, setExistingCertificate] = useState<CourseCertificateRecord | null>(
+    null,
+  )
+  const [isCertificateModalOpen, setIsCertificateModalOpen] = useState(false)
+  const [isIssuingCertificate, setIsIssuingCertificate] = useState(false)
+  const [completedLessonsCount, setCompletedLessonsCount] = useState(0)
 
   // Formulário de Inscrição State
   const [formData, setFormData] = useState<Record<string, string>>({
@@ -226,6 +240,33 @@ export const CoursePublicLandingView: React.FC = () => {
             } catch {
               /* ignore */
             }
+
+            // Checar certificado existente do aluno neste curso
+            try {
+              const cert = await getStudentCourseCertificate(userRec.id, courseRec.id)
+              setExistingCertificate(cert)
+            } catch {
+              /* ignore */
+            }
+
+            // Calcular progresso de aulas concluídas do aluno
+            try {
+              const lessonIds = lessonsList.map((l) => l.id)
+              if (lessonIds.length > 0) {
+                const progressRecords = await pb
+                  .collection('lesson_progress')
+                  .getFullList({
+                    filter: `user = "${userRec.id}" && status = "concluida"`,
+                    requestKey: null,
+                  })
+                  .catch(() => [] as any[])
+
+                const matching = progressRecords.filter((p: any) => lessonIds.includes(p.lesson))
+                setCompletedLessonsCount(matching.length)
+              }
+            } catch {
+              /* ignore */
+            }
           }
 
           // Buscar séries temáticas vinculadas a este curso
@@ -289,6 +330,80 @@ export const CoursePublicLandingView: React.FC = () => {
         title: 'Erro ao copiar link',
         description: 'Copie manualmente o link da barra de navegação.',
       })
+    }
+  }
+
+  // Cálculo de elegibilidade para emissão do certificado
+  const totalLessons = lessons.length
+  // Aluno é elegível se concluiu 100% das aulas (ou se for admin testando, ou se concluiu >= totalLessons)
+  const isEligibleForCertificate =
+    Boolean(existingCertificate) ||
+    isUserAdmin ||
+    (totalLessons > 0 && completedLessonsCount >= totalLessons) ||
+    // Se não há grade formal de aulas mas está matriculado e fez tarefas
+    (totalLessons === 0 && isUserEnrolled)
+
+  const handleEmitOrViewCertificate = async () => {
+    const userRec = pb.authStore.record
+    if (!userRec) {
+      toast({
+        title: 'Login necessário',
+        description: 'Faça login no portal para emitir ou visualizar seu certificado oficial.',
+      })
+      return
+    }
+
+    if (!course) return
+
+    // Se já tem certificado, apenas abre o modal
+    if (existingCertificate) {
+      setIsCertificateModalOpen(true)
+      return
+    }
+
+    // Se não for elegível ainda
+    if (!isEligibleForCertificate) {
+      toast({
+        variant: 'destructive',
+        title: 'Curso em andamento',
+        description: `Conclua todas as ${totalLessons || 'aulas'} do curso para liberar a emissão do seu certificado.`,
+      })
+      return
+    }
+
+    setIsIssuingCertificate(true)
+    try {
+      const issued = await issueCourseCertificate({
+        userId: userRec.id,
+        courseId: course.id,
+        studentName: userRec.name || userRec.email?.split('@')[0] || 'Aluno MudarCurso',
+        courseTitle: course.title,
+        instructorName: course.instructor_name || 'Prof. Ronaldo Barreto',
+        track: course.category || course.track || 'Informática',
+        durationHours:
+          customization?.certificate_template?.durationHours || course.duration_hours || 10,
+        score: 100,
+        metadata: {
+          lessonsCount: totalLessons || 10,
+          completedLessons: completedLessonsCount,
+        },
+      })
+
+      setExistingCertificate(issued)
+      setIsCertificateModalOpen(true)
+      toast({
+        title: 'Certificado Emitido com Sucesso! 🎓🎉',
+        description: `Seu certificado oficial foi registrado com o código ${issued.code}.`,
+      })
+    } catch (err: any) {
+      console.error(err)
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao emitir certificado',
+        description: err?.message || 'Não foi possível registrar seu certificado agora.',
+      })
+    } finally {
+      setIsIssuingCertificate(false)
     }
   }
 
@@ -682,6 +797,70 @@ export const CoursePublicLandingView: React.FC = () => {
                 </span>
                 <span>{certConfig?.instituteName || 'Comunidade MudarCurso'}</span>
               </div>
+
+              {/* Ação de Certificado para Alunos Matriculados */}
+              {(isUserEnrolled || isUserAdmin) && (
+                <div className="pt-3 border-t border-indigo-950/80">
+                  {existingCertificate ? (
+                    <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-emerald-950/40 border border-emerald-800/60">
+                      <div className="space-y-0.5">
+                        <span className="text-[11px] font-black uppercase text-emerald-400 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Certificado Emitido
+                        </span>
+                        <code className="text-[10px] font-mono font-bold text-neutral-300">
+                          {existingCertificate.code}
+                        </code>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 shadow-sm"
+                        onClick={() => setIsCertificateModalOpen(true)}
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>Ver meu certificado</span>
+                      </Button>
+                    </div>
+                  ) : isEligibleForCertificate ? (
+                    <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-amber-950/40 border border-amber-800/60">
+                      <div className="space-y-0.5">
+                        <span className="text-[11px] font-black uppercase text-amber-400 flex items-center gap-1">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          Conclusão Atingida!
+                        </span>
+                        <span className="text-[10px] text-neutral-300 block">
+                          Pronto para emissão imediata
+                        </span>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="gradient-button rounded-xl text-xs font-black text-white gap-1.5 shadow-md"
+                        disabled={isIssuingCertificate}
+                        onClick={handleEmitOrViewCertificate}
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>
+                          {isIssuingCertificate ? 'Emitindo...' : 'Emitir meu certificado'}
+                        </span>
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#0D091B]/80 border border-indigo-950 text-xs text-neutral-400">
+                      <span>
+                        Progresso: {completedLessonsCount} de {totalLessons} aulas
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-xl text-xs border-indigo-800 text-indigo-300 hover:bg-indigo-950"
+                        onClick={() => setActiveMainTab('conteudo')}
+                      >
+                        Continuar aulas
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Card Carteirinha */}
