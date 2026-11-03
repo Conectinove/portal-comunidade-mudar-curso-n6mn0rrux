@@ -724,6 +724,26 @@ export function ListaMatriculas({
                     {formatCardDate(enr.created)}
                   </span>
                 </div>
+
+                {/* Botão de Ação Direta: Edição Avançada */}
+                <div className="mt-3 pt-3 border-t border-border/50 flex items-center justify-between">
+                  <span className="text-[10px] text-muted-foreground font-mono">
+                    ID: {enr.id.slice(0, 8)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="default"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onOpenEnrollmentModal && onOpenEnrollmentModal(enr)
+                    }}
+                    className="h-7 px-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black gap-1 shadow-2xs"
+                  >
+                    <SlidersHorizontal className="h-3 w-3" />
+                    Edição Avançada
+                  </Button>
+                </div>
               </div>
             )
           })}
@@ -918,10 +938,11 @@ export function ListaMatriculas({
                             <button
                               type="button"
                               onClick={() => onOpenEnrollmentModal && onOpenEnrollmentModal(enr)}
-                              title="Ver detalhes da matrícula"
-                              className="p-1.5 text-muted-foreground hover:text-violet-600 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                              title="Edição Avançada da matrícula"
+                              className="p-1.5 text-violet-600 hover:text-violet-800 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 inline-flex items-center gap-1 font-bold text-[11px]"
                             >
-                              <ExternalLink className="h-4 w-4" />
+                              <SlidersHorizontal className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Editar</span>
                             </button>
 
                             <button

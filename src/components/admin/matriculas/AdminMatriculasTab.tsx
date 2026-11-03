@@ -24,6 +24,8 @@ import { ModuloFinanceiroTab } from './ModuloFinanceiroTab'
 import { ModuloPedagogicoIntegrado } from './ModuloPedagogicoTab'
 import { HorariosTab } from './HorariosTab'
 import { RegrasFinanceirasTab } from './RegrasFinanceirasTab'
+import { PortalVendas } from './PortalVendas'
+import { ModalEditarMatriculaAvancada } from './ModalEditarMatriculaAvancada'
 import { toast } from 'sonner'
 import {
   listCourses,
@@ -52,12 +54,20 @@ export function AdminMatriculasTab({
 }: AdminMatriculasTabProps) {
   // Navigation State
   const [currentSection, setCurrentSection] = useState<PresencialNavSection>(
-    initialSection || 'dashboard',
+    initialSection || 'portal-vendas',
   )
 
   useEffect(() => {
     if (initialSection) {
       setCurrentSection(initialSection)
+    } else {
+      // Checa se há parâmetros de URL ex.: ?group=portal&view=portal-vendas
+      const searchParams = new URLSearchParams(window.location.search)
+      const groupParam = searchParams.get('group')
+      const viewParam = searchParams.get('view')
+      if (groupParam === 'portal' || viewParam === 'portal-vendas') {
+        setCurrentSection('portal-vendas')
+      }
     }
   }, [initialSection])
   const [wizardStep, setWizardStep] = useState<number>(1)
@@ -68,6 +78,8 @@ export function AdminMatriculasTab({
   const [classes, setClasses] = useState<CourseClassRecord[]>([])
   const [enrollments, setEnrollments] = useState<EnrollmentRecord[]>([])
   const [checkoutConfig, setCheckoutConfig] = useState<CheckoutSettingsRecord | null>(null)
+  const [modalEditarMatriculaOpen, setModalEditarMatriculaOpen] = useState(false)
+  const [matriculaParaEditar, setMatriculaParaEditar] = useState<EnrollmentRecord | null>(null)
 
   // Carregar Dados
   const loadData = async () => {
@@ -96,6 +108,11 @@ export function AdminMatriculasTab({
   }, [])
 
   // Ações de Matrículas
+  const handleOpenEnrollmentModal = (enr: EnrollmentRecord) => {
+    setMatriculaParaEditar(enr)
+    setModalEditarMatriculaOpen(true)
+  }
+
   const handleToggleStatus = async (enr: EnrollmentRecord) => {
     const nextStatus =
       enr.payment_status === 'paga'
@@ -210,6 +227,17 @@ export function AdminMatriculasTab({
             </div>
           )}
 
+          {/* Seção Portal de Vendas (Referência Lovable /matriculas-presenciais?group=portal&view=portal-vendas) */}
+          {currentSection === 'portal-vendas' && (
+            <PortalVendas
+              enrollments={enrollments}
+              courses={courses}
+              classes={classes}
+              onOpenEnrollmentModal={handleOpenEnrollmentModal}
+              onRefresh={loadData}
+            />
+          )}
+
           {/* Seção Dashboard das Matrículas (Captura 1) */}
           {currentSection === 'dashboard' && (
             <MatriculasPresenciaisDashboard
@@ -263,6 +291,7 @@ export function AdminMatriculasTab({
                 setCurrentSection('nova-matricula')
                 setWizardStep(1)
               }}
+              onOpenEnrollmentModal={handleOpenEnrollmentModal}
               onRefresh={loadData}
             />
           )}
@@ -367,6 +396,18 @@ export function AdminMatriculasTab({
           )}
         </main>
       </div>
+
+      {/* Modal Avançado de Edição de Matrícula com Persistência Real no PocketBase */}
+      <ModalEditarMatriculaAvancada
+        open={modalEditarMatriculaOpen}
+        onOpenChange={setModalEditarMatriculaOpen}
+        enrollment={matriculaParaEditar}
+        courses={courses}
+        classes={classes}
+        onSaved={() => {
+          loadData()
+        }}
+      />
     </div>
   )
 }

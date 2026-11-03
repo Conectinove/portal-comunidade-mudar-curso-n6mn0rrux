@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-03T19:37:18.201Z",
+  "generatedAt": "2026-11-03T21:53:28.153Z",
   "collections": [
     {
       "name": "users",
@@ -3018,6 +3018,78 @@
         {
           "name": "content_blocks",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "original_price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_destaque_home",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_promocao_semana",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "instructor_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_level",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "course_duration_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "script_whatsapp",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "proposal_template",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reels_script",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "card_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "short_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bio_profissional",
+          "type": "text",
           "required": false,
           "system": false
         }

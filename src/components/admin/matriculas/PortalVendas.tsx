@@ -73,6 +73,7 @@ import {
 } from '@/services/crmService'
 
 export type VendasSidebarItemKey =
+  | 'matriculas-lista'
   | 'dashboard-conversao'
   | 'roi-canal'
   | 'nova-venda'
@@ -98,6 +99,8 @@ interface PortalVendasProps {
   initialTab?: string
   initialSection?: string
   onSwitchToSection?: (tab: string, section?: string) => void
+  onOpenEnrollmentModal?: (enrollment: any) => void
+  onRefresh?: () => void
 }
 
 export function PortalVendas({
@@ -107,9 +110,11 @@ export function PortalVendas({
   initialTab,
   initialSection,
   onSwitchToSection,
+  onOpenEnrollmentModal,
+  onRefresh,
 }: PortalVendasProps) {
   const [activeItem, setActiveItem] = useState<VendasSidebarItemKey>(
-    (initialSection as VendasSidebarItemKey) || 'dashboard-conversao',
+    (initialSection as VendasSidebarItemKey) || 'matriculas-lista',
   )
   const [dashboardSubTab, setDashboardSubTab] = useState<'visao-geral' | 'atividade'>('visao-geral')
   const [dashboardMenuOpen, setDashboardMenuOpen] = useState(true)
@@ -290,6 +295,13 @@ export function PortalVendas({
     badgeColor?: string
     hasSubmenu?: boolean
   }> = [
+    {
+      id: 'matriculas-lista',
+      label: 'Matrículas Presenciais',
+      icon: Users,
+      badge: String(enrollments.length || 'Base'),
+      badgeColor: 'bg-violet-600 text-white',
+    },
     { id: 'dashboard-conversao', label: 'Dashboard Conversão', icon: TrendingUp },
     { id: 'roi-canal', label: 'ROI por Canal', icon: Percent },
     { id: 'nova-venda', label: 'Nova Venda', icon: PlusCircle, badge: 'Ativo' },
@@ -721,6 +733,22 @@ export function PortalVendas({
 
         {/* ÁREA CENTRAL DE CONTEÚDO */}
         <main className="flex-1 w-full space-y-6 min-w-0">
+          {/* 0. Matrículas Presenciais da Perspectiva Portal Vendas (Referência Lovable) */}
+          {activeItem === 'matriculas-lista' && (
+            <div className="space-y-6">
+              <ListaMatriculas
+                enrollments={enrollments}
+                statusFilter="todas"
+                onStatusFilterChange={() => {}}
+                onToggleStatus={() => {}}
+                onDeleteEnrollment={() => {}}
+                onNovaMatriculaClick={() => setActiveItem('nova-venda')}
+                onOpenEnrollmentModal={onOpenEnrollmentModal}
+                onRefresh={onRefresh}
+              />
+            </div>
+          )}
+
           {/* 1. Dashboard de Conversão (Print exato) */}
           {activeItem === 'dashboard-conversao' && (
             <DashboardConversaoView

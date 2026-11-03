@@ -44,6 +44,7 @@ export type PresencialNavSection =
   | 'fluxo-caixa'
   | 'fluxo-caixa-entradas'
   | 'fluxo-caixa-previsto-recebido'
+  | 'portal-vendas'
   | 'contratos'
   | 'pedagogico'
   | 'pedagogico-progresso'
@@ -93,6 +94,24 @@ export function PresencialSidebar({
       </div>
 
       <nav className="space-y-1.5 text-xs">
+        {/* 0. Portal de Vendas (Referência Lovable /matriculas-presenciais?group=portal&view=portal-vendas) */}
+        <button
+          type="button"
+          onClick={() => onSelectSection('portal-vendas')}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 font-bold transition-all text-left',
+            currentSection === 'portal-vendas'
+              ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-sm'
+              : 'text-foreground/80 hover:bg-violet-50 hover:text-violet-900 dark:hover:bg-violet-950/40 dark:hover:text-violet-200',
+          )}
+        >
+          <Briefcase className="h-4 w-4 shrink-0 text-violet-500 dark:text-violet-300" />
+          <span className="flex-1">Portal de Vendas</span>
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 font-bold">
+            Portal
+          </span>
+        </button>
+
         {/* 1. Dashboard */}
         <button
           type="button"
