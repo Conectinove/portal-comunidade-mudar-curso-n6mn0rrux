@@ -1332,10 +1332,14 @@ export interface CourseRecord {
   course_duration_hours?: number
   script_whatsapp?: string
   proposal_template?: string
+  proposal_model?: string
   reels_script?: string
+  reels_roteiro?: string
   card_text?: string
   short_message?: string
   bio_profissional?: string
+  initial_products?: string
+  weekly_rhythm?: string
   created: string
   updated: string
 }

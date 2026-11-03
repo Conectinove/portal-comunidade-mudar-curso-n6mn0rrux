@@ -19,6 +19,7 @@ import {
   ChevronDown,
   Lock,
   UserX,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { Surface, MemberAvatar } from '@/components/community/CommunityUI'
 import { ModalTrancarCancelarMatricula } from './ModalTrancarCancelarMatricula'
