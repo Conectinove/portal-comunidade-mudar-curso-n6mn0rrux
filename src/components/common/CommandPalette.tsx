@@ -398,6 +398,7 @@ export function CommandPalette({
         title: c.title,
         subtitle: `Curso · Trilha ${c.category || 'Geral'}`,
         category: 'Cursos & Programas',
+        itemType: 'cursos',
         icon: BookOpen,
         keywords: [c.title, c.category || '', 'curso', 'catalogo', 'programa'],
         action: () => navigate(`/comunidade/sala-de-aula?courseId=${c.id}`),
@@ -411,23 +412,120 @@ export function CommandPalette({
         title: cl.name,
         subtitle: cl.courseName ? `Turma · ${cl.courseName}` : 'Turma do Portal',
         category: 'Turmas',
+        itemType: 'cursos',
         icon: GraduationCap,
         keywords: [cl.name, cl.courseName || '', 'turma', 'classe'],
         action: () => navigate(`/gestao?tab=turmas&classId=${cl.id}`),
       })
     }
 
-    return list
-  }, [navigate, courses, classes, toggleTheme, isDark, permissions.isAdminMaster])
+    // 5. POSTS DA COMUNIDADE
+    for (const p of posts) {
+      list.push({
+        id: `post-${p.id}`,
+        title: p.title,
+        subtitle: `Post · ${p.communityName || 'Comunidade'}`,
+        category: 'Posts',
+        itemType: 'posts',
+        icon: MessageSquare,
+        keywords: [p.title, p.communityName || '', 'post', 'publicacao', 'feed', 'artigo'],
+        action: () => navigate(`/comunidade/feed?postId=${p.id}`),
+      })
+    }
 
-  // Filtragem fuzzy simples sobre títulos, subtítulos e palavras-chave
+    // 6. EVENTOS DA COMUNIDADE
+    for (const ev of events) {
+      list.push({
+        id: `event-${ev.id}`,
+        title: ev.title,
+        subtitle: ev.date
+          ? `Evento · ${new Date(ev.date).toLocaleDateString('pt-BR')}`
+          : 'Evento da Comunidade',
+        category: 'Eventos',
+        itemType: 'eventos',
+        icon: Calendar,
+        keywords: [ev.title, 'evento', 'live', 'encontro', 'agenda'],
+        action: () => navigate('/comunidade/eventos'),
+      })
+    }
+
+    // 7. GRUPOS / COMUNIDADES
+    for (const cm of communities) {
+      list.push({
+        id: `group-${cm.id}`,
+        title: cm.name,
+        subtitle: 'Grupo de Estudos · Comunidade',
+        category: 'Grupos',
+        itemType: 'grupos',
+        icon: Users,
+        keywords: [cm.name, cm.slug || '', 'grupo', 'comunidade', 'canal', 'sala'],
+        action: () => (cm.slug ? navigate(`/comunidade?sub=${cm.slug}`) : navigate('/comunidade')),
+      })
+    }
+
+    // 8. MEMBROS DA COMUNIDADE
+    for (const m of members) {
+      list.push({
+        id: `member-${m.id}`,
+        title: m.name,
+        subtitle: `Membro · ${m.role || 'aluno'}`,
+        category: 'Membros',
+        itemType: 'membros',
+        icon: Compass,
+        keywords: [m.name, m.role || '', 'membro', 'usuario', 'aluno', 'colega', 'perfil'],
+        action: () => navigate(`/comunidade/membro/${m.id}`),
+      })
+    }
+
+    return list
+  }, [
+    navigate,
+    courses,
+    classes,
+    posts,
+    events,
+    communities,
+    members,
+    toggleTheme,
+    isDark,
+    permissions.isAdminMaster,
+  ])
+
+  // Filtragem fuzzy simples sobre títulos, subtítulos e palavras-chave + filtro por chip ativo
   const filteredCommands = useMemo(() => {
+    // 1. Filtrar pelo chip de categoria se selecionado diferente de 'tudo'
+    let baseList = allCommands
+    if (activeChip !== 'tudo') {
+      baseList = allCommands.filter((item) => {
+        if (activeChip === 'posts') {
+          return item.itemType === 'posts' || item.category === 'Posts'
+        }
+        if (activeChip === 'eventos') {
+          return item.itemType === 'eventos' || item.category === 'Eventos'
+        }
+        if (activeChip === 'grupos') {
+          return item.itemType === 'grupos' || item.category === 'Grupos'
+        }
+        if (activeChip === 'cursos') {
+          return (
+            item.itemType === 'cursos' ||
+            item.category === 'Cursos & Programas' ||
+            item.category === 'Turmas'
+          )
+        }
+        if (activeChip === 'membros') {
+          return item.itemType === 'membros' || item.category === 'Membros'
+        }
+        return true
+      })
+    }
+
     const q = query.trim().toLowerCase()
-    if (!q) return allCommands
+    if (!q) return baseList
 
     const terms = q.split(/\s+/).filter(Boolean)
 
-    return allCommands.filter((item) => {
+    return baseList.filter((item) => {
       const matchText = [item.title, item.subtitle || '', item.category, ...(item.keywords || [])]
         .join(' ')
         .toLowerCase()
@@ -435,12 +533,12 @@ export function CommandPalette({
       // Todos os termos digitados devem coincidir em algum lugar
       return terms.every((term) => matchText.includes(term))
     })
-  }, [allCommands, query])
+  }, [allCommands, query, activeChip])
 
-  // Ajusta o índice selecionado caso a filtragem reduza a lista
+  // Ajusta o índice selecionado caso a filtragem reduza a lista ou troque de chip
   useEffect(() => {
     setSelectedIndex(0)
-  }, [query])
+  }, [query, activeChip])
 
   // Navegação por teclado: setas Cima/Baixo, Enter e ESC
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -508,6 +606,38 @@ export function CommandPalette({
           >
             ESC para fechar
           </Badge>
+        </div>
+
+        {/* Chips de Filtro Rápido por Tipo */}
+        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border/40 bg-muted/10 overflow-x-auto scrollbar-none">
+          {(
+            [
+              { id: 'tudo', label: 'Tudo', icon: Search },
+              { id: 'posts', label: 'Posts', icon: MessageSquare },
+              { id: 'eventos', label: 'Eventos', icon: Calendar },
+              { id: 'grupos', label: 'Grupos', icon: Users },
+              { id: 'cursos', label: 'Cursos', icon: BookOpen },
+              { id: 'membros', label: 'Membros', icon: Compass },
+            ] as const
+          ).map((chip) => {
+            const isActive = activeChip === chip.id
+            const ChipIcon = chip.icon
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setActiveChip(chip.id)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                  isActive
+                    ? 'bg-violet-600 text-white shadow-xs'
+                    : 'bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted'
+                }`}
+              >
+                <ChipIcon className={`h-3 w-3 ${isActive ? 'text-white' : 'opacity-70'}`} />
+                <span>{chip.label}</span>
+              </button>
+            )
+          })}
         </div>
 
         {/* Lista de Resultados Agrupados */}

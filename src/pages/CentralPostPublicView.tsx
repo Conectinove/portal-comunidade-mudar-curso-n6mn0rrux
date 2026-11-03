@@ -627,7 +627,7 @@ export default function CentralPostPublicView() {
                   setGuestActionText(action)
                   setGuestAuthOpen(true)
                 }}
-                isAdmin={Boolean(permissions.canAccessAdmin || permissions.canAccessGestao)}
+                isAdmin={Boolean(permissions.isAdminMaster || permissions.isProfessor)}
               />
             </div>
           </div>
@@ -638,7 +638,7 @@ export default function CentralPostPublicView() {
       <GuestAuthDialog
         open={guestAuthOpen}
         onOpenChange={setGuestAuthOpen}
-        actionText={guestActionText}
+        actionLabel={guestActionText}
         feature="comentar"
       />
 
