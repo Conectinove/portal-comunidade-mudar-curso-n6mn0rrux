@@ -48,6 +48,7 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { ListaMatriculas } from './ListaMatriculas'
 import { DashboardConversaoView } from './DashboardConversaoView'
 import { PortalVendasOverview } from './PortalVendasOverview'
 import { NovaMatriculaWizard } from './NovaMatriculaWizard'

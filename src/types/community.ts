@@ -1305,6 +1305,7 @@ export interface CourseRecord {
   title: string
   slug: string
   description?: string
+  category?: string
   price?: number
   duration_hours?: number
   workload_hours?: number
@@ -1325,8 +1326,19 @@ export interface CourseRecord {
   addons_settings?: Record<string, any>
   content_blocks?: MagicAuthorBlock[]
   original_price?: number
+  is_published_store?: boolean
   is_destaque_home?: boolean
   is_promocao_semana?: boolean
+  total_students?: number
+  total_lessons?: number
+  rating?: number
+  script_venda_rapida?: string
+  modelo_proposta_comercial?: string
+  checklist_entrega?: string
+  copys_anuncios?: string
+  contrato_prestacao_servico?: string
+  produtos_iniciais?: string
+  ritmo_semanal?: string
   instructor_name?: string
   course_level?: string
   course_duration_hours?: number
@@ -1339,9 +1351,11 @@ export interface CourseRecord {
   texto_card?: string
   short_message?: string
   mensagem_curta?: string
+  bio?: string
   bio_profissional?: string
-  initial_products?: string
+  initial_products?: string | string[]
   weekly_rhythm?: string
+  weekly_pace?: string
   created: string
   updated: string
 }

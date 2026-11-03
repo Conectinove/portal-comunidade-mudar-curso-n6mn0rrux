@@ -42,7 +42,9 @@ import type {
   CourseCustomizationRecord,
   CourseLandingPageConfig,
   ClassroomLessonRecord,
+  CourseLabTaskRecord,
 } from '@/types/community'
+import { listCourseLabTasks } from '@/services/courseForumLabService'
 import {
   getCourseCustomization,
   registerPublicCourseLead,
@@ -64,6 +66,10 @@ export const CoursePublicLandingView: React.FC = () => {
   const [customization, setCustomization] = useState<CourseCustomizationRecord | null>(null)
   const [lessons, setLessons] = useState<ClassroomLessonRecord[]>([])
   const [activeMainTab, setActiveMainTab] = useState<'conteudo' | 'lab'>('lab')
+  const [labTasks, setLabTasks] = useState<CourseLabTaskRecord[]>([])
+  const [isUserEnrolled, setIsUserEnrolled] = useState(false)
+  const [isUserAdmin, setIsUserAdmin] = useState(false)
+  const [copiedAffiliate, setCopiedAffiliate] = useState(false)
 
   // Formulário de Inscrição State
   const [formData, setFormData] = useState<Record<string, string>>({
@@ -194,6 +200,34 @@ export const CoursePublicLandingView: React.FC = () => {
           setCustomization(customRec)
           setLessons(lessonsList)
 
+          // Checar matrícula, tarefas do lab e perfil admin
+          const userRec = pb.authStore.record
+          if (userRec?.id && courseRec?.id) {
+            setIsUserAdmin(userRec.role === 'admin' || userRec.is_admin === true)
+            // Checa matrícula em course_enrollments
+            try {
+              const enrollment = await pb
+                .collection('course_enrollments')
+                .getFirstListItem(
+                  `user = "${userRec.id}" && (course = "${courseRec.id}" || course_id = "${courseRec.id}")`,
+                  {
+                    requestKey: null,
+                  },
+                )
+              if (enrollment) setIsUserEnrolled(true)
+            } catch {
+              setIsUserEnrolled(userRec.role === 'admin')
+            }
+
+            // Carrega tarefas do lab
+            try {
+              const tasks = await listCourseLabTasks(courseRec.id, userRec.id)
+              setLabTasks(tasks)
+            } catch {
+              /* ignore */
+            }
+          }
+
           // Buscar séries temáticas vinculadas a este curso
           try {
             const allSeries = await listThematicSeries({ onlyPublished: true })
@@ -226,6 +260,37 @@ export const CoursePublicLandingView: React.FC = () => {
   const certConfig = customization?.certificate_template
   const idcardConfig = customization?.idcard_template
   const onboardingConfig = customization?.onboarding_config
+
+  const currentPrice = typeof course?.price === 'number' ? course.price : 497
+  const origPrice = typeof course?.original_price === 'number' ? course.original_price : 997
+  const hasDiscount = origPrice > currentPrice && currentPrice > 0
+  const discountPercent = hasDiscount
+    ? Math.round(((origPrice - currentPrice) / origPrice) * 100)
+    : 0
+
+  const handleCopyAffiliate = async () => {
+    try {
+      const origin = window.location.origin
+      const affiliateCode = pb.authStore.record?.id
+        ? `mc_${pb.authStore.record.id.slice(0, 6)}`
+        : 'mc_vip'
+      const affiliateLink = `${origin}/cursos/${effectiveSlug}?ref=${affiliateCode}&afiliado=1`
+      await navigator.clipboard.writeText(affiliateLink)
+      setCopiedAffiliate(true)
+      toast({
+        title: 'Link de Afiliado Gerado! 🚀',
+        description:
+          'Programa Empreste Lucros (19% de comissão). Link copiado para sua área de transferência!',
+      })
+      setTimeout(() => setCopiedAffiliate(false), 3000)
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao copiar link',
+        description: 'Copie manualmente o link da barra de navegação.',
+      })
+    }
+  }
 
   // Títulos e descrições com fallbacks sólidos da migração 0115
   const heroTitle = lpConfig.hero_title || course?.title || 'Curso de Microsoft Word'
@@ -473,9 +538,65 @@ export const CoursePublicLandingView: React.FC = () => {
             {heroSubtitle}
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          {/* Bloco de Preço Promocional e Link de Afiliado */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#1E1B4B]/60 border border-indigo-900/80 shadow-2xl max-w-xl w-full flex flex-col sm:flex-row items-center justify-between gap-4 backdrop-blur-md">
+            <div className="text-left space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-bold">
+                  {hasDiscount ? 'De ' : 'Investimento:'}
+                </span>
+                {hasDiscount && (
+                  <span className="text-sm line-through text-neutral-400 font-semibold">
+                    R$ {origPrice.toFixed(2).replace('.', ',')}
+                  </span>
+                )}
+                {hasDiscount && (
+                  <Badge className="bg-emerald-500 text-white font-black text-[10px] animate-pulse">
+                    {discountPercent}% OFF
+                  </Badge>
+                )}
+              </div>
+              <div className="text-2xl sm:text-3xl font-black text-white flex items-baseline gap-1.5">
+                <span className="text-xs font-semibold text-neutral-300">por apenas</span>
+                <span className="text-emerald-400">
+                  R$ {currentPrice.toFixed(2).replace('.', ',')}
+                </span>
+              </div>
+              <p className="text-[10px] text-neutral-400">
+                Acesso vitalício · Certificado com QR Code · Suporte IA
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+              <Link
+                to={`/checkout/${course?.slug || course?.id || effectiveSlug}`}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black text-white shadow-lg transition-all hover:scale-105"
+                style={{ backgroundColor: accentColor }}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Matricule-se Já</span>
+              </Link>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCopyAffiliate}
+                className="w-full sm:w-auto text-xs font-bold border-indigo-800 bg-indigo-950/60 text-indigo-300 hover:bg-indigo-900/60 hover:text-white flex items-center justify-center gap-1.5"
+                title="Programa Empreste Lucros: 19% de comissão por indicação"
+              >
+                {copiedAffiliate ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>Quero Indicar e Ganhar</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <a
-              href="#inscricao"
+              href="#conteudo-lab"
               className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-sm font-bold text-white shadow-xl shadow-indigo-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all"
               style={{ backgroundColor: accentColor }}
             >
@@ -484,14 +605,13 @@ export const CoursePublicLandingView: React.FC = () => {
             </a>
 
             <a
-              href="#cronograma"
+              href="#conteudo-lab"
               className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl text-sm font-bold border border-indigo-900 bg-indigo-950/40 text-neutral-200 hover:bg-indigo-900/40 transition"
             >
-              <BookOpen className="w-4 h-4 text-indigo-400" />
-              <span>Ver 40 Aulas do Cronograma</span>
+              <FlaskConical className="w-4 h-4 text-indigo-400" />
+              <span>Ver Laboratório & Conteúdo</span>
             </a>
           </div>
-
           {priceDisplay && (
             <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5 pt-1">
               <CheckCircle2 className="w-4 h-4" />
@@ -595,63 +715,156 @@ export const CoursePublicLandingView: React.FC = () => {
         </div>
       </section>
 
-      {/* Seção 3: Cronograma Completo das 40 Aulas */}
-      <section id="cronograma" className="py-16 px-4 sm:px-8 border-b border-indigo-950/60">
+      {/* Seção 3: Abas de Laboratório Prático e Conteúdo Oficial */}
+      <section id="conteudo-lab" className="py-16 px-4 sm:px-8 border-b border-indigo-950/60">
         <div className="max-w-5xl mx-auto space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <Badge className="bg-indigo-950 text-indigo-300 border border-indigo-800 text-xs font-bold mb-2">
-                Grade Curricular Oficial
-              </Badge>
-              <h2 className="text-2xl sm:text-3xl font-black text-white">
-                Cronograma Completo: 40 Aulas Práticas
-              </h2>
-              <p className="text-xs sm:text-sm text-neutral-400">
-                Cada aula acompanha roteiro, laboratório prático e Professor IA Treinado dedicado.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-xs text-indigo-300 border-indigo-800">
-                {lessons.length} aulas ativas
-              </Badge>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pr-1">
-            {lessons.map((ls, idx) => (
-              <div
-                key={ls.id}
-                className="p-3.5 rounded-2xl bg-[#1E1B4B]/30 border border-indigo-950 hover:border-indigo-800/80 transition-all flex items-start gap-3"
-              >
-                <div
-                  className="w-8 h-8 rounded-xl flex items-center justify-center text-white font-bold text-xs shrink-0"
-                  style={{ backgroundColor: accentColor }}
-                >
-                  {ls.posicao || idx + 1}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {ls.id_da_aula && (
-                      <span className="text-[10px] font-mono text-indigo-400">
-                        #{ls.id_da_aula}
-                      </span>
-                    )}
-                    <h4 className="text-xs font-bold text-white truncate">{ls.title}</h4>
-                  </div>
-                  <p className="text-[11px] text-neutral-400 line-clamp-1 mt-0.5">
-                    {ls.description || 'Aula prática com metodologia Conectinove e Professor IA.'}
-                  </p>
-                  <div className="flex items-center gap-2 mt-1 text-[10px] text-neutral-500">
-                    <span>{ls.duration_minutes || 15} min</span>
-                    <span>·</span>
-                    <span className="text-emerald-400 font-semibold">
-                      IA: {ls.professor_ia || 'TREINADO'}
-                    </span>
-                  </div>
-                </div>
+          <Tabs
+            value={activeMainTab}
+            onValueChange={(val) => setActiveMainTab(val as 'conteudo' | 'lab')}
+            className="w-full space-y-8"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-indigo-950 pb-4">
+              <div>
+                <Badge className="bg-indigo-950 text-indigo-300 border border-indigo-800 text-xs font-bold mb-2">
+                  Metodologia Prática MUDAR
+                </Badge>
+                <h2 className="text-2xl sm:text-3xl font-black text-white">
+                  Estrutura Pedagógica & Aplicação Real
+                </h2>
               </div>
-            ))}
+
+              <TabsList className="bg-[#1E1B4B]/80 border border-indigo-900 p-1 rounded-2xl h-12">
+                <TabsTrigger
+                  value="lab"
+                  className="rounded-xl px-5 py-2 text-xs font-black data-[state=active]:bg-indigo-600 data-[state=active]:text-white flex items-center gap-2"
+                >
+                  <FlaskConical className="w-4 h-4" />
+                  <span>Laboratório Prático</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="conteudo"
+                  className="rounded-xl px-5 py-2 text-xs font-black data-[state=active]:bg-indigo-600 data-[state=active]:text-white flex items-center gap-2"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>Conteúdo & Aulas</span>
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            {/* Aba 1: Laboratório Prático com Módulos e 3 seções salvando em course_lab_tasks */}
+            <TabsContent value="lab" className="m-0 focus-visible:ring-0">
+              {course && (
+                <CourseLabView
+                  courseId={course.id}
+                  courseTitle={course.title}
+                  accentColor={accentColor}
+                  lessons={lessons}
+                  tasks={labTasks}
+                  onTaskChange={(updatedTask) => {
+                    setLabTasks((prev) => {
+                      const idx = prev.findIndex((t) => t.task_key === updatedTask.task_key)
+                      if (idx >= 0) {
+                        const copy = [...prev]
+                        copy[idx] = updatedTask
+                        return copy
+                      }
+                      return [updatedTask, ...prev]
+                    })
+                  }}
+                  isEnrolled={isUserEnrolled || isUserAdmin}
+                />
+              )}
+            </TabsContent>
+
+            {/* Aba 2: Grade e Aulas Práticas */}
+            <TabsContent value="conteudo" className="m-0 focus-visible:ring-0 space-y-6">
+              <div className="flex items-center justify-between">
+                <p className="text-xs sm:text-sm text-neutral-400">
+                  Cada aula acompanha roteiro, laboratório prático e Professor IA Treinado dedicado.
+                </p>
+                <Badge variant="outline" className="text-xs text-indigo-300 border-indigo-800">
+                  {lessons.length} aulas ativas
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pr-1">
+                {lessons.map((ls, idx) => (
+                  <div
+                    key={ls.id}
+                    className="p-3.5 rounded-2xl bg-[#1E1B4B]/30 border border-indigo-950 hover:border-indigo-800/80 transition-all flex items-start gap-3"
+                  >
+                    <div
+                      className="w-8 h-8 rounded-xl flex items-center justify-center text-white font-bold text-xs shrink-0"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      {ls.posicao || idx + 1}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {ls.id_da_aula && (
+                          <span className="text-[10px] font-mono text-indigo-400">
+                            #{ls.id_da_aula}
+                          </span>
+                        )}
+                        <h4 className="text-xs font-bold text-white truncate">{ls.title}</h4>
+                      </div>
+                      <p className="text-[11px] text-neutral-400 line-clamp-1 mt-0.5">
+                        {ls.description ||
+                          'Aula prática com metodologia Conectinove e Professor IA.'}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1 text-[10px] text-neutral-500">
+                        <span>{ls.duration_minutes || 15} min</span>
+                        <span>·</span>
+                        <span className="text-emerald-400 font-semibold">
+                          IA: {ls.professor_ia || 'TREINADO'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </section>
+
+      {/* Seção 3.1: Scripts e Templates Prontos (5 Cards + Copiar + Toast + Bio + Produtos Iniciais + Ritmo) */}
+      {course && (
+        <section
+          id="templates"
+          className="py-16 px-4 sm:px-8 bg-[#0D091B] border-b border-indigo-950/60"
+        >
+          <div className="max-w-5xl mx-auto">
+            <CourseTemplatesView course={course} accentColor={accentColor} />
           </div>
+        </section>
+      )}
+
+      {/* Seção 3.2: Fórum de Discussão (Chips, Busca, Composer em course_forum_threads) */}
+      {course && (
+        <section id="forum" className="py-16 px-4 sm:px-8 border-b border-indigo-950/60">
+          <div className="max-w-5xl mx-auto">
+            <CourseForumView
+              courseId={course.id}
+              courseTitle={course.title}
+              accentColor={accentColor}
+              isEnrolled={isUserEnrolled}
+              isAdmin={isUserAdmin}
+            />
+          </div>
+        </section>
+      )}
+
+      {/* Seção 3.3: Avaliações dos Alunos (Estrelas, Barras 5★..1★) */}
+      <section
+        id="avaliacoes"
+        className="py-16 px-4 sm:px-8 bg-[#0D091B] border-b border-indigo-950/60"
+      >
+        <div className="max-w-5xl mx-auto">
+          <CourseReviewsSection
+            instructorName={course?.instructor_name || 'Instrutor MudarCurso'}
+            instructorId={course?.id}
+          />
         </div>
       </section>
 

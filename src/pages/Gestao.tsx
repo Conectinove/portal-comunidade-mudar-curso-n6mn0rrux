@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { ModalTrancarCancelarMatricula } from '@/components/admin/matriculas/ModalTrancarCancelarMatricula'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
+import { AdminCourseManagementModal } from '@/components/admin/AdminCourseManagementModal'
 import { GestaoModuleSkeleton } from '@/components/admin/GestaoModuleSkeleton'
 import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
@@ -416,6 +417,7 @@ export default function Gestao() {
   const [magicAuthorModalOpen, setMagicAuthorModalOpen] = useState(false)
   const [magicAuthorSelectedLessonId, setMagicAuthorSelectedLessonId] = useState<string>('')
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false)
+  const [adminCourseManagementOpen, setAdminCourseManagementOpen] = useState(false)
   const [modalTrancarOpen, setModalTrancarOpen] = useState(false)
   const [selectedEnrollmentForCancel, setSelectedEnrollmentForCancel] =
     useState<EnrollmentRecord | null>(null)
@@ -1695,14 +1697,24 @@ export default function Gestao() {
                 </div>
                 <div className="flex items-center gap-2">
                   {perms.isAdminMaster && activeCourse && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setCourseSettingsOpen(true)}
-                      className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-bold gap-1.5 h-9"
-                    >
-                      <Settings className="h-3.5 w-3.5" /> Edição Avançada do Curso
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={() => setAdminCourseManagementOpen(true)}
+                        className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold gap-1.5 h-9 shadow-sm"
+                      >
+                        <Settings className="h-3.5 w-3.5" /> Gestão do Curso
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setCourseSettingsOpen(true)}
+                        className="rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 text-xs font-bold gap-1.5 h-9"
+                      >
+                        Design do Curso
+                      </Button>
+                    </div>
                   )}
                   <Button
                     size="sm"
@@ -3006,6 +3018,17 @@ export default function Gestao() {
           if (editingLesson?.id === deletedId) {
             setEditingLesson(null)
           }
+        }}
+      />
+
+      {/* Modal de Gestão do Curso no Admin (6 KPIs, Loja, Preços, Templates) */}
+      <AdminCourseManagementModal
+        open={adminCourseManagementOpen}
+        onOpenChange={setAdminCourseManagementOpen}
+        course={activeCourse}
+        onCourseUpdated={async () => {
+          const refreshed = await listCourses()
+          setCourses(refreshed)
         }}
       />
 

@@ -55,6 +55,7 @@ export const CourseTemplatesView: React.FC<CourseTemplatesViewProps> = ({
 
   const proposalModel =
     course.proposal_model ||
+    course.proposal_template ||
     `PROPOSTA DE SERVIÇO PROFISSIONAL — ${course.title || 'FORMAÇÃO PRÁTICA'}\n\n` +
       `1. OBJETIVO: Implementação prática de soluções de ${course.category || 'tecnologia'} focada em resultados reais.\n` +
       `2. ESCOPO: Diagnóstico inicial, execução dos ativos práticos, homologação e treinamento.\n` +
@@ -64,6 +65,7 @@ export const CourseTemplatesView: React.FC<CourseTemplatesViewProps> = ({
 
   const reelsRoteiro =
     course.reels_roteiro ||
+    course.reels_script ||
     `[ROTEIRO REELS / TIKTOK — 30 a 45 SEGUNDOS]\n\n` +
       `[00-03s - GANCHO VISUAL]: "Você ainda perde horas tentando fazer isso do jeito antigo?" (Mostrar erro comum na tela)\n` +
       `[04-15s - PROBLEMA & AGITAÇÃO]: "A maioria das pessoas trava porque não domina a técnica do Método MUDAR..."\n` +
@@ -72,6 +74,7 @@ export const CourseTemplatesView: React.FC<CourseTemplatesViewProps> = ({
 
   const textoCard =
     course.texto_card ||
+    course.card_text ||
     `🚀 Domine ${course.title || 'esta habilidade'} na prática!\n\n` +
       `O mercado busca profissionais que resolvem, não quem só tem teoria. Aprenda com o Método MUDAR ` +
       `com laboratórios reais, templates prontos e certificado verificado.\n\n` +
@@ -79,9 +82,11 @@ export const CourseTemplatesView: React.FC<CourseTemplatesViewProps> = ({
 
   const mensagemCurta =
     course.mensagem_curta ||
+    course.short_message ||
     `Oi! Acabei de liberar uma vaga especial para o curso ${course.title || ''} com condição promocional. Vale muito a pena conferir o cronograma prático: `
 
   const bioProfissional =
+    course.bio_profissional ||
     course.bio ||
     `Especialista prático em ${course.category || 'Tecnologia & Negócios'} | Projetos reais pelo Método MUDAR | Consultoria & Execução Rápida 🎯`
 
@@ -97,6 +102,7 @@ export const CourseTemplatesView: React.FC<CourseTemplatesViewProps> = ({
         ]
 
   const ritmoSemanal =
+    course.weekly_rhythm ||
     course.weekly_pace ||
     'Recomendamos dedicar de 2 a 4 horas por semana, dividindo em 2 sessões práticas de 60 a 90 minutos. O segredo é concluir 1 aula e suas tarefas de laboratório antes de avançar para a próxima etapa.'
 

@@ -718,6 +718,14 @@ export default function Catalogo() {
                     `https://img.usecurling.com/p/800/450?q=${encodeURIComponent(track.coverKeyword)}`
 
                   const displayPrice = course.price && course.price > 0 ? course.price : 497
+                  const originalPrice =
+                    typeof course.original_price === 'number' && course.original_price > 0
+                      ? course.original_price
+                      : 997
+                  const hasDiscount = originalPrice > displayPrice
+                  const discountPercent = hasDiscount
+                    ? Math.round(((originalPrice - displayPrice) / originalPrice) * 100)
+                    : 0
 
                   return (
                     <div
@@ -758,23 +766,46 @@ export default function Catalogo() {
                               {track.name}
                             </span>
 
-                            {isSpecialSerpro ? (
-                              <Badge className="bg-pink-600 hover:bg-pink-600 text-white text-[9px] font-black uppercase tracking-wider shadow-md">
-                                ★ Em Destaque
-                              </Badge>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-black/60 text-white/90 text-[10px] font-bold backdrop-blur-md border border-white/10">
-                                Oficial MUDAR
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1 flex-wrap justify-end">
+                              {course.is_destaque_home && (
+                                <Badge className="bg-amber-500 hover:bg-amber-500 text-white text-[9px] font-black uppercase tracking-wider shadow-md">
+                                  ★ Destaque
+                                </Badge>
+                              )}
+                              {course.is_promocao_semana && (
+                                <Badge className="bg-pink-600 hover:bg-pink-600 text-white text-[9px] font-black uppercase tracking-wider shadow-md animate-pulse">
+                                  🔥 Promoção da Semana
+                                </Badge>
+                              )}
+                              {isSpecialSerpro ? (
+                                <Badge className="bg-pink-600 hover:bg-pink-600 text-white text-[9px] font-black uppercase tracking-wider shadow-md">
+                                  ★ SERPRÓ
+                                </Badge>
+                              ) : !course.is_destaque_home && !course.is_promocao_semana ? (
+                                <span className="px-2 py-0.5 rounded-full bg-black/60 text-white/90 text-[10px] font-bold backdrop-blur-md border border-white/10">
+                                  Oficial MUDAR
+                                </span>
+                              ) : null}
+                            </div>
                           </div>
 
                           {/* Faixa Inferior da Capa: Preço e Modalidade de Compra */}
                           <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
                             <div className="space-y-0.5">
-                              <span className="text-[10px] text-white/80 block uppercase font-bold tracking-wider">
-                                Valor da Inscrição
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] text-white/80 block uppercase font-bold tracking-wider">
+                                  Valor da Inscrição
+                                </span>
+                                {hasDiscount && (
+                                  <span className="text-[10px] text-white/60 line-through font-semibold">
+                                    R${' '}
+                                    {Number(originalPrice).toLocaleString('pt-BR', {
+                                      minimumFractionDigits: 0,
+                                      maximumFractionDigits: 0,
+                                    })}
+                                  </span>
+                                )}
+                              </div>
                               <div className="inline-flex items-baseline gap-1 text-white">
                                 <span className="text-xs font-bold text-white/90">R$</span>
                                 <span className="text-xl sm:text-2xl font-black tracking-tight leading-none">
@@ -787,11 +818,18 @@ export default function Catalogo() {
                               </div>
                             </div>
 
-                            <span className="px-2.5 py-1 rounded-xl bg-white/90 text-slate-900 font-black text-[11px] shadow-sm backdrop-blur-md">
-                              {course.price && course.price > 0
-                                ? 'Certificado Incluso'
-                                : 'Acesso Livre'}
-                            </span>
+                            <div className="flex flex-col items-end gap-1">
+                              {hasDiscount && (
+                                <Badge className="bg-emerald-500 text-white font-black text-[10px] py-0 px-2 shadow-md">
+                                  {discountPercent}% OFF
+                                </Badge>
+                              )}
+                              <span className="px-2.5 py-1 rounded-xl bg-white/90 text-slate-900 font-black text-[11px] shadow-sm backdrop-blur-md">
+                                {course.price && course.price > 0
+                                  ? 'Certificado Incluso'
+                                  : 'Acesso Livre'}
+                              </span>
+                            </div>
                           </div>
                         </div>
 
