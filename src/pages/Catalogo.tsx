@@ -121,17 +121,81 @@ export const TRACK_TABS: TrackTabConfig[] = [
   },
 ]
 
+export type CourseLevelKey = 'todos' | 'iniciante' | 'intermediario' | 'avancado'
+
+export function detectCourseLevel(
+  course: CourseRecord,
+): 'iniciante' | 'intermediario' | 'avancado' {
+  const raw = (course.course_level || '').toLowerCase().trim()
+  if (raw.includes('avan') || raw.includes('expert') || raw.includes('pro')) {
+    return 'avancado'
+  }
+  if (raw.includes('intermed') || raw.includes('médio') || raw.includes('medio')) {
+    return 'intermediario'
+  }
+  if (
+    raw.includes('inic') ||
+    raw.includes('básico') ||
+    raw.includes('basico') ||
+    raw.includes('zero')
+  ) {
+    return 'iniciante'
+  }
+
+  // Heurística pelo título e descrição caso course_level esteja vazio
+  const text =
+    `${course.title || ''} ${course.description || ''} ${course.slug || ''}`.toLowerCase()
+  if (
+    text.includes('avançado') ||
+    text.includes('avancado') ||
+    text.includes('expert') ||
+    text.includes('profissional') ||
+    text.includes('masterclass') ||
+    text.includes('concurso') ||
+    text.includes('serpro')
+  ) {
+    return 'avancado'
+  }
+  if (
+    text.includes('intermediário') ||
+    text.includes('intermediario') ||
+    text.includes('produtividade') ||
+    text.includes('redação') ||
+    text.includes('redacao') ||
+    text.includes('marketing') ||
+    text.includes('vendas')
+  ) {
+    return 'intermediario'
+  }
+  return 'iniciante'
+}
+
+export function formatCourseLevelLabel(level: 'iniciante' | 'intermediario' | 'avancado'): string {
+  switch (level) {
+    case 'iniciante':
+      return 'Iniciante'
+    case 'intermediario':
+      return 'Intermediário'
+    case 'avancado':
+      return 'Avançado'
+  }
+}
+
 export default function Catalogo() {
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [lessonsCountMap, setLessonsCountMap] = useState<Record<string, number>>({})
   const [courseLandingsMap, setCourseLandingsMap] = useState<Record<string, string>>({})
+  const [reviewsMap, setReviewsMap] = useState<Record<string, { average: number; count: number }>>(
+    {},
+  )
   const [isLoading, setIsLoading] = useState(true)
 
   // Filtros e ordenação estilo vitrine / e-commerce
   const [search, setSearch] = useState('')
   const [activeTrack, setActiveTrack] = useState<string>('todas')
+  const [levelFilter, setLevelFilter] = useState<CourseLevelKey>('todos')
   const [sortBy, setSortBy] = useState<
-    'relevancia' | 'mais_buscados' | 'recentes' | 'menor_preco' | 'maior_preco'
+    'relevancia' | 'mais_avaliados' | 'mais_buscados' | 'recentes' | 'menor_preco' | 'maior_preco'
   >('relevancia')
   const [modalityFilter, setModalityFilter] = useState<'todas' | 'com_preco' | 'gratuitos'>('todas')
 
@@ -145,9 +209,9 @@ export default function Catalogo() {
       })
       setCourses(records)
 
-      // Carregar contagem de aulas por curso e landing pages vinculadas
+      // Carregar contagem de aulas por curso, landing pages vinculadas e avaliações reais
       try {
-        const [lessons, landings] = await Promise.all([
+        const [lessons, landings, reviews] = await Promise.all([
           pb.collection('classroom_lessons').getFullList<ClassroomLessonRecord>({
             fields: 'id,course_id',
             requestKey: null,
@@ -162,6 +226,13 @@ export default function Catalogo() {
             }>({
               filter: "status = 'publicada' && curso_id != ''",
               fields: 'id,slug,curso_id,status',
+              requestKey: null,
+            })
+            .catch(() => []),
+          pb
+            .collection('course_reviews')
+            .getFullList<{ id: string; course: string; rating: number }>({
+              fields: 'id,course,rating',
               requestKey: null,
             })
             .catch(() => []),
@@ -182,6 +253,26 @@ export default function Catalogo() {
           }
         }
         setCourseLandingsMap(lMap)
+
+        const rMap: Record<string, { sum: number; count: number }> = {}
+        for (const r of reviews) {
+          if (r.course && typeof r.rating === 'number' && r.rating > 0) {
+            if (!rMap[r.course]) {
+              rMap[r.course] = { sum: 0, count: 0 }
+            }
+            rMap[r.course].sum += r.rating
+            rMap[r.course].count += 1
+          }
+        }
+        const finalRMap: Record<string, { average: number; count: number }> = {}
+        for (const cId of Object.keys(rMap)) {
+          const item = rMap[cId]
+          finalRMap[cId] = {
+            average: Math.round((item.sum / item.count) * 10) / 10,
+            count: item.count,
+          }
+        }
+        setReviewsMap(finalRMap)
       } catch {
         /* fallback silencioso */
       }
@@ -206,13 +297,27 @@ export default function Catalogo() {
         return false
       }
 
-      // Filtro por busca de texto (título, descrição, slug)
+      // Filtro por busca de texto (título, descrição, slug, instrutor e categoria)
       if (search.trim()) {
         const q = search.toLowerCase().trim()
         const titleMatch = (course.title || '').toLowerCase().includes(q)
         const descMatch = (course.description || '').toLowerCase().includes(q)
         const slugMatch = (course.slug || '').toLowerCase().includes(q)
-        if (!titleMatch && !descMatch && !slugMatch) return false
+        const instructorMatch = (course.instructor_name || '').toLowerCase().includes(q)
+        const trackMatch =
+          track.name.toLowerCase().includes(q) || track.id.toLowerCase().includes(q)
+        const levelMatch = (course.course_level || '').toLowerCase().includes(q)
+
+        if (
+          !titleMatch &&
+          !descMatch &&
+          !slugMatch &&
+          !instructorMatch &&
+          !trackMatch &&
+          !levelMatch
+        ) {
+          return false
+        }
       }
 
       // Filtro por modalidade de preço
@@ -223,6 +328,14 @@ export default function Catalogo() {
         return false
       }
 
+      // Filtro combinável por nível (Iniciante, Intermediário, Avançado)
+      if (levelFilter !== 'todos') {
+        const detected = detectCourseLevel(course)
+        if (detected !== levelFilter) {
+          return false
+        }
+      }
+
       return true
     })
 
@@ -230,6 +343,18 @@ export default function Catalogo() {
     return list.sort((a, b) => {
       const aIsSerpro = a.slug?.includes('serpro') ? 1 : 0
       const bIsSerpro = b.slug?.includes('serpro') ? 1 : 0
+
+      if (sortBy === 'mais_avaliados') {
+        const aRating =
+          reviewsMap[a.id]?.average ?? (typeof a.rating === 'number' && a.rating > 0 ? a.rating : 0)
+        const bRating =
+          reviewsMap[b.id]?.average ?? (typeof b.rating === 'number' && b.rating > 0 ? b.rating : 0)
+        if (bRating !== aRating) return bRating - aRating
+        const aCount = reviewsMap[a.id]?.count ?? 0
+        const bCount = reviewsMap[b.id]?.count ?? 0
+        if (bCount !== aCount) return bCount - aCount
+        return (a.title || '').localeCompare(b.title || '')
+      }
 
       if (sortBy === 'relevancia') {
         // Cursos em destaque / SERPRÓ primeiro, depois ordem alfabética
@@ -266,7 +391,16 @@ export default function Catalogo() {
 
       return 0
     })
-  }, [courses, activeTrack, search, modalityFilter, sortBy, lessonsCountMap])
+  }, [
+    courses,
+    activeTrack,
+    search,
+    modalityFilter,
+    levelFilter,
+    sortBy,
+    lessonsCountMap,
+    reviewsMap,
+  ])
 
   // Estatísticas calculadas
   const stats = useMemo(() => {
@@ -294,6 +428,7 @@ export default function Catalogo() {
   const clearFilters = () => {
     setSearch('')
     setActiveTrack('todas')
+    setLevelFilter('todos')
     setSortBy('relevancia')
     setModalityFilter('todas')
   }
@@ -301,6 +436,7 @@ export default function Catalogo() {
   const hasActiveFilters =
     search.trim() !== '' ||
     activeTrack !== 'todas' ||
+    levelFilter !== 'todos' ||
     modalityFilter !== 'todas' ||
     sortBy !== 'relevancia'
 
@@ -533,10 +669,28 @@ export default function Catalogo() {
                       className="bg-transparent font-black text-xs text-foreground focus:outline-hidden cursor-pointer"
                     >
                       <option value="relevancia">Relevância / Destaques</option>
-                      <option value="mais_buscados">Mais Conteúdo (Aulas)</option>
-                      <option value="recentes">Mais Recentes</option>
+                      <option value="mais_avaliados">★ Mais Bem Avaliados</option>
+                      <option value="recentes">Mais Novos (Recentes)</option>
                       <option value="menor_preco">Menor Preço</option>
                       <option value="maior_preco">Maior Preço</option>
+                      <option value="mais_buscados">Mais Conteúdo (Aulas)</option>
+                    </select>
+                  </div>
+
+                  {/* Filtro Combinável de Nível */}
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border border-border bg-background text-xs font-bold text-foreground">
+                    <GraduationCap className="h-3.5 w-3.5 text-pink-500" />
+                    <span className="text-muted-foreground text-[11px]">Nível:</span>
+                    <select
+                      value={levelFilter}
+                      onChange={(e) => setLevelFilter(e.target.value as CourseLevelKey)}
+                      aria-label="Filtrar por nível do curso"
+                      className="bg-transparent font-black text-xs text-foreground focus:outline-hidden cursor-pointer"
+                    >
+                      <option value="todos">Todos os Níveis</option>
+                      <option value="iniciante">Iniciante</option>
+                      <option value="intermediario">Intermediário</option>
+                      <option value="avancado">Avançado</option>
                     </select>
                   </div>
 
@@ -837,6 +991,7 @@ export default function Catalogo() {
                         {/* Corpo do Card da Vitrine */}
                         <div className="p-4 sm:p-5 space-y-3">
                           <div className="space-y-1.5">
+                            {/* Linha de Metadados: Trilha, Nível e Avaliação Real */}
                             <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                               <div className="flex items-center gap-1.5">
                                 <span
@@ -844,18 +999,51 @@ export default function Catalogo() {
                                   style={{ backgroundColor: accentColor }}
                                 />
                                 <span>{track.name}</span>
-                              </div>
-                              <div className="flex items-center gap-1 text-amber-500 font-black">
-                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                                <span>
-                                  {course.rating ? Number(course.rating).toFixed(1) : 'Novo'}
+                                <span className="text-border">•</span>
+                                <span className="text-violet-600 dark:text-violet-400 font-black">
+                                  {formatCourseLevelLabel(detectCourseLevel(course))}
                                 </span>
                               </div>
+
+                              {/* Média Real da Coleção course_reviews com fallback no rating agregado do curso */}
+                              {(() => {
+                                const realRev = reviewsMap[course.id]
+                                const effectiveRating =
+                                  realRev?.average ??
+                                  (typeof course.rating === 'number' && course.rating > 0
+                                    ? course.rating
+                                    : null)
+                                const count = realRev?.count ?? 0
+
+                                return (
+                                  <div className="flex items-center gap-1 text-amber-500 font-black">
+                                    <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                    <span>
+                                      {effectiveRating
+                                        ? Number(effectiveRating).toFixed(1)
+                                        : 'Novo'}
+                                    </span>
+                                    {count > 0 && (
+                                      <span className="text-[9px] text-muted-foreground font-semibold">
+                                        ({count})
+                                      </span>
+                                    )}
+                                  </div>
+                                )
+                              })()}
                             </div>
 
                             <h3 className="text-base sm:text-lg font-black text-foreground tracking-tight leading-snug group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
                               {course.title}
                             </h3>
+
+                            {/* Instrutor */}
+                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-semibold">
+                              <span>Instrutor:</span>
+                              <strong className="text-foreground font-bold">
+                                {course.instructor_name?.trim() || 'Equipe MudarCurso'}
+                              </strong>
+                            </div>
 
                             <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                               {course.description ||

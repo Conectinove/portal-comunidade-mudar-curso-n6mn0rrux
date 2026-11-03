@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import type { CourseReviewRecord } from '@/types/community'
 
 export interface CourseReviewsSummary {
