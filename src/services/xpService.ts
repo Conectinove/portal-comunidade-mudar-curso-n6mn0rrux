@@ -198,6 +198,19 @@ export async function awardXp(params: CreditXpParams): Promise<{
       level: nextLevel,
     })
 
+    // Dispara notificação de subida de nível caso tenha subido
+    if (nextLevel > currentLevel) {
+      try {
+        const { notifyLevelUp } = await import('@/services/feedNotificationService')
+        await notifyLevelUp({
+          userId: targetUserId,
+          newLevel: nextLevel,
+        })
+      } catch (lvlErr) {
+        console.warn('[xpService] Aviso ao disparar notifyLevelUp:', lvlErr)
+      }
+    }
+
     // 4. Registra histórico em xp_history
     try {
       await pb.collection('xp_history').create({

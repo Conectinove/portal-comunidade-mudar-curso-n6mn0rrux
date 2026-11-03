@@ -740,6 +740,29 @@ export async function createPost(
     console.warn('[createPost] Aviso ao creditar XP de post:', xpErr)
   }
 
+  // Notificar comunidade sobre nova publicação criada (notifyNewPostCreated)
+  try {
+    const authorName =
+      (created as any).expand?.author?.name || pb.authStore.record?.name || 'Membro da Comunidade'
+    const { notifyNewPostCreated } = await import('@/services/feedNotificationService')
+    await notifyNewPostCreated({
+      postId: created.id,
+      actorName: authorName,
+      postTitle: extra?.title || undefined,
+      postSnippet: content ? content.slice(0, 100) : undefined,
+    })
+  } catch (notifErr) {
+    console.warn('[createPost] Aviso ao disparar notifyNewPostCreated:', notifErr)
+  }
+
+  // Avaliar conquistas / badges do usuário (ex: primeiro post)
+  try {
+    const { evaluateAndAwardBadges } = await import('@/services/badgeService')
+    void evaluateAndAwardBadges(undefined, userId)
+  } catch (badgeErr) {
+    console.warn('[createPost] Aviso ao avaliar badges do usuário:', badgeErr)
+  }
+
   return created
 }
 
@@ -1181,6 +1204,14 @@ export async function addComment(
       /* intentionally ignored */
     }
 
+    // Avaliar conquistas / badges do usuário (ex: 10 comentários)
+    try {
+      const { evaluateAndAwardBadges } = await import('@/services/badgeService')
+      void evaluateAndAwardBadges(undefined, userId)
+    } catch {
+      /* intentionally ignored */
+    }
+
     return { comment: created, isPending: requireModeration }
   } catch (err) {
     // Fallback caso a tabela post_comments não esteja acessível por algum motivo
@@ -1196,6 +1227,14 @@ export async function addComment(
         description: 'Comentário em publicação no Feed',
         referenceId: fallback.id,
       })
+    } catch {
+      /* intentionally ignored */
+    }
+
+    // Avaliar conquistas / badges do usuário
+    try {
+      const { evaluateAndAwardBadges } = await import('@/services/badgeService')
+      void evaluateAndAwardBadges(undefined, userId)
     } catch {
       /* intentionally ignored */
     }
@@ -1351,7 +1390,7 @@ export async function updateLessonProgress(
   lessonId: string,
   status: 'nao_iniciada' | 'em_andamento' | 'concluida',
 ) {
-  return apiPost<{
+  const result = await apiPost<{
     progress_id: string
     lesson_id: string
     status: 'nao_iniciada' | 'em_andamento' | 'concluida'
@@ -1367,6 +1406,45 @@ export async function updateLessonProgress(
     lesson_id: lessonId,
     status,
   })
+
+  // Se concluída, disparar notifyLessonCompleted e avaliar conquistas
+  if (status === 'concluida') {
+    const userId = pb.authStore.record?.id
+    try {
+      let lessonTitle = 'Aula da Sala de Aula'
+      let courseName: string | undefined
+      try {
+        const lessonRec = await pb.collection('classroom_lessons').getOne(lessonId, {
+          fields: 'title,track',
+          requestKey: null,
+        })
+        if (lessonRec?.title) lessonTitle = lessonRec.title
+        if (lessonRec?.track) courseName = lessonRec.track
+      } catch {
+        /* ignore */
+      }
+
+      const { notifyLessonCompleted } = await import('@/services/feedNotificationService')
+      await notifyLessonCompleted({
+        userId,
+        lessonTitle,
+        courseName,
+        lessonId,
+        xpGained: result.xp_added || 20,
+      })
+    } catch (notifErr) {
+      console.warn('[updateLessonProgress] Aviso ao disparar notifyLessonCompleted:', notifErr)
+    }
+
+    try {
+      const { evaluateAndAwardBadges } = await import('@/services/badgeService')
+      void evaluateAndAwardBadges(undefined, userId)
+    } catch (badgeErr) {
+      console.warn('[updateLessonProgress] Aviso ao avaliar badges do usuário:', badgeErr)
+    }
+  }
+
+  return result
 }
 
 export async function getAppSetting(key: string): Promise<boolean> {

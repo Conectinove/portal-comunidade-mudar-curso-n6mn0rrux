@@ -8,6 +8,8 @@ export interface BadgeEvaluationContext {
   typing_sessions?: number
   quiz_attempts?: number
   streak_days?: number
+  posts_count?: number
+  comments_count?: number
 }
 
 /**
@@ -57,6 +59,8 @@ export async function fetchUserEvaluationMetrics(userId?: string): Promise<Badge
   let lessonsCount = 0
   let typingCount = 0
   let quizCount = 0
+  let postsCount = 0
+  let commentsCount = 0
 
   try {
     // 1. Dados de usuário (xp_total e streak)
@@ -101,6 +105,36 @@ export async function fetchUserEvaluationMetrics(userId?: string): Promise<Badge
     } catch {
       /* ignore */
     }
+
+    // 5. Posts no Feed
+    try {
+      const postsRes = await pb.collection('posts').getList(1, 1, {
+        filter: `author = "${uid}"`,
+        requestKey: null,
+      })
+      postsCount = postsRes.totalItems
+    } catch {
+      /* ignore */
+    }
+
+    // 6. Comentários criados
+    try {
+      const commentsRes = await pb.collection('post_comments').getList(1, 1, {
+        filter: `author = "${uid}"`,
+        requestKey: null,
+      })
+      commentsCount = commentsRes.totalItems
+    } catch {
+      try {
+        const legacyCommentsRes = await pb.collection('comments').getList(1, 1, {
+          filter: `author = "${uid}"`,
+          requestKey: null,
+        })
+        commentsCount = legacyCommentsRes.totalItems
+      } catch {
+        /* ignore */
+      }
+    }
   } catch (err) {
     console.warn('Erro ao buscar métricas para avaliação de badges:', err)
   }
@@ -111,6 +145,8 @@ export async function fetchUserEvaluationMetrics(userId?: string): Promise<Badge
     lessons_completed: lessonsCount,
     typing_sessions: typingCount,
     quiz_attempts: quizCount,
+    posts_count: postsCount,
+    comments_count: commentsCount,
   }
 }
 
@@ -189,6 +225,19 @@ export async function awardBadgeToUser(
       )
     }
 
+    // Dispara notificação no sino (feedNotificationService)
+    try {
+      const { notifyAchievementUnlocked } = await import('@/services/feedNotificationService')
+      await notifyAchievementUnlocked({
+        userId,
+        achievementTitle: badgeName,
+        xpReward: Number(badge.xp_reward || badge.target_value || 50),
+        icon: badge.icon || '🏆',
+      })
+    } catch (notifErr) {
+      console.warn('[badgeService] Aviso ao disparar notifyAchievementUnlocked:', notifErr)
+    }
+
     return created
   } catch (err) {
     console.warn('Erro ao conceder badge ao usuário:', err)
@@ -223,6 +272,8 @@ export async function evaluateAndAwardBadges(
       lessons_completed: overrides?.lessons_completed ?? baseMetrics.lessons_completed ?? 0,
       typing_sessions: overrides?.typing_sessions ?? baseMetrics.typing_sessions ?? 0,
       quiz_attempts: overrides?.quiz_attempts ?? baseMetrics.quiz_attempts ?? 0,
+      posts_count: overrides?.posts_count ?? baseMetrics.posts_count ?? 0,
+      comments_count: overrides?.comments_count ?? baseMetrics.comments_count ?? 0,
     }
 
     const newlyAwarded: UserBadgeRecord[] = []

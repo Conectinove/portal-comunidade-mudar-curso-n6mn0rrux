@@ -190,7 +190,7 @@ export function ContinueLearningCard() {
     )
   }
 
-  // Se o aluno NÃO tem nenhum progresso: renderizar convite "Comece agora" com mesmo padrão visual
+  // Se o aluno NÃO tem nenhum progresso: renderizar convite "Comece agora" com mesmo padrão visual e player direto
   if (!hasStartedAny || !activeCourseData) {
     return (
       <div className="relative overflow-hidden rounded-2xl border border-violet-200/70 bg-gradient-to-r from-violet-50/90 via-purple-50/70 to-pink-50/90 p-4 shadow-xs transition-all hover:border-violet-300 dark:border-violet-900/40 dark:from-violet-950/20 dark:via-purple-950/20 dark:to-pink-950/20 dark:bg-card/90 sm:p-5">
@@ -217,15 +217,18 @@ export function ContinueLearningCard() {
             </div>
           </div>
 
-          <Button
-            asChild
-            size="sm"
-            className="shrink-0 rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white font-bold text-xs shadow-xs hover:opacity-95 transition-all self-start sm:self-auto"
-          >
-            <Link to="/comunidade/sala-de-aula">
-              Explorar Aulas <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+            <Button
+              asChild
+              size="sm"
+              className="rounded-xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white font-bold text-xs shadow-xs hover:opacity-95 transition-all"
+            >
+              <Link to="/comunidade/sala-de-aula">
+                <Play className="mr-1.5 h-3.5 w-3.5 fill-white text-white" />
+                Explorar Sala de Aula
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
     )

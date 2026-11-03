@@ -59,6 +59,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { pb } from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import { AccessDenied } from '@/components/common/AccessDenied'
@@ -703,10 +704,368 @@ export default function CentralPostAdvancedEditor() {
   }
 
   // Modelos Prontos aplicando ao canvas
-  const handleApplyPresetModel = (modelType: 'newsletter' | 'estudo_caso' | 'comunicado') => {
+  const handleApplyPresetModel = (
+    modelType:
+      | 'newsletter'
+      | 'estudo_caso'
+      | 'comunicado'
+      | 'lancamento_turma'
+      | 'depoimento_aluno'
+      | 'dica_rapida'
+      | 'aniversario_comunidade'
+      | 'convite_evento'
+      | 'resultado_ranking',
+  ) => {
     const timestamp = Date.now()
 
-    if (modelType === 'newsletter') {
+    if (modelType === 'lancamento_turma') {
+      const lancamentoBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🚀 NOVA TURMA ABERTA • COMUNIDADE MUDARCURSO',
+          meta: {
+            subtitle:
+              'Capacitação prática orientada para o mercado de trabalho com mentoria da Donna',
+            badgeText: 'Matrículas Abertas',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '✨ Atenção: As vagas para a nova turma são limitadas para garantir o acompanhamento individual e suporte pedagógico em cada módulo!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Seja muito bem-vindo ao próximo ciclo formativo! Nesta nova turma você terá acesso completo à Sala de Aula interativa, simulados com cronômetro oficial, laboratórios de prática e plantões de dúvidas semanais com a Donna.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'O sucesso profissional começa com um método estruturado e uma comunidade que te apoia em cada etapa da jornada.',
+          meta: { author: 'Donna • Assistente Pedagógica' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🎯 Garantir Minha Matrícula na Nova Turma',
+          meta: { url: '/catalogo' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-footer-${timestamp}`,
+          type: 'footer_newsletter',
+          content: 'COMUNIDADE MUDARCURSO',
+          meta: {
+            headline: 'COMUNIDADE MUDARCURSO',
+            copyrightText: '© 2026 Comunidade MudarCurso • Transformação Real',
+          },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Lançamento de Nova Turma: Dê o Próximo Salto na Sua Carreira 🚀',
+        subtitle: 'Vagas abertas com cronograma acelerado e mentorias exclusivas!',
+        canvas_bg_color: '#312e81',
+        post_bg_color: '#ffffff',
+        border_color: '#6366f1',
+        border_radius_px: 14,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 36,
+      }))
+      setBlocks(lancamentoBlocks)
+      setSelectedBlockId(lancamentoBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Lançamento de Turma" aplicado ao canvas! 🚀')
+    } else if (modelType === 'depoimento_aluno') {
+      const depoimentoBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'heading',
+          content: '🌟 Depoimento de Aluno: Da Insegurança à Conquista',
+          styles: { ...paragraphStyles, fontSizePx: 26, fontWeight: 'bold' },
+        },
+        {
+          id: `block-sub-${timestamp}`,
+          type: 'subtitle',
+          content:
+            'Como a constância diária e os feedbacks da Donna transformaram os estudos da aluna Larissa 💜',
+          styles: { ...paragraphStyles, fontSizePx: 16, fontWeight: 'medium' },
+        },
+        {
+          id: `block-quote-${timestamp}`,
+          type: 'quote',
+          content:
+            'Eu achava que nunca conseguiria conciliar trabalho e estudo. A metodologia em blocos de 30 minutos e o ranking saudável da Comunidade me deram o foco que eu precisava para ser aprovada.',
+          meta: { author: 'Larissa M. • Aluna Concluinte' },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Histórias reais como a da Larissa mostram que você não precisa estudar 10 horas por dia: com direcionamento certo, suporte consultivo e prática guiada, os resultados chegam muito mais rápido.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '💬 Compartilhar Meu Próprio Relato no Feed',
+          meta: { url: '/comunidade/feed' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Depoimento de Aluno: Da Insegurança à Conquista 🌟',
+        subtitle: 'Histórias reais de transformação que inspiram toda a nossa comunidade',
+        canvas_bg_color: '#064e3b',
+        post_bg_color: '#f0fdf4',
+        border_color: '#10b981',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 30,
+      }))
+      setBlocks(depoimentoBlocks)
+      setSelectedBlockId(depoimentoBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Depoimento de Aluno" aplicado!')
+    } else if (modelType === 'dica_rapida') {
+      const dicaBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'heading',
+          content: '💡 Dica Rápida da Donna: Como Estudar Melhor em Menos Tempo',
+          styles: { ...paragraphStyles, fontSizePx: 24, fontWeight: 'bold' },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '⚡ Regra de Ouro: Pequenas vitórias acumuladas todos os dias vencem qualquer maratona de véspera!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Aqui estão 3 passos simples para aplicar ainda hoje nos seus estudos:\n\n1. Escolha 1 aula e assista sem distrações.\n2. Faça anotações com suas próprias palavras nos primeiros 5 minutos.\n3. Resolva pelo menos 1 simulado rápido para fixar o aprendizado.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-poll-${timestamp}`,
+          type: 'poll',
+          content: 'Qual o seu principal desafio de foco hoje?',
+          meta: {
+            question: 'Qual o seu principal desafio de foco hoje?',
+            options: [
+              { id: 'opt-1', text: 'Falta de tempo na rotina diária', votes: 54 },
+              { id: 'opt-2', text: 'Distrações com celular e redes', votes: 62 },
+              { id: 'opt-3', text: 'Falta de método estruturado', votes: 31 },
+            ],
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '📖 Praticar Agora na Sala de Aula',
+          meta: { url: '/comunidade/sala-de-aula' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Dica Rápida da Donna: Como Estudar Melhor em Menos Tempo 💡',
+        subtitle: 'Dicas práticas de alta aplicabilidade para a sua rotina semanal',
+        canvas_bg_color: '#78350f',
+        post_bg_color: '#fffbeb',
+        border_color: '#f59e0b',
+        border_radius_px: 12,
+        border_width_px: 2,
+        padding_px: 30,
+        margin_px: 25,
+      }))
+      setBlocks(dicaBlocks)
+      setSelectedBlockId(dicaBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Dica Rápida" aplicado!')
+    } else if (modelType === 'aniversario_comunidade') {
+      const niverBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '🎉 CELEBRAÇÃO • ANIVERSÁRIO DA COMUNIDADE MUDARCURSO',
+          meta: {
+            subtitle:
+              'Mais um marco de vidas impactadas, diplomas conquistados e futuros transformados!',
+            badgeText: 'Edição Comemorativa',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🎂 Parabéns a cada aluno, professor e mentor que faz desta comunidade um ecossistema vivo de aprendizado e crescimento mútuo!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Hoje celebramos não apenas números, mas a trajetória de quem acreditou no próprio potencial. Cada aula assistida, cada certificado emitido e cada conquista desbloqueada no portal reflete a força da nossa rede.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🎈 Deixar Meus Parabéns no Feed da Comunidade',
+          meta: { url: '/comunidade/feed' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Aniversário da Comunidade: Celebrando Cada Passo e Conquista 🎉',
+        subtitle: 'Mais um ano de impacto, capacitação e futuros transformados!',
+        canvas_bg_color: '#831843',
+        post_bg_color: '#fdf2f8',
+        border_color: '#ec4899',
+        border_radius_px: 18,
+        border_width_px: 2,
+        padding_px: 36,
+        margin_px: 30,
+      }))
+      setBlocks(niverBlocks)
+      setSelectedBlockId(niverBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Aniversário da Comunidade" aplicado!')
+    } else if (modelType === 'convite_evento') {
+      const conviteBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'header_block',
+          content: '📅 CONVITE ESPECIAL • WEBINAR AO VIVO COM A DONNA',
+          meta: {
+            subtitle:
+              'Encontro exclusivo com tira-dúvidas em tempo real e bônus de XP para os presentes',
+            badgeText: 'Evento Exclusivo',
+            showBadge: true,
+          },
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🎙️ Tema do Encontro: Estratégias Definitivas para Dominar o Mercado de Tecnologia e Escritório em 2026.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'Marque na sua agenda! Nesta próxima quinta-feira às 19h30 teremos uma sessão imersiva e interativa com resolução de exercícios práticos, análise de portfólios e sorteio de recompensas de XP para quem participar ao vivo.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '🎟️ Confirmar Minha Presença no Calendário',
+          meta: { url: '/comunidade/calendario' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Convite Especial: Participe do Nosso Próximo Encontro ao Vivo 📅',
+        subtitle: 'Webinar interativo com mentorias, dúvidas e premiações em XP!',
+        canvas_bg_color: '#1e1b4b',
+        post_bg_color: '#faf5ff',
+        border_color: '#8b5cf6',
+        border_radius_px: 14,
+        border_width_px: 2,
+        padding_px: 32,
+        margin_px: 28,
+      }))
+      setBlocks(conviteBlocks)
+      setSelectedBlockId(conviteBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Convite para Evento" aplicado!')
+    } else if (modelType === 'resultado_ranking') {
+      const rankingBlocks: CentralBlock[] = [
+        {
+          id: `block-h-${timestamp}`,
+          type: 'heading',
+          content: '🏆 Resultado do Ranking Semanal: Nossos Alunos em Destaque!',
+          styles: { ...paragraphStyles, fontSizePx: 26, fontWeight: 'bold' },
+        },
+        {
+          id: `block-sub-${timestamp}`,
+          type: 'subtitle',
+          content:
+            'Confira quem liderou a ofensiva, completou mais desafios e acumulou XP nesta semana 👑',
+          styles: { ...paragraphStyles, fontSizePx: 16, fontWeight: 'medium' },
+        },
+        {
+          id: `block-callout-${timestamp}`,
+          type: 'callout',
+          content:
+            '🥇 Destaque da Semana: Mais de 500 horas de aulas concluídas e centenas de badges desbloqueadas em todo o portal!',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-p1-${timestamp}`,
+          type: 'paragraph',
+          content:
+            'A disciplina é contagiante! Parabéns aos líderes do Top 3 da semana e a todos os alunos que mantiveram sua ofensiva de estudos ativa. Lembre-se: no MudarCurso, cada aula concluída soma pontos no seu histórico.',
+          styles: { ...paragraphStyles },
+        },
+        {
+          id: `block-cta-${timestamp}`,
+          type: 'cta_button',
+          content: '📊 Ver Minha Posição no Ranking Completo',
+          meta: { url: '/comunidade/ranking' },
+          styles: { ...paragraphStyles },
+        },
+      ]
+
+      setPost((prev) => ({
+        ...prev,
+        title: 'Resultado de Ranking: Quem Liderou a Semana no MudarCurso 🏆',
+        subtitle: 'Confira os destaques da liderança, pontuações e ofensivas ativas!',
+        canvas_bg_color: '#18181b',
+        post_bg_color: '#f4f4f5',
+        border_color: '#eab308',
+        border_radius_px: 16,
+        border_width_px: 2,
+        padding_px: 34,
+        margin_px: 30,
+      }))
+      setBlocks(rankingBlocks)
+      setSelectedBlockId(rankingBlocks[0].id)
+      setModelsDialogOpen(false)
+      toast.success('Modelo "Resultado de Ranking" aplicado!')
+    } else if (modelType === 'newsletter') {
       const newsletterBlocks: CentralBlock[] = [
         {
           id: `block-h-${timestamp}`,
@@ -1049,21 +1408,18 @@ export default function CentralPostAdvancedEditor() {
         .filter(Boolean)
         .join(' — ')
 
-      const res = await fetch('/backend/v1/posts/ai-assist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'donna_cta',
-          title: post.title || 'Capacitação e Crescimento',
-          content: contextText || 'Comunidade MudarCurso',
-        }),
-      })
+      const json = await pb.send<{ result?: { cta_text?: string; cta_subtitle?: string } }>(
+        '/backend/v1/posts/ai-assist',
+        {
+          method: 'POST',
+          body: {
+            action: 'donna_cta',
+            title: post.title || 'Capacitação e Crescimento',
+            content: contextText || 'Comunidade MudarCurso',
+          },
+        },
+      )
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`)
-      }
-
-      const json = await res.json()
       const ctaData = json.result || {}
       const text = ctaData.cta_text || '🚀 Transforme Seu Futuro com a Donna!'
       const subtitle =
@@ -2277,17 +2633,142 @@ export default function CentralPostAdvancedEditor() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 py-3">
-            {/* Modelo 1: Newsletter */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 py-3 max-h-[60vh] overflow-y-auto pr-1">
+            {/* Modelo Novo 1: Lançamento de Turma */}
+            <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900/60 p-4 bg-indigo-50/40 dark:bg-indigo-950/20 hover:border-indigo-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  🚀
+                </div>
+                <h4 className="font-black text-sm text-foreground">Lançamento de Turma</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Aviso de nova turma, vagas limitadas, suporte pedagógico da Donna e botão direto
+                  de matrícula.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('lancamento_turma')}
+                className="w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                Aplicar Lançamento
+              </Button>
+            </div>
+
+            {/* Modelo Novo 2: Depoimento de Aluno */}
+            <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 p-4 bg-emerald-50/40 dark:bg-emerald-950/20 hover:border-emerald-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  🌟
+                </div>
+                <h4 className="font-black text-sm text-foreground">Depoimento de Aluno</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Prova social autêntica, citação inspiradora, rotina de estudos e convite para
+                  compartilhar história.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('depoimento_aluno')}
+                className="w-full rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                Aplicar Depoimento
+              </Button>
+            </div>
+
+            {/* Modelo Novo 3: Dica Rápida */}
+            <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 p-4 bg-amber-50/40 dark:bg-amber-950/20 hover:border-amber-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-amber-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  💡
+                </div>
+                <h4 className="font-black text-sm text-foreground">Dica Rápida</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Regra de ouro, passos simples para aplicar no dia a dia e enquete interativa sobre
+                  foco.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('dica_rapida')}
+                className="w-full rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                Aplicar Dica Rápida
+              </Button>
+            </div>
+
+            {/* Modelo Novo 4: Aniversário da Comunidade */}
+            <div className="rounded-2xl border border-pink-200 dark:border-pink-900/60 p-4 bg-pink-50/40 dark:bg-pink-950/20 hover:border-pink-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-pink-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  🎉
+                </div>
+                <h4 className="font-black text-sm text-foreground">Aniversário da Comunidade</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Celebração coletiva, marcos atingidos, reconhecimento aos membros e espaço para
+                  comentários.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('aniversario_comunidade')}
+                className="w-full rounded-xl text-xs font-bold bg-pink-600 hover:bg-pink-700 text-white"
+              >
+                Aplicar Aniversário
+              </Button>
+            </div>
+
+            {/* Modelo Novo 5: Convite para Evento */}
+            <div className="rounded-2xl border border-purple-200 dark:border-purple-900/60 p-4 bg-purple-50/40 dark:bg-purple-950/20 hover:border-purple-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-purple-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  📅
+                </div>
+                <h4 className="font-black text-sm text-foreground">Convite para Evento</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Webinar ao vivo com a Donna, tira-dúvidas em tempo real, bônus de XP e botão para
+                  o calendário.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('convite_evento')}
+                className="w-full rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+              >
+                Aplicar Convite
+              </Button>
+            </div>
+
+            {/* Modelo Novo 6: Resultado de Ranking */}
+            <div className="rounded-2xl border border-yellow-200 dark:border-yellow-900/60 p-4 bg-yellow-50/40 dark:bg-yellow-950/20 hover:border-yellow-400 transition flex flex-col justify-between space-y-3">
+              <div className="space-y-1.5">
+                <div className="h-8 w-8 rounded-xl bg-yellow-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
+                  🏆
+                </div>
+                <h4 className="font-black text-sm text-foreground">Resultado de Ranking</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Destaques da liderança da semana, ofensivas ativas, comemoração de XP e link para
+                  ranking geral.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => handleApplyPresetModel('resultado_ranking')}
+                className="w-full rounded-xl text-xs font-bold bg-yellow-600 hover:bg-yellow-700 text-white"
+              >
+                Aplicar Ranking
+              </Button>
+            </div>
+
+            {/* Modelo 7: Newsletter Padrão */}
             <div className="rounded-2xl border border-violet-200 dark:border-violet-900/60 p-4 bg-violet-50/40 dark:bg-violet-950/20 hover:border-violet-400 transition flex flex-col justify-between space-y-3">
               <div className="space-y-1.5">
                 <div className="h-8 w-8 rounded-xl bg-violet-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
                   ✉️
                 </div>
-                <h4 className="font-black text-sm text-foreground">Newsletter</h4>
+                <h4 className="font-black text-sm text-foreground">Newsletter Geral</h4>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Cabeçalho oficial, chamada de destaque, parágrafos, enquete interativa, botão CTA
-                  e rodapé institucional.
+                  Cabeçalho oficial, chamada de destaque, parágrafos, enquete interativa e rodapé.
                 </p>
               </div>
               <Button
@@ -2299,16 +2780,15 @@ export default function CentralPostAdvancedEditor() {
               </Button>
             </div>
 
-            {/* Modelo 2: Estudo de Caso */}
+            {/* Modelo 8: Estudo de Caso */}
             <div className="rounded-2xl border border-sky-200 dark:border-sky-900/60 p-4 bg-sky-50/40 dark:bg-sky-950/20 hover:border-sky-400 transition flex flex-col justify-between space-y-3">
               <div className="space-y-1.5">
                 <div className="h-8 w-8 rounded-xl bg-sky-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
-                  🏆
+                  🎯
                 </div>
                 <h4 className="font-black text-sm text-foreground">Estudo de Caso</h4>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Foco em provas sociais, relatos de sucesso dos alunos, ponto de partida, método
-                  aplicado e chamada para ação.
+                  Foco em provas sociais, relatos de sucesso, ponto de partida e chamada para ação.
                 </p>
               </div>
               <Button
@@ -2320,7 +2800,7 @@ export default function CentralPostAdvancedEditor() {
               </Button>
             </div>
 
-            {/* Modelo 3: Comunicado Oficial */}
+            {/* Modelo 9: Comunicado Oficial */}
             <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 p-4 bg-rose-50/40 dark:bg-rose-950/20 hover:border-rose-400 transition flex flex-col justify-between space-y-3">
               <div className="space-y-1.5">
                 <div className="h-8 w-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-black text-xs shadow-sm">
@@ -2328,8 +2808,7 @@ export default function CentralPostAdvancedEditor() {
                 </div>
                 <h4 className="font-black text-sm text-foreground">Comunicado Oficial</h4>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Estrutura institucional para avisos sobre turmas, simulados, prazos de matrícula e
-                  diretrizes pedagógicas.
+                  Estrutura institucional para avisos sobre turmas, simulados e prazos de matrícula.
                 </p>
               </div>
               <Button

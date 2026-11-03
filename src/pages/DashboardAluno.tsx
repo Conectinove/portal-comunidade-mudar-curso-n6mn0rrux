@@ -1316,7 +1316,7 @@ export default function DashboardAluno() {
           {/* Card 2: Conquistas & Selos */}
           <div className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-3">
             <div className="flex items-center justify-between">
-              <strong className="text-sm font-black text-foreground">Conquistas & Selos</strong>
+              <strong className="text-sm font-black text-foreground">Conquistas Recentes</strong>
               <Link
                 to="/comunidade/conquistas"
                 className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-400"
@@ -1335,24 +1335,35 @@ export default function DashboardAluno() {
                     Primeiros Passos
                   </strong>
                   <span className="text-[10px] text-muted-foreground">
-                    Completou a 1ª aula do curso
+                    {completedLessons.length > 0
+                      ? `${completedLessons.length} aula(s) concluída(s)`
+                      : 'Complete sua 1ª aula para desbloquear'}
                   </span>
                 </div>
-                <span className="text-xs font-bold text-emerald-600">✓</span>
+                {completedLessons.length > 0 ? (
+                  <span className="text-xs font-bold text-emerald-600">✓</span>
+                ) : (
+                  <span className="text-[10px] font-bold text-muted-foreground">0/1</span>
+                )}
               </div>
 
               <div className="flex items-center gap-3 rounded-2xl border border-violet-100 bg-background/50 p-2.5 dark:border-violet-900/40">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-orange-100 text-orange-600 dark:bg-orange-950/60 dark:text-orange-300">
                   <Flame className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <strong className="block truncate text-xs font-black text-foreground">
-                    Foco Contínuo
+                    Fogo Olímpico (Streak)
                   </strong>
                   <span className="text-[10px] text-muted-foreground">
-                    {user?.streak || 0} dias consecutivos de estudo
+                    {user?.streak && Number(user.streak) > 0
+                      ? `${user.streak} dia(s) consecutivo(s)`
+                      : 'Estude hoje para iniciar sua ofensiva'}
                   </span>
                 </div>
+                <span className="text-[11px] font-black text-orange-600 dark:text-orange-400">
+                  🔥 {user?.streak || 0}d
+                </span>
               </div>
             </div>
           </div>
