@@ -1348,6 +1348,10 @@ export async function markNotificationRead(id: string) {
   return pb.collection<NotificationRecord>('notifications').update(id, { read: true })
 }
 
+export async function deleteNotification(id: string) {
+  return pb.collection<NotificationRecord>('notifications').delete(id)
+}
+
 export async function listChatMessages(): Promise<ChatMessageRecord[]> {
   return pb.collection<ChatMessageRecord>('chat_messages').getFullList({ sort: 'created' })
 }

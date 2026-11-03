@@ -27,6 +27,7 @@ import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
 import { getSalesFunnelReport, type SalesFunnelReport } from '@/services/salesFunnelService'
 import { AdminAdvancedKpisSection } from '@/components/admin/AdminAdvancedKpisSection'
+import { AdminMetricasGeraisCard } from '@/components/admin/AdminMetricasGeraisCard'
 import { fetchWithCache, invalidateCache } from '@/lib/queryCache'
 
 interface AdminUnifiedDashboardTabProps {
@@ -838,6 +839,9 @@ export function AdminUnifiedDashboardTab({ onNavigateTab }: AdminUnifiedDashboar
           <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all" />
         </button>
       </div>
+
+      {/* SEÇÃO NOVA: PAINEL DE MÉTRICAS GERAIS (Membros por semana, Ativos vs Inativos, Retenção, Conteúdos e Receita) */}
+      <AdminMetricasGeraisCard />
 
       {/* SEÇÃO 1: KPIS DE ENGAJAMENTO & PRODUTO (8 CARDS) */}
       <div className="space-y-2">
