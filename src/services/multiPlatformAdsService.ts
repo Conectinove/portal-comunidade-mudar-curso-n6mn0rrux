@@ -171,8 +171,8 @@ class MultiPlatformAdsService {
             'disableCookie',
           ]
           ttq.setAndDefer = function (t: any, e: any) {
-            t[e] = function () {
-              t.push([e].concat(Array.prototype.slice.call(arguments, 0)))
+            t[e] = function (...args: any[]) {
+              t.push([e, ...args])
             }
           }
           for (let i = 0; i < ttq.methods.length; i++) {
@@ -422,10 +422,7 @@ class MultiPlatformAdsService {
 
     // Google Ads
     try {
-      googleAdsService.trackLeadConversion({
-        source: params.source,
-        value: params.value,
-      })
+      googleAdsService.trackCreativeLeadConversion(undefined, params.source)
     } catch {
       /* ignore */
     }

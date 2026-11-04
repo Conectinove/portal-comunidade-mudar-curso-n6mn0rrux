@@ -48,14 +48,23 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
     try {
       const res = await multiPlatformAdsService.saveConfig(config)
       if (res.success) {
-        toast.success('Plataformas de Anúncios configuradas com sucesso!', {
+        toast({
+          title: 'Plataformas de Anúncios configuradas com sucesso!',
           description: 'Os scripts de rastreamento serão aplicados automaticamente.',
         })
       } else {
-        toast.error('Erro ao salvar no banco. Configurações guardadas em cache local.')
+        toast({
+          title: 'Aviso',
+          description: 'Erro ao salvar no banco. Configurações guardadas em cache local.',
+          variant: 'destructive',
+        })
       }
     } catch {
-      toast.error('Falha de conexão ao salvar configurações de anúncios.')
+      toast({
+        title: 'Erro',
+        description: 'Falha de conexão ao salvar configurações de anúncios.',
+        variant: 'destructive',
+      })
     } finally {
       setSaving(false)
     }
