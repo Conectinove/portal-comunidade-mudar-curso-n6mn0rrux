@@ -3,16 +3,20 @@
  */
 import pb from '@/lib/pocketbase/client'
 
+export interface AsaasFunnelSettings {
+  enablePix: boolean
+  enableBoleto: boolean
+  enableCard: boolean
+  authorCommissionPercent: number
+  notifyEmailOnConfirm?: boolean
+  autoEnrollmentOnPayment?: boolean
+}
+
 export interface AsaasIntegrationStatus {
   configured: boolean
   webhook_token_configured: boolean
   masked_key: string | null
-  settings: {
-    enablePix: boolean
-    enableBoleto: boolean
-    enableCard: boolean
-    authorCommissionPercent: number
-  }
+  settings: AsaasFunnelSettings
 }
 
 export interface AsaasTestCheckoutResult {
@@ -62,6 +66,8 @@ export const asaasIntegrationService = {
           enableBoleto: data.settings?.enableBoleto !== false,
           enableCard: data.settings?.enableCard !== false,
           authorCommissionPercent: Number(data.settings?.authorCommissionPercent) || 10,
+          notifyEmailOnConfirm: data.settings?.notifyEmailOnConfirm !== false,
+          autoEnrollmentOnPayment: data.settings?.autoEnrollmentOnPayment !== false,
         },
       }
     } catch (err) {
@@ -75,6 +81,8 @@ export const asaasIntegrationService = {
           enableBoleto: true,
           enableCard: true,
           authorCommissionPercent: 10,
+          notifyEmailOnConfirm: true,
+          autoEnrollmentOnPayment: true,
         },
       }
     }
@@ -119,12 +127,7 @@ export const asaasIntegrationService = {
   /**
    * Salva configurações de pagamentos/comissão
    */
-  async saveSettings(settings: {
-    enablePix: boolean
-    enableBoleto: boolean
-    enableCard: boolean
-    authorCommissionPercent: number
-  }): Promise<boolean> {
+  async saveSettings(settings: AsaasFunnelSettings): Promise<boolean> {
     try {
       const baseUrl = pb.baseUrl || window.location.origin
       const response = await fetch(`${baseUrl}/backend/v1/asaas/settings`, {

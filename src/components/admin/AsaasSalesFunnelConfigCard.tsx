@@ -58,6 +58,12 @@ export function AsaasSalesFunnelConfigCard() {
       setEnableBoleto(data.settings.enableBoleto)
       setEnableCard(data.settings.enableCard)
       setCommissionPercent(String(data.settings.authorCommissionPercent))
+      if (data.settings.notifyEmailOnConfirm !== undefined) {
+        setNotifyEmailOnConfirm(data.settings.notifyEmailOnConfirm)
+      }
+      if (data.settings.autoEnrollmentOnPayment !== undefined) {
+        setAutoEnrollmentOnPayment(data.settings.autoEnrollmentOnPayment)
+      }
     } catch {
       toast({
         title: 'Erro ao carregar status',
