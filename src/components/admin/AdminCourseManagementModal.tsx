@@ -33,6 +33,11 @@ import {
   type CourseReviewsSummary,
 } from '@/services/courseReviewsService'
 import {
+  countCourseCertificates,
+  listCourseCertificatesForCourse,
+} from '@/services/courseCertificatesService'
+import type { CourseCertificateRecord } from '@/types/community'
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -78,6 +83,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
     avaliacao: 4.9,
     certificados: 0,
   })
+
+  // Certificados reais emitidos para este curso
+  const [courseCertificatesList, setCourseCertificatesList] = useState<CourseCertificateRecord[]>(
+    [],
+  )
+  const [loadingCertificates, setLoadingCertificates] = useState(false)
 
   // Avaliações reais do curso para moderação
   const [reviewsSummary, setReviewsSummary] = useState<CourseReviewsSummary>({
@@ -146,17 +157,34 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
         const totalRevenue = totalPaid * (course.price || 497)
 
         let totalCertificates = 0
+        setLoadingCertificates(true)
         try {
-          const certs = await pb
-            .collection('certificates')
-            .getFullList({
-              filter: `course = "${course.id}"`,
-              requestKey: null,
-            })
-            .catch(() => [])
-          totalCertificates = certs.length
+          // Busca certificados reais em course_certificates
+          const [realCourseCertCount, realCourseCerts] = await Promise.all([
+            countCourseCertificates(course.id),
+            listCourseCertificatesForCourse(course.id),
+          ])
+
+          // Fallback para coleção legada certificates se zero
+          let legacyCount = 0
+          if (realCourseCertCount === 0) {
+            const legacyCerts = await pb
+              .collection('certificates')
+              .getList(1, 1, {
+                filter: `course = "${course.id}"`,
+                requestKey: null,
+              })
+              .catch(() => ({ totalItems: 0 }))
+            legacyCount = legacyCerts.totalItems || 0
+          }
+
+          totalCertificates = realCourseCertCount > 0 ? realCourseCertCount : legacyCount
+          setCourseCertificatesList(realCourseCerts)
         } catch {
-          totalCertificates = Math.floor(totalPaid * 0.4)
+          totalCertificates = 0
+          setCourseCertificatesList([])
+        } finally {
+          setLoadingCertificates(false)
         }
 
         // Carrega média e avaliações reais
@@ -920,14 +948,100 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                     <Users className="w-4 h-4 text-primary" />
                     <span>Alunos Matriculados neste Curso</span>
                   </h4>
-                  <Badge variant="outline" className="text-xs">
-                    {kpis.matriculados} inscritos
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs">
+                      {kpis.matriculados} inscritos
+                    </Badge>
+                    <Badge
+                      variant="secondary"
+                      className="text-xs bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    >
+                      <Award className="w-3 h-3 mr-1" />
+                      {kpis.certificados} certificados
+                    </Badge>
+                  </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Consulte a lista de alunos com status de pagamento no Asaas, progresso no
                   laboratório e certificados emitidos.
                 </p>
+              </div>
+
+              {/* Seção de Certificados Emitidos para este Curso */}
+              <div className="p-5 rounded-2xl border border-border bg-card space-y-4">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <div className="flex items-center gap-2">
+                    <Award className="w-4 h-4 text-violet-600" />
+                    <h4 className="text-xs font-extrabold text-foreground uppercase tracking-wider">
+                      Certificados de Conclusão Emitidos ({kpis.certificados})
+                    </h4>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="text-[11px] font-mono font-bold text-violet-600"
+                  >
+                    {kpis.certificados} Concluintes
+                  </Badge>
+                </div>
+
+                {loadingCertificates ? (
+                  <p className="text-xs text-muted-foreground text-center py-4">
+                    Carregando certificados emitidos...
+                  </p>
+                ) : courseCertificatesList.length > 0 ? (
+                  <div className="space-y-2">
+                    {courseCertificatesList.map((cert) => (
+                      <div
+                        key={cert.id}
+                        className="p-3 rounded-xl border border-border bg-background/80 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <p className="font-bold text-foreground">
+                            {cert.student_name ||
+                              cert.expand?.user?.name ||
+                              cert.expand?.user?.email ||
+                              'Aluno Concluinte'}
+                          </p>
+                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                            <span>
+                              Código:{' '}
+                              <strong className="font-mono text-violet-600 dark:text-violet-400">
+                                {cert.code}
+                              </strong>
+                            </span>
+                            <span>•</span>
+                            <span>Nota: {cert.score || 100}%</span>
+                            <span>•</span>
+                            <span>
+                              {cert.issued_at
+                                ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
+                                : ''}
+                            </span>
+                          </div>
+                        </div>
+                        <a
+                          href={`/verificar-certificado/${cert.code}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 hover:underline dark:text-violet-400"
+                        >
+                          <span>Validar</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-4 space-y-1">
+                    <p className="text-xs font-bold text-muted-foreground">
+                      Nenhum certificado emitido para este curso ainda.
+                    </p>
+                    <p className="text-[11px] text-muted-foreground/70">
+                      Quando os alunos concluírem o curso e emitirem o certificado, eles aparecerão
+                      aqui com código de validação público.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Seção de Moderação de Avaliações */}

@@ -1843,7 +1843,68 @@ export async function lookupValidationDocument(
   const code = (rawCode || '').trim()
   if (!code) return null
 
-  // 1. Tentar localizar na coleção real de certificados
+  // 1. Tentar localizar na coleção oficial de certificados de cursos (course_certificates)
+  try {
+    const courseCert = await pb
+      .collection('course_certificates')
+      .getFirstListItem(`code = "${code.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`, {
+        expand: 'course,user',
+        requestKey: null,
+      })
+      .catch(async () => {
+        // Fallback case-insensitive / busca aproximada
+        return await pb
+          .collection('course_certificates')
+          .getFirstListItem(`code ~ "${code.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`, {
+            expand: 'course,user',
+            requestKey: null,
+          })
+      })
+
+    if (courseCert) {
+      const studentName =
+        courseCert.student_name ||
+        courseCert.expand?.user?.name ||
+        courseCert.expand?.user?.email?.split('@')[0] ||
+        'Aluno Concluinte'
+      const courseTitle =
+        courseCert.course_title || courseCert.expand?.course?.title || 'Curso Oficial MudarCurso'
+      const instructorName =
+        courseCert.instructor_name ||
+        courseCert.expand?.course?.instructor_name ||
+        'Prof. Ronaldo Barreto'
+      const hours = courseCert.duration_hours || courseCert.expand?.course?.duration_hours || 15
+      const date = courseCert.issued_at || courseCert.created
+      const issueDate = date
+        ? new Date(date).toLocaleDateString('pt-BR')
+        : new Date().toLocaleDateString('pt-BR')
+
+      return {
+        type: 'certificado',
+        code: courseCert.code,
+        title: 'Certificado de Conclusão de Curso',
+        studentName,
+        courseOrProgram: courseTitle,
+        issueDate,
+        hoursOrValidity: `${hours} horas de formação técnica`,
+        status: 'valid',
+        institution: `Comunidade MudarCurso & Instituto Conectinove (Instrutor: ${instructorName})`,
+        details: {
+          lessonsCount: courseCert.metadata?.lessonsCount || 10,
+          modulesList: [
+            'Aulas Teóricas e Demonstrações Práticas Passo a Passo',
+            'Exercícios Aplicados e Fixação de Conteúdo',
+            'Avaliação de Desempenho e Domínio das Competências',
+          ],
+          observations: `Certificado oficial registrado com nota ${courseCert.score || 100}% e autenticidade pública comprovada.`,
+        },
+      }
+    }
+  } catch {
+    // continua para checagens na coleção de certificados de trilhas (certificates)
+  }
+
+  // 1.1. Tentar localizar na coleção de certificados de trilhas (certificates)
   try {
     const cert = await getCertificateByCode(code)
     if (cert) {

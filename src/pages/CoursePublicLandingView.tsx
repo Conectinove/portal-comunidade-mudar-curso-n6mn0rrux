@@ -243,7 +243,7 @@ export const CoursePublicLandingView: React.FC = () => {
 
             // Checar certificado existente do aluno neste curso
             try {
-              const cert = await getStudentCourseCertificate(userRec.id, courseRec.id)
+              const cert = await getStudentCourseCertificate(courseRec.id, userRec.id)
               setExistingCertificate(cert)
             } catch {
               /* ignore */
@@ -373,13 +373,13 @@ export const CoursePublicLandingView: React.FC = () => {
 
     setIsIssuingCertificate(true)
     try {
-      const issued = await issueCourseCertificate({
+      const { certificate: issued } = await issueCourseCertificate({
         userId: userRec.id,
         courseId: course.id,
         studentName: userRec.name || userRec.email?.split('@')[0] || 'Aluno MudarCurso',
         courseTitle: course.title,
         instructorName: course.instructor_name || 'Prof. Ronaldo Barreto',
-        track: course.category || course.track || 'Informática',
+        track: course.category || (course as any).track || 'Informática',
         durationHours:
           customization?.certificate_template?.durationHours || course.duration_hours || 10,
         score: 100,
@@ -1339,6 +1339,13 @@ export const CoursePublicLandingView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Modal Oficial de Visualização e Download do Certificado */}
+      <CourseCertificateModal
+        open={isCertificateModalOpen}
+        onClose={() => setIsCertificateModalOpen(false)}
+        certificate={existingCertificate}
+      />
 
       {/* Faixa de Newsletter e Popup de Saída */}
       <NewsletterBand />

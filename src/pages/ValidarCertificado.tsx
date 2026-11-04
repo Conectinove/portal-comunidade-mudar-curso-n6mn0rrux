@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { lookupValidationDocument, type ValidationLookupResult } from '@/services/community'
+import { findCertificateByVerificationCode } from '@/services/courseCertificatesService'
 import { QRCodeRenderer } from '@/components/common/QRCodeRenderer'
 import {
   ShieldCheck,
@@ -43,6 +44,50 @@ export default function ValidarCertificado() {
     setLoading(true)
     setSearched(true)
     try {
+      // 1. Tenta consultar diretamente em course_certificates
+      const courseCert = await findCertificateByVerificationCode(clean).catch(() => null)
+      if (courseCert) {
+        const studentName =
+          courseCert.student_name ||
+          courseCert.expand?.user?.name ||
+          courseCert.expand?.user?.email?.split('@')[0] ||
+          'Aluno Concluinte'
+        const courseTitle =
+          courseCert.course_title || courseCert.expand?.course?.title || 'Curso Oficial MudarCurso'
+        const instructor =
+          courseCert.instructor_name ||
+          courseCert.expand?.course?.instructor_name ||
+          'Prof. Ronaldo Barreto'
+        const hours = courseCert.duration_hours || courseCert.expand?.course?.duration_hours || 15
+        const date = courseCert.issued_at || courseCert.created
+        const issueDate = date
+          ? new Date(date).toLocaleDateString('pt-BR')
+          : new Date().toLocaleDateString('pt-BR')
+
+        setDoc({
+          type: 'certificado',
+          code: courseCert.code,
+          title: 'Certificado de Conclusão de Curso',
+          studentName,
+          courseOrProgram: courseTitle,
+          issueDate,
+          hoursOrValidity: `${hours} horas de formação técnica`,
+          status: 'valid',
+          institution: `Comunidade MudarCurso & Instituto Conectinove (Instrutor: ${instructor})`,
+          details: {
+            lessonsCount: courseCert.metadata?.lessonsCount || 10,
+            modulesList: [
+              'Aulas Teóricas e Demonstrações Práticas Passo a Passo',
+              'Exercícios Aplicados e Fixação de Conteúdo',
+              'Avaliação de Desempenho e Domínio das Competências',
+            ],
+            observations: `Certificado oficial registrado com aproveitamento de ${courseCert.score || 100}% e autenticidade pública comprovada.`,
+          },
+        })
+        return
+      }
+
+      // 2. Fallback para lookupValidationDocument (trilhas / carteirinha)
       const res = await lookupValidationDocument(clean)
       setDoc(res)
     } catch {

@@ -24,22 +24,42 @@ import { Input } from '@/components/ui/input'
 import { useAuth } from '@/contexts/AuthContext'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import { createPost, listCertificates } from '@/services/community'
-import type { CertificateRecord } from '@/types/community'
+import { listUserCourseCertificates } from '@/services/courseCertificatesService'
+import { CourseCertificateModal } from '@/components/courses/CourseCertificateModal'
+import type { CertificateRecord, CourseCertificateRecord } from '@/types/community'
 
 export default function Certificados() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [certificates, setCertificates] = useState<CertificateRecord[]>([])
+  const [courseCertificates, setCourseCertificates] = useState<CourseCertificateRecord[]>([])
+  const [selectedCourseCert, setSelectedCourseCert] = useState<CourseCertificateRecord | null>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [sharingId, setSharingId] = useState<string | null>(null)
 
   useEffect(() => {
-    listCertificates()
-      .then(setCertificates)
+    Promise.allSettled([listCertificates(), listUserCourseCertificates(user?.id)])
+      .then(([labRes, courseRes]) => {
+        if (labRes.status === 'fulfilled') {
+          setCertificates(labRes.value || [])
+        }
+        if (courseRes.status === 'fulfilled') {
+          setCourseCertificates(courseRes.value || [])
+        }
+      })
       .catch(() => toast.error('Não foi possível carregar os certificados.'))
       .finally(() => setLoading(false))
-  }, [])
+  }, [user?.id])
+
+  const filteredCourseCerts = courseCertificates.filter(
+    (c) =>
+      (c.course_title || '').toLowerCase().includes(search.toLowerCase()) ||
+      (c.track || '').toLowerCase().includes(search.toLowerCase()) ||
+      c.code.toLowerCase().includes(search.toLowerCase()) ||
+      (c.student_name || '').toLowerCase().includes(search.toLowerCase()),
+  )
 
   const filtered = certificates.filter(
     (c) =>
@@ -47,6 +67,14 @@ export default function Certificados() {
       c.code.toLowerCase().includes(search.toLowerCase()) ||
       (c.user_name || '').toLowerCase().includes(search.toLowerCase()),
   )
+
+  const totalCertificates = certificates.length + courseCertificates.length
+  const totalFiltered = filtered.length + filteredCourseCerts.length
+
+  const handleOpenCourseCert = (cert: CourseCertificateRecord) => {
+    setSelectedCourseCert(cert)
+    setIsModalOpen(true)
+  }
 
   const handleDownload = (cert: CertificateRecord) => {
     try {
@@ -241,8 +269,8 @@ export default function Certificados() {
             <div>
               <p className="overline">HISTÓRICO ACADÊMICO</p>
               <h2 className="text-xl font-black">
-                {certificates.length}{' '}
-                {certificates.length === 1 ? 'Certificado emitido' : 'Certificados emitidos'}
+                {totalCertificates}{' '}
+                {totalCertificates === 1 ? 'Certificado emitido' : 'Certificados emitidos'}
               </h2>
             </div>
           </div>
@@ -259,34 +287,34 @@ export default function Certificados() {
       </Surface>
 
       {/* Barra de busca */}
-      {certificates.length > 0 && (
+      {totalCertificates > 0 && (
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por trilha, código de validação..."
+            placeholder="Buscar por curso, trilha, código de validação..."
             className="pl-10 h-10 rounded-full border-violet-200 bg-background text-sm"
           />
         </div>
       )}
 
       {/* Lista de Certificados */}
-      {certificates.length === 0 ? (
+      {totalCertificates === 0 ? (
         <EmptyState
           icon={<GraduationCap />}
           title="Você ainda não emitiu nenhum certificado"
-          description="Conclua 100% das aulas de uma trilha na Sala de Aula (Português, Matemática, Redação, Informática ou Metodologia) para liberar e emitir seu certificado oficial."
+          description="Conclua 100% das aulas de um curso ou de uma trilha na Sala de Aula para liberar e emitir seu certificado oficial de conclusão."
           action={
             <Link to="/comunidade/sala-de-aula">
               <Button className="gradient-button rounded-full px-6">
                 <Sparkles className="mr-1.5 h-4 w-4" />
-                Explorar Trilhas na Sala de Aula
+                Explorar Cursos na Sala de Aula
               </Button>
             </Link>
           }
         />
-      ) : filtered.length === 0 ? (
+      ) : totalFiltered === 0 ? (
         <Surface className="p-8 text-center space-y-2">
           <h3 className="font-bold">Nenhum certificado encontrado para "{search}"</h3>
           <p className="text-xs text-muted-foreground">Tente buscar por outro termo.</p>
@@ -301,126 +329,263 @@ export default function Certificados() {
           </Button>
         </Surface>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {filtered.map((cert) => {
-            const dateStr = cert.issued_at
-              ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
-              : 'Data não informada'
+        <div className="space-y-6">
+          {/* Seção 1: Certificados de Cursos Oficiais */}
+          {filteredCourseCerts.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-violet-600" />
+                <h3 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
+                  Certificados de Conclusão de Curso ({filteredCourseCerts.length})
+                </h3>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {filteredCourseCerts.map((cert) => {
+                  const dateStr =
+                    cert.issued_at || cert.created
+                      ? new Date(cert.issued_at || cert.created).toLocaleDateString('pt-BR')
+                      : 'Data não informada'
 
-            return (
-              <Surface
-                key={cert.id}
-                className="overflow-hidden p-5 flex flex-col justify-between border-violet-100/80 transition hover:border-violet-300 dark:border-white/5 dark:hover:border-violet-700 shadow-sm"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">
-                        <Award className="h-4 w-4" />
-                      </span>
+                  return (
+                    <Surface
+                      key={cert.id}
+                      className="overflow-hidden p-5 flex flex-col justify-between border-violet-200 transition hover:border-violet-400 dark:border-white/10 dark:hover:border-violet-600 shadow-sm bg-gradient-to-br from-violet-50/40 via-background to-background"
+                    >
                       <div>
-                        <span className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400 block">
-                          CERTIFICAÇÃO OFICIAL
-                        </span>
-                        <h3 className="text-base font-black text-foreground">
-                          {cert.course_title || cert.track}
-                        </h3>
+                        <div className="flex items-start justify-between gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600 text-white shadow-sm">
+                              <GraduationCap className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-violet-400 block">
+                                CURSO CONCLUÍDO
+                              </span>
+                              <h3 className="text-base font-black text-foreground">
+                                {cert.course_title || 'Curso MudarCurso'}
+                              </h3>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3" /> Válido
+                          </span>
+                        </div>
+
+                        <div className="mt-3.5 space-y-1.5 text-xs text-muted-foreground">
+                          <p className="flex items-center gap-2">
+                            <Calendar className="h-3.5 w-3.5 text-violet-500" />
+                            <span>
+                              Emitido em: <strong className="text-foreground">{dateStr}</strong>
+                            </span>
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <Clock className="h-3.5 w-3.5 text-violet-500" />
+                            <span>
+                              Carga horária:{' '}
+                              <strong className="text-foreground">
+                                {cert.duration_hours || 15} horas
+                              </strong>
+                              {cert.instructor_name && (
+                                <span className="ml-1 text-muted-foreground">
+                                  · Instrutor: {cert.instructor_name}
+                                </span>
+                              )}
+                            </span>
+                          </p>
+                          <div className="mt-3 rounded-xl bg-violet-50/80 p-2.5 dark:bg-white/5 border border-violet-100 dark:border-white/5">
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                              Código de Verificação Oficial
+                            </span>
+                            <code className="text-xs font-mono font-black text-violet-700 dark:text-violet-300 select-all">
+                              {cert.code}
+                            </code>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" /> Válido
-                    </span>
-                  </div>
 
-                  <div className="mt-3.5 space-y-1.5 text-xs text-muted-foreground">
-                    <p className="flex items-center gap-2">
-                      <Calendar className="h-3.5 w-3.5 text-violet-500" />
-                      <span>
-                        Emitido em: <strong className="text-foreground">{dateStr}</strong>
-                      </span>
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <Clock className="h-3.5 w-3.5 text-violet-500" />
-                      <span>
-                        Carga horária:{' '}
-                        <strong className="text-foreground">
-                          {cert.duration_hours || 10} horas
-                        </strong>{' '}
-                        ({cert.lessons_count || 5} aulas dominadas)
-                      </span>
-                    </p>
-                    <div className="mt-3 rounded-xl bg-violet-50/70 p-2.5 dark:bg-white/5 border border-violet-100 dark:border-white/5">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                        Código Único de Validação
-                      </span>
-                      <code className="text-xs font-mono font-black text-violet-700 dark:text-violet-300 select-all">
-                        {cert.code}
-                      </code>
-                    </div>
-                  </div>
-                </div>
+                      <div className="mt-5 pt-3 border-t border-violet-100 dark:border-violet-900/40 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => handleOpenCourseCert(cert)}
+                            className="gradient-button rounded-full px-3 text-xs font-bold"
+                          >
+                            <Award className="mr-1.5 h-3.5 w-3.5" />
+                            Visualizar / Baixar
+                          </Button>
+                        </div>
 
-                <div className="mt-5 pt-3 border-t border-violet-100 dark:border-violet-900/40 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => handleDownload(cert)}
-                      className="gradient-button rounded-full px-3 text-xs font-bold"
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleCopyLink(cert.code)}
+                            className="rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
+                          >
+                            <Copy className="mr-1 h-3.5 w-3.5" />
+                            Copiar Link
+                          </Button>
+                          <Link to={`/verificar-certificado/${cert.code}`} target="_blank">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="rounded-full text-xs font-bold text-violet-600 hover:bg-violet-50 dark:text-violet-400"
+                              title="Verificar autenticidade no Portal de Validação"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    </Surface>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Seção 2: Certificados de Trilhas do Laboratório */}
+          {filtered.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Award className="h-4 w-4 text-pink-600" />
+                <h3 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
+                  Certificados de Trilhas do Laboratório ({filtered.length})
+                </h3>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {filtered.map((cert) => {
+                  const dateStr = cert.issued_at
+                    ? new Date(cert.issued_at).toLocaleDateString('pt-BR')
+                    : 'Data não informada'
+
+                  return (
+                    <Surface
+                      key={cert.id}
+                      className="overflow-hidden p-5 flex flex-col justify-between border-violet-100/80 transition hover:border-violet-300 dark:border-white/5 dark:hover:border-violet-700 shadow-sm"
                     >
-                      <Download className="mr-1.5 h-3.5 w-3.5" />
-                      Baixar PDF
-                    </Button>
+                      <div>
+                        <div className="flex items-start justify-between gap-2 border-b border-violet-100 pb-3 dark:border-violet-900/40">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">
+                              <Award className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <span className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-pink-400 block">
+                                CERTIFICAÇÃO OFICIAL
+                              </span>
+                              <h3 className="text-base font-black text-foreground">
+                                {cert.course_title || cert.track}
+                              </h3>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3" /> Válido
+                          </span>
+                        </div>
 
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handlePrintCertificate(cert)}
-                      className="rounded-full px-3 text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
-                    >
-                      <Printer className="mr-1.5 h-3.5 w-3.5" />
-                      Imprimir
-                    </Button>
+                        <div className="mt-3.5 space-y-1.5 text-xs text-muted-foreground">
+                          <p className="flex items-center gap-2">
+                            <Calendar className="h-3.5 w-3.5 text-violet-500" />
+                            <span>
+                              Emitido em: <strong className="text-foreground">{dateStr}</strong>
+                            </span>
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <Clock className="h-3.5 w-3.5 text-violet-500" />
+                            <span>
+                              Carga horária:{' '}
+                              <strong className="text-foreground">
+                                {cert.duration_hours || 10} horas
+                              </strong>{' '}
+                              ({cert.lessons_count || 5} aulas dominadas)
+                            </span>
+                          </p>
+                          <div className="mt-3 rounded-xl bg-violet-50/70 p-2.5 dark:bg-white/5 border border-violet-100 dark:border-white/5">
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                              Código Único de Validação
+                            </span>
+                            <code className="text-xs font-mono font-black text-violet-700 dark:text-violet-300 select-all">
+                              {cert.code}
+                            </code>
+                          </div>
+                        </div>
+                      </div>
 
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={sharingId === cert.id}
-                      onClick={() => handleShareOnFeed(cert)}
-                      className="rounded-full text-xs font-bold border-pink-200 text-pink-700 hover:bg-pink-50 dark:border-pink-900 dark:text-pink-300"
-                      title="Criar post no Feed com card comemorativo"
-                    >
-                      <Share2 className="mr-1.5 h-3.5 w-3.5 text-pink-500" />
-                      {sharingId === cert.id ? 'Compartilhando...' : 'Compartilhar no Feed'}
-                    </Button>
-                  </div>
+                      <div className="mt-5 pt-3 border-t border-violet-100 dark:border-violet-900/40 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => handleDownload(cert)}
+                            className="gradient-button rounded-full px-3 text-xs font-bold"
+                          >
+                            <Download className="mr-1.5 h-3.5 w-3.5" />
+                            Baixar PDF
+                          </Button>
 
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleCopyLink(cert.code)}
-                      className="rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
-                    >
-                      <Copy className="mr-1 h-3.5 w-3.5" />
-                      Copiar Link
-                    </Button>
-                    <Link to={`/verificar-certificado/${cert.code}`} target="_blank">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="rounded-full text-xs font-bold text-violet-600 hover:bg-violet-50 dark:text-violet-400"
-                        title="Verificar autenticidade no Portal de Validação"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              </Surface>
-            )
-          })}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handlePrintCertificate(cert)}
+                            className="rounded-full px-3 text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                          >
+                            <Printer className="mr-1.5 h-3.5 w-3.5" />
+                            Imprimir
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={sharingId === cert.id}
+                            onClick={() => handleShareOnFeed(cert)}
+                            className="rounded-full text-xs font-bold border-pink-200 text-pink-700 hover:bg-pink-50 dark:border-pink-900 dark:text-pink-300"
+                            title="Criar post no Feed com card comemorativo"
+                          >
+                            <Share2 className="mr-1.5 h-3.5 w-3.5 text-pink-500" />
+                            {sharingId === cert.id ? 'Compartilhando...' : 'Compartilhar no Feed'}
+                          </Button>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleCopyLink(cert.code)}
+                            className="rounded-full text-xs font-bold border-violet-200 hover:bg-violet-50 dark:border-violet-800"
+                          >
+                            <Copy className="mr-1 h-3.5 w-3.5" />
+                            Copiar Link
+                          </Button>
+                          <Link to={`/verificar-certificado/${cert.code}`} target="_blank">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="rounded-full text-xs font-bold text-violet-600 hover:bg-violet-50 dark:text-violet-400"
+                              title="Verificar autenticidade no Portal de Validação"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    </Surface>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
+
+      {/* Modal de Certificado de Curso */}
+      <CourseCertificateModal
+        open={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false)
+          setSelectedCourseCert(null)
+        }}
+        certificate={selectedCourseCert}
+      />
     </div>
   )
 }
