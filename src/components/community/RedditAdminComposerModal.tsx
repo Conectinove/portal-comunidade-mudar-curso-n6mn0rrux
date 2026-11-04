@@ -39,6 +39,7 @@ import { createPost, runPostAiAssist } from '@/services/community'
 import { generateImage } from '@/lib/proceduralImageGenerator'
 import type { PostBlockItem, PostRecord } from '@/types/community'
 import { InteractiveBlockPicker } from './InteractiveBlockPicker'
+import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
 
 export interface RedditAdminComposerModalProps {
   open: boolean
@@ -85,8 +86,10 @@ export function RedditAdminComposerModal({
   const [publishDirectly, setPublishDirectly] = useState(true)
   const [isScheduled, setIsScheduled] = useState(false)
   const [scheduledAt, setScheduledAt] = useState('')
+  const [iaMasterOpen, setIaMasterOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const ogFileInputRef = useRef<HTMLInputElement>(null)
+  const isAdminMaster = user?.role === 'admin_master'
 
   useEffect(() => {
     if (defaultCommunityId) {
@@ -358,6 +361,38 @@ export function RedditAdminComposerModal({
 
             {/* ================= ABA 1: CONTEÚDO ================= */}
             <TabsContent value="geral" className="space-y-4 m-0">
+              {isAdminMaster && (
+                <div className="border border-violet-200 bg-gradient-to-r from-violet-500/10 via-fuchsia-500/10 to-pink-500/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs dark:border-violet-900/60">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 to-fuchsia-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-violet-500/25">
+                      <Sparkles className="h-5 w-5 text-amber-300" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black text-foreground">
+                          IA Master · Assistente de Redação do Feed
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                          PRO
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        Gere ideias de posts com gancho, título de alto impacto e corpo estruturado
+                        com prévia editável antes de aplicar.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => setIaMasterOpen(true)}
+                    size="sm"
+                    className="bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:opacity-95 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm shrink-0 flex items-center gap-1.5"
+                  >
+                    <Wand2 className="h-3.5 w-3.5 text-amber-300" />
+                    Gerar Sugestão de Post
+                  </Button>
+                </div>
+              )}
               {communities.length > 0 && (
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">
@@ -1027,6 +1062,45 @@ export function RedditAdminComposerModal({
             </Button>
           </div>
         </form>
+
+        {isAdminMaster && (
+          <IaMasterAssistantModal
+            open={iaMasterOpen}
+            onOpenChange={setIaMasterOpen}
+            title="IA Master · Assistente do Feed"
+            description="Gere ou aprimore a publicação para a comunidade. Você pode editar o resultado antes de aplicar no editor."
+            contextType="post_refine"
+            initialContext={title || 'Publicação para Alunos MudarCurso'}
+            currentContent={content || subtitle || title || ''}
+            quickPrompts={[
+              'Criar anúncio empolgante de novidade na plataforma com emojis e chamada para ação',
+              'Compartilhar dica prática de estudo com método passo a passo em tópicos',
+              'Elaborar post de motivação e disciplina com pergunta instigante ao final',
+              'Montar resumo semanal de aprendizado com orientações para a comunidade',
+            ]}
+            onApply={(refined) => {
+              // Separa título e corpo inteligentemente se a IA gerou formato com # Título
+              const lines = refined.split('\n').filter((l) => l.trim().length > 0)
+              if (lines.length > 0) {
+                const firstLine = lines[0].replace(/^[#*]+\s*/, '').trim()
+                if (firstLine && (!title.trim() || firstLine.length < 120)) {
+                  setTitle(firstLine.slice(0, 240))
+                  const rest = lines.slice(1).join('\n\n').trim()
+                  if (rest) {
+                    setContent(rest)
+                  } else {
+                    setContent(refined)
+                  }
+                } else {
+                  setContent(refined)
+                }
+              } else {
+                setContent(refined)
+              }
+              toast.success('Sugestão da IA Master aplicada ao compositor!')
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

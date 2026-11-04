@@ -785,6 +785,122 @@ export default function Catalogo() {
                 </div>
               </div>
 
+              {/* Barra de Filtros Ativos (Chips com remoção individual) */}
+              {hasActiveFilters && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/40 text-xs">
+                  <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1 mr-1">
+                    <SlidersHorizontal className="h-3 w-3 text-violet-500" />
+                    Filtros ativos:
+                  </span>
+
+                  {search.trim() && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200 border border-violet-200 dark:border-violet-800 text-[11px] font-bold">
+                      Busca: &ldquo;{search}&rdquo;
+                      <button
+                        type="button"
+                        onClick={() => setSearch('')}
+                        aria-label="Remover busca"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {activeTrack !== 'todas' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-pink-100 text-pink-800 dark:bg-pink-950/60 dark:text-pink-200 border border-pink-200 dark:border-pink-800 text-[11px] font-bold">
+                      Trilha: {activeTrackMeta.shortName}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTrack('todas')}
+                        aria-label="Remover trilha"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {levelFilter !== 'todos' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold">
+                      Nível: {formatCourseLevelLabel(levelFilter as any)}
+                      <button
+                        type="button"
+                        onClick={() => setLevelFilter('todos')}
+                        aria-label="Remover filtro de nível"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {priceRangeFilter !== 'todos' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">
+                      Preço:{' '}
+                      {priceRangeFilter === 'ate300'
+                        ? 'Até R$ 300'
+                        : priceRangeFilter === '300a500'
+                          ? 'R$ 301 a R$ 500'
+                          : 'Acima de R$ 500'}
+                      <button
+                        type="button"
+                        onClick={() => setPriceRangeFilter('todos')}
+                        aria-label="Remover filtro de preço"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {modalityFilter !== 'todas' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-200 dark:border-amber-800 text-[11px] font-bold">
+                      {modalityFilter === 'com_preco' ? 'Certificação' : 'Comunidade'}
+                      <button
+                        type="button"
+                        onClick={() => setModalityFilter('todas')}
+                        aria-label="Remover modalidade"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {sortBy !== 'relevancia' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-muted text-foreground border border-border text-[11px] font-bold">
+                      Ordem:{' '}
+                      {sortBy === 'mais_avaliados'
+                        ? 'Mais Avaliados'
+                        : sortBy === 'recentes'
+                          ? 'Recentes'
+                          : sortBy === 'menor_preco'
+                            ? 'Menor Preço'
+                            : sortBy === 'maior_preco'
+                              ? 'Maior Preço'
+                              : 'Mais Conteúdo'}
+                      <button
+                        type="button"
+                        onClick={() => setSortBy('relevancia')}
+                        aria-label="Resetar ordenação"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-[11px] font-extrabold text-violet-600 dark:text-violet-400 hover:underline ml-1 cursor-pointer"
+                  >
+                    Resetar tudo
+                  </button>
+                </div>
+              )}
+
               {/* Linha Inferior: Pílulas das Trilhas Oficiais com Contagem Viva e Estilos Dinâmicos */}
               <div className="pt-2 border-t border-border/60">
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
@@ -864,20 +980,45 @@ export default function Catalogo() {
                 ))}
               </div>
             ) : filteredCourses.length === 0 ? (
-              <Surface className="p-8 sm:p-14 rounded-3xl border border-dashed border-violet-200 dark:border-violet-800 text-center space-y-4">
-                <div className="mx-auto grid h-14 w-14 place-items-center rounded-3xl bg-violet-100 text-violet-600 dark:bg-violet-900/40 dark:text-violet-300 shadow-xs">
-                  <Search className="h-7 w-7" />
+              <Surface className="p-8 sm:p-14 rounded-3xl border border-dashed border-violet-200 dark:border-violet-800 text-center space-y-5 bg-card/60 backdrop-blur-sm">
+                <div className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-gradient-to-br from-violet-100 to-pink-100 text-violet-600 dark:from-violet-950/60 dark:to-pink-950/40 dark:text-violet-300 shadow-sm border border-violet-200/60 dark:border-violet-800/60">
+                  <Search className="h-8 w-8" />
                 </div>
-                <div className="space-y-1">
-                  <h3 className="text-lg font-black text-foreground">
-                    Nenhum curso encontrado na vitrine
+                <div className="space-y-1.5 max-w-lg mx-auto">
+                  <h3 className="text-xl font-black text-foreground tracking-tight">
+                    Nenhum curso encontrado com esses filtros
                   </h3>
-                  <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-                    Não encontramos resultados para sua combinação de busca e filtros. Tente outros
-                    termos ou limpe os filtros para navegar por todo o catálogo.
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    Não encontramos cursos que correspondam à combinação ativa de busca, trilha,
+                    nível ou faixa de preço. Experimente relaxar um dos filtros ou restaurar o
+                    catálogo completo.
                   </p>
                 </div>
-                <div className="pt-2">
+
+                {/* Sugestões de Trilhas Rápidas no Estado Vazio */}
+                <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+                  <span className="text-[11px] text-muted-foreground font-bold mr-1">
+                    Sugestões populares:
+                  </span>
+                  {TRACK_TABS.filter((t) => t.id !== 'todas')
+                    .slice(0, 4)
+                    .map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          clearFilters()
+                          setActiveTrack(t.id)
+                        }}
+                        className="px-3 py-1.5 rounded-xl border border-border bg-background hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-bold transition-all text-foreground flex items-center gap-1.5 shadow-2xs"
+                      >
+                        <span>{t.emoji}</span>
+                        <span>{t.shortName}</span>
+                      </button>
+                    ))}
+                </div>
+
+                <div className="pt-3 flex flex-wrap items-center justify-center gap-2.5">
                   <Button
                     type="button"
                     onClick={clearFilters}
@@ -886,6 +1027,13 @@ export default function Catalogo() {
                     <RotateCcw className="h-3.5 w-3.5" />
                     Limpar Todos os Filtros
                   </Button>
+                  <Link
+                    to="/curso/serpro"
+                    className="inline-flex items-center gap-1.5 h-10 px-4 rounded-2xl border border-violet-200 dark:border-violet-800 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-pink-500" />
+                    <span>Conhecer SERPRÓ 360</span>
+                  </Link>
                 </div>
               </Surface>
             ) : (

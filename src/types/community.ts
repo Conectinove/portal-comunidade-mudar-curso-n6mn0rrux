@@ -2788,9 +2788,9 @@ export interface CourseLandingFaqItem {
 }
 
 export interface CourseLandingPageConfig {
-  hero_title: string
-  hero_subtitle: string
-  cta_text: string
+  hero_title?: string
+  hero_subtitle?: string
+  cta_text?: string
   price_display?: string
   theme_mode?: 'moderno' | 'classico' | 'gradiente' | 'minimalista'
   highlights?: string[]

@@ -11,6 +11,12 @@ import {
   HelpCircle,
   RefreshCw,
   AlertCircle,
+  Flame,
+  Award,
+  UserCheck,
+  GraduationCap,
+  Calendar,
+  BarChart3,
 } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -19,6 +25,7 @@ import { getLinkedInAdsMetrics, LinkedInAdsMetrics } from '@/services/linkedinAd
 
 export function FeedLinkedInAdsSection() {
   const [metrics, setMetrics] = useState<LinkedInAdsMetrics | null>(null)
+  const [activeTab, setActiveTab] = useState<'metricas' | 'eventos' | 'evolucao'>('metricas')
   const [isLoading, setIsLoading] = useState(true)
 
   const loadData = async () => {
@@ -116,46 +123,182 @@ export function FeedLinkedInAdsSection() {
       </CardHeader>
 
       <CardContent className="p-4 sm:p-5 pt-2 space-y-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
-              <Eye className="w-3 h-3 text-sky-500" /> Impressões
-            </span>
-            <p className="text-base sm:text-lg font-black text-foreground mt-1">
-              {metrics.impressions.toLocaleString('pt-BR')}
-            </p>
-          </div>
-
-          <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
-              <MousePointerClick className="w-3 h-3 text-sky-500" /> Cliques
-            </span>
-            <p className="text-base sm:text-lg font-black text-foreground mt-1">
-              {metrics.clicks.toLocaleString('pt-BR')}
-            </p>
-          </div>
-
-          <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
-              <CheckCircle2 className="w-3 h-3 text-emerald-500" /> Conversões
-            </span>
-            <p className="text-base sm:text-lg font-black text-foreground mt-1">
-              {metrics.conversions.toLocaleString('pt-BR')}
-            </p>
-          </div>
-
-          <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
-              <TrendingUp className="w-3 h-3 text-sky-500" /> CTR / Tx. Conv.
-            </span>
-            <p className="text-base sm:text-lg font-black text-foreground mt-1">
-              {metrics.ctr}%{' '}
-              <span className="text-[10px] text-muted-foreground font-normal">
-                ({metrics.conversionRate}%)
+        {/* Destaque do Evento com Melhor Conversão */}
+        {metrics.topPerformingEvent && (
+          <div className="p-3 rounded-2xl bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-emerald-500/10 border border-sky-300/60 dark:border-sky-800/60 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0">
+                <Flame className="w-4 h-4 text-amber-300" />
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-black tracking-wider text-sky-700 dark:text-sky-300 block">
+                  Top Conversão do Funil
+                </span>
+                <span className="font-bold text-foreground">{metrics.topPerformingEvent.name}</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="text-base font-black text-foreground block">
+                {metrics.topPerformingEvent.count} conv.
               </span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                {metrics.topPerformingEvent.conversionRate}% do tráfego
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Abas de Visualização: Métricas Principais | Distribuição por Eventos | Evolução Temporal */}
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('metricas')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                activeTab === 'metricas'
+                  ? 'bg-sky-600 text-white'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Métricas
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('eventos')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                activeTab === 'eventos'
+                  ? 'bg-sky-600 text-white'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Eventos ({metrics.eventsBreakdown?.length || 4})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('evolucao')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                activeTab === 'evolucao'
+                  ? 'bg-sky-600 text-white'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Evolução (7D)
+            </button>
+          </div>
+
+          <span className="text-[10px] text-muted-foreground font-semibold hidden sm:inline">
+            Janela de conversão 30d
+          </span>
+        </div>
+
+        {/* Conteúdo da Aba Ativa */}
+        {activeTab === 'metricas' && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
+              <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
+                <Eye className="w-3 h-3 text-sky-500" /> Impressões
+              </span>
+              <p className="text-base sm:text-lg font-black text-foreground mt-1">
+                {metrics.impressions.toLocaleString('pt-BR')}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
+              <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
+                <MousePointerClick className="w-3 h-3 text-sky-500" /> Cliques
+              </span>
+              <p className="text-base sm:text-lg font-black text-foreground mt-1">
+                {metrics.clicks.toLocaleString('pt-BR')}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
+              <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
+                <CheckCircle2 className="w-3 h-3 text-emerald-500" /> Conversões
+              </span>
+              <p className="text-base sm:text-lg font-black text-foreground mt-1">
+                {metrics.conversions.toLocaleString('pt-BR')}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
+              <span className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
+                <TrendingUp className="w-3 h-3 text-sky-500" /> CTR / Tx. Conv.
+              </span>
+              <p className="text-base sm:text-lg font-black text-foreground mt-1">
+                {metrics.ctr}%{' '}
+                <span className="text-[10px] text-muted-foreground font-normal">
+                  ({metrics.conversionRate}%)
+                </span>
+              </p>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'eventos' && (
+          <div className="space-y-2">
+            {(metrics.eventsBreakdown || []).map((ev) => {
+              const maxCount = Math.max(...(metrics.eventsBreakdown?.map((e) => e.count) || [1]), 1)
+              const percent = Math.min(Math.round((ev.count / maxCount) * 100), 100)
+
+              return (
+                <div
+                  key={ev.id}
+                  className="p-2.5 rounded-xl border border-border/60 bg-muted/30 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-foreground">{ev.name}</span>
+                      <span className="text-[10px] text-muted-foreground">({ev.label})</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-foreground">{ev.count}</span>
+                      <Badge
+                        variant="outline"
+                        className="text-[9px] px-1.5 py-0 text-sky-600 border-sky-300"
+                      >
+                        {ev.conversionRate}%
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-sky-500 to-indigo-600 rounded-full transition-all duration-500"
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {activeTab === 'evolucao' && (
+          <div className="space-y-2">
+            <div className="grid grid-cols-7 gap-1.5 text-center">
+              {(metrics.timeline || []).map((pt, idx) => (
+                <div
+                  key={idx}
+                  className="p-2 rounded-xl bg-muted/40 border border-border/60 flex flex-col justify-between"
+                >
+                  <span className="text-[10px] text-muted-foreground font-bold">{pt.date}</span>
+                  <div className="my-1.5 space-y-0.5">
+                    <span className="text-xs font-black text-foreground block">
+                      {pt.conversions}
+                    </span>
+                    <span className="text-[9px] text-muted-foreground block">{pt.clicks} cliq</span>
+                  </div>
+                  <span className="text-[9px] text-sky-600 dark:text-sky-400 font-semibold">
+                    {pt.impressions} imp
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground text-center pt-1">
+              Evolução diária estimada baseada no ritmo de conversão e rastreamento da Insight Tag.
             </p>
           </div>
-        </div>
+        )}
 
         <div className="pt-1 flex items-center justify-between text-[11px] text-muted-foreground border-t border-border/60">
           <span>Insight Tag v2 (lintrk.js) ativo</span>

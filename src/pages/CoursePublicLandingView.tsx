@@ -789,7 +789,8 @@ export const CoursePublicLandingView: React.FC = () => {
             {isAdvancedEditMode ? (
               <EditableInlineText
                 value={heroTitle}
-                canEdit={true}
+                isEditMode={true}
+                tag="h1"
                 onSave={async (val) => {
                   try {
                     setIsSavingCustomization(true)
@@ -826,8 +827,9 @@ export const CoursePublicLandingView: React.FC = () => {
             {isAdvancedEditMode ? (
               <EditableInlineText
                 value={heroSubtitle}
-                canEdit={true}
-                isTextarea={true}
+                isEditMode={true}
+                multiline={true}
+                tag="p"
                 onSave={async (val) => {
                   try {
                     setIsSavingCustomization(true)

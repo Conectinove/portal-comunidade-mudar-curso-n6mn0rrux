@@ -108,8 +108,17 @@ import {
 } from '@/services/templatesService'
 import { LessonTemplateEditorModal } from './LessonTemplateEditorModal'
 import { useAuth } from '@/contexts/AuthContext'
-import { GraduationCap, ArrowUpDown, Bot, Wand2, Sliders, Eye } from 'lucide-react'
+import {
+  GraduationCap,
+  ArrowUpDown,
+  Bot,
+  Wand2,
+  Sliders,
+  Eye,
+  Sparkles as SparklesIcon,
+} from 'lucide-react'
 import { CourseModuleRecord } from '@/types/community'
+import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
 
 export type AdvancedEditorTab =
   | 'basico'
@@ -162,6 +171,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
   // Modal Labs Prático — Configuração do Laboratório (CtOnline)
   const [labPracticalConfigOpen, setLabPracticalConfigOpen] = useState(false)
+
+  // Assistente IA Master Unificado
+  const [iaMasterModalOpen, setIaMasterModalOpen] = useState(false)
 
   const { user } = useAuth()
   const isAdminMaster = user?.role === 'admin_master'
@@ -1768,6 +1780,20 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                 <Sliders className="w-4 h-4 text-violet-200" />
                 <span className="hidden sm:inline">Configuração do Laboratório</span>
               </Button>
+
+              {/* Botão Assistente IA Master (Admin Master) */}
+              {isAdminMaster && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setIaMasterModalOpen(true)}
+                  className="bg-gradient-to-r from-fuchsia-600 via-purple-600 to-violet-600 hover:from-fuchsia-700 hover:to-violet-700 text-white font-bold rounded-lg h-9 px-3.5 gap-1.5 shadow-sm shadow-fuchsia-200"
+                  title="Abrir IA Master para gerar ou aprimorar o conteúdo da aula com preview editável"
+                >
+                  <SparklesIcon className="w-4 h-4 text-amber-300" />
+                  <span className="hidden sm:inline">IA Master</span>
+                </Button>
+              )}
 
               {/* Botão destacado para conectar com o MagicAuthor */}
               <Button
@@ -3523,6 +3549,40 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                   </Button>
                 </div>
               </div>
+
+              {/* Bloco de Destaque IA Master com Preview Editável */}
+              {isAdminMaster && (
+                <div className="border-2 border-fuchsia-300 bg-gradient-to-r from-fuchsia-500/10 via-purple-500/10 to-violet-500/10 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-fuchsia-600 to-violet-600 text-white flex items-center justify-center font-bold shadow-md shadow-fuchsia-500/25 shrink-0">
+                      <SparklesIcon className="w-5 h-5 text-amber-300" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-bold text-neutral-900">
+                          IA Master · Assistente Avançado de Aula
+                        </h3>
+                        <Badge className="bg-gradient-to-r from-fuchsia-600 to-violet-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
+                          Admin Master
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-neutral-600 mt-0.5 max-w-xl">
+                        Crie e refine em linguagem natural o plano da aula, introdução instigante ou
+                        roteiro completo. Você tem controle total com preview editável antes de
+                        aplicar.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => setIaMasterModalOpen(true)}
+                    className="bg-gradient-to-r from-fuchsia-600 via-purple-600 to-violet-600 hover:opacity-95 text-white font-bold text-xs h-10 px-5 rounded-xl shadow-md shadow-fuchsia-200 shrink-0 flex items-center gap-2"
+                  >
+                    <SparklesIcon className="w-4 h-4 text-amber-300" />
+                    Abrir IA Master
+                  </Button>
+                </div>
+              )}
 
               {/* Card Roxo Claro com Ícone de Brilho e Badge PRO (Fiel ao design Planner 360) */}
               <div className="border border-violet-200 rounded-2xl p-6 bg-gradient-to-r from-violet-50/90 to-fuchsia-50/60 shadow-sm space-y-4">
@@ -5391,6 +5451,38 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           pushLabNotification('success', `Curso ${updatedCourse.title} configurado com sucesso!`)
         }}
       />
+
+      {/* Modal IA Master Assistant com Preview Editável */}
+      {isAdminMaster && (
+        <IaMasterAssistantModal
+          open={iaMasterModalOpen}
+          onOpenChange={setIaMasterModalOpen}
+          title="IA Master · Assistente de Aula"
+          description={`Gere ou aprimore o conteúdo da aula "${title || lesson?.title || 'Aula'}". Edite o resultado antes de aplicar.`}
+          contextType="lesson_content"
+          initialContext={title || lesson?.title || 'Conteúdo da Aula'}
+          currentContent={contentHtml || description || ''}
+          quickPrompts={[
+            'Explicar passo a passo com analogias simples do dia a dia',
+            'Criar checklist de execução prática para fixação imediata',
+            'Adicionar dicas profissionais de mercado e atalhos rápidos',
+            'Elaborar roteiro dinâmico com introdução instigante',
+          ]}
+          onApply={(refinedContent) => {
+            setContentHtml(refinedContent)
+            if (!description.trim()) {
+              const firstParagraph = refinedContent
+                .split('\n\n')[0]
+                ?.replace(/^[#*]+\s*/, '')
+                .slice(0, 200)
+              if (firstParagraph) setDescription(firstParagraph)
+            }
+            markDirty()
+            setIsDirty(true)
+            toast.success('Conteúdo aprimorado com IA Master aplicado à aula!')
+          }}
+        />
+      )}
 
       {/* Modal: Conexão Direta MagicAuthor */}
       <MagicAuthorModal
