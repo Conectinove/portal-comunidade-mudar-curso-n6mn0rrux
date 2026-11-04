@@ -2294,6 +2294,9 @@ export interface LearningTrackCourseItem {
   confirmed_at?: string
   modules_count?: number
   matched_course_id?: string
+  stage_name?: string
+  ai_justification?: string
+  estimated_hours?: number
 }
 
 export interface LearningTrackRecord {
@@ -2303,6 +2306,9 @@ export interface LearningTrackRecord {
   description: string
   target_audience?: string
   level?: string
+  starting_level?: string
+  weekly_hours?: number
+  target_deadline?: string
   courses?: LearningTrackCourseItem[]
   is_ai_generated?: boolean
   is_template?: boolean
@@ -2319,6 +2325,9 @@ export interface LearningTrackRecord {
     title: string
     goal: string
     estimated_hours?: number
+    ai_justification?: string
+    course_id?: string
+    course_title?: string
   }>
   created?: string
   updated?: string

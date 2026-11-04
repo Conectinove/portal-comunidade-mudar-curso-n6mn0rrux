@@ -111,23 +111,48 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
   const [confetti, setConfetti] = useState(false)
   const [_completedLessonCourseIds, setCompletedLessonCourseIds] = useState<Set<string>>(new Set())
 
-  // Formulário da aba "Criar com IA" / Configurar Nova Trilha
+  // Formulário da aba "Criar com IA" / Configurar Nova Trilha (Briefing Rico em 2-3 passos)
+  const [wizardStep, setWizardStep] = useState<1 | 2>(1)
   const [objective, setObjective] = useState('')
+  const [startingLevel, setStartingLevel] = useState('Iniciante do Zero')
+  const [weeklyHours, setWeeklyHours] = useState(6)
+  const [targetDeadline, setTargetDeadline] = useState('3 meses')
   const [selectedAudience, setSelectedAudience] = useState('Jovem Primeiro Emprego')
   const [selectedLevel, setSelectedLevel] = useState('Intermediário')
   const [selectedCategory, setSelectedCategory] = useState<string>('Tecnologia & Dados')
   const [isGenerating, setIsGenerating] = useState(false)
   const [lastGeneratedAt, setLastGeneratedAt] = useState<number>(0)
   const [generationError, setGenerationError] = useState<string | null>(null)
+  const [availableCatalogCourses, setAvailableCatalogCourses] = useState<CourseRecord[]>([])
 
-  // Preview editável antes de salvar na aba Criar com IA
+  // Preview editável antes de salvar na aba Criar com IA (com etapas nomeadas, justificativas e duração)
   const [editableDraft, setEditableDraft] = useState<{
     title: string
     description: string
     target_audience: string
     level: string
+    starting_level?: string
+    weekly_hours?: number
+    target_deadline?: string
     category: string
-    courses: Array<{ id: string; title: string }>
+    courses: Array<{
+      id: string
+      title: string
+      stage_name?: string
+      ai_justification?: string
+      estimated_hours?: number
+      duration_hours?: number
+    }>
+    journey_steps?: Array<{
+      step: number
+      title: string
+      goal: string
+      estimated_hours: number
+      ai_justification: string
+      course_id: string
+      course_title: string
+    }>
+    total_duration_hours?: number
   } | null>(null)
   const [isSavingDraft, setIsSavingDraft] = useState(false)
 
@@ -138,11 +163,11 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
   const [togglingChoicesId, setTogglingChoicesId] = useState<string | null>(null)
 
-  // Carregar lista de trilhas, stats e progresso
+  // Carregar lista de trilhas, stats, cursos e progresso
   const loadTracksData = async () => {
     setLoading(true)
     try {
-      const [list, statsData, userProgress] = await Promise.all([
+      const [list, statsData, userProgress, catCourses] = await Promise.all([
         listUserSavedTracks().catch((err) => {
           console.warn('Falha ao listar trilhas salvas:', err)
           return []
@@ -159,15 +184,24 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
           }
         }),
         listUserLessonProgress().catch(() => []),
+        pb
+          .collection<CourseRecord>('courses')
+          .getFullList({
+            filter: 'active = true',
+            sort: 'title',
+            fields: 'id,title,category,duration_hours',
+            requestKey: null,
+          })
+          .catch(() => [] as CourseRecord[]),
       ])
       setTracks(list)
       setStats(statsData)
+      setAvailableCatalogCourses(catCourses)
 
       // Identificar quais cursos possuem progresso registrado
       const startedIds = new Set<string>()
       userProgress.forEach((p) => {
         if (p.status === 'em_andamento' || p.status === 'concluida') {
-          // Se tiver lessonId ou curso
           startedIds.add(p.lesson)
         }
       })
@@ -209,12 +243,16 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     try {
       const draft = await generateAiTrackWithCatalog({
         objective: objective.trim(),
+        starting_level: startingLevel,
+        weekly_hours: weeklyHours,
+        target_deadline: targetDeadline,
         target_audience: selectedAudience,
         level: selectedLevel,
         category: selectedCategory,
       })
 
       setEditableDraft(draft)
+      setWizardStep(2)
       toast.success('Trilha gerada pela IA! Revise e edite os campos antes de salvar.')
     } catch (err: any) {
       console.error(err)
@@ -250,8 +288,22 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
         description: editableDraft.description,
         target_audience: editableDraft.target_audience,
         level: editableDraft.level,
+        starting_level: editableDraft.starting_level || startingLevel,
+        weekly_hours: editableDraft.weekly_hours || weeklyHours,
+        target_deadline: editableDraft.target_deadline || targetDeadline,
         category: editableDraft.category,
         courses: editableDraft.courses,
+        journey_steps:
+          editableDraft.journey_steps ||
+          editableDraft.courses.map((c, i) => ({
+            step: i + 1,
+            title: c.stage_name || `Etapa ${i + 1}`,
+            goal: `Concluir ${c.title}`,
+            estimated_hours: c.estimated_hours || 10,
+            ai_justification: c.ai_justification || '',
+            course_id: c.id,
+            course_title: c.title,
+          })),
         is_ai_generated: true,
         is_template: false,
         status: 'em_andamento',
@@ -263,6 +315,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
         description: `"${created.title}" já está disponível na aba Trilhas Salvas.`,
       })
       setEditableDraft(null)
+      setWizardStep(1)
       await loadTracksData()
       setActiveTab('saved')
     } catch (err: any) {
@@ -645,163 +698,255 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
               </div>
             )}
 
-            <form onSubmit={handleGenerateTrack} className="space-y-4">
-              <div>
-                <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <span className="text-sm">💡</span> Objetivo Principal *
-                </Label>
-                <Textarea
-                  rows={3}
-                  required
-                  value={objective}
-                  onChange={(e) => setObjective(e.target.value)}
-                  placeholder="Ex: Formar profissionais completos em design gráfico, desde os fundamentos até portfólio profissional..."
-                  className="mt-1.5 rounded-xl resize-none text-xs"
-                />
-              </div>
+            {/* Indicador de Passos do Fluxo Guiado */}
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-violet-500/10 border border-violet-200 dark:border-violet-800 text-xs">
+              <span
+                className={cn(
+                  'px-2 py-0.5 rounded-md font-black text-[11px]',
+                  wizardStep === 1 ? 'bg-violet-600 text-white' : 'bg-muted text-muted-foreground',
+                )}
+              >
+                Passo 1: Briefing Rico
+              </span>
+              <span className="text-muted-foreground">→</span>
+              <span
+                className={cn(
+                  'px-2 py-0.5 rounded-md font-black text-[11px]',
+                  wizardStep === 2 ? 'bg-violet-600 text-white' : 'bg-muted text-muted-foreground',
+                )}
+              >
+                Passo 2: Preview Editável & Cursos Reais
+              </span>
+              <span className="text-muted-foreground">→</span>
+              <span className="text-muted-foreground text-[11px] font-semibold">
+                Passo 3: Salvar na Conta
+              </span>
+            </div>
 
-              {/* Público-Alvo com pílulas + campo aberto opcional */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <span className="text-sm">👥</span> Público-Alvo
-                </Label>
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {TARGET_AUDIENCES.map((aud) => (
-                    <button
-                      key={aud}
-                      type="button"
-                      onClick={() => setSelectedAudience(aud)}
-                      className={cn(
-                        'rounded-full px-3 py-0.5 text-[11px] font-bold transition-all border shadow-2xs',
-                        selectedAudience === aud
-                          ? 'border-violet-600 bg-violet-600 text-white'
-                          : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-violet-400',
-                      )}
-                    >
-                      {aud}
-                    </button>
-                  ))}
-                </div>
-                <Input
-                  type="text"
-                  placeholder="Ou descreva um público específico..."
-                  value={selectedAudience}
-                  onChange={(e) => setSelectedAudience(e.target.value)}
-                  className="h-8 rounded-xl text-xs mt-1 border-violet-200 dark:border-violet-800"
-                />
-              </div>
-
-              {/* Nível de Dificuldade e Duração Estimada lado a lado */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+            {/* PASSO 1: BRIEFING RICO */}
+            {wizardStep === 1 && (
+              <form onSubmit={handleGenerateTrack} className="space-y-4">
+                <div>
                   <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <span className="text-sm">📈</span> Nível de Dificuldade
+                    <span className="text-sm">💡</span> Objetivo Principal de Aprendizagem *
                   </Label>
-                  <Select value={selectedLevel} onValueChange={(val) => setSelectedLevel(val)}>
-                    <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
-                      <SelectValue placeholder="Selecione o nível" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
-                      {LEVELS.map((lvl) => (
-                        <SelectItem key={lvl} value={lvl} className="text-xs">
-                          {lvl}
+                  <Textarea
+                    rows={3}
+                    required
+                    value={objective}
+                    onChange={(e) => setObjective(e.target.value)}
+                    placeholder="Ex: Formar profissional completo em Marketing Digital com foco em tráfego pago, análise de métricas e conversão para e-commerce..."
+                    className="mt-1.5 rounded-xl resize-none text-xs"
+                  />
+                </div>
+
+                {/* Grid com Nível de Partida, Horas Semanais e Prazo Desejado */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl border border-violet-200/80 dark:border-violet-800/80 bg-violet-50/20 dark:bg-violet-950/20">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <span>🚀</span> Nível de Partida
+                    </Label>
+                    <Select value={startingLevel} onValueChange={(val) => setStartingLevel(val)}>
+                      <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
+                        <SelectValue placeholder="Nível atual" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
+                        <SelectItem value="Iniciante do Zero" className="text-xs">
+                          Iniciante do Zero
                         </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                        <SelectItem value="Conhecimento Básico" className="text-xs">
+                          Conhecimento Básico
+                        </SelectItem>
+                        <SelectItem value="Praticante / Em Transição" className="text-xs">
+                          Praticante / Em Transição
+                        </SelectItem>
+                        <SelectItem value="Intermediário / Quero Avançar" className="text-xs">
+                          Intermediário / Quero Avançar
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-violet-600" /> Tempo Semanal
+                    </Label>
+                    <Select
+                      value={String(weeklyHours)}
+                      onValueChange={(val) => setWeeklyHours(Number(val))}
+                    >
+                      <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
+                        <SelectValue placeholder="Horas por semana" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
+                        <SelectItem value="3" className="text-xs">
+                          3 horas/semana (ritmo leve)
+                        </SelectItem>
+                        <SelectItem value="6" className="text-xs">
+                          6 horas/semana (recomendado)
+                        </SelectItem>
+                        <SelectItem value="10" className="text-xs">
+                          10 horas/semana (acelerado)
+                        </SelectItem>
+                        <SelectItem value="15" className="text-xs">
+                          15+ horas/semana (intensivo)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 text-violet-600" /> Prazo Desejado
+                    </Label>
+                    <Select value={targetDeadline} onValueChange={(val) => setTargetDeadline(val)}>
+                      <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
+                        <SelectValue placeholder="Prazo final" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
+                        <SelectItem value="1 mês" className="text-xs">
+                          1 mês (Sprint)
+                        </SelectItem>
+                        <SelectItem value="3 meses" className="text-xs">
+                          3 meses (Trimestre)
+                        </SelectItem>
+                        <SelectItem value="6 meses" className="text-xs">
+                          6 meses (Semestre)
+                        </SelectItem>
+                        <SelectItem value="12 meses" className="text-xs">
+                          12 meses (Anual)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
+                {/* Público-Alvo com pílulas + campo aberto */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-violet-600" /> Duração Estimada
+                    <span className="text-sm">👥</span> Público-Alvo
                   </Label>
-                  <Select defaultValue="3 meses">
-                    <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
-                      <SelectValue placeholder="Selecione a duração" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
-                      <SelectItem value="1 mês" className="text-xs">
-                        1 mês (intensivo)
-                      </SelectItem>
-                      <SelectItem value="3 meses" className="text-xs">
-                        3 meses (recomendado)
-                      </SelectItem>
-                      <SelectItem value="6 meses" className="text-xs">
-                        6 meses (completo)
-                      </SelectItem>
-                      <SelectItem value="1 ano" className="text-xs">
-                        12 meses (formação contínua)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {TARGET_AUDIENCES.map((aud) => (
+                      <button
+                        key={aud}
+                        type="button"
+                        onClick={() => setSelectedAudience(aud)}
+                        className={cn(
+                          'rounded-full px-3 py-0.5 text-[11px] font-bold transition-all border shadow-2xs',
+                          selectedAudience === aud
+                            ? 'border-violet-600 bg-violet-600 text-white'
+                            : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-violet-400',
+                        )}
+                      >
+                        {aud}
+                      </button>
+                    ))}
+                  </div>
+                  <Input
+                    type="text"
+                    placeholder="Ou descreva um público específico..."
+                    value={selectedAudience}
+                    onChange={(e) => setSelectedAudience(e.target.value)}
+                    className="h-8 rounded-xl text-xs mt-1 border-violet-200 dark:border-violet-800"
+                  />
                 </div>
-              </div>
 
-              {/* Categorias Preferidas (opcional com pílulas) */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <span className="text-sm">🎓</span> Categorias Preferidas (opcional)
-                </Label>
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {CATEGORIAS_TRILHAS_REAIS.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat)}
-                      className={cn(
-                        'rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition-all border shadow-2xs',
-                        selectedCategory === cat
-                          ? 'border-violet-600 bg-violet-600 text-white'
-                          : 'border-violet-200 dark:border-violet-800 bg-card text-foreground/80 hover:border-violet-400',
-                      )}
+                {/* Nível Alvo e Categoria */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <span className="text-sm">📈</span> Nível Alvo
+                    </Label>
+                    <Select value={selectedLevel} onValueChange={(val) => setSelectedLevel(val)}>
+                      <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
+                        <SelectValue placeholder="Selecione o nível" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
+                        {LEVELS.map((lvl) => (
+                          <SelectItem key={lvl} value={lvl} className="text-xs">
+                            {lvl}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <span className="text-sm">🎓</span> Categoria
+                    </Label>
+                    <Select
+                      value={selectedCategory}
+                      onValueChange={(val) => setSelectedCategory(val)}
                     >
-                      {cat}
-                    </button>
-                  ))}
+                      <SelectTrigger className="h-9 rounded-xl text-xs border-violet-200 dark:border-violet-800">
+                        <SelectValue placeholder="Selecione a categoria" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-violet-200 dark:border-violet-800">
+                        {CATEGORIAS_TRILHAS_REAIS.map((cat) => (
+                          <SelectItem key={cat} value={cat} className="text-xs">
+                            {cat}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </div>
 
-              {/* Botão de Geração com Gradiente Oficial e Proteção Debounce/Loading */}
-              <div className="pt-1">
-                <Button
-                  type="submit"
-                  disabled={isGenerating || !objective.trim()}
-                  className="w-full sm:w-auto h-9 px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-black text-xs shadow-xs gap-1.5 disabled:opacity-50"
-                >
-                  {isGenerating ? (
-                    <>
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      Consultando IA e Montando Sequência...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Gerar Trilha com IA
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
+                {/* Botão de Geração */}
+                <div className="pt-1 flex items-center justify-between">
+                  <Button
+                    type="submit"
+                    disabled={isGenerating || !objective.trim()}
+                    className="w-full sm:w-auto h-9 px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-black text-xs shadow-xs gap-1.5 disabled:opacity-50"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        Montando Trilha Pedagógica com IA...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Avançar: Gerar com IA
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            )}
 
-            {/* PREVIEW EDITÁVEL DA TRILHA GERADA PELA IA ANTES DE SALVAR */}
-            {editableDraft && (
-              <div className="mt-4 p-4 rounded-2xl border-2 border-violet-400 dark:border-violet-600 bg-violet-50/40 dark:bg-violet-950/20 space-y-3.5">
-                <div className="flex items-start justify-between gap-2 border-b border-violet-200 dark:border-violet-800 pb-2.5">
+            {/* PASSO 2: PREVIEW EDITÁVEL DA TRILHA COM ETAPAS, JUSTIFICATIVAS E CURSOS REAIS */}
+            {wizardStep === 2 && editableDraft && (
+              <div className="p-4 rounded-2xl border-2 border-violet-400 dark:border-violet-600 bg-violet-50/40 dark:bg-violet-950/20 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-violet-200 dark:border-violet-800 pb-3">
                   <div className="space-y-0.5">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
-                      <Sparkles className="h-3.5 w-3.5" /> Preview Editável da Trilha
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                        <Sparkles className="h-3.5 w-3.5" /> Passo 2: Preview Editável da Trilha
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] bg-violet-100 text-violet-800 border-violet-300"
+                      >
+                        {editableDraft.courses.length} etapas pedagógicas
+                      </Badge>
+                    </div>
                     <p className="text-xs text-muted-foreground">
-                      Revise o título, descrição e etapas com cursos reais antes de gravar na sua
-                      conta.
+                      Ajuste títulos, troque cursos do catálogo real e confira a justificativa
+                      pedagógica antes de salvar.
                     </p>
                   </div>
-                  <Badge
+                  <Button
+                    type="button"
                     variant="outline"
-                    className="bg-white dark:bg-card text-violet-700 border-violet-300"
+                    size="sm"
+                    onClick={() => setWizardStep(1)}
+                    className="h-7 text-xs font-bold rounded-lg border-violet-300"
                   >
-                    {editableDraft.courses.length} cursos mapeados
-                  </Badge>
+                    ← Voltar ao Briefing
+                  </Button>
                 </div>
 
                 <div className="space-y-3">
@@ -831,77 +976,190 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                     />
                   </div>
 
-                  {/* Etapas / Cursos Vinculados Editáveis */}
-                  <div className="space-y-2">
-                    <Label className="text-xs font-bold text-foreground flex items-center justify-between">
-                      <span>Etapas e Cursos Vinculados</span>
-                      <span className="text-[11px] text-muted-foreground font-normal">
-                        Você pode editar o nome ou remover etapas
+                  {/* Etapas / Cursos Vinculados com Justificativa e Troca por Cursos do Catálogo */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-bold text-foreground">
+                        Etapas Curriculares & Justificativa Pedagógica
+                      </Label>
+                      <span className="text-[11px] text-muted-foreground">
+                        Total Estimado:{' '}
+                        {editableDraft.courses.reduce(
+                          (acc, c) => acc + (c.estimated_hours || 0),
+                          0,
+                        )}
+                        h
                       </span>
-                    </Label>
-                    <div className="space-y-2">
+                    </div>
+
+                    <div className="space-y-3">
                       {editableDraft.courses.map((c, idx) => (
                         <div
                           key={c.id || idx}
-                          className="flex items-center gap-2 p-2.5 rounded-xl border border-violet-200/80 dark:border-violet-800/80 bg-white dark:bg-card shadow-2xs"
+                          className="p-3 rounded-xl border border-violet-200 dark:border-violet-800 bg-white dark:bg-card shadow-2xs space-y-2.5"
                         >
-                          <span className="h-6 w-6 rounded-lg bg-violet-600 text-white font-black text-xs flex items-center justify-center shrink-0">
-                            {idx + 1}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <Input
-                              value={c.title}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 flex-1">
+                              <span className="h-6 w-6 rounded-lg bg-violet-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                                {idx + 1}
+                              </span>
+                              <Input
+                                value={c.stage_name || `Etapa ${idx + 1}`}
+                                onChange={(e) => {
+                                  const nextCourses = [...editableDraft.courses]
+                                  nextCourses[idx] = {
+                                    ...nextCourses[idx],
+                                    stage_name: e.target.value,
+                                  }
+                                  setEditableDraft({ ...editableDraft, courses: nextCourses })
+                                }}
+                                className="h-7 text-xs font-bold rounded-lg border-violet-200 dark:border-violet-800"
+                                placeholder="Nome da Etapa"
+                              />
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <div className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-md">
+                                <Clock className="h-3 w-3 text-violet-600" />
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={120}
+                                  value={c.estimated_hours || 10}
+                                  onChange={(e) => {
+                                    const nextCourses = [...editableDraft.courses]
+                                    nextCourses[idx] = {
+                                      ...nextCourses[idx],
+                                      estimated_hours: Number(e.target.value) || 1,
+                                    }
+                                    setEditableDraft({ ...editableDraft, courses: nextCourses })
+                                  }}
+                                  className="w-10 bg-transparent text-right font-black focus:outline-none"
+                                />
+                                <span>h</span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const nextCourses = editableDraft.courses.filter(
+                                    (_, i) => i !== idx,
+                                  )
+                                  setEditableDraft({ ...editableDraft, courses: nextCourses })
+                                }}
+                                className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg shrink-0"
+                                title="Remover etapa"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+
+                          {/* Seletor de Curso Real do Catálogo ou Nome Personalizado */}
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-muted-foreground">
+                              Curso Real Vinculado à Etapa
+                            </Label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {availableCatalogCourses.length > 0 && (
+                                <Select
+                                  value={c.id.startsWith('mock-') ? undefined : c.id}
+                                  onValueChange={(courseId) => {
+                                    const found = availableCatalogCourses.find(
+                                      (ac) => ac.id === courseId,
+                                    )
+                                    if (found) {
+                                      const nextCourses = [...editableDraft.courses]
+                                      nextCourses[idx] = {
+                                        ...nextCourses[idx],
+                                        id: found.id,
+                                        title: found.title,
+                                        duration_hours:
+                                          found.duration_hours || nextCourses[idx].estimated_hours,
+                                      }
+                                      setEditableDraft({ ...editableDraft, courses: nextCourses })
+                                    }
+                                  }}
+                                >
+                                  <SelectTrigger className="h-8 rounded-lg text-xs bg-muted/40">
+                                    <SelectValue placeholder="Trocar por curso do catálogo..." />
+                                  </SelectTrigger>
+                                  <SelectContent className="max-h-60 rounded-xl">
+                                    {availableCatalogCourses.map((ac) => (
+                                      <SelectItem key={ac.id} value={ac.id} className="text-xs">
+                                        {ac.title} ({ac.category || 'Geral'})
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              )}
+                              <Input
+                                value={c.title}
+                                onChange={(e) => {
+                                  const nextCourses = [...editableDraft.courses]
+                                  nextCourses[idx] = { ...nextCourses[idx], title: e.target.value }
+                                  setEditableDraft({ ...editableDraft, courses: nextCourses })
+                                }}
+                                className="h-8 text-xs font-semibold rounded-lg bg-transparent"
+                                placeholder="Título do curso ou matéria"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Justificativa Pedagógica de IA por Etapa */}
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-violet-700 dark:text-violet-400 flex items-center gap-1">
+                              <Sparkles className="h-3 w-3" /> Justificativa da IA para esta Etapa
+                            </Label>
+                            <Textarea
+                              rows={2}
+                              value={c.ai_justification || ''}
                               onChange={(e) => {
                                 const nextCourses = [...editableDraft.courses]
-                                nextCourses[idx] = { ...nextCourses[idx], title: e.target.value }
+                                nextCourses[idx] = {
+                                  ...nextCourses[idx],
+                                  ai_justification: e.target.value,
+                                }
                                 setEditableDraft({ ...editableDraft, courses: nextCourses })
                               }}
-                              className="h-7 text-xs font-semibold rounded-lg bg-transparent border-dashed"
+                              className="rounded-lg text-xs bg-violet-50/50 dark:bg-violet-950/30 border-violet-200 dark:border-violet-800 resize-none text-muted-foreground"
+                              placeholder="Explicação de por que este curso foi escolhido nesta ordem..."
                             />
                           </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              const nextCourses = editableDraft.courses.filter((_, i) => i !== idx)
-                              setEditableDraft({ ...editableDraft, courses: nextCourses })
-                            }}
-                            className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg shrink-0"
-                            title="Remover etapa"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
                         </div>
                       ))}
                     </div>
                   </div>
 
                   {/* Ações do Preview */}
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-violet-200 dark:border-violet-800">
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-violet-200 dark:border-violet-800">
                     <Button
                       type="button"
                       variant="ghost"
-                      onClick={() => setEditableDraft(null)}
-                      className="h-8 rounded-xl text-xs font-bold"
+                      onClick={() => {
+                        setEditableDraft(null)
+                        setWizardStep(1)
+                      }}
+                      className="h-8 rounded-xl text-xs font-bold text-muted-foreground"
                     >
-                      Descartar Preview
+                      Descartar e Recomeçar
                     </Button>
                     <Button
                       type="button"
                       disabled={isSavingDraft || !editableDraft.title.trim()}
                       onClick={() => void handleSaveEditableDraft()}
-                      className="h-8 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs gap-1.5"
+                      className="h-8 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs gap-1.5"
                     >
                       {isSavingDraft ? (
                         <>
                           <RefreshCw className="h-3 w-3 animate-spin" />
-                          Salvando na Conta...
+                          Salvando Trilha no Banco...
                         </>
                       ) : (
                         <>
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Salvar Trilha na Minha Conta
+                          Salvar Trilha nas Minhas Trilhas
                         </>
                       )}
                     </Button>
@@ -1575,15 +1833,23 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                             </div>
                             <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
                               <span>
-                                Etapa {idx + 1} de {previewTrack.courses?.length || 0}
+                                {c.stage_name
+                                  ? c.stage_name
+                                  : `Etapa ${idx + 1} de ${previewTrack.courses?.length || 0}`}
                               </span>
-                              {c.duration_hours ? (
-                                <span>· {c.duration_hours}h estimadas</span>
+                              {c.duration_hours || c.estimated_hours ? (
+                                <span>· {c.duration_hours || c.estimated_hours}h estimadas</span>
                               ) : null}
                               {(c as any).modules_count ? (
                                 <span>· {(c as any).modules_count} módulos</span>
                               ) : null}
                             </div>
+                            {c.ai_justification && (
+                              <p className="text-[11px] text-violet-700 dark:text-violet-300 bg-violet-50/70 dark:bg-violet-950/40 rounded-md px-2 py-1 mt-1 border border-violet-100 dark:border-violet-900/40">
+                                💡 <span className="font-semibold">Por que nesta ordem:</span>{' '}
+                                {c.ai_justification}
+                              </p>
+                            )}
                           </div>
                         </div>
 

@@ -440,8 +440,27 @@ export async function saveUserLearningTrack(data: {
   description?: string
   target_audience?: string
   level?: string
+  starting_level?: string
+  weekly_hours?: number
+  target_deadline?: string
   category?: string
-  courses: Array<{ id: string; title: string }>
+  courses: Array<{
+    id: string
+    title: string
+    stage_name?: string
+    ai_justification?: string
+    estimated_hours?: number
+    duration_hours?: number
+  }>
+  journey_steps?: Array<{
+    step: number
+    title: string
+    goal: string
+    estimated_hours?: number
+    ai_justification?: string
+    course_id?: string
+    course_title?: string
+  }>
   is_ai_generated?: boolean
   is_template?: boolean
   status?: 'em_andamento' | 'concluida' | 'rascunho' | 'active'
@@ -466,6 +485,12 @@ export async function saveUserLearningTrack(data: {
     icon: data.icon || 'GraduationCap',
     active: true,
     choices_confirmed: data.choices_confirmed ?? true,
+  }
+  if (data.starting_level) payload.starting_level = data.starting_level
+  if (data.weekly_hours) payload.weekly_hours = data.weekly_hours
+  if (data.target_deadline) payload.target_deadline = data.target_deadline
+  if (data.journey_steps && data.journey_steps.length > 0) {
+    payload.journey_steps = data.journey_steps
   }
   if (currentUserId) {
     payload.user = currentUserId
@@ -1127,19 +1152,51 @@ export async function getRealLearningTracksStats(): Promise<{
 /**
  * Gera uma trilha de aprendizado com IA usando cursos REAIS do catálogo da plataforma
  */
-export async function generateAiTrackWithCatalog(params: {
-  objective: string
-  target_audience?: string
-  level?: string
-  category?: string
-}): Promise<{
+export interface GeneratedAiTrackStage {
+  id: string
+  title: string
+  stage_name: string
+  ai_justification: string
+  estimated_hours: number
+  duration_hours?: number
+}
+
+export interface GeneratedAiTrackResult {
   title: string
   description: string
   target_audience: string
   level: string
+  starting_level?: string
+  weekly_hours?: number
+  target_deadline?: string
   category: string
-  courses: Array<{ id: string; title: string }>
-}> {
+  courses: GeneratedAiTrackStage[]
+  journey_steps: Array<{
+    step: number
+    title: string
+    goal: string
+    estimated_hours: number
+    ai_justification: string
+    course_id: string
+    course_title: string
+  }>
+  total_duration_hours: number
+}
+
+/**
+ * Gera uma trilha de aprendizado com IA usando cursos REAIS do catálogo da plataforma,
+ * recebendo briefing rico (objetivo, nível de partida, tempo semanal disponível, prazo desejado)
+ * e retornando etapas nomeadas, justificativas pedagógicas de IA e estimativas de duração.
+ */
+export async function generateAiTrackWithCatalog(params: {
+  objective: string
+  target_audience?: string
+  level?: string
+  starting_level?: string
+  weekly_hours?: number
+  target_deadline?: string
+  category?: string
+}): Promise<GeneratedAiTrackResult> {
   // 1. Buscar cursos reais do catálogo no banco de dados PocketBase
   let catalogCourses: CourseRecord[] = []
   try {
@@ -1164,71 +1221,87 @@ export async function generateAiTrackWithCatalog(params: {
   const category = params.category || 'Tecnologia & Dados'
   const targetAudience = params.target_audience || 'Profissional em Transição'
   const level = params.level || 'Intermediário'
+  const startingLevel = params.starting_level || 'Iniciante do Zero'
+  const weeklyHours = Number(params.weekly_hours || 6)
+  const targetDeadline = params.target_deadline || '3 meses'
   const objective = params.objective.trim()
 
-  // 2. Tentar IA turbo remota via pb.send ou fallback de curadoria inteligente
-  let aiTitle = ''
-  let aiDescription = ''
-  let aiCourseNames: string[] = []
-
+  // 2. Tentar IA turbo remota via pb.send
+  let remoteTrack: any = null
   try {
-    const prompt = `Você é o Coordenador Pedagógico do Portal Comunidade Mudar Curso.
-Crie uma trilha de aprendizado estruturada para o seguinte objetivo:
-Objetivo: "${objective}"
-Público-alvo: "${targetAudience}"
-Nível: "${level}"
-Categoria: "${category}"
+    const prompt = `Você é o Coordenador Pedagógico Master do Portal Comunidade Mudar Curso.
+Crie uma trilha de aprendizado estruturada para o seguinte briefing de aluno:
+- Objetivo do Aluno: "${objective}"
+- Nível de Partida Atual: "${startingLevel}"
+- Tempo Semanal Disponível: ${weeklyHours} horas/semana
+- Prazo Desejado de Conclusão: "${targetDeadline}"
+- Público-alvo: "${targetAudience}"
+- Nível Final: "${level}"
+- Categoria Recomendada: "${category}"
 
-Cursos disponíveis no catálogo para priorizar:
+Cursos REAIS disponíveis no catálogo do portal:
 ${catalogCourses
-  .slice(0, 30)
-  .map((c) => `- ${c.title} (${c.category || 'Geral'})`)
+  .slice(0, 35)
+  .map((c) => `- [id: ${c.id}] ${c.title} (${c.category || 'Geral'}) ~ ${c.duration_hours || 10}h`)
   .join('\n')}
 
-Responda ESTRITAMENTE em formato JSON no formato:
+Responda em formato JSON estrito:
 {
-  "title": "Título atrativo e profissional da trilha",
-  "description": "Descrição detalhada dos objetivos e da transformação do aluno (2 a 3 frases)",
-  "recommendedCourses": ["Nome do curso 1", "Nome do curso 2", "Nome do curso 3", "Nome do curso 4"]
+  "title": "Título profissional e impactante da trilha",
+  "description": "Proposta de valor e transformação real do aluno em 2 a 3 frases",
+  "stages": [
+    {
+      "stage_name": "Etapa 1: Fundamentos & Nivelamento",
+      "course_id": "id_real_do_catalogo_ou_fallback",
+      "course_title": "Título exato ou aprimorado do curso",
+      "ai_justification": "Por que este curso deve ser cursado nesta etapa (justificativa pedagógica)",
+      "estimated_hours": 12
+    }
+  ]
 }`
 
-    const response = await pb.send<any>('/backend/v1/turbo-ai/generate-learning-track', {
-      method: 'POST',
-      body: {
-        objective,
-        target_audience: targetAudience,
-        level,
-        category,
-        save: false,
-      },
-    })
+    const response = await pb
+      .send<any>('/backend/v1/turbo-ai', {
+        method: 'POST',
+        body: {
+          prompt,
+          objective,
+          starting_level: startingLevel,
+          weekly_hours: weeklyHours,
+          target_deadline: targetDeadline,
+          target_audience: targetAudience,
+          category,
+        },
+      })
+      .catch(() => null)
 
-    if (response?.track) {
-      if (response.track.title) aiTitle = response.track.title
-      if (response.track.description) aiDescription = response.track.description
-      if (Array.isArray(response.track.courses) && response.track.courses.length > 0) {
-        return {
-          title: response.track.title,
-          description: response.track.description || '',
-          target_audience: response.track.target_audience || targetAudience,
-          level: response.track.level || level,
-          category: response.track.category || category,
-          courses: response.track.courses.map((c: any) => ({
-            id: String(c.id),
-            title: String(c.title),
-          })),
+    if (response?.text || response?.result || response?.track) {
+      const rawText =
+        response.text ||
+        response.result ||
+        (typeof response.track === 'string' ? response.track : '')
+      if (rawText) {
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/)
+        if (jsonMatch) {
+          try {
+            remoteTrack = JSON.parse(jsonMatch[0])
+          } catch {
+            /* intentionally ignored */
+          }
         }
+      } else if (response.track && typeof response.track === 'object') {
+        remoteTrack = response.track
       }
     }
   } catch {
-    // Modo offline / fallback curadoria inteligente
+    // Segue para fallback estruturado de curadoria
   }
 
   // 3. Casar cursos do catálogo reais com os termos do objetivo e categoria
   const searchTerms = objective
     .toLowerCase()
     .split(/[\s,.;]+/)
-    .filter((w) => w.length > 3)
+    .filter((w) => w.length > 2)
 
   const scoredCourses = catalogCourses.map((course) => {
     let score = 0
@@ -1236,22 +1309,12 @@ Responda ESTRITAMENTE em formato JSON no formato:
       `${course.title} ${course.description || ''} ${course.category || ''}`.toLowerCase()
 
     if (course.category && course.category.toLowerCase().includes(category.toLowerCase())) {
-      score += 4
+      score += 5
     }
 
     searchTerms.forEach((term) => {
       if (fullText.includes(term)) score += 3
-      if (course.title.toLowerCase().includes(term)) score += 5
-    })
-
-    // Se a IA citou algum nome próximo
-    aiCourseNames.forEach((aiName) => {
-      if (
-        course.title.toLowerCase().includes(aiName.toLowerCase()) ||
-        aiName.toLowerCase().includes(course.title.toLowerCase())
-      ) {
-        score += 8
-      }
+      if (course.title.toLowerCase().includes(term)) score += 6
     })
 
     return { course, score }
@@ -1259,52 +1322,148 @@ Responda ESTRITAMENTE em formato JSON no formato:
 
   scoredCourses.sort((a, b) => b.score - a.score)
 
-  let selectedCourses = scoredCourses
+  let matchedCatalogCourses = scoredCourses
     .filter((item) => item.score > 0)
     .slice(0, 5)
-    .map((item) => ({ id: item.course.id, title: item.course.title }))
+    .map((item) => item.course)
 
-  // Se não houver cursos suficientes que deram match no score, pegar os da mesma categoria ou mais recentes
-  if (selectedCourses.length < 3 && catalogCourses.length > 0) {
-    const categoryFallbacks = catalogCourses.filter(
+  // Se poucos cursos deram match, buscar cursos da mesma categoria
+  if (matchedCatalogCourses.length < 3 && catalogCourses.length > 0) {
+    const categoryCourses = catalogCourses.filter(
       (c) => c.category && c.category.toLowerCase().includes(category.toLowerCase()),
     )
-    const candidates = categoryFallbacks.length > 0 ? categoryFallbacks : catalogCourses
-    for (const c of candidates) {
-      if (!selectedCourses.some((s) => s.id === c.id)) {
-        selectedCourses.push({ id: c.id, title: c.title })
-        if (selectedCourses.length >= 4) break
+    const pool = categoryCourses.length > 0 ? categoryCourses : catalogCourses
+    for (const c of pool) {
+      if (!matchedCatalogCourses.some((m) => m.id === c.id)) {
+        matchedCatalogCourses.push(c)
+        if (matchedCatalogCourses.length >= 4) break
       }
     }
   }
 
-  // Se ainda assim o catálogo estiver vazio (ex: seed incompleto), fornecer etapas curriculares realistas
-  if (selectedCourses.length === 0) {
-    selectedCourses = [
-      { id: 'mod-1', title: `Fundamentos Práticos de ${category}` },
-      { id: 'mod-2', title: `Estratégias Avançadas & Ferramentas Essenciais` },
-      { id: 'mod-3', title: `Projetos de Aplicação Real para ${targetAudience}` },
-      { id: 'mod-4', title: `Consolidação de Resultados & Certificação` },
-    ]
+  // Nomes e justificativas padrão por etapa didática
+  const DEFAULT_STAGE_BLUEPRINTS = [
+    {
+      stage_name: 'Etapa 1: Fundamentos & Nivelamento',
+      goal: 'Construir a base teórica e prática indispensável para avançar com confiança.',
+      hours: Math.max(8, Math.round(weeklyHours * 2)),
+      justification: (name: string) =>
+        `Inicia por ${name} para nivelar o conhecimento prático a partir de "${startingLevel}", garantindo que conceitos estruturantes sejam dominados antes de desafios complexos.`,
+    },
+    {
+      stage_name: 'Etapa 2: Aplicação Prática & Ferramentas',
+      goal: 'Aplicar ferramentas e métodos reais em situações rotineiras da profissão.',
+      hours: Math.max(12, Math.round(weeklyHours * 2.5)),
+      justification: (name: string) =>
+        `Continua com ${name} para transitar da teoria para a execução com as ferramentas mais requisitadas no mercado, reforçando a retenção do aprendizado.`,
+    },
+    {
+      stage_name: 'Etapa 3: Domínio Avançado & Boas Práticas',
+      goal: 'Elevar o padrão técnico, solucionar problemas reais e otimizar processos.',
+      hours: Math.max(14, Math.round(weeklyHours * 3)),
+      justification: (name: string) =>
+        `Aprofunda em ${name} como pilar estratégico da formação, capacitando o aluno a resolver gargalos de nível pleno/avançado de forma autônoma.`,
+    },
+    {
+      stage_name: 'Etapa 4: Projeto Final, Portfólio & Conclusão',
+      goal: 'Consolidar um projeto de impacto comprovável e conquistar certificação profissional.',
+      hours: Math.max(10, Math.round(weeklyHours * 2)),
+      justification: (name: string) =>
+        `Finaliza com ${name} para sintetizar o conhecimento em um entregável prático de alto valor, pronto para compor o portfólio no prazo de ${targetDeadline}.`,
+    },
+  ]
+
+  const stages: GeneratedAiTrackStage[] = []
+
+  // Se a IA remota retornou etapas estruturadas
+  if (remoteTrack && Array.isArray(remoteTrack.stages) && remoteTrack.stages.length > 0) {
+    remoteTrack.stages.forEach((st: any, idx: number) => {
+      // Casar course_id com catálogo se possível
+      const matched = catalogCourses.find(
+        (c) =>
+          c.id === st.course_id ||
+          c.title.toLowerCase() === String(st.course_title || '').toLowerCase(),
+      )
+      const courseId = matched ? matched.id : st.course_id || `etapa-${idx + 1}`
+      const courseTitle = matched
+        ? matched.title
+        : st.course_title || st.title || `Módulo ${idx + 1}`
+      const hours = Number(
+        st.estimated_hours ||
+          matched?.duration_hours ||
+          DEFAULT_STAGE_BLUEPRINTS[idx % DEFAULT_STAGE_BLUEPRINTS.length].hours,
+      )
+
+      stages.push({
+        id: courseId,
+        title: courseTitle,
+        stage_name: st.stage_name || `Etapa ${idx + 1}: Domínio Estratégico`,
+        ai_justification:
+          st.ai_justification ||
+          DEFAULT_STAGE_BLUEPRINTS[idx % DEFAULT_STAGE_BLUEPRINTS.length].justification(
+            courseTitle,
+          ),
+        estimated_hours: hours,
+        duration_hours: hours,
+      })
+    })
+  }
+
+  // Fallback se a IA remota não entregou etapas completas
+  if (stages.length === 0) {
+    const totalToBuild = Math.min(4, Math.max(3, matchedCatalogCourses.length))
+    for (let i = 0; i < totalToBuild; i++) {
+      const course = matchedCatalogCourses[i]
+      const blueprint = DEFAULT_STAGE_BLUEPRINTS[i % DEFAULT_STAGE_BLUEPRINTS.length]
+      const courseTitle = course ? course.title : `Formação em ${category} - Módulo ${i + 1}`
+      const courseId = course ? course.id : `mock-curso-${i + 1}`
+      const hours = course?.duration_hours ? Number(course.duration_hours) : blueprint.hours
+
+      stages.push({
+        id: courseId,
+        title: courseTitle,
+        stage_name: blueprint.stage_name,
+        ai_justification: blueprint.justification(courseTitle),
+        estimated_hours: hours,
+        duration_hours: hours,
+      })
+    }
   }
 
   const finalTitle =
-    aiTitle || `Formação Acelerada: ${objective.slice(0, 45)}${objective.length > 45 ? '...' : ''}`
+    (remoteTrack && remoteTrack.title) ||
+    `Trilha Especialista: ${objective.slice(0, 42)}${objective.length > 42 ? '...' : ''}`
 
   const finalDescription =
-    aiDescription ||
-    `Trilha pedagógica desenhada com inteligência artificial para capacitar ${targetAudience.toLowerCase()} em ${category.toLowerCase()}. Abrange desde os fundamentos essenciais até a aplicação prática no mercado com foco em ${objective}.`
+    (remoteTrack && remoteTrack.description) ||
+    `Trilha pedagógica personalizada para conduzir ${targetAudience.toLowerCase()} do nível "${startingLevel}" ao nível "${level}" em ${category.toLowerCase()}. Planejada com ${weeklyHours}h semanais para conclusão em ${targetDeadline}, integrando cursos reais do catálogo e validação prática.`
+
+  const journeySteps = stages.map((st, idx) => ({
+    step: idx + 1,
+    title: st.stage_name,
+    goal: `Concluir ${st.title} e absorver suas competências`,
+    estimated_hours: st.estimated_hours,
+    ai_justification: st.ai_justification,
+    course_id: st.id,
+    course_title: st.title,
+  }))
+
+  const totalDuration = stages.reduce((acc, s) => acc + (s.estimated_hours || 0), 0)
 
   return {
     title: finalTitle,
     description: finalDescription,
     target_audience: targetAudience,
     level,
+    starting_level: startingLevel,
+    weekly_hours: weeklyHours,
+    target_deadline: targetDeadline,
     category,
-    courses: selectedCourses,
+    courses: stages,
+    journey_steps: journeySteps,
+    total_duration_hours: totalDuration,
   }
 }
-
 /**
  * Cria uma trilha a partir de um template estático ou cadastrado,
  * resolvendo e casando os cursos com cursos REAIS existentes no catálogo.
