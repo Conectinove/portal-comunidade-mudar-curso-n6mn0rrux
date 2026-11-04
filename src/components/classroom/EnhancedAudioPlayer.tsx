@@ -1,6 +1,20 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
-import { Play, Pause, Volume2, RotateCcw, RotateCw, Gauge, Download } from 'lucide-react'
+import {
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+  RotateCw,
+  Gauge,
+  Download,
+  History,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  getLessonMediaProgress,
+  saveLessonMediaProgress,
+} from '@/services/lessonMediaProgressService'
 
 interface EnhancedAudioPlayerProps {
   src: string
@@ -10,6 +24,11 @@ interface EnhancedAudioPlayerProps {
   compact?: boolean
   allowDownload?: boolean
   downloadFileName?: string
+  lessonId?: string
+  userId?: string
+  mediaId?: string
+  initialPosition?: number
+  onPositionChange?: (currentTime: number, duration: number) => void
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2] as const
@@ -41,6 +60,11 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
   compact = false,
   allowDownload = true,
   downloadFileName,
+  lessonId,
+  userId,
+  mediaId,
+  initialPosition,
+  onPositionChange,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const progressBarRef = useRef<HTMLDivElement | null>(null)
@@ -49,21 +73,130 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [speed, setSpeed] = useState<number>(1)
+  const [volume, setVolume] = useState<number>(1)
+  const [isMuted, setIsMuted] = useState(false)
   const [isSeeking, setIsSeeking] = useState(false)
+  const [savedResumeTime, setSavedResumeTime] = useState<number | null>(null)
+  const lastSaveTimeRef = useRef<number>(0)
+  const hasInitializedResumeRef = useRef(false)
+
+  // Carrega histórico de reprodução persistido (se lessonId informado)
+  useEffect(() => {
+    hasInitializedResumeRef.current = false
+    setSavedResumeTime(null)
+
+    if (!lessonId && !initialPosition) return
+
+    let isMounted = true
+
+    const loadHistory = async () => {
+      try {
+        let resumeSec = initialPosition || 0
+        let loadedSpeed = 1
+        let loadedVolume = 1
+
+        if (lessonId) {
+          const progress = await getLessonMediaProgress(
+            userId || '',
+            lessonId,
+            mediaId || 'audio-primary',
+          )
+          if (progress && isMounted) {
+            if (
+              progress.current_time &&
+              progress.current_time > 3 &&
+              (!progress.duration || progress.current_time < progress.duration - 2)
+            ) {
+              resumeSec = progress.current_time
+              setSavedResumeTime(progress.current_time)
+            }
+            if (progress.playback_rate && SPEED_OPTIONS.includes(progress.playback_rate as any)) {
+              loadedSpeed = progress.playback_rate
+              setSpeed(loadedSpeed)
+              if (audioRef.current) audioRef.current.playbackRate = loadedSpeed
+            }
+            if (typeof progress.volume === 'number') {
+              loadedVolume = Math.min(1, Math.max(0, progress.volume))
+              setVolume(loadedVolume)
+              if (audioRef.current) audioRef.current.volume = loadedVolume
+            }
+          }
+        }
+
+        if (resumeSec > 0 && isMounted) {
+          setSavedResumeTime(resumeSec)
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar histórico de áudio:', err)
+      }
+    }
+
+    void loadHistory()
+
+    return () => {
+      isMounted = false
+    }
+  }, [lessonId, userId, initialPosition, src])
+
+  // Salva periodicamente a posição
+  const persistProgress = useCallback(
+    (curTime: number, dur: number, force = false) => {
+      if (!lessonId) return
+      const now = Date.now()
+      // Salva a cada ~4 segundos ou quando forçado (pause/seek/ended)
+      if (!force && now - lastSaveTimeRef.current < 4000) return
+      lastSaveTimeRef.current = now
+
+      void saveLessonMediaProgress({
+        userId: userId || '',
+        lessonId,
+        mediaId: mediaId || 'audio-primary',
+        mediaType: 'audio',
+        currentTime: curTime,
+        duration: dur,
+        playbackRate: speed,
+        volume: isMuted ? 0 : volume,
+        completed: dur > 0 && curTime >= dur - 2,
+      })
+    },
+    [lessonId, userId, speed, volume, isMuted],
+  )
 
   // Atualização do tempo atual
   const handleTimeUpdate = () => {
     if (!audioRef.current || isSeeking) return
-    setCurrentTime(audioRef.current.currentTime)
+    const cur = audioRef.current.currentTime
+    const dur = audioRef.current.duration || duration
+    setCurrentTime(cur)
+    onPositionChange?.(cur, dur)
+    persistProgress(cur, dur)
   }
 
-  // Carregamento de metadados (duração)
+  // Carregamento de metadados (duração) e restauração de ponto de parada
   const handleLoadedMetadata = () => {
     if (!audioRef.current) return
     const dur = audioRef.current.duration
     if (dur && !isNaN(dur) && isFinite(dur)) {
       setDuration(dur)
     }
+    // Aplica volume e velocidade
+    audioRef.current.playbackRate = speed
+    audioRef.current.volume = isMuted ? 0 : volume
+
+    // Se houver tempo de retomada e ainda não inicializou
+    if (savedResumeTime && savedResumeTime > 0 && !hasInitializedResumeRef.current) {
+      hasInitializedResumeRef.current = true
+      audioRef.current.currentTime = savedResumeTime
+      setCurrentTime(savedResumeTime)
+    }
+  }
+
+  // Ação manual: Retomar de X:XX
+  const handleResumeClick = () => {
+    if (!audioRef.current || !savedResumeTime) return
+    audioRef.current.currentTime = savedResumeTime
+    setCurrentTime(savedResumeTime)
+    void togglePlay()
   }
 
   // Toggle Play / Pause
@@ -72,6 +205,7 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
     if (isPlaying) {
       audioRef.current.pause()
       setIsPlaying(false)
+      persistProgress(audioRef.current.currentTime, audioRef.current.duration || duration, true)
     } else {
       try {
         await audioRef.current.play()
@@ -90,7 +224,16 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
     setSpeed(nextSpeed)
     if (audioRef.current) {
       audioRef.current.playbackRate = nextSpeed
+      persistProgress(audioRef.current.currentTime, audioRef.current.duration || duration, true)
     }
+  }
+
+  // Toggle Mute / Volume
+  const toggleMute = () => {
+    if (!audioRef.current) return
+    const nextMuted = !isMuted
+    setIsMuted(nextMuted)
+    audioRef.current.volume = nextMuted ? 0 : volume
   }
 
   // Pular -10s ou +10s
@@ -99,6 +242,7 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
     const newTime = Math.max(0, Math.min(duration || 0, audioRef.current.currentTime + delta))
     audioRef.current.currentTime = newTime
     setCurrentTime(newTime)
+    persistProgress(newTime, duration, true)
   }
 
   // Cálculo de posição no seek
@@ -132,6 +276,9 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
 
     const onMouseUp = () => {
       setIsSeeking(false)
+      if (audioRef.current) {
+        persistProgress(audioRef.current.currentTime, audioRef.current.duration || duration, true)
+      }
       window.removeEventListener('mousemove', onMouseMove)
       window.removeEventListener('mouseup', onMouseUp)
     }
@@ -157,6 +304,29 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
     }
   }, [speed, src])
 
+  // Desmontagem: salva progresso final
+  useEffect(() => {
+    return () => {
+      if (audioRef.current && lessonId) {
+        const cur = audioRef.current.currentTime
+        const dur = audioRef.current.duration || 0
+        if (cur > 0) {
+          void saveLessonMediaProgress({
+            userId: userId || '',
+            lessonId,
+            mediaId: mediaId || 'audio-primary',
+            mediaType: 'audio',
+            currentTime: cur,
+            duration: dur,
+            playbackRate: speed,
+            volume: isMuted ? 0 : volume,
+            completed: dur > 0 && cur >= dur - 2,
+          })
+        }
+      }
+    }
+  }, [lessonId, userId, speed, volume, isMuted])
+
   const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
 
   // Modo Compacto (ideal para Flashcards e itens inline pequenos)
@@ -177,6 +347,7 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
           onEnded={() => {
             setIsPlaying(false)
             setCurrentTime(0)
+            persistProgress(0, duration, true)
           }}
           className="hidden"
         />
@@ -330,6 +501,21 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
             <span>{speed}x</span>
           </Button>
 
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={toggleMute}
+            title={isMuted ? 'Ativar som' : 'Silenciar'}
+            className="h-8 w-8 p-0 rounded-xl text-neutral-600 hover:text-violet-700 hover:bg-violet-100/60"
+          >
+            {isMuted ? (
+              <VolumeX className="w-3.5 h-3.5 text-rose-500" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5" />
+            )}
+          </Button>
+
           {allowDownload && src && (
             <a
               href={src}
@@ -345,6 +531,32 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
           )}
         </div>
       </div>
+
+      {/* Banner / Indicação de Retomada se o aluno já tinha escutado parte do áudio */}
+      {savedResumeTime &&
+        savedResumeTime > 5 &&
+        Math.abs(currentTime - savedResumeTime) > 2 &&
+        !isPlaying && (
+          <div className="flex items-center justify-between p-2 sm:px-3 rounded-xl bg-violet-100/70 border border-violet-200 text-xs">
+            <div className="flex items-center gap-2 text-violet-950 font-medium">
+              <History className="w-3.5 h-3.5 text-[#8031dc] shrink-0" />
+              <span>
+                Você parou em{' '}
+                <strong className="font-mono text-[#8031dc]">
+                  {formatAudioTime(savedResumeTime)}
+                </strong>
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleResumeClick}
+              className="h-7 px-2.5 text-[11px] font-bold rounded-lg bg-[#8031dc] hover:bg-[#6c24be] text-white shadow-2xs"
+            >
+              Retomar de {formatAudioTime(savedResumeTime)}
+            </Button>
+          </div>
+        )}
 
       {/* Barra de Progresso Interativa com Seek e Timer */}
       <div className="space-y-1.5 pt-1">

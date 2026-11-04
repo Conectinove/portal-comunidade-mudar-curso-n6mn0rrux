@@ -61,6 +61,7 @@ import { MagicAuthorPlayerBlock } from '@/components/classroom/MagicAuthorPlayer
 import { StructuredLessonPlayerView } from '@/components/courses/StructuredLessonPlayerView'
 import { DedicatedVideoPlayer } from '@/components/classroom/DedicatedVideoPlayer'
 import { EnhancedAudioPlayer } from '@/components/classroom/EnhancedAudioPlayer'
+import { VideoFeedbackWidget } from '@/components/classroom/VideoFeedbackWidget'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 import { trackEngagementEvent } from '@/services/engagementEventsService'
@@ -166,9 +167,10 @@ export function LessonPlayerModal({
   const [pollVotesList, setPollVotesList] = useState<PollVoteRecord[]>([])
   const [isSubmittingPollVote, setIsSubmittingPollVote] = useState(false)
 
-  // Estado local para flashcards interativos (flip + paginação)
+  // Estado local para flashcards interativos (flip + paginação + mini-quiz)
   const [currentCardIndex, setCurrentCardIndex] = useState(0)
   const [isCardFlipped, setIsCardFlipped] = useState(false)
+  const [cardQuizAnswers, setCardQuizAnswers] = useState<Record<string, number>>({})
 
   // Estado local para legendas (CC) no vídeo anexado
   const [showCaptions, setShowCaptions] = useState(true)
@@ -195,6 +197,7 @@ export function LessonPlayerModal({
   useEffect(() => {
     if (!open || !lesson) return
     setWatchSeconds(0)
+    setCardQuizAnswers({})
     setRecordedMilestones({ p25: false, p50: false, p75: false, completed: false })
 
     // Grava início da aula de forma idempotente
@@ -766,6 +769,17 @@ export function LessonPlayerModal({
                   </div>
                 ) : null}
 
+                {/* FEEDBACK EM VÍDEOS: Renderiza se a aula tiver vídeo anexado ou URL de vídeo */}
+                {(Boolean(attachedVideoUrl) || Boolean(lesson.video_url)) && (
+                  <div className="pt-2">
+                    <VideoFeedbackWidget
+                      lessonId={lesson.id}
+                      courseId={lesson.course_id}
+                      lessonTitle={lesson.title}
+                    />
+                  </div>
+                )}
+
                 {/* 2. Mídias Incorporadas Salvas na Aba Incorporar (YouTube, Vimeo, TikTok, Instagram, Twitter, Áudio, Custom) */}
                 {rawEmbeds.length > 0 && (
                   <div className="space-y-4 pt-2 border-t border-neutral-100">
@@ -1099,6 +1113,24 @@ export function LessonPlayerModal({
                           if (cards.length === 0) return null
                           const safeIdx = Math.min(currentCardIndex, cards.length - 1)
                           const activeCard = cards[safeIdx]
+                          const cardKey = activeCard.id || String(safeIdx)
+                          const correctIdx =
+                            typeof activeCard.correct_option_index === 'number'
+                              ? activeCard.correct_option_index
+                              : 0
+                          const quizCards = cards.filter(
+                            (c) =>
+                              c.is_quiz &&
+                              Array.isArray(c.quiz_options) &&
+                              c.quiz_options.length > 0,
+                          )
+                          const totalAnsweredQuiz = quizCards.filter(
+                            (c, i) => (c.id || String(i)) in cardQuizAnswers,
+                          ).length
+                          const totalCorrectQuiz = quizCards.filter(
+                            (c, i) =>
+                              cardQuizAnswers[c.id || String(i)] === (c.correct_option_index ?? 0),
+                          ).length
 
                           return (
                             <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/60 via-white to-purple-50/40 p-5 shadow-xs space-y-4">
@@ -1110,9 +1142,16 @@ export function LessonPlayerModal({
                                       'Flashcards de Memorização'}
                                   </span>
                                 </div>
-                                <span className="text-[11px] font-bold text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-full">
-                                  Card {safeIdx + 1} de {cards.length}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                  {quizCards.length > 0 && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                      Acertos Mini-quiz: {totalCorrectQuiz}/{quizCards.length}
+                                    </span>
+                                  )}
+                                  <span className="text-[11px] font-bold text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-full">
+                                    Card {safeIdx + 1} de {cards.length}
+                                  </span>
+                                </div>
                               </div>
 
                               {/* Cartão interativo com efeito flip */}
@@ -1180,7 +1219,6 @@ export function LessonPlayerModal({
                                       </div>
                                     </div>
                                   )}
-
                                   <p
                                     className={`text-sm sm:text-base font-extrabold leading-relaxed transition-all ${
                                       isCardFlipped
@@ -1196,8 +1234,114 @@ export function LessonPlayerModal({
                                           activeCard.question || 'Sem pergunta definida',
                                         )}
                                   </p>
+                                  {/* MINI-QUIZ NO VERSO: se o card for configurado como quiz e estiver virado */}
+                                  {isCardFlipped &&
+                                    activeCard.is_quiz &&
+                                    Array.isArray(activeCard.quiz_options) &&
+                                    activeCard.quiz_options.length > 0 && (
+                                      <div
+                                        className="pt-2 max-w-md mx-auto space-y-1.5 text-left"
+                                        onClick={(e) => e.stopPropagation()}
+                                        onKeyDown={(e) => e.stopPropagation()}
+                                      >
+                                        <div className="flex items-center justify-between pb-1 border-b border-emerald-100/80">
+                                          <span className="text-[11px] font-bold text-emerald-800 flex items-center gap-1">
+                                            <HelpCircle className="w-3 h-3 text-emerald-600" />
+                                            Mini-quiz: Escolha a alternativa correta
+                                          </span>
+                                          {cardKey in cardQuizAnswers && (
+                                            <span
+                                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                                cardQuizAnswers[cardKey] === correctIdx
+                                                  ? 'bg-emerald-100 text-emerald-800'
+                                                  : 'bg-rose-100 text-rose-800'
+                                              }`}
+                                            >
+                                              {cardQuizAnswers[cardKey] === correctIdx
+                                                ? '✓ Acertou!'
+                                                : '✕ Tente revisar'}
+                                            </span>
+                                          )}
+                                        </div>
 
+                                        <div className="grid grid-cols-1 gap-1.5">
+                                          {activeCard.quiz_options.map((optionText, optIdx) => {
+                                            const isAnswered = cardKey in cardQuizAnswers
+                                            const isSelected = cardQuizAnswers[cardKey] === optIdx
+                                            const isThisCorrect = optIdx === correctIdx
+
+                                            let btnStyle =
+                                              'bg-white border-neutral-200 text-neutral-800 hover:border-emerald-300 hover:bg-emerald-50/50'
+                                            if (isAnswered) {
+                                              if (isThisCorrect) {
+                                                btnStyle =
+                                                  'bg-emerald-500 text-white border-emerald-600 font-bold shadow-xs'
+                                              } else if (isSelected && !isThisCorrect) {
+                                                btnStyle =
+                                                  'bg-rose-500 text-white border-rose-600 font-bold'
+                                              } else {
+                                                btnStyle =
+                                                  'bg-neutral-50 text-neutral-400 border-neutral-200 opacity-60'
+                                              }
+                                            }
+
+                                            return (
+                                              <button
+                                                key={optIdx}
+                                                type="button"
+                                                disabled={isAnswered}
+                                                onClick={() => {
+                                                  setCardQuizAnswers((prev) => ({
+                                                    ...prev,
+                                                    [cardKey]: optIdx,
+                                                  }))
+                                                  if (optIdx === correctIdx) {
+                                                    toast.success(
+                                                      'Resposta correta! Excelente memorização.',
+                                                    )
+                                                  } else {
+                                                    toast.error(
+                                                      'Não foi dessa vez. A alternativa correta foi destacada!',
+                                                    )
+                                                  }
+                                                  // Persiste o avanço de estudo em lesson_progress / engagement
+                                                  if (user?.id && lesson?.id) {
+                                                    void trackEngagementEvent({
+                                                      eventType: 'quiz_answered',
+                                                      entityId: lesson.id,
+                                                      entityName: `${lesson.title} - Card #${safeIdx + 1}`,
+                                                      metadata: {
+                                                        card_index: safeIdx,
+                                                        is_correct: optIdx === correctIdx,
+                                                        option_index: optIdx,
+                                                      },
+                                                    })
+                                                  }
+                                                }}
+                                                className={`w-full text-left p-2 rounded-xl text-xs border transition-all flex items-center justify-between gap-2 ${btnStyle}`}
+                                              >
+                                                <span className="flex items-center gap-2">
+                                                  <span className="w-5 h-5 rounded-md bg-black/10 flex items-center justify-center font-mono font-bold text-[10px]">
+                                                    {String.fromCharCode(65 + optIdx)}
+                                                  </span>
+                                                  <span>{optionText}</span>
+                                                </span>
+                                                {isAnswered && isThisCorrect && (
+                                                  <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
+                                                )}
+                                                {isAnswered && isSelected && !isThisCorrect && (
+                                                  <span className="text-white text-xs font-bold shrink-0">
+                                                    ✕
+                                                  </span>
+                                                )}
+                                              </button>
+                                            )
+                                          })}
+                                        </div>
+                                      </div>
+                                    )}
                                   {/* Áudio do card (toca a pronúncia/áudio no verso ou frente) */}
+                                  =======
                                   {activeCard.audio_url && (
                                     <div
                                       className="pt-2 max-w-sm mx-auto"

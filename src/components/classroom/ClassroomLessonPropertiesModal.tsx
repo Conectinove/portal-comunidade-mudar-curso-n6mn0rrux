@@ -6,6 +6,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
+import { LessonVideoFeedbacksPanel } from './LessonVideoFeedbacksPanel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -84,8 +85,28 @@ export function ClassroomLessonPropertiesModal({
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptionsText, setPollOptionsText] = useState('')
   const [flashcardsList, setFlashcardsList] = useState<
-    Array<{ id: string; question: string; answer: string; image_url?: string; audio_url?: string }>
-  >([{ id: '1', question: '', answer: '', image_url: '', audio_url: '' }])
+    Array<{
+      id: string
+      question: string
+      answer: string
+      image_url?: string
+      audio_url?: string
+      is_quiz?: boolean
+      quiz_options?: string[]
+      correct_option_index?: number
+    }>
+  >([
+    {
+      id: '1',
+      question: '',
+      answer: '',
+      image_url: '',
+      audio_url: '',
+      is_quiz: false,
+      quiz_options: ['', '', '', ''],
+      correct_option_index: 0,
+    },
+  ])
   const fileInputFlashcardRef = React.useRef<HTMLInputElement | null>(null)
   const fileInputFlashcardAudioRef = React.useRef<HTMLInputElement | null>(null)
   const activeCardIndexForUpload = React.useRef<number | null>(null)
@@ -128,10 +149,27 @@ export function ClassroomLessonPropertiesModal({
             answer: c.answer,
             image_url: c.image_url || '',
             audio_url: c.audio_url || '',
+            is_quiz: Boolean(c.is_quiz),
+            quiz_options: Array.isArray(c.quiz_options)
+              ? c.quiz_options.map(String)
+              : ['', '', '', ''],
+            correct_option_index:
+              typeof c.correct_option_index === 'number' ? c.correct_option_index : 0,
           })),
         )
       } else {
-        setFlashcardsList([{ id: '1', question: '', answer: '', image_url: '', audio_url: '' }])
+        setFlashcardsList([
+          {
+            id: '1',
+            question: '',
+            answer: '',
+            image_url: '',
+            audio_url: '',
+            is_quiz: false,
+            quiz_options: ['', '', '', ''],
+            correct_option_index: 0,
+          },
+        ])
       }
 
       setCodeSnippet(pf.code_block?.code || pf.html_css?.code || '')
@@ -225,6 +263,11 @@ export function ClassroomLessonPropertiesModal({
             answer: c.answer.trim() || 'Resposta',
             image_url: c.image_url?.trim() || undefined,
             audio_url: c.audio_url?.trim() || undefined,
+            is_quiz: Boolean(c.is_quiz),
+            quiz_options: c.is_quiz
+              ? (c.quiz_options || []).map((o) => o.trim()).filter(Boolean)
+              : undefined,
+            correct_option_index: c.is_quiz ? (c.correct_option_index ?? 0) : undefined,
           }))
         updatedFlashcards = {
           title: cleanTitle,
@@ -819,7 +862,14 @@ export function ClassroomLessonPropertiesModal({
                   onClick={() =>
                     setFlashcardsList((prev) => [
                       ...prev,
-                      { id: String(Date.now()), question: '', answer: '' },
+                      {
+                        id: String(Date.now()),
+                        question: '',
+                        answer: '',
+                        is_quiz: false,
+                        quiz_options: ['', '', '', ''],
+                        correct_option_index: 0,
+                      },
                     ])
                   }
                   className="h-7 px-2 text-[11px] font-bold rounded-lg border-emerald-300 text-emerald-800 dark:text-emerald-300"
@@ -982,6 +1032,105 @@ export function ClassroomLessonPropertiesModal({
                         <span>{uploadingCardAudio === idx ? 'Enviando...' : 'Áudio'}</span>
                       </Button>
                     </div>
+
+                    {/* Módulo de Mini-Quiz no Flashcard */}
+                    <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="flex items-center gap-2 text-[11px] font-bold text-emerald-950 dark:text-emerald-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(card.is_quiz)}
+                            onChange={(e) => {
+                              const checked = e.target.checked
+                              setFlashcardsList((prev) =>
+                                prev.map((c, i) =>
+                                  i === idx
+                                    ? {
+                                        ...c,
+                                        is_quiz: checked,
+                                        quiz_options:
+                                          c.quiz_options && c.quiz_options.length >= 2
+                                            ? c.quiz_options
+                                            : ['', '', '', ''],
+                                        correct_option_index: c.correct_option_index ?? 0,
+                                      }
+                                    : c,
+                                ),
+                              )
+                            }}
+                            className="rounded text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5"
+                          />
+                          <span>Transformar em Mini-Quiz (múltipla escolha interativa)</span>
+                        </label>
+                        {card.is_quiz && (
+                          <span className="text-[10px] bg-emerald-200/80 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200 px-2 py-0.5 rounded-full font-bold">
+                            Mini-Quiz Ativo
+                          </span>
+                        )}
+                      </div>
+
+                      {card.is_quiz && (
+                        <div className="p-2.5 rounded-xl bg-white/80 dark:bg-neutral-900/80 border border-emerald-200 dark:border-emerald-800 space-y-1.5">
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 font-medium">
+                            Defina as alternativas e marque qual é a{' '}
+                            <strong className="text-emerald-700 dark:text-emerald-300">
+                              correta
+                            </strong>
+                            :
+                          </p>
+                          {(card.quiz_options || ['', '', '', '']).map((opt, optIdx) => {
+                            const isCorrect = (card.correct_option_index ?? 0) === optIdx
+                            return (
+                              <div key={optIdx} className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFlashcardsList((prev) =>
+                                      prev.map((c, i) =>
+                                        i === idx ? { ...c, correct_option_index: optIdx } : c,
+                                      ),
+                                    )
+                                  }}
+                                  className={`w-6 h-6 rounded-md text-[10px] font-black shrink-0 border transition ${
+                                    isCorrect
+                                      ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs'
+                                      : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border-neutral-300'
+                                  }`}
+                                  title={isCorrect ? 'Opção correta' : 'Marcar como opção correta'}
+                                >
+                                  {String.fromCharCode(65 + optIdx)}
+                                </button>
+                                <Input
+                                  value={opt}
+                                  onChange={(e) => {
+                                    const val = e.target.value
+                                    setFlashcardsList((prev) =>
+                                      prev.map((c, i) => {
+                                        if (i !== idx) return c
+                                        const nextOpts = [...(c.quiz_options || ['', '', '', ''])]
+                                        nextOpts[optIdx] = val
+                                        return { ...c, quiz_options: nextOpts }
+                                      }),
+                                    )
+                                  }}
+                                  placeholder={`Alternativa ${String.fromCharCode(65 + optIdx)}...`}
+                                  className={`h-7 text-[11px] rounded-lg ${
+                                    isCorrect
+                                      ? 'border-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20'
+                                      : ''
+                                  }`}
+                                />
+                                {isCorrect && (
+                                  <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold shrink-0">
+                                    ✓ Correta
+                                  </span>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1069,6 +1218,9 @@ export function ClassroomLessonPropertiesModal({
                 className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900 font-mono"
               />
             </div>
+
+            {/* Painel de Feedbacks dos Alunos no Vídeo */}
+            <LessonVideoFeedbacksPanel lessonId={lesson.id} />
           </div>
 
           {/* Botões do Rodapé */}

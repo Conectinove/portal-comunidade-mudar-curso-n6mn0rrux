@@ -919,6 +919,9 @@ export interface LessonFlashcardItem {
   answer: string
   image_url?: string
   audio_url?: string
+  is_quiz?: boolean
+  quiz_options?: string[]
+  correct_option_index?: number
 }
 
 export interface LessonCodeSnippetConfig {

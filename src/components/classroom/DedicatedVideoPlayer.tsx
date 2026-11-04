@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { ExternalLink, RefreshCw, AlertCircle, Subtitles } from 'lucide-react'
+import { ExternalLink, RefreshCw, AlertCircle, Subtitles, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface DedicatedVideoPlayerProps {
@@ -109,6 +109,21 @@ export const DedicatedVideoPlayer: React.FC<DedicatedVideoPlayerProps> = ({
               <Subtitles className="h-3 w-3 mr-1" />
               <span>CC {subtitlesEnabled ? 'ON' : 'OFF'}</span>
             </Button>
+          )}
+
+          {/* Botão de baixar legenda VTT caso captionUrl exista */}
+          {captionUrl && (
+            <a
+              href={captionUrl}
+              download={`${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-legenda.vtt`}
+              target="_blank"
+              rel="noreferrer"
+              className="h-7 px-2.5 rounded-full bg-black/75 backdrop-blur-md text-white hover:bg-violet-600 text-[11px] font-bold inline-flex items-center gap-1 border border-white/10 transition shadow-2xs"
+              title="Baixar arquivo de legenda (.vtt)"
+            >
+              <Download className="h-3 w-3 text-violet-300" />
+              <span>Baixar Legenda</span>
+            </a>
           )}
 
           <Button

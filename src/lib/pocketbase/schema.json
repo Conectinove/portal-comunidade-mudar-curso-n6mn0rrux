@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T02:25:43.829Z",
+  "generatedAt": "2026-11-04T02:39:14.668Z",
   "collections": [
     {
       "name": "users",
@@ -16781,6 +16781,168 @@
         "CREATE INDEX idx_course_certificates_user ON course_certificates (user)",
         "CREATE UNIQUE INDEX idx_course_certificates_code ON course_certificates (code)",
         "CREATE UNIQUE INDEX idx_course_certificates_unique_user_course ON course_certificates (user, course)"
+      ]
+    },
+    {
+      "name": "lesson_media_progress",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "lesson_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "media_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "media_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "current_time",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "playback_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_lesson_media_progress_user ON lesson_media_progress (user)",
+        "CREATE INDEX idx_lesson_media_progress_lesson ON lesson_media_progress (lesson_id)",
+        "CREATE INDEX idx_lesson_media_progress_lookup ON lesson_media_progress (user, lesson_id, media_id)"
+      ]
+    },
+    {
+      "name": "video_feedback",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "lesson_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "course_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "rating",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "video_timestamp",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_video_feedback_lesson ON video_feedback (lesson_id)",
+        "CREATE INDEX idx_video_feedback_user ON video_feedback (user)",
+        "CREATE INDEX idx_video_feedback_user_lesson ON video_feedback (user, lesson_id)"
       ]
     }
   ]
