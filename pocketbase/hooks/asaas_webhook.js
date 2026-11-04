@@ -139,7 +139,7 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
       console.warn('[asaas-webhook] Erro ao buscar evento existente:', findErr)
     }
 
-    // 3. Atualizar registro existente se encontrado
+    // 3. Atualizar registro existente se encontrado em central_post_events
     if (eventRecord) {
       try {
         eventRecord.set('payment_status', normalizedStatus)
@@ -148,6 +148,103 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
       } catch (updateErr) {
         console.warn('[asaas-webhook] Erro ao atualizar status no evento:', updateErr)
       }
+    }
+
+    // 3.1 Sincronizar coleção course_payments (checkout de cursos / matrículas)
+    let coursePaymentRec = null
+    try {
+      const coursePayments = $app.findRecordsByFilter(
+        'course_payments',
+        'asaas_payment_id = "' + paymentId + '"',
+        '-created',
+        1,
+        0,
+      )
+      if (coursePayments.length > 0) {
+        coursePaymentRec = coursePayments[0]
+        const internalStatus = isConfirmed
+          ? 'confirmed'
+          : isRefunded
+            ? 'refunded'
+            : isOverdue
+              ? 'failed'
+              : 'pending'
+        coursePaymentRec.set('status', internalStatus)
+        $app.save(coursePaymentRec)
+        console.log(
+          '[asaas-webhook] course_payments atualizado:',
+          coursePaymentRec.id,
+          'status:',
+          internalStatus,
+        )
+
+        // Se confirmado, garantir matrícula ativa do aluno
+        if (isConfirmed) {
+          try {
+            const courseId = coursePaymentRec.getString('course')
+            const userId = coursePaymentRec.getString('user')
+
+            if (courseId && userId) {
+              // 1. Tenta atualizar ou criar em course_enrollments
+              try {
+                const ceCol = $app.findCollectionByNameOrId('course_enrollments')
+                const existingCe = $app.findRecordsByFilter(
+                  'course_enrollments',
+                  'course = "' + courseId + '" && user = "' + userId + '"',
+                  '-created',
+                  1,
+                  0,
+                )
+                if (existingCe.length > 0) {
+                  const ce = existingCe[0]
+                  ce.set('status', 'active')
+                  $app.save(ce)
+                } else {
+                  const newCe = new Record(ceCol)
+                  newCe.set('course', courseId)
+                  newCe.set('user', userId)
+                  newCe.set('status', 'active')
+                  newCe.set('progress', 0)
+                  $app.save(newCe)
+                }
+              } catch (ceErr) {
+                console.warn('[asaas-webhook] Erro em course_enrollments:', ceErr)
+              }
+
+              // 2. Tenta atualizar ou criar em enrollments (matrículas do portal acadêmico)
+              try {
+                const enrCol = $app.findCollectionByNameOrId('enrollments')
+                const existingEnr = $app.findRecordsByFilter(
+                  'enrollments',
+                  'course = "' + courseId + '" && student = "' + userId + '"',
+                  '-created',
+                  1,
+                  0,
+                )
+                if (existingEnr.length > 0) {
+                  const enr = existingEnr[0]
+                  enr.set('status', 'ativa')
+                  enr.set('payment_status', 'pago')
+                  $app.save(enr)
+                } else {
+                  const newEnr = new Record(enrCol)
+                  newEnr.set('course', courseId)
+                  newEnr.set('student', userId)
+                  newEnr.set('status', 'ativa')
+                  newEnr.set('payment_status', 'pago')
+                  $app.save(newEnr)
+                }
+              } catch (enrErr) {
+                console.warn('[asaas-webhook] Erro em enrollments:', enrErr)
+              }
+            }
+          } catch (activateErr) {
+            console.warn('[asaas-webhook] Erro ao ativar matrícula do curso:', activateErr)
+          }
+        }
+      }
+    } catch (cpErr) {
+      console.warn('[asaas-webhook] Erro ao buscar course_payments:', cpErr)
     }
 
     // 4. Registrar novo evento específico de pagamento confirmado/atualizado em central_post_events
