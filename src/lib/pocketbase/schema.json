@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T05:56:32.433Z",
+  "generatedAt": "2026-11-04T06:19:40.156Z",
   "collections": [
     {
       "name": "users",
@@ -17137,7 +17137,10 @@
             "feed_posts",
             "streak_days",
             "study_hours",
-            "general"
+            "general",
+            "event_attendance",
+            "event_live_participate",
+            "event_rsvp"
           ]
         },
         {
