@@ -220,7 +220,7 @@ export function RedditCreatePostModal({
                 ) : (
                   communities.map((comm) => (
                     <option key={comm.id} value={comm.id}>
-                      r/{comm.slug} — {comm.display_name || comm.name}{' '}
+                      {comm.display_name || comm.name || comm.slug}{' '}
                       {comm.is_official ? '(Oficial)' : ''}
                     </option>
                   ))

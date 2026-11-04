@@ -49,11 +49,15 @@ export function RedditCommunityHeader({
   onOpenEditCommunity,
 }: RedditCommunityHeaderProps) {
   const communityName =
-    community?.display_name || (community?.slug ? `r/${community.slug}` : 'r/mudarcurso')
-  const communityHandle = community?.slug ? `r/${community.slug}` : 'r/mudarcurso'
+    community?.display_name ||
+    community?.name ||
+    (community?.slug ? `comunidade/${community.slug}` : 'Comunidade MudarCurso')
+  const communityHandle =
+    community?.display_name ||
+    (community?.slug ? `comunidade/${community.slug}` : 'Comunidade MudarCurso')
   const communityDesc =
     community?.description ||
-    'Subreddit oficial para discutir Metodologia Planner 360, IA, redação e aceleração profissional. Junte-se a nós!'
+    'Canal oficial para discutir Metodologia Planner 360, IA, redação e aceleração profissional. Junte-se a nós!'
 
   const avatarUrl = getCommunityAvatarUrl(community)
   const resolvedBanner = getCommunityBannerUrl(community)
@@ -205,7 +209,7 @@ export function RedditCommunityHeader({
                 variant="outline"
                 onClick={() => {
                   if (onActionAttempt) {
-                    onActionAttempt('entrar como membro no r/mudarcurso', 'comunidade')
+                    onActionAttempt('entrar como membro na comunidade', 'comunidade')
                   }
                 }}
                 className="rounded-full border-border hover:bg-muted text-foreground px-4 h-9 text-xs font-bold shadow-2xs"

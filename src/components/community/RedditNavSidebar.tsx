@@ -167,7 +167,10 @@ export function RedditNavSidebar({
   ]
 
   return (
-    <nav className="w-56 shrink-0 space-y-4 select-none" aria-label="Navegação Reddit MudarCurso">
+    <nav
+      className="w-56 shrink-0 space-y-4 select-none"
+      aria-label="Navegação Comunidade MudarCurso"
+    >
       {/* Seção Superior estilo Reddit: Feed principal, Popular, Notícias, Explorar, Criar comunidade */}
       <div className="space-y-0.5">
         {topNavLinks.map((item) => {
@@ -248,9 +251,9 @@ export function RedditNavSidebar({
                     className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-black shrink-0 shadow-2xs"
                     style={{ backgroundColor: comm.theme_color || '#8b5cf6' }}
                   >
-                    {comm.icon || 'r/'}
+                    {comm.icon || '#'}
                   </div>
-                  <span className="truncate">r/{comm.slug}</span>
+                  <span className="truncate">{comm.display_name || comm.name || comm.slug}</span>
                 </div>
                 <Star
                   className={cn(

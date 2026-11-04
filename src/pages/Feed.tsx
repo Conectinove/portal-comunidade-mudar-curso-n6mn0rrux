@@ -620,7 +620,7 @@ export default function Feed() {
           {/* Barra de Busca estilo Reddit com Dropdown de Recentes & Em Alta */}
           <div className="pb-1">
             <RedditSearchDropdown
-              placeholder="Buscar no Reddit MudarCurso..."
+              placeholder="Buscar na comunidade..."
               onSearchSubmit={(query) => {
                 setSearchFilters((prev) => ({ ...prev, query }))
                 if (query.trim()) {
@@ -823,14 +823,14 @@ export default function Feed() {
                 pendingCount={pendingCount}
                 onToggleJoin={() => {
                   if (isVisitante) {
-                    handleInterceptGuestAction('entrar na comunidade r/mudarcurso', 'comunidade')
+                    handleInterceptGuestAction('entrar na comunidade', 'comunidade')
                     return
                   }
                   setIsJoined(!isJoined)
                   toast.success(
                     !isJoined
-                      ? `Você agora faz parte do ${currentCommunity?.display_name || 'r/mudarcurso'}! 🎉`
-                      : `Você saiu de ${currentCommunity?.display_name || 'r/mudarcurso'}.`,
+                      ? `Você agora faz parte da comunidade ${currentCommunity?.display_name || 'MudarCurso'}! 🎉`
+                      : `Você saiu da comunidade ${currentCommunity?.display_name || 'MudarCurso'}.`,
                   )
                 }}
                 onOpenCreatePost={() => {

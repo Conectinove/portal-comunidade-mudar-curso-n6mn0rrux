@@ -417,7 +417,7 @@ export function RedditAdminComposerModal({
                     onChange={(e) => setSelectedCommunityId(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-violet-100 bg-white dark:bg-black/20 text-xs font-bold text-foreground focus:outline-hidden focus:ring-2 focus:ring-violet-500"
                   >
-                    <option value="">Comunidade Principal (r/mudarcurso)</option>
+                    <option value="">Comunidade Principal (MudarCurso)</option>
                     {communities.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.display_name || c.name} ({c.slug})

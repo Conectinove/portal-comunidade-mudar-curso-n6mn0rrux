@@ -26,8 +26,18 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
 import { toast } from 'sonner'
+import RedditAdminComposerModal from '@/components/community/RedditAdminComposerModal'
 import pb from '@/lib/pocketbase/client'
 import type { GoogleAdsFunnelSummary } from '@/services/googleAdsFunnelService'
 import { fetchSalesReport, type SalesReportSummary } from '@/services/salesReportService'
@@ -41,10 +51,14 @@ import {
 } from '@/services/multiPlatformAdsService'
 
 export interface ContentSuggestionItem {
+  id?: string
+  title: string
   theme: string
+  hook: string
   format: 'video' | 'enquete' | 'carrossel' | 'artigo' | 'desafio'
   bestTiming: string
   reason: string
+  draftBody?: string
 }
 
 export interface MarketingCampaignRecommendation {
@@ -312,31 +326,48 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
     recomendacoes: finalRecoms,
     sugestoesConteudo: [
       {
+        id: 'sug-1',
+        title: 'Guia Prático das 5 Carreiras Mais Buscadas de 2026',
         theme: 'Guia Prático Passo a Passo das Carreiras Mais Buscadas',
+        hook: 'Você sabe qual certificação tem o maior retorno imediato este mês? Separamos o roteiro completo.',
         format: 'carrossel',
         bestTiming: 'Terça e Quinta às 19h (pico de retenção da comunidade)',
-        reason: 'Carrosséis visuais geram até 3x mais salvamentos e cliques entre membros.',
+        reason:
+          'Carrosséis visuais geram até 3x mais salvamentos e cliques entre membros, com retenção superior nos dados reais.',
+        draftBody: `🚨 O mercado mudou rápido em 2026 e muitas formações tradicionais perderam tração.\n\nNeste post, mapeamos as 5 carreiras com maior volume de contratações e salários iniciais acima da média:\n\n1. Especialista em Tráfego & IA Operacional\n2. Analista de Dados & Automações\n3. Desenvolvedor Fullstack com foco em Cloud\n4. Especialista em Vendas Digitais & CRM\n5. Gestor de Projetos Educacionais\n\n📌 Salve este guia para consultar seu plano de estudos do semestre! Compartilhe qual dessas você está mirando.`,
       },
       {
+        id: 'sug-2',
+        title: 'Enquete: Qual módulo de estudos está exigindo mais tempo de você?',
         theme: 'Enquete Interativa: Qual sua maior dificuldade no módulo atual?',
+        hook: 'Queremos destrinchar os tópicos mais complexos na mentoria ao vivo desta semana: vote e comente sua dúvida!',
         format: 'enquete',
         bestTiming: 'Quarta-feira às 12h30 (intervalo de estudos com maior resposta)',
         reason:
-          'Enquetes aumentam a taxa de engajamento imediata e qualificam interesse de novos alunos.',
+          'Enquetes aumentam a taxa de engajamento imediata e qualificam interesse de novos alunos para próximos módulos.',
+        draftBody: `Fala, comunidade MudarCurso! 💡\n\nNossa equipe de coordenação quer saber em qual etapa você está investindo mais horas:\n\nOpções para debate nos comentários:\n[A] Primeiros Passos e Fundamentos Teóricos\n[B] Resolução Prática de Exercícios e Simulados\n[C] Aplicação de Casos Reais no Laboratório\n[D] Revisão Final para Provas e Certificação\n\nDeixe seu voto e conte nos comentários: o que facilitaria seu ritmo de estudos?`,
       },
       {
+        id: 'sug-3',
+        title: 'Vídeo Rápido: Resolvendo Questão de Simulado em Menos de 3 Minutos',
         theme: 'Vídeo Direto: Resolução de Questão Prática de Simulado',
+        hook: 'Mais de 60% dos alunos erram esta pegadinha de prova por falta de atenção a um detalhe crucial no enunciado.',
         format: 'video',
         bestTiming: 'Segunda-feira às 08h30 (abertura da rotina semanal de foco)',
         reason:
-          'Vídeos curtos de resolução geram forte compartilhamento no WhatsApp e grupos de estudo.',
+          'Vídeos curtos de resolução geram forte compartilhamento no WhatsApp e grupos de estudo com alto tempo de tela.',
+        draftBody: `No vídeo de hoje, vamos direto ao ponto em uma das questões mais traiçoeiras do último simulado oficial.\n\nAssista até o fim para pegar a chave mestre de interpretação do enunciado e garantir seus pontos extras!\n\nDeixe nos comentários se você acertaria de primeira ou se cairia no distrator.`,
       },
       {
+        id: 'sug-4',
+        title: 'Desafio Semanal: 15 Minutos de Prática Diária no Lab de Digitação',
         theme: 'Desafio Semanal: 15 Minutos de Prática Diária no Lab',
+        hook: 'Bata 45 palavras por minuto até domingo e desbloqueie seu distintivo exclusivo de Produtividade na plataforma.',
         format: 'desafio',
         bestTiming: 'Sexta-feira às 18h (planejamento para o fim de semana)',
         reason:
-          'Gamificação e metas de curto prazo reduzem a taxa de evasão e reativam membros inativos.',
+          'Gamificação e metas de curto prazo reduzem a taxa de evasão e reativam membros inativos no fim de semana.',
+        draftBody: `🎯 DESAFIO DA SEMANA: Prática Ativa no Lab!\n\nQuem consegue completar 5 sessões consecutivas de digitação e simulado até as 23h59 de domingo?\n\nRegras simples:\n1. Complete ao menos uma bateria de 15 minutos por dia no laboratório.\n2. Tire um print da sua taxa de precisão e poste aqui no feed com a hashtag #DesafioMudarCurso.\n\nOs melhores índices ganham mentoria express com nossos professores! Aceita o desafio?`,
       },
     ],
   }
@@ -408,14 +439,20 @@ export function DashboardAdvancedAiCard({
       const stored = localStorage.getItem(STORAGE_KEY)
       if (stored) {
         const parsed = JSON.parse(stored)
-        if (Array.isArray(parsed)) return parsed
+        return Array.isArray(parsed) ? parsed : []
       }
     } catch {
-      // Ignora erro de JSON
+      // fallback
     }
     return []
   })
 
+  // Modal de preview editável e envio para o feed (RedditAdminComposerModal)
+  const [previewSuggestion, setPreviewSuggestion] = useState<ContentSuggestionItem | null>(null)
+  const [previewTitle, setPreviewTitle] = useState('')
+  const [previewHook, setPreviewHook] = useState('')
+  const [previewBody, setPreviewBody] = useState('')
+  const [showFeedComposer, setShowFeedComposer] = useState(false)
   // Salva no histórico local e tenta persistir em app_settings se disponível
   const persistVersion = (
     text: string,
@@ -1199,31 +1236,88 @@ Escreva em português brasileiro direto, profissional e acionável.
                                       ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300'
                                       : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300'
 
+                            const titleToShow = sug.title || sug.theme
+                            const hookToShow =
+                              sug.hook ||
+                              'Gancho dinâmico gerado para atrair retenção nos primeiros 3 segundos.'
+                            const bodyDraft =
+                              sug.draftBody || `${hookToShow}\n\n${sug.theme}\n\n${sug.reason}`
+
                             return (
                               <div
                                 key={i}
-                                className="p-3 rounded-lg border border-amber-100/90 bg-white/95 dark:bg-card/95 dark:border-amber-900/40 space-y-1.5 shadow-2xs hover:border-amber-300 transition-colors"
+                                className="p-3.5 rounded-xl border border-amber-200/80 bg-white/95 dark:bg-card/95 dark:border-amber-900/40 space-y-2 shadow-2xs hover:border-amber-400 transition-all flex flex-col justify-between"
                               >
-                                <div className="flex items-center justify-between gap-1.5">
-                                  <span className="font-bold text-xs text-foreground line-clamp-1">
-                                    {sug.theme}
-                                  </span>
-                                  <Badge
+                                <div className="space-y-1.5">
+                                  <div className="flex items-start justify-between gap-1.5">
+                                    <span className="font-bold text-xs text-foreground leading-snug line-clamp-2">
+                                      {titleToShow}
+                                    </span>
+                                    <Badge
+                                      variant="outline"
+                                      className={`text-[9px] uppercase font-black px-1.5 py-0 shrink-0 ${formatBadgeColor}`}
+                                    >
+                                      {sug.format}
+                                    </Badge>
+                                  </div>
+
+                                  <div className="rounded-lg bg-amber-50/70 dark:bg-amber-950/30 p-2 border border-amber-200/50">
+                                    <div className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wide">
+                                      🎣 Gancho / 1ª linha
+                                    </div>
+                                    <p className="text-[11px] text-foreground/90 italic leading-snug mt-0.5">
+                                      &quot;{hookToShow}&quot;
+                                    </p>
+                                  </div>
+
+                                  <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+                                    <Clock className="h-3 w-3 text-amber-600 shrink-0" />
+                                    <span className="font-medium text-foreground/80">
+                                      {sug.bestTiming}
+                                    </span>
+                                  </div>
+
+                                  <div className="text-[10.5px] leading-relaxed text-muted-foreground bg-muted/30 p-1.5 rounded border border-muted/50">
+                                    <span className="font-semibold text-foreground/80">
+                                      Por que postar:{' '}
+                                    </span>
+                                    {sug.reason}
+                                  </div>
+                                </div>
+
+                                <div className="pt-2 border-t border-amber-100/80 dark:border-amber-900/40 flex items-center justify-between gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
                                     variant="outline"
-                                    className={`text-[9px] uppercase font-black px-1.5 py-0 ${formatBadgeColor}`}
+                                    className="h-7 text-[11px] px-2.5 border-amber-300 text-amber-900 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950"
+                                    onClick={() => {
+                                      setPreviewSuggestion(sug)
+                                      setPreviewTitle(titleToShow)
+                                      setPreviewHook(hookToShow)
+                                      setPreviewBody(bodyDraft)
+                                    }}
                                   >
-                                    {sug.format}
-                                  </Badge>
+                                    <Edit3 className="h-3 w-3 mr-1" />
+                                    Preview Editável
+                                  </Button>
+
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    className="h-7 text-[11px] px-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-semibold shadow-xs"
+                                    onClick={() => {
+                                      setPreviewSuggestion(sug)
+                                      setPreviewTitle(titleToShow)
+                                      setPreviewHook(hookToShow)
+                                      setPreviewBody(bodyDraft)
+                                      setShowFeedComposer(true)
+                                    }}
+                                  >
+                                    <Share2 className="h-3 w-3 mr-1" />
+                                    Criar no feed
+                                  </Button>
                                 </div>
-                                <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-                                  <Clock className="h-3 w-3 text-amber-600 shrink-0" />
-                                  <span className="font-medium text-foreground/80">
-                                    {sug.bestTiming}
-                                  </span>
-                                </div>
-                                <p className="text-[11px] leading-relaxed text-muted-foreground">
-                                  {sug.reason}
-                                </p>
                               </div>
                             )
                           })}
@@ -1252,6 +1346,128 @@ Escreva em português brasileiro direto, profissional e acionável.
             </div>
           )}
         </div>
+      )}
+
+      {/* Modal de Preview Editável da Sugestão de Post */}
+      <Dialog
+        open={Boolean(previewSuggestion) && !showFeedComposer}
+        onOpenChange={(open) => {
+          if (!open) setPreviewSuggestion(null)
+        }}
+      >
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">
+              <Sparkles className="h-5 w-5 text-amber-500" />
+              Preview Editável do Post Sugerido
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Ajuste o título, gancho de retenção e corpo do rascunho antes de enviar para o
+              compositor oficial do feed.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3.5 py-2">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">Título do Post</label>
+              <Input
+                value={previewTitle}
+                onChange={(e) => setPreviewTitle(e.target.value)}
+                placeholder="Título chamativo do post"
+                className="text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">
+                Gancho de Retenção (1ª linha)
+              </label>
+              <Input
+                value={previewHook}
+                onChange={(e) => setPreviewHook(e.target.value)}
+                placeholder="Gancho que instiga curiosidade imediata"
+                className="text-xs font-medium text-amber-700 dark:text-amber-300"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-foreground">
+                  Corpo / Roteiro do Post
+                </label>
+                {previewSuggestion && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] uppercase font-bold text-amber-600"
+                  >
+                    Formato: {previewSuggestion.format}
+                  </Badge>
+                )}
+              </div>
+              <Textarea
+                rows={6}
+                value={previewBody}
+                onChange={(e) => setPreviewBody(e.target.value)}
+                placeholder="Conteúdo completo do rascunho..."
+                className="text-xs font-sans leading-relaxed resize-y"
+              />
+            </div>
+
+            {previewSuggestion && (
+              <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 text-[11px] text-amber-900 dark:text-amber-200">
+                <span className="font-bold">Baseado em dados: </span>
+                {previewSuggestion.reason} ({previewSuggestion.bestTiming})
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setPreviewSuggestion(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-semibold"
+              onClick={() => {
+                setShowFeedComposer(true)
+              }}
+            >
+              <Share2 className="h-4 w-4 mr-1.5" />
+              Aplicar e Abrir no Feed
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Compositor Oficial do Feed integrado com as props preenchidas */}
+      {showFeedComposer && (
+        <RedditAdminComposerModal
+          isOpen={showFeedComposer}
+          onClose={() => {
+            setShowFeedComposer(false)
+            setPreviewSuggestion(null)
+          }}
+          onPostCreated={() => {
+            setShowFeedComposer(false)
+            setPreviewSuggestion(null)
+            toast.success('Post criado com sucesso a partir da sugestão de IA!')
+          }}
+          defaultTitle={previewTitle}
+          initialContent={`${previewHook ? previewHook + '\n\n' : ''}${previewBody}`}
+          suggestedFormat={
+            previewSuggestion?.format === 'video'
+              ? 'video'
+              : previewSuggestion?.format === 'enquete'
+                ? 'poll'
+                : 'standard'
+          }
+        />
       )}
     </div>
   )

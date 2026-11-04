@@ -16,11 +16,24 @@ import {
   ArrowDownRight,
   Minus,
   RefreshCw,
+  ChevronRight,
+  DollarSign,
+  PieChart,
+  Target,
 } from 'lucide-react'
 import {
   fetchUnifiedAdsComparison,
+  fetchPlatformDetailedReport,
   type UnifiedAdsPlatformMetric,
+  type PlatformDetailedReport,
 } from '@/services/multiPlatformAdsService'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
 import { formatCompactNumber, formatPercent } from '@/utils/analyticsFormatters'
 import type { FeedMetricKey } from './FeedMetricFilterSelector'
 
@@ -44,6 +57,28 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
   // Comparação por período
   const [compareEnabled, setCompareEnabled] = useState(true)
   const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('previous_equal')
+
+  // Detalhamento da plataforma selecionada
+  const [selectedPlatformKey, setSelectedPlatformKey] = useState<
+    'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x' | null
+  >(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailedReport, setDetailedReport] = useState<PlatformDetailedReport | null>(null)
+
+  const openPlatformDetail = async (
+    key: 'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x',
+  ) => {
+    setSelectedPlatformKey(key)
+    setDetailLoading(true)
+    try {
+      const rep = await fetchPlatformDetailedReport(key, days)
+      setDetailedReport(rep)
+    } catch (err) {
+      console.error('[FeedUnifiedAdsComparison] Erro ao abrir detalhamento:', err)
+    } finally {
+      setDetailLoading(false)
+    }
+  }
 
   const loadData = async () => {
     setLoading(true)
@@ -487,8 +522,31 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
                   </div>
                 </div>
 
+                <div className="mt-3 pt-2.5 border-t border-border/50 flex items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full h-8 text-xs font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50 justify-between px-2.5 rounded-lg"
+                    onClick={() =>
+                      openPlatformDetail(
+                        row.platformKey as
+                          | 'google'
+                          | 'meta'
+                          | 'tiktok'
+                          | 'linkedin'
+                          | 'pinterest'
+                          | 'x',
+                      )
+                    }
+                  >
+                    <span>Ver Relatório Detalhado</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+
                 {row.status === 'sem_dados' && (
-                  <div className="mt-3 rounded-xl bg-muted/40 p-2 text-[10px] text-muted-foreground flex items-center gap-1.5">
+                  <div className="mt-2 rounded-xl bg-muted/40 p-2 text-[10px] text-muted-foreground flex items-center gap-1.5">
                     <Info className="h-3 w-3 shrink-0" />
                     Configure as chaves e labels de rastreio em Admin &gt; Marketing &gt; Anúncios.
                   </div>
@@ -498,6 +556,247 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
           })}
         </div>
       </CardContent>
+
+      {/* Modal com Relatório Detalhado da Plataforma */}
+      <Dialog
+        open={Boolean(selectedPlatformKey)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedPlatformKey(null)
+            setDetailedReport(null)
+          }
+        }}
+      >
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between gap-2 text-base font-bold">
+              <div className="flex items-center gap-2">
+                <Layers className="h-5 w-5 text-violet-600" />
+                <span>
+                  Relatório Detalhado:{' '}
+                  {detailedReport?.platformName || selectedPlatformKey?.toUpperCase()}
+                </span>
+              </div>
+              {detailedReport && (
+                <Badge
+                  variant="outline"
+                  className={
+                    detailedReport.isConfigured
+                      ? 'border-emerald-300 text-emerald-700 bg-emerald-50 text-[10px]'
+                      : 'border-amber-300 text-amber-700 bg-amber-50 text-[10px]'
+                  }
+                >
+                  {detailedReport.isConfigured ? 'Pixel / Tag Ativa' : 'Aguardando Credencial'}
+                </Badge>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Métricas detalhadas por evento, campanhas, série temporal diária ({days} dias) e
+              destaques de eficiência.
+            </DialogDescription>
+          </DialogHeader>
+
+          {detailLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+              <RefreshCw className="h-6 w-6 animate-spin text-violet-600" />
+              <span className="text-xs">Consolidando métricas e eventos do funil...</span>
+            </div>
+          ) : detailedReport ? (
+            <div className="space-y-4 py-2">
+              {/* KPIs de Custo e ROAS */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40">
+                  <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                    Investimento Est.
+                  </span>
+                  <div className="text-lg font-black text-foreground mt-0.5">
+                    {detailedReport.totalSpendBrl > 0
+                      ? `R$ ${detailedReport.totalSpendBrl.toLocaleString('pt-BR')}`
+                      : 'R$ 0'}
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">CPC Médio aprox.</span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40">
+                  <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                    CPA Médio (Custo/Conv.)
+                  </span>
+                  <div className="text-lg font-black text-indigo-700 dark:text-indigo-300 mt-0.5">
+                    {detailedReport.cpaBrl > 0
+                      ? `R$ ${detailedReport.cpaBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+                      : '—'}
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">
+                    Por conversão no período
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40">
+                  <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                    ROAS Estimado
+                  </span>
+                  <div className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                    {detailedReport.roas > 0 ? `${detailedReport.roas}x` : '—'}
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">Retorno sobre anúncio</span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/40">
+                  <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                    Taxa CVR / CTR
+                  </span>
+                  <div className="text-lg font-black text-amber-700 dark:text-amber-300 mt-0.5">
+                    {detailedReport.conversionRate}% / {detailedReport.ctr}%
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">Conv. / Cliques</span>
+                </div>
+              </div>
+
+              {/* Destaque da Melhor Execução do Período */}
+              {detailedReport.bestDay && (
+                <div className="p-3.5 rounded-xl border border-emerald-300 bg-gradient-to-r from-emerald-50/70 to-teal-50/50 dark:from-emerald-950/30 dark:to-teal-950/20 text-xs flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-lg bg-emerald-600 text-white shadow-xs">
+                      <Sparkles className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="font-bold text-emerald-900 dark:text-emerald-200">
+                        Melhor Execução do Período: Dia {detailedReport.bestDay.date}
+                      </div>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                        {detailedReport.bestDay.highlight}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge className="bg-emerald-600 text-white font-bold text-[10px]">
+                    Pico de Conversão
+                  </Badge>
+                </div>
+              )}
+
+              {/* Detalhamento por Evento do Funil */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Target className="h-3.5 w-3.5 text-violet-600" />
+                  Detalhamento por Eventos do Funil
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {detailedReport.eventsBreakdown.map((ev) => (
+                    <div
+                      key={ev.eventType}
+                      className="p-2.5 rounded-lg border bg-card/60 flex items-center justify-between text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <span className="font-semibold text-foreground">{ev.label}</span>
+                        <div className="text-[10px] text-muted-foreground">
+                          {ev.percentage}% do volume total rastreado
+                        </div>
+                      </div>
+                      <span className="font-black text-sm text-foreground">
+                        {ev.count.toLocaleString('pt-BR')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quebra por Campanhas */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <PieChart className="h-3.5 w-3.5 text-indigo-600" />
+                  Performance por Campanha
+                </h4>
+                <div className="space-y-1.5">
+                  {detailedReport.campaignsBreakdown.map((c, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-lg border border-border/70 bg-card/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <span className="font-bold text-foreground">{c.campaignName}</span>
+                        <div className="text-[10px] text-muted-foreground">
+                          {c.clicks} cliques • {c.conversions} conversões • CVR: {c.conversionRate}%
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 text-right">
+                        <div>
+                          <span className="text-[10px] text-muted-foreground block">Custo</span>
+                          <strong className="text-foreground">R$ {c.spendBrl}</strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-muted-foreground block">CPA</span>
+                          <strong className="text-indigo-600 dark:text-indigo-300">
+                            {c.cpaBrl > 0 ? `R$ ${c.cpaBrl}` : '—'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-muted-foreground block">ROAS</span>
+                          <strong className="text-emerald-600 dark:text-emerald-400">
+                            {c.roas > 0 ? `${c.roas}x` : '—'}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Série Temporal Diária */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-amber-600" />
+                  Série Temporal Diária (Últimos Dias)
+                </h4>
+                <div className="overflow-x-auto rounded-xl border border-border/60">
+                  <table className="w-full text-[11px] text-left">
+                    <thead className="bg-muted/50 text-muted-foreground font-semibold">
+                      <tr>
+                        <th className="p-2">Data</th>
+                        <th className="p-2 text-right">Cliques</th>
+                        <th className="p-2 text-right">Conversões</th>
+                        <th className="p-2 text-right">Custo Est.</th>
+                        <th className="p-2 text-right">CPA Diário</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {detailedReport.dailySeries.map((d, i) => (
+                        <tr key={i} className="hover:bg-muted/20">
+                          <td className="p-2 font-medium">{d.date}</td>
+                          <td className="p-2 text-right">{d.clicks}</td>
+                          <td className="p-2 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                            {d.conversions}
+                          </td>
+                          <td className="p-2 text-right">R$ {d.spendBrl}</td>
+                          <td className="p-2 text-right font-medium text-indigo-600 dark:text-indigo-300">
+                            {d.cpaBrl && d.cpaBrl > 0 ? `R$ ${d.cpaBrl}` : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {!detailedReport.isConfigured && (
+                <div className="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-200 border border-amber-200/60 flex items-start gap-2">
+                  <Info className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                  <div>
+                    <strong>Modo Informativo / Estimativas:</strong> O pixel ou ID desta plataforma
+                    ainda não foi preenchido nas configurações de integração. As métricas exibidas
+                    refletem a captura unificada de tráfego UTM e referrers no app. Para
+                    sincronização completa via API da plataforma, insira o ID em{' '}
+                    <em>Admin &gt; Marketing &gt; Anúncios</em>.
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="py-8 text-center text-xs text-muted-foreground">
+              Não foram encontrados dados para esta plataforma no período selecionado.
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   )
 }

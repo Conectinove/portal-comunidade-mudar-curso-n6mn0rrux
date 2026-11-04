@@ -24,7 +24,7 @@ import type { CommunityRecord, PostRecord } from '@/types/community'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 
-const STORAGE_KEY_RECENT_SEARCHES = 'mudarcurso_reddit_recent_searches'
+const STORAGE_KEY_RECENT_SEARCHES = 'mudarcurso_comunidade_recent_searches'
 
 interface RedditSearchDropdownProps {
   currentSubreddit?: string
@@ -36,7 +36,7 @@ interface RedditSearchDropdownProps {
 }
 
 export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
-  currentSubreddit = 'r/mudarcurso',
+  currentSubreddit,
   placeholder,
   onSearchSubmit,
   onAskAi,
@@ -231,23 +231,25 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
     }
   }
 
-  // Tópicos em alta inspirados na captura do Reddit
+  // Tópicos populares mais buscados
   const trendingTopics = [
-    { title: 'ChatGPT e Agentes IA nos Estudos', views: '2,4 mil buscas' },
+    { title: 'Inteligência Artificial e Produtividade', views: '2,4 mil buscas' },
     { title: 'Redação Concursos: Temas mais cotados 2026', views: '1,8 mil buscas' },
     { title: 'Produtividade com Pacote Office & Excel', views: '1,2 mil buscas' },
     { title: 'Técnicas de Foco e Rotina Pomodoro', views: '950 buscas' },
     { title: 'Transição de Carreira para Tecnologia', views: '820 buscas' },
   ]
 
+  const cleanSubredditLabel = currentSubreddit ? currentSubreddit.replace(/^r\//, '') : null
   const displayPlaceholder =
-    placeholder || (currentSubreddit ? `Buscar em ${currentSubreddit}` : 'Buscar na Comunidade')
+    placeholder ||
+    (cleanSubredditLabel ? `Buscar em ${cleanSubredditLabel}` : 'Buscar na comunidade')
 
   const hasTypedQuery = query.trim().length >= 2
 
   return (
     <div ref={containerRef} className={`relative flex-1 max-w-2xl ${className}`}>
-      {/* Input estilo cápsula do Reddit */}
+      {/* Input de busca da comunidade */}
       <div
         className={`flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all ${
           isOpen
@@ -257,9 +259,9 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
       >
         <Search className="w-4 h-4 text-muted-foreground shrink-0" />
 
-        {currentSubreddit && (
+        {cleanSubredditLabel && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-background/80 border text-xs font-medium text-foreground shrink-0 shadow-2xs">
-            <span>{currentSubreddit}</span>
+            <span>{cleanSubredditLabel}</span>
             <button
               type="button"
               onClick={() => {
@@ -305,7 +307,7 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
       {/* Dropdown com Resultados de Posts, Recentes, Em alta e Comunidades em alta */}
       {isOpen && (
         <div className="absolute top-full left-0 right-0 mt-1.5 z-50 bg-popover text-popover-foreground border border-border rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] overflow-y-auto animate-in fade-in-50 slide-in-from-top-2 duration-150">
-          {/* Botão Perguntar (Assistente IA do Reddit / MudarCurso) */}
+          {/* Botão Perguntar à Assistente IA */}
           <div className="p-2 border-b border-border/60 bg-muted/20">
             <button
               type="button"
@@ -515,7 +517,7 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-foreground truncate">
-                            {comm.display_name || `r/${comm.slug}`}
+                            {comm.display_name || comm.name || comm.slug}
                           </span>
                           {comm.is_official && (
                             <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400 font-medium shrink-0">
