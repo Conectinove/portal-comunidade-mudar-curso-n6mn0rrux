@@ -64,24 +64,37 @@ export default function ValidarCertificado() {
           ? new Date(date).toLocaleDateString('pt-BR')
           : new Date().toLocaleDateString('pt-BR')
 
+        const isLesson = courseCert.certificate_type === 'aula' || Boolean(courseCert.lesson)
+        const lessonTitle = courseCert.lesson_title || 'Aula Concluída'
+
         setDoc({
           type: 'certificado',
           code: courseCert.code,
-          title: 'Certificado de Conclusão de Curso',
+          title: isLesson
+            ? 'Certificado de Conclusão de Aula'
+            : 'Certificado de Conclusão de Curso',
           studentName,
-          courseOrProgram: courseTitle,
+          courseOrProgram: isLesson ? `${courseTitle} — Aula: ${lessonTitle}` : courseTitle,
           issueDate,
-          hoursOrValidity: `${hours} horas de formação técnica`,
+          hoursOrValidity: `${hours} hora${hours > 1 ? 's' : ''} de formação técnica`,
           status: 'valid',
           institution: `Comunidade MudarCurso & Instituto Conectinove (Instrutor: ${instructor})`,
           details: {
-            lessonsCount: courseCert.metadata?.lessonsCount || 10,
-            modulesList: [
-              'Aulas Teóricas e Demonstrações Práticas Passo a Passo',
-              'Exercícios Aplicados e Fixação de Conteúdo',
-              'Avaliação de Desempenho e Domínio das Competências',
-            ],
-            observations: `Certificado oficial registrado com aproveitamento de ${courseCert.score || 100}% e autenticidade pública comprovada.`,
+            lessonsCount: courseCert.metadata?.lessonsCount || (isLesson ? 1 : 10),
+            modulesList: isLesson
+              ? [
+                  `Aula Específica: ${lessonTitle}`,
+                  'Conteúdo Teórico, Demonstração e Exercícios Aplicados',
+                  'Participação e Aproveitamento Registrados na Plataforma',
+                ]
+              : [
+                  'Aulas Teóricas e Demonstrações Práticas Passo a Passo',
+                  'Exercícios Aplicados e Fixação de Conteúdo',
+                  'Avaliação de Desempenho e Domínio das Competências',
+                ],
+            observations: isLesson
+              ? `Certificado oficial de aula registrado em nome de ${studentName} referente à aula "${lessonTitle}" do curso "${courseTitle}".`
+              : `Certificado oficial registrado com aproveitamento de ${courseCert.score || 100}% e autenticidade pública comprovada.`,
           },
         })
         return

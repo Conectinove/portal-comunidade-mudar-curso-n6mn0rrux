@@ -578,10 +578,14 @@ export type CourseCertificateRecord = RecordModel & {
   instructor_name?: string
   track?: string
   duration_hours?: number
+  certificate_type?: 'curso' | 'aula'
+  lesson?: string
+  lesson_title?: string
   metadata?: Record<string, any>
   expand?: {
     user?: UserRecord
     course?: CourseRecord
+    lesson?: LessonRecord
   }
 }
 
@@ -2266,14 +2270,31 @@ export interface LearningTrackRecord {
   description: string
   target_audience?: string
   level?: string
-  courses: LearningTrackCourseItem[]
+  courses?: LearningTrackCourseItem[]
   is_ai_generated?: boolean
   is_template?: boolean
   category?: string
   choices_confirmed?: boolean
   status?: 'em_andamento' | 'concluida' | 'rascunho'
+  cover_url?: string
+  icon?: string
+  color?: string
+  active?: boolean
   created?: string
   updated?: string
+}
+
+export interface LearningTrackCourseLinkRecord {
+  id: string
+  track: string
+  course: string
+  order?: number
+  created?: string
+  updated?: string
+  expand?: {
+    course?: CourseRecord
+    track?: LearningTrackRecord
+  }
 }
 
 export interface CourseNavigationSettings {

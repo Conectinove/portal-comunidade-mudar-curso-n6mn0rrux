@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T02:39:14.668Z",
+  "generatedAt": "2026-11-04T02:59:43.288Z",
   "collections": [
     {
       "name": "users",
@@ -6438,8 +6438,8 @@
       "name": "learning_tracks",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != \"\" || is_template = true",
-        "view": "@request.auth.id != \"\" || is_template = true",
+        "list": "",
+        "view": "",
         "create": "@request.auth.id != \"\"",
         "update": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")",
         "delete": "@request.auth.id != \"\" && (user = @request.auth.id || @request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
@@ -6526,6 +6526,30 @@
           "required": false,
           "system": false,
           "selectValues": ["em_andamento", "concluida", "rascunho"]
+        },
+        {
+          "name": "cover_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icon",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": []
@@ -16774,6 +16798,24 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "certificate_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lesson",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lesson_title",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -16944,6 +16986,19 @@
         "CREATE INDEX idx_video_feedback_user ON video_feedback (user)",
         "CREATE INDEX idx_video_feedback_user_lesson ON video_feedback (user, lesson_id)"
       ]
+    },
+    {
+      "name": "learning_track_courses",
+      "type": "base",
+      "apiRules": {
+        "list": null,
+        "view": "",
+        "create": null,
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [],
+      "indexes": []
     }
   ]
 }

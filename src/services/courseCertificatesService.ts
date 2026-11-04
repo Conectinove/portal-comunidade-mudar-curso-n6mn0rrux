@@ -11,6 +11,9 @@ export interface IssueCertificateParams {
   track?: string
   durationHours?: number
   score?: number
+  certificateType?: 'curso' | 'aula'
+  lessonId?: string
+  lessonTitle?: string
   metadata?: Record<string, any>
 }
 
@@ -42,7 +45,31 @@ export async function getStudentCourseCertificate(
   try {
     const record = await pb
       .collection<CourseCertificateRecord>('course_certificates')
-      .getFirstListItem(`user = "${targetUserId}" && course = "${courseId}"`, {
+      .getFirstListItem(
+        `user = "${targetUserId}" && course = "${courseId}" && (certificate_type = "curso" || certificate_type = "" || certificate_type = null)`,
+        { requestKey: null },
+      )
+    return record
+  } catch (err) {
+    if (err instanceof ClientResponseError && err.status === 404) return null
+    return null
+  }
+}
+
+/**
+ * Busca certificado de um aluno para uma aula específica.
+ */
+export async function getStudentLessonCertificate(
+  lessonId: string,
+  userId?: string,
+): Promise<CourseCertificateRecord | null> {
+  const targetUserId = userId || pb.authStore?.record?.id
+  if (!targetUserId || !lessonId) return null
+
+  try {
+    const record = await pb
+      .collection<CourseCertificateRecord>('course_certificates')
+      .getFirstListItem(`user = "${targetUserId}" && lesson = "${lessonId}"`, {
         requestKey: null,
       })
     return record
@@ -66,9 +93,17 @@ export async function issueCourseCertificate(
   }
 
   // 1. Verifica se já existe
-  const existing = await getStudentCourseCertificate(courseId, userId)
-  if (existing) {
-    return { certificate: existing, isNew: false }
+  const certType = params.certificateType || 'curso'
+  if (certType === 'aula' && params.lessonId) {
+    const existingLessonCert = await getStudentLessonCertificate(params.lessonId, userId)
+    if (existingLessonCert) {
+      return { certificate: existingLessonCert, isNew: false }
+    }
+  } else {
+    const existing = await getStudentCourseCertificate(courseId, userId)
+    if (existing) {
+      return { certificate: existing, isNew: false }
+    }
   }
 
   // 2. Se não passou dados do curso, busca dados adicionais
@@ -126,7 +161,10 @@ export async function issueCourseCertificate(
       course_title: courseTitle || 'Curso MudarCurso',
       instructor_name: instructorName || 'Comunidade MudarCurso',
       track: track || 'Informática',
-      duration_hours: durationHours || 10,
+      duration_hours: durationHours || (certType === 'aula' ? 1 : 10),
+      certificate_type: certType,
+      lesson: params.lessonId || '',
+      lesson_title: params.lessonTitle || '',
       metadata: params.metadata || {},
     },
     { requestKey: null },
@@ -154,10 +192,19 @@ export async function issueCourseCertificate(
   // 5. Dispara notificação in-app no sino
   try {
     const { createInAppNotification } = await import('@/services/feedNotificationService')
+    const notifTitle =
+      certType === 'aula'
+        ? `📜 Certificado da aula "${params.lessonTitle || 'Aula'}" emitido!`
+        : `🎓 Seu certificado de ${courseTitle || 'conclusão'} está pronto!`
+    const notifBody =
+      certType === 'aula'
+        ? `Parabéns! Você concluiu a aula "${params.lessonTitle || ''}" de ${courseTitle || 'curso'}. Seu certificado com código ${code} está disponível em Meus Certificados. [origem:/comunidade/certificados]`
+        : `Parabéns pela conquista! Seu certificado oficial do curso ${courseTitle || ''} com código ${code} já pode ser visualizado e baixado em PDF. [origem:/comunidade/certificados]`
+
     await createInAppNotification({
       userId,
-      title: `🎓 Seu certificado de ${courseTitle || 'conclusão'} está pronto!`,
-      body: `Parabéns pela conquista! Seu certificado oficial do curso ${courseTitle || ''} com código ${code} já pode ser visualizado e baixado em PDF. [origem:/comunidade/certificados]`,
+      title: notifTitle,
+      body: notifBody,
     })
   } catch (notifErr) {
     console.warn('[issueCourseCertificate] Falha ao enviar notificação in-app:', notifErr)

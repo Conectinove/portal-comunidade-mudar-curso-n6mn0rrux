@@ -22,7 +22,21 @@ export interface StudentCourseProgressReport {
   averageProgressPercent: number
   totalCompletedCourses: number
   totalTimeDedicatedMinutes: number
+  totalXp?: number
+  totalCertificates?: number
   courses: CourseProgressItem[]
+}
+
+export interface CourseStudentProgressAdminItem {
+  studentId: string
+  studentName: string
+  studentEmail: string
+  progressPercent: number
+  completedLessons: number
+  totalLessons: number
+  lastActivityDate?: string
+  status: 'nao_iniciado' | 'em_andamento' | 'concluido'
+  hasCertificate: boolean
 }
 
 /**
@@ -48,15 +62,28 @@ export async function getStudentCourseProgress(
   if (!studentId) return emptyReport
 
   try {
-    // 1. Dados do aluno
+    // 1. Dados do aluno, XP e Certificados
     let studentName = 'Aluno(a)'
     let studentEmail: string | undefined
+    let totalXp = 0
+    let totalCertificates = 0
     try {
       const u = await pb.collection('users').getOne(studentId, { requestKey: null })
       if (u) {
         studentName = u.name || studentName
         studentEmail = u.email
+        totalXp = Number((u as any).xp || (u as any).points || 0)
       }
+    } catch {
+      /* fallback */
+    }
+
+    try {
+      const certs = await pb.collection('course_certificates').getList(1, 1, {
+        filter: `user = "${studentId}"`,
+        requestKey: null,
+      })
+      totalCertificates = certs.totalItems
     } catch {
       /* fallback */
     }
@@ -234,10 +261,131 @@ export async function getStudentCourseProgress(
       averageProgressPercent: avgProgress,
       totalCompletedCourses: completedCount,
       totalTimeDedicatedMinutes: totalTimeMinutes,
+      totalXp,
+      totalCertificates,
       courses: courseItems,
     }
   } catch (err) {
     console.warn('[courseProgressService] Erro ao carregar progresso:', err)
     return emptyReport
+  }
+}
+
+/**
+ * Carrega a visão de progresso de todos os alunos para um curso no Admin.
+ */
+export async function getCourseStudentsProgressAdmin(
+  courseId: string,
+): Promise<{
+  courseTitle: string
+  totalLessons: number
+  students: CourseStudentProgressAdminItem[]
+}> {
+  if (!courseId) return { courseTitle: '', totalLessons: 0, students: [] }
+
+  try {
+    // 1. Dados do curso
+    let courseTitle = 'Curso'
+    try {
+      const c = await pb.collection('courses').getOne(courseId, { requestKey: null })
+      courseTitle = c.title || courseTitle
+    } catch {
+      /* fallback */
+    }
+
+    // 2. Aulas do curso
+    const lessons = await pb
+      .collection('classroom_lessons')
+      .getFullList({
+        filter: `published = true && (course_id = "${courseId}" || course_id ~ "${courseId}")`,
+        sort: 'order',
+        requestKey: null,
+      })
+      .catch(() => [] as any[])
+    const totalLessons = lessons.length
+    const lessonIds = new Set(lessons.map((l) => l.id))
+
+    // 3. Matrículas no curso
+    const enrollments = await pb
+      .collection('enrollments')
+      .getFullList({
+        filter: `course = "${courseId}"`,
+        expand: 'student',
+        requestKey: null,
+      })
+      .catch(() => [] as any[])
+
+    // Certificados emitidos neste curso
+    const certs = await pb
+      .collection('course_certificates')
+      .getFullList({
+        filter: `course = "${courseId}"`,
+        requestKey: null,
+      })
+      .catch(() => [] as any[])
+    const certifiedUserIds = new Set(certs.map((c) => c.user))
+
+    const students: CourseStudentProgressAdminItem[] = []
+
+    for (const enr of enrollments) {
+      const sId = enr.student || enr.expand?.student?.id
+      if (!sId) continue
+
+      const sName = enr.expand?.student?.name || 'Aluno'
+      const sEmail = enr.expand?.student?.email || ''
+
+      // Aulas concluídas deste aluno
+      let completedCount = 0
+      let lastDate: string | undefined
+
+      if (totalLessons > 0) {
+        try {
+          const progresses = await pb.collection('lesson_progress').getFullList({
+            filter: `user = "${sId}" && status = "concluida"`,
+            sort: '-updated,-completed_at',
+            requestKey: null,
+          })
+          for (const p of progresses) {
+            if (lessonIds.has(p.lesson)) {
+              completedCount++
+              const dt = (p.completed_at || p.updated || p.created || '').slice(0, 10)
+              if (dt && (!lastDate || dt > lastDate)) {
+                lastDate = dt
+              }
+            }
+          }
+        } catch {
+          /* fallback */
+        }
+      }
+
+      const progressPercent =
+        totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0
+      const status: CourseStudentProgressAdminItem['status'] =
+        completedCount === 0
+          ? 'nao_iniciado'
+          : completedCount >= totalLessons && totalLessons > 0
+            ? 'concluido'
+            : 'em_andamento'
+
+      students.push({
+        studentId: sId,
+        studentName: sName,
+        studentEmail: sEmail,
+        progressPercent,
+        completedLessons: completedCount,
+        totalLessons,
+        lastActivityDate: lastDate || enr.updated?.slice(0, 10) || enr.created?.slice(0, 10),
+        status,
+        hasCertificate: certifiedUserIds.has(sId),
+      })
+    }
+
+    students.sort((a, b) => b.progressPercent - a.progressPercent)
+
+    return { courseTitle, totalLessons, students }
+  } catch (err) {
+    console.warn('[getCourseStudentsProgressAdmin] Erro:', err)
+    return { courseTitle: '', totalLessons: 0, students: [] }
   }
 }

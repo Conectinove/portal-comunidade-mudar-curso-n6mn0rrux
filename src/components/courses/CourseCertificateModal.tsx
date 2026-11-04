@@ -127,10 +127,12 @@ export function CourseCertificateModal({
 
   if (!certificate) return null
 
+  const isLessonCert = certificate.certificate_type === 'aula' || Boolean(certificate.lesson)
   const studentName = certificate.student_name || 'Aluno MudarCurso'
   const courseTitle = certificate.course_title || 'Formação Profissional'
+  const lessonTitle = certificate.lesson_title || 'Aula Concluída'
   const instructor = certificate.instructor_name || 'Prof. Ronaldo Barreto'
-  const duration = certificate.duration_hours || 10
+  const duration = certificate.duration_hours || (isLessonCert ? 1 : 10)
   const trackInfo = getTrackColor(certificate.track)
   const code = certificate.code
 
@@ -148,9 +150,9 @@ export function CourseCertificateModal({
     try {
       await downloadCertificatePdf({
         userName: studentName,
-        track: courseTitle,
+        track: isLessonCert ? `${courseTitle} - ${lessonTitle}` : courseTitle,
         hours: duration,
-        lessonsCount: (certificate.metadata as any)?.lessonsCount || 10,
+        lessonsCount: (certificate.metadata as any)?.lessonsCount || (isLessonCert ? 1 : 10),
         issueDate: issueDateFormatted,
         verificationCode: code,
       })
@@ -309,9 +311,10 @@ export function CourseCertificateModal({
                 <span>Certificado Oficial de Conclusão</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                {courseTitle}
+                {isLessonCert ? lessonTitle : courseTitle}
               </h2>
               <p className="text-xs text-white/80">
+                {isLessonCert ? `Curso: ${courseTitle} · ` : ''}
                 {trackInfo.label} · Carga Horária: {duration}h · Instrutor: {instructor}
               </p>
             </div>
@@ -355,10 +358,26 @@ export function CourseCertificateModal({
                 {studentName}
               </h4>
               <p className="text-xs text-muted-foreground pt-2 leading-relaxed">
-                concluiu com êxito todas as aulas e atividades práticas do curso{' '}
-                <strong className="text-foreground font-bold">{courseTitle}</strong>, com carga
-                horária de <strong className="text-foreground font-bold">{duration} horas</strong>,
-                atendendo a todos os critérios pedagógicos da Comunidade MudarCurso.
+                {isLessonCert ? (
+                  <>
+                    concluiu com êxito os estudos e exercícios da aula{' '}
+                    <strong className="text-foreground font-bold">{lessonTitle}</strong> do curso{' '}
+                    <strong className="text-foreground font-bold">{courseTitle}</strong>, com carga
+                    horária de{' '}
+                    <strong className="text-foreground font-bold">
+                      {duration} hora{duration > 1 ? 's' : ''}
+                    </strong>
+                    , atendendo aos critérios de participação e aproveitamento.
+                  </>
+                ) : (
+                  <>
+                    concluiu com êxito todas as aulas e atividades práticas do curso{' '}
+                    <strong className="text-foreground font-bold">{courseTitle}</strong>, com carga
+                    horária de{' '}
+                    <strong className="text-foreground font-bold">{duration} horas</strong>,
+                    atendendo a todos os critérios pedagógicos da Comunidade MudarCurso.
+                  </>
+                )}
               </p>
             </div>
 
