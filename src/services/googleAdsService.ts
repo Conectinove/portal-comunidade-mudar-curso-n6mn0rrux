@@ -122,6 +122,12 @@ class GoogleAdsService {
       user_signup: this.labels.user_signup || DEFAULT_GOOGLE_ADS_LABELS.user_signup,
       certificate_issued:
         this.labels.certificate_issued || DEFAULT_GOOGLE_ADS_LABELS.certificate_issued,
+      course_enrollment:
+        this.labels.course_enrollment || DEFAULT_GOOGLE_ADS_LABELS.course_enrollment,
+      lesson_completed: this.labels.lesson_completed || DEFAULT_GOOGLE_ADS_LABELS.lesson_completed,
+      course_completed: this.labels.course_completed || DEFAULT_GOOGLE_ADS_LABELS.course_completed,
+      track_challenge_claimed:
+        this.labels.track_challenge_claimed || DEFAULT_GOOGLE_ADS_LABELS.track_challenge_claimed,
     }
   }
 

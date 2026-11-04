@@ -47,7 +47,16 @@ export function GoogleAdsSettingsCard({ value, onChange }: GoogleAdsSettingsCard
   }
 
   const handleLabelChange = (
-    key: 'purchase' | 'lead_creative' | 'company_partner' | 'user_signup' | 'certificate_issued',
+    key:
+      | 'purchase'
+      | 'lead_creative'
+      | 'company_partner'
+      | 'user_signup'
+      | 'certificate_issued'
+      | 'course_enrollment'
+      | 'lesson_completed'
+      | 'course_completed'
+      | 'track_challenge_claimed',
     val: string,
   ) => {
     onChange({

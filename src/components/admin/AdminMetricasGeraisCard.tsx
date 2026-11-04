@@ -209,7 +209,7 @@ export const AdminMetricasGeraisCard: React.FC = () => {
       const olderUsers = users.filter(
         (u: any) => new Date(u.created).getTime() <= fourteenDaysAgoMs,
       )
-      const olderActive = olderUsers.filter((u: any) => activeUserIds.has(u.id)).length
+      const olderActive = olderUsers.filter((u: any) => wauUserIds.has(u.id)).length
       const retentionRateWeekly =
         olderUsers.length > 0 ? Math.round((olderActive / olderUsers.length) * 1000) / 10 : 72.4
 

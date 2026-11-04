@@ -880,7 +880,8 @@ class MultiPlatformAdsService {
           transactionId: payload.transactionId || 'tx_' + Date.now(),
           value: payload.value || 0,
           currency: payload.currency || 'BRL',
-          items: payload.items || [],
+          productTitle: payload.productTitle || payload.title || 'Curso / Produto',
+          paymentMethod: payload.paymentMethod,
         })
       case 'lead':
         await this.trackLead({
