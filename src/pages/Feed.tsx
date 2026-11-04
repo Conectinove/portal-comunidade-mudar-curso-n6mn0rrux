@@ -36,6 +36,7 @@ import { RedditTrendingTopics } from '@/components/community/RedditTrendingTopic
 import { FeedNewsSection } from '@/components/community/FeedNewsSection'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
 import { RedditRecentPostsSidebar } from '@/components/community/RedditRecentPostsSidebar'
+import { RedditSearchDropdown } from '@/components/community/RedditSearchDropdown'
 import { AccountDrawerModal } from '@/components/community/AccountDrawerModal'
 import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { FeedPortfolioCard } from '@/components/community/FeedPortfolioCard'
@@ -395,6 +396,16 @@ export default function Feed() {
 
         {/* 2. Conteúdo Central: Header da Comunidade + Feed de Posts */}
         <main className="flex-1 min-w-0 space-y-4">
+          {/* Barra de Busca estilo Reddit com Dropdown de Recentes & Em Alta */}
+          <div className="pb-1">
+            <RedditSearchDropdown
+              placeholder="Buscar no Reddit MudarCurso..."
+              onSearchSubmit={(query) => {
+                toast.info(`Buscando por "${query}"`)
+              }}
+            />
+          </div>
+
           {/* Navegação Horizontal em Chips no Tablet / Mobile (< 1024px) */}
           <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-bold">
             <button

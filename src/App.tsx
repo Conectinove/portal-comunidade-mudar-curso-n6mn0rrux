@@ -29,6 +29,7 @@ const Webinars = lazy(() => import('@/pages/Webinars'))
 const Forum = lazy(() => import('@/pages/Forum'))
 const Eventos = lazy(() => import('@/pages/Eventos'))
 const Feed = lazy(() => import('@/pages/Feed'))
+const ExploreCommunitiesPage = lazy(() => import('@/pages/ExploreCommunitiesPage'))
 const Grupos = lazy(() => import('@/pages/Grupos'))
 const Humor = lazy(() => import('@/pages/Humor'))
 const Membros = lazy(() => import('@/pages/Membros'))
@@ -117,6 +118,7 @@ function RouteTitleManager() {
     else if (path.startsWith('/comunidade/central') || path.startsWith('/central'))
       defaultTitle = `Central de Comando · ${brand}`
     else if (path === '/comunidade/feed') defaultTitle = `Feed da Comunidade · ${brand}`
+    else if (path === '/comunidade/explorar') defaultTitle = `Explorar Comunidades · ${brand}`
     else if (path === '/comunidade/sala-de-aula') defaultTitle = `Sala de Aula · ${brand}`
     else if (path === '/comunidade/trilhas') defaultTitle = `Trilhas de Aprendizado · ${brand}`
     else if (path === '/comunidade/carreiras')
@@ -320,6 +322,7 @@ export default function App() {
                   <Route path="/comunidade/central/configuracoes" element={<Central />} />
                   <Route path="/comunidade/central/:section" element={<CentralPlaceholderPage />} />
                   <Route path="/comunidade/feed" element={<Feed />} />{' '}
+                  <Route path="/comunidade/explorar" element={<ExploreCommunitiesPage />} />
                   <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />
                   <Route path="/comunidade/carreiras" element={<Carreiras />} />
                   <Route path="/comunidade/carreiras/:slug" element={<CarreiraDetalhes />} />

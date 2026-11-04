@@ -1,11 +1,14 @@
-import { Bell, CheckCircle2, Lock, MoreHorizontal, Plus, Shield, Sparkles } from 'lucide-react'
+import React from 'react'
+import { Bell, Check, MoreHorizontal, Plus, Shield, Sparkles, Users, Compass } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { BrandLogo, BRAND_ASSETS } from '@/components/common/BrandLogo'
+import { BRAND_ASSETS } from '@/components/common/BrandLogo'
+import type { CommunityRecord } from '@/types/community'
 
 export interface RedditCommunityHeaderProps {
   isAdmin: boolean
+  community?: CommunityRecord | null
   onOpenCreatePost: () => void
-  onOpenModerationQueue: () => void
+  onOpenModerationQueue?: () => void
   onToggleJoin?: () => void
   isJoined?: boolean
   pendingCount?: number
@@ -15,10 +18,12 @@ export interface RedditCommunityHeaderProps {
     feature?: 'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral',
   ) => void
   onOpenCreateCommunity?: () => void
+  onExploreCommunities?: () => void
 }
 
 export function RedditCommunityHeader({
   isAdmin,
+  community,
   onOpenCreatePost,
   onOpenModerationQueue,
   onToggleJoin,
@@ -27,87 +32,203 @@ export function RedditCommunityHeader({
   isGuest = false,
   onActionAttempt,
   onOpenCreateCommunity,
+  onExploreCommunities,
 }: RedditCommunityHeaderProps) {
+  const communityName =
+    community?.display_name || (community?.slug ? `r/${community.slug}` : 'r/mudarcurso')
+  const communityHandle = community?.slug ? `r/${community.slug}` : 'r/mudarcurso'
+  const communityDesc =
+    community?.description ||
+    'Subreddit oficial para discutir Metodologia Planner 360, IA, redação e aceleração profissional. Junte-se a nós!'
+
+  // Banner teal vibrante estilo captura r/ChatGPT do Reddit
+  const bannerBg =
+    community?.cover_url ||
+    'linear-gradient(110deg, #14b8a6 0%, #0d9488 40%, #2dd4bf 70%, #0f766e 100%)'
+
   return (
-    <div className="overflow-hidden rounded-3xl border border-violet-100 bg-card shadow-xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
-      {/* Banner decorativo com padrão estilo Reddit */}
-      <div className="relative h-28 sm:h-36 w-full bg-gradient-to-r from-[#1E1B4B] via-[#7C3AED]/40 to-[#F472B6]/30 overflow-hidden">
-        {/* Padrão geométrico de balões/nuvens ilustrativo */}
+    <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs transition-all">
+      {/* Banner estilo Reddit r/ChatGPT (teal com elementos ilustrativos e nuvens) */}
+      <div
+        className="relative h-32 sm:h-44 w-full overflow-hidden"
+        style={{ background: bannerBg }}
+      >
+        {/* Iluminação suave e padrão de nós/dados */}
         <div
-          className="absolute inset-0 opacity-15"
+          className="absolute inset-0 opacity-20 pointer-events-none"
           style={{
-            backgroundImage: `radial-gradient(circle at 20% 30%, #F472B6 0, transparent 40%), radial-gradient(circle at 80% 70%, #7C3AED 0, transparent 50%)`,
+            backgroundImage: `radial-gradient(circle at 15% 25%, rgba(255,255,255,0.8) 0, transparent 35%), radial-gradient(circle at 85% 75%, rgba(15,118,110,0.9) 0, transparent 45%)`,
           }}
         />
-        <div className="absolute inset-0 flex items-center justify-around opacity-10">
-          <div className="h-16 w-32 rounded-3xl bg-white" />
-          <div className="h-20 w-44 rounded-3xl bg-white hidden sm:block" />
-          <div className="h-14 w-36 rounded-3xl bg-white" />
-          <div className="h-18 w-40 rounded-3xl bg-white hidden md:block" />
+
+        {/* Formas abstratas inspiradas na arte central do banner da captura */}
+        <div className="absolute inset-0 flex items-center justify-around opacity-15 pointer-events-none">
+          <div className="h-20 w-36 rounded-3xl bg-white blur-xs transform -rotate-6" />
+          <div className="h-28 w-56 rounded-3xl bg-white blur-xs hidden sm:block transform rotate-3" />
+          <div className="h-16 w-40 rounded-3xl bg-white blur-xs" />
+        </div>
+
+        {/* Tag sutil de comunidade oficial ou grupo de estudos no canto superior do banner */}
+        <div className="absolute top-3 right-4 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-md text-[11px] font-medium text-white border border-white/10">
+          <Sparkles className="w-3 h-3 text-teal-200" />
+          <span>{community?.is_official ? 'Comunidade Oficial' : 'Grupo de Estudos'}</span>
         </div>
       </div>
 
       {/* Conteúdo do Cabeçalho abaixo do Banner */}
       <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 -mt-10 sm:-mt-12">
-          {/* Avatar da comunidade + Nome */}
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 -mt-12 sm:-mt-14">
+          {/* Avatar circular estilo Reddit + Nome */}
           <div className="flex items-end gap-3.5">
-            <div className="relative">
-              <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl border-4 border-card bg-card p-0.5 shadow-xl overflow-hidden">
-                <img
-                  src={BRAND_ASSETS.officialLogo}
-                  alt="r/mudarcurso"
-                  className="h-full w-full object-contain rounded-xl"
-                />
+            <div className="relative shrink-0">
+              <div
+                className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-full border-4 border-card bg-card p-1 shadow-2xl overflow-hidden ring-1 ring-border"
+                style={{
+                  backgroundColor: community?.theme_color || '#0d9488',
+                }}
+              >
+                {community?.icon_url ? (
+                  <img
+                    src={community.icon_url}
+                    alt={communityName}
+                    className="h-full w-full object-cover rounded-full"
+                  />
+                ) : (
+                  <div className="h-full w-full rounded-full flex items-center justify-center bg-teal-600 text-white font-black text-2xl shadow-inner">
+                    <img
+                      src={BRAND_ASSETS.officialLogo}
+                      alt={communityName}
+                      className="h-full w-full object-contain p-1 rounded-full"
+                    />
+                  </div>
+                )}
               </div>
-              <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[10px] text-white ring-2 ring-card shadow-xs">
+              <span
+                className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[11px] text-white ring-2 ring-card shadow-xs"
+                title="Verificado"
+              >
                 ✓
               </span>
             </div>
 
-            <div className="pb-1">
-              <div className="flex items-center gap-2">
+            <div className="pb-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
-                  r/mudarcurso
+                  {communityHandle}
                 </h1>
-                <span className="text-sm select-none" title="Comunidade Verificada">
-                  ✨
-                </span>
+                {community?.is_official && (
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/20"
+                    title="Comunidade Oficial MudarCurso"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Oficial
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-muted-foreground font-semibold">
-                Comunidade Oficial de Alunos & Mestres · Metodologia Planner 360
+              <p className="text-xs text-muted-foreground font-medium max-w-xl line-clamp-1 sm:line-clamp-2">
+                {communityDesc}
               </p>
             </div>
           </div>
 
-          {/* Botões de Ação estilo Reddit */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Botão Unir-se / Entrar */}
+          {/* Botões de Ação estilo Reddit (+ Postar, Sino, Membro/Unir-se, ...) */}
+          <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+            {/* Botão Postar estilo Reddit */}
+            <Button
+              type="button"
+              onClick={() => {
+                if (isGuest && onActionAttempt) {
+                  onActionAttempt('criar um post no feed', 'publicar')
+                } else {
+                  onOpenCreatePost()
+                }
+              }}
+              className="rounded-full bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold px-4 h-9 shadow-xs gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              Postar
+            </Button>
+
+            {/* Sino de Notificações */}
+            <button
+              type="button"
+              onClick={() => {
+                if (isGuest && onActionAttempt) {
+                  onActionAttempt('receber notificações da comunidade', 'geral')
+                }
+              }}
+              aria-label="Notificações da comunidade"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shadow-2xs"
+            >
+              <Bell className="h-4 w-4" />
+            </button>
+
+            {/* Botão Membro / Unir-se funcional */}
             {isGuest ? (
               <Button
                 type="button"
-                variant="default"
+                variant="outline"
                 onClick={() => {
                   if (onActionAttempt) {
                     onActionAttempt('entrar como membro no r/mudarcurso', 'comunidade')
                   }
                 }}
-                className="rounded-full bg-gradient-to-r from-[#7C3AED] to-[#F472B6] hover:opacity-95 text-white px-5 text-xs font-black shadow-xs"
+                className="rounded-full border-border hover:bg-muted text-foreground px-4 h-9 text-xs font-bold shadow-2xs"
               >
-                Unir-se grátis
+                Unir-se
               </Button>
             ) : (
               <Button
                 type="button"
                 variant={isJoined ? 'outline' : 'default'}
                 onClick={onToggleJoin}
-                className={`rounded-full px-5 text-xs font-black shadow-xs transition ${
+                className={`rounded-full px-4 h-9 text-xs font-bold shadow-2xs transition-all ${
                   isJoined
-                    ? 'border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5'
-                    : 'bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/90'
+                    ? 'border-border bg-background text-foreground hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30'
+                    : 'bg-foreground text-background hover:bg-foreground/90'
                 }`}
               >
-                {isJoined ? 'Membro' : 'Unir-se'}
+                {isJoined ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    Membro
+                  </span>
+                ) : (
+                  'Unir-se'
+                )}
+              </Button>
+            )}
+
+            {/* Apenas Admin Master: Botão Moderação */}
+            {isAdmin && onOpenModerationQueue && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onOpenModerationQueue}
+                className="rounded-full border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 text-xs font-bold px-3.5 h-9 gap-1.5 shadow-2xs"
+              >
+                <Shield className="h-3.5 w-3.5" />
+                Moderação
+                {pendingCount > 0 && (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+                    {pendingCount}
+                  </span>
+                )}
+              </Button>
+            )}
+
+            {/* Explorar mais comunidades */}
+            {onExploreCommunities && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onExploreCommunities}
+                className="rounded-full text-xs font-bold px-3 h-9 text-muted-foreground hover:text-foreground gap-1"
+                title="Explorar comunidades"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Explorar</span>
               </Button>
             )}
 
@@ -115,57 +236,14 @@ export function RedditCommunityHeader({
             {onOpenCreateCommunity && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 onClick={onOpenCreateCommunity}
-                className="rounded-full border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5 text-xs font-black px-3.5 gap-1.5 shadow-2xs"
+                className="rounded-full text-xs font-bold px-2.5 h-9 text-muted-foreground hover:text-foreground"
+                title="Criar comunidade"
               >
-                <Plus className="h-3.5 w-3.5" />
-                Criar comunidade
+                <MoreHorizontal className="h-4 w-4" />
               </Button>
             )}
-
-            {/* Apenas Admin Master: Botão Postar */}
-            {isAdmin && (
-              <Button
-                type="button"
-                onClick={onOpenCreatePost}
-                className="rounded-full bg-gradient-to-r from-[#7C3AED] to-[#F472B6] hover:opacity-95 text-white text-xs font-black px-4 shadow-md gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                Postar
-              </Button>
-            )}
-
-            {/* Apenas Admin Master: Botão Moderação */}
-            {isAdmin && (
-              <Button
-                type="button"
-                onClick={onOpenModerationQueue}
-                className="relative rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-4 shadow-md gap-1.5"
-              >
-                <Shield className="h-4 w-4" />
-                Moderação
-                {pendingCount > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-black text-black">
-                    {pendingCount}
-                  </span>
-                )}
-              </Button>
-            )}
-
-            {/* Botão de Notificações / Sino */}
-            <button
-              type="button"
-              onClick={() => {
-                if (isGuest && onActionAttempt) {
-                  onActionAttempt('receber notificações do r/mudarcurso', 'geral')
-                }
-              }}
-              aria-label="Notificações da comunidade"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-violet-100 bg-white/70 text-muted-foreground transition hover:text-foreground dark:border-white/10 dark:bg-white/5"
-            >
-              <Bell className="h-4 w-4" />
-            </button>
           </div>
         </div>
       </div>

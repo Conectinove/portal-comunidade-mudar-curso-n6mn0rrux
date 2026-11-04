@@ -1,22 +1,22 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import {
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   FileText,
   Globe,
-  Info,
   Lock,
   Mail,
   Shield,
   Sparkles,
-  UserCheck,
   Users,
+  Compass,
+  ExternalLink,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import type { CommunityRecord } from '@/types/community'
 
-const RULES = [
+const DEFAULT_RULES = [
   {
     num: 1,
     title: 'Respeite os outros e seja cordial.',
@@ -40,132 +40,171 @@ const RULES = [
 ]
 
 export interface RedditCommunitySidebarProps {
+  community?: CommunityRecord | null
   memberCount?: number
   postsCount?: number
   isAdmin?: boolean
   isGuest?: boolean
   onOpenModeration?: () => void
   onOpenCreateCommunity?: () => void
+  onToggleJoin?: () => void
+  isJoined?: boolean
 }
 
 export function RedditCommunitySidebar({
+  community,
   memberCount = 1420,
   postsCount = 48,
   isAdmin = false,
   isGuest = false,
   onOpenModeration,
   onOpenCreateCommunity,
+  onToggleJoin,
+  isJoined = false,
 }: RedditCommunitySidebarProps) {
+  const navigate = useNavigate()
   const [openRule, setOpenRule] = useState<number | null>(null)
+
+  const commName = community?.display_name || 'Comunidade MudarCurso'
+  const commHandle = community?.slug ? `r/${community.slug}` : 'r/mudarcurso'
+  const commDesc =
+    community?.description ||
+    'Subreddit pra discutir cursos, IA, simulados e aceleração profissional. Metodologia Planner 360.'
+
+  const displayMembers = community?.members_count || memberCount
+  const displayPosts = community?.posts_count || postsCount
 
   return (
     <aside className="space-y-4">
-      {/* Card Descrição da Comunidade r/mudarcurso */}
-      <div className="rounded-3xl border border-violet-100 bg-card p-4 sm:p-5 shadow-xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
-        <div className="flex items-center justify-between border-b border-violet-100/70 pb-3 dark:border-white/5">
+      {/* Card: Sobre a comunidade (Estilo exato da captura r/ChatGPT) */}
+      <div className="rounded-3xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+        {/* Cabeçalho do Card */}
+        <div className="flex items-center justify-between border-b border-border/60 pb-3">
           <div>
-            <h3 className="font-display text-sm font-black text-foreground">mudarcurso</h3>
-            <span className="text-xs text-[#7C3AED] dark:text-[#F472B6] font-bold">
-              Descubra uma nova chance
-            </span>
+            <h3 className="font-display text-sm font-black text-foreground">{commName}</h3>
+            <span className="text-xs text-primary font-bold">{commHandle}</span>
           </div>
-          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-[#7C3AED] dark:bg-white/10 dark:text-white">
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Sparkles className="h-4 w-4" />
           </span>
         </div>
 
-        <div className="mt-3.5 space-y-2 text-xs text-muted-foreground">
+        {/* Descrição */}
+        <p className="mt-3 text-xs text-muted-foreground leading-relaxed">{commDesc}</p>
+
+        {/* Metadados: criação e tipo */}
+        <div className="mt-3 space-y-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <Globe className="h-3.5 w-3.5 text-foreground shrink-0" />
             <span>Criada em 11 de jun. de 2024</span>
           </div>
           <div className="flex items-center gap-2">
             <Lock className="h-3.5 w-3.5 text-foreground shrink-0" />
-            <span>Acesso livre para leitura · Moderação ativa</span>
+            <span>Pública · Moderação ativa</span>
           </div>
         </div>
 
-        {/* Guias da Comunidade / Moderação / Criar Comunidade */}
-        <div className="mt-4 space-y-1.5">
-          {isAdmin && (
+        {/* Botão Guia da Comunidade */}
+        <div className="mt-4">
+          <Link
+            to="/comunidade/sala-de-aula"
+            className="flex items-center justify-center gap-2 w-full rounded-xl bg-muted/60 hover:bg-muted py-2 px-3 text-xs font-bold text-foreground transition"
+          >
+            <FileText className="h-3.5 w-3.5 text-primary" />
+            Guia da comunidade
+          </Link>
+        </div>
+
+        {/* Métricas semanais no padrão da captura do Reddit: Visitantes e Contribuições */}
+        <div className="mt-4 border-t border-border/60 pt-3.5">
+          <div className="grid grid-cols-2 gap-3 text-left">
+            <div className="p-2 rounded-2xl bg-muted/40">
+              <strong className="block text-base font-black text-foreground">
+                {displayMembers >= 1000
+                  ? `${(displayMembers / 1000).toFixed(1).replace('.', ',')} mil`
+                  : displayMembers}
+              </strong>
+              <span className="text-[10px] text-muted-foreground font-semibold">
+                visitantes semanais
+              </span>
+            </div>
+            <div className="p-2 rounded-2xl bg-muted/40">
+              <strong className="block text-base font-black text-foreground">{displayPosts}</strong>
+              <span className="text-[10px] text-muted-foreground font-semibold">
+                contribuições semanais
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Links rápidos e Favoritos da Comunidade (Discord, Fórum, FAQ) */}
+        <div className="mt-4 border-t border-border/60 pt-3 space-y-1.5">
+          <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground block mb-2">
+            FAVORITOS DA COMUNIDADE
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate('/comunidade/explorar')}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-muted/40 hover:bg-muted text-foreground transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Compass className="w-3.5 h-3.5 text-primary" />
+              Explorar outras comunidades
+            </span>
+            <ExternalLink className="w-3 h-3 text-muted-foreground" />
+          </button>
+        </div>
+
+        {/* Ações de Gestão e Moderação */}
+        <div className="mt-3 space-y-1.5">
+          {isAdmin && onOpenModeration && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onOpenModeration}
-              className="w-full justify-start rounded-xl text-xs font-bold border-violet-100 hover:bg-violet-50 dark:border-white/10 dark:hover:bg-white/5 gap-2"
+              className="w-full justify-start rounded-xl text-xs font-bold gap-2"
             >
-              <Shield className="h-3.5 w-3.5 text-[#7C3AED]" />
-              Fila da Moderação
+              <Shield className="h-3.5 w-3.5 text-primary" />
+              Fila de Moderação
             </Button>
           )}
+
           {onOpenCreateCommunity && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onOpenCreateCommunity}
-              className="w-full justify-start rounded-xl text-xs font-bold border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5 gap-2"
+              className="w-full justify-start rounded-xl text-xs font-bold gap-2"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#7C3AED]" />
-              {isGuest ? 'Criar sua comunidade (Grátis)' : 'Criar sua comunidade'}
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              {isGuest ? 'Criar comunidade (Grátis)' : 'Criar nova comunidade'}
             </Button>
           )}
-          <Link
-            to="/comunidade/sala-de-aula"
-            className="flex items-center gap-2 w-full rounded-xl border border-violet-100/80 px-3 py-2 text-xs font-bold text-foreground hover:bg-violet-50 dark:border-white/10 dark:hover:bg-white/5 transition"
-          >
-            <FileText className="h-3.5 w-3.5 text-[#F472B6]" />
-            Guia da Comunidade & Metodologia
-          </Link>
-        </div>
-
-        {/* Estatísticas da última semana */}
-        <div className="mt-5 border-t border-violet-100/70 pt-3.5 dark:border-white/5">
-          <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-muted-foreground">
-            <span>Estatísticas</span>
-            <span className="text-violet-600 dark:text-violet-400 font-bold">
-              Da última semana &gt;
-            </span>
-          </div>
-
-          <div className="mt-2.5 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-violet-50/60 p-2.5 dark:bg-white/[.02]">
-              <strong className="block text-base font-black text-foreground">
-                {memberCount.toLocaleString('pt-BR')}
-              </strong>
-              <span className="text-[10px] text-muted-foreground font-semibold">
-                Visitantes & Alunos
-              </span>
-            </div>
-            <div className="rounded-2xl bg-violet-50/60 p-2.5 dark:bg-white/[.02]">
-              <strong className="block text-base font-black text-foreground">{postsCount}</strong>
-              <span className="text-[10px] text-muted-foreground font-semibold">
-                Contribuições ativas
-              </span>
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* Regras do r/mudarcurso */}
-      <div className="rounded-3xl border border-violet-100 bg-card p-4 sm:p-5 shadow-xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
-        <div className="flex items-center justify-between border-b border-violet-100/70 pb-3 dark:border-white/5">
+      {/* Regras da Comunidade */}
+      <div className="rounded-3xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+        <div className="flex items-center justify-between border-b border-border/60 pb-3">
           <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
-            REGRAS DO R/MUDARCURSO
+            REGRAS DO {commHandle.toUpperCase()}
           </h4>
-          <span className="text-[10px] font-bold text-muted-foreground">{RULES.length} regras</span>
+          <span className="text-[10px] font-bold text-muted-foreground">
+            {DEFAULT_RULES.length} regras
+          </span>
         </div>
 
-        <div className="mt-3 divide-y divide-violet-100/60 dark:divide-white/5">
-          {RULES.map((rule) => {
+        <div className="mt-3 divide-y divide-border/40">
+          {DEFAULT_RULES.map((rule) => {
             const isOpen = openRule === rule.num
             return (
               <div key={rule.num} className="py-2.5">
                 <button
                   type="button"
                   onClick={() => setOpenRule(isOpen ? null : rule.num)}
-                  className="flex w-full items-center justify-between text-left text-xs font-bold text-foreground hover:text-[#7C3AED] transition"
+                  className="flex w-full items-center justify-between text-left text-xs font-bold text-foreground hover:text-primary transition"
                 >
                   <span className="flex items-center gap-2">
                     <span className="text-muted-foreground font-semibold">{rule.num}</span>
@@ -189,15 +228,15 @@ export function RedditCommunitySidebar({
       </div>
 
       {/* Moderadores */}
-      <div className="rounded-3xl border border-violet-100 bg-card p-4 sm:p-5 shadow-xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
-        <h4 className="text-xs font-black uppercase tracking-wider text-foreground border-b border-violet-100/70 pb-3 dark:border-white/5">
+      <div className="rounded-3xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+        <h4 className="text-xs font-black uppercase tracking-wider text-foreground border-b border-border/60 pb-3">
           MODERADORES
         </h4>
 
         <div className="mt-3 space-y-2">
           <a
             href="mailto:contato@mudarcurso.com.br"
-            className="flex items-center justify-center gap-2 w-full rounded-full bg-violet-50 px-4 py-2 text-xs font-extrabold text-[#7C3AED] hover:bg-violet-100 transition dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+            className="flex items-center justify-center gap-2 w-full rounded-full bg-primary/10 hover:bg-primary/20 px-4 py-2 text-xs font-bold text-primary transition"
           >
             <Mail className="h-3.5 w-3.5" />
             Contatar a moderação
@@ -205,7 +244,7 @@ export function RedditCommunitySidebar({
 
           <div className="pt-2 text-[11px] text-muted-foreground flex flex-col gap-1.5">
             <span className="flex items-center gap-2">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white text-[9px] font-black">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-[9px] font-black">
                 M
               </span>
               <strong className="text-foreground">u/mudarcurso_master</strong>
@@ -215,9 +254,12 @@ export function RedditCommunitySidebar({
             </span>
             <span className="flex items-center gap-2">
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-white text-[9px] font-black">
-                P
+                D
               </span>
-              <strong className="text-foreground">u/prof_pedagogico</strong>
+              <strong className="text-foreground">u/donna_ia</strong>
+              <span className="text-[9px] text-teal-600 dark:text-teal-400 font-bold">
+                Assistente
+              </span>
             </span>
           </div>
         </div>
