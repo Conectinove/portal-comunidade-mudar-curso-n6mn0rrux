@@ -82,6 +82,7 @@ export default function Feed() {
   const currentTab = searchParams.get('tab')
   const isNewsTab = currentTab === 'noticias'
   const isSavedTab = currentTab === 'salvos'
+  const isPopularTab = currentTab === 'popular'
 
   const [posts, setPosts] = useState<PostRecord[]>([])
   const [savedPosts, setSavedPosts] = useState<PostRecord[]>([])
@@ -660,21 +661,20 @@ export default function Feed() {
               type="button"
               onClick={() => {
                 const nextParams = new URLSearchParams(searchParams)
-                nextParams.set('tab', 'salvos')
+                nextParams.set('tab', 'popular')
                 setSearchParams(nextParams)
+                setSortBy('mais_votados')
               }}
               className={`px-3 py-1.5 rounded-full shrink-0 transition flex items-center gap-1 ${
-                isSavedTab
+                isPopularTab
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >
-              <span>Salvos</span>
-              {savedPosts.length > 0 && (
-                <span className="rounded-full bg-violet-200/80 text-violet-900 dark:bg-violet-950 dark:text-violet-200 px-1 text-[9px] font-black">
-                  {savedPosts.length}
-                </span>
-              )}
+              <span>Popular</span>
+              <span className="rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 px-1 text-[9px] font-black">
+                Em alta
+              </span>
             </button>
             <button
               type="button"
@@ -698,17 +698,21 @@ export default function Feed() {
               type="button"
               onClick={() => {
                 const nextParams = new URLSearchParams(searchParams)
-                nextParams.delete('tab')
+                nextParams.set('tab', 'salvos')
                 setSearchParams(nextParams)
-                setSortBy('mais_votados')
               }}
-              className={`px-3 py-1.5 rounded-full shrink-0 transition ${
-                !isNewsTab && sortBy === 'mais_votados'
+              className={`px-3 py-1.5 rounded-full shrink-0 transition flex items-center gap-1 ${
+                isSavedTab
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >
-              Populares
+              <span>Salvos</span>
+              {savedPosts.length > 0 && (
+                <span className="rounded-full bg-violet-200/80 text-violet-900 dark:bg-violet-950 dark:text-violet-200 px-1 text-[9px] font-black">
+                  {savedPosts.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -786,6 +790,34 @@ export default function Feed() {
                   </Button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Seção no topo: Temas Populares e Destaques Em Alta / Notícias */}
+          {!isSavedTab && (
+            <div className="space-y-3">
+              <RedditTrendingTopics
+                posts={posts}
+                maxItems={5}
+                onSelectPost={(targetPost) => {
+                  const queryTerm =
+                    targetPost.certificate_track ||
+                    targetPost.title ||
+                    targetPost.content.slice(0, 30)
+                  setSearchFilters((prev) => ({
+                    ...prev,
+                    query: queryTerm,
+                    sort: 'top_voted',
+                  }))
+                  toast.success(`Filtrando feed pelo tema: "${queryTerm}"`)
+                  const el = document.getElementById(`post-${targetPost.id}`)
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    el.classList.add('ring-2', 'ring-[#7C3AED]')
+                    setTimeout(() => el.classList.remove('ring-2', 'ring-[#7C3AED]'), 2500)
+                  }
+                }}
+              />
             </div>
           )}
 
@@ -1109,20 +1141,6 @@ export default function Feed() {
                   </button>
                 </div>
               </div>
-
-              {/* BLOCO "TÓPICOS EM ALTA" (Estilo Reddit da Captura de Referência) */}
-              <RedditTrendingTopics
-                posts={posts}
-                maxItems={5}
-                onSelectPost={(targetPost) => {
-                  const el = document.getElementById(`post-${targetPost.id}`)
-                  if (el) {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                    el.classList.add('ring-2', 'ring-[#7C3AED]')
-                    setTimeout(() => el.classList.remove('ring-2', 'ring-[#7C3AED]'), 2500)
-                  }
-                }}
-              />
 
               {/* Destaques da Semana / Fixados */}
               {highlights.length > 0 && (
