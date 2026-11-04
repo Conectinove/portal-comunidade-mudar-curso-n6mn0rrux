@@ -27,6 +27,8 @@ import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
 import { EditPostModal } from '@/components/community/EditPostModal'
 import { CreateCommunityModal } from '@/components/community/CreateCommunityModal'
+import { RedditCreatePostModal } from '@/components/community/RedditCreatePostModal'
+import { EditCommunityModal } from '@/components/community/EditCommunityModal'
 import { RedditCommunityHeader } from '@/components/community/RedditCommunityHeader'
 
 import { RedditCommunitySidebar } from '@/components/community/RedditCommunitySidebar'
@@ -47,6 +49,8 @@ import { getUserPermissions } from '@/lib/roles'
 import {
   createPost,
   getAppSetting,
+  getCommunityBySlug,
+  listCommunities,
   listPendingComments,
   listPendingPosts,
   listPosts,
@@ -54,7 +58,7 @@ import {
   listWeeklyHighlights,
 } from '@/services/community'
 import { getPortfolioByUserId, type PortfolioRecord } from '@/services/portfolio'
-import type { PostRecord } from '@/types/community'
+import type { CommunityRecord, PostRecord } from '@/types/community'
 
 type SortOption = 'melhores' | 'recentes' | 'mais_votados'
 type ViewMode = 'card' | 'compact'
@@ -99,8 +103,13 @@ export default function Feed() {
     ],
   })
 
+  // Comunidade atual (r/mudarcurso oficial ou selecionada)
+  const [currentCommunity, setCurrentCommunity] = useState<CommunityRecord | null>(null)
+
   // Modais
   const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [redditCreatePostOpen, setRedditCreatePostOpen] = useState(false)
+  const [editCommunityOpen, setEditCommunityOpen] = useState(false)
   const [moderationModalOpen, setModerationModalOpen] = useState(false)
   const [adminPostsOpen, setAdminPostsOpen] = useState(false)
   const [editingPost, setEditingPost] = useState<PostRecord | null>(null)
@@ -130,14 +139,18 @@ export default function Feed() {
 
   const sentinel = useRef<HTMLDivElement>(null)
 
-  // Carregar posts e destaques
+  // Carregar posts, destaques e comunidade atual
   useEffect(() => {
-    Promise.all([listPosts(1, 15), listWeeklyHighlights()])
-      .then(([result, highlightItems]) => {
+    Promise.all([listPosts(1, 15), listWeeklyHighlights(), listCommunities()])
+      .then(([result, highlightItems, comms]) => {
         setPosts(result.items)
         setPage(1)
         setTotalPages(result.totalPages)
         setHighlights(highlightItems)
+        if (comms.length > 0) {
+          const official = comms.find((c) => c.is_official || c.slug === 'mudarcurso')
+          setCurrentCommunity(official || comms[0])
+        }
       })
       .catch(() => toast.error('Não foi possível carregar o feed.'))
       .finally(() => setLoading(false))
@@ -380,8 +393,10 @@ export default function Feed() {
             onOpenCreatePost={() => {
               if (isVisitante) {
                 handleInterceptGuestAction('criar uma publicação', 'publicar')
-              } else {
+              } else if (isAdmin) {
                 setCreateModalOpen(true)
+              } else {
+                setRedditCreatePostOpen(true)
               }
             }}
             onOpenModeration={() => setModerationModalOpen(true)}
@@ -549,6 +564,7 @@ export default function Feed() {
               {/* Cabeçalho da Comunidade r/mudarcurso */}
               <RedditCommunityHeader
                 isAdmin={isAdmin}
+                community={currentCommunity}
                 isGuest={isVisitante}
                 isJoined={isJoined}
                 pendingCount={pendingCount}
@@ -560,18 +576,21 @@ export default function Feed() {
                   setIsJoined(!isJoined)
                   toast.success(
                     !isJoined
-                      ? 'Você agora faz parte do r/mudarcurso! 🎉'
-                      : 'Você saiu do r/mudarcurso.',
+                      ? `Você agora faz parte do ${currentCommunity?.display_name || 'r/mudarcurso'}! 🎉`
+                      : `Você saiu de ${currentCommunity?.display_name || 'r/mudarcurso'}.`,
                   )
                 }}
                 onOpenCreatePost={() => {
                   if (isVisitante) {
                     handleInterceptGuestAction('criar uma publicação', 'publicar')
-                  } else {
+                  } else if (isAdmin) {
                     setCreateModalOpen(true)
+                  } else {
+                    setRedditCreatePostOpen(true)
                   }
                 }}
                 onOpenModerationQueue={() => setModerationModalOpen(true)}
+                onOpenEditCommunity={isAdmin ? () => setEditCommunityOpen(true) : undefined}
                 onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
                 onOpenCreateCommunity={handleOpenCreateCommunity}
               />
@@ -976,12 +995,14 @@ export default function Feed() {
           />
 
           <RedditCommunitySidebar
+            community={currentCommunity}
             memberCount={1420}
             postsCount={posts.length}
             isAdmin={isAdmin}
             isGuest={isVisitante}
             onOpenModeration={() => setModerationModalOpen(true)}
             onOpenCreateCommunity={handleOpenCreateCommunity}
+            onOpenEditCommunity={isAdmin ? () => setEditCommunityOpen(true) : undefined}
           />
 
           <RedditRecentPostsSidebar
@@ -1031,6 +1052,28 @@ export default function Feed() {
           onOpenChange={setCreateModalOpen}
           onCreated={(newPost) => {
             setPosts((prev) => [newPost, ...prev])
+          }}
+        />
+      )}
+
+      {/* Modal de Criação de Post Estilo Reddit para Membros */}
+      <RedditCreatePostModal
+        open={redditCreatePostOpen}
+        onOpenChange={setRedditCreatePostOpen}
+        defaultCommunityId={currentCommunity?.id}
+        onCreated={(newPost) => {
+          setPosts((prev) => [newPost, ...prev])
+        }}
+      />
+
+      {/* Modal de Edição/Personalização da Comunidade (Admin / Professor) */}
+      {currentCommunity && (
+        <EditCommunityModal
+          open={editCommunityOpen}
+          onOpenChange={setEditCommunityOpen}
+          community={currentCommunity}
+          onCommunityUpdated={(updated) => {
+            setCurrentCommunity(updated)
           }}
         />
       )}
