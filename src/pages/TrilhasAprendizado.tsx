@@ -28,6 +28,7 @@ import { TrackChallengesSection } from '@/components/classroom/TrackChallengesSe
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import {
   getLearningTracksWithProgress,
+  getRealLearningTracksStats,
   type LearningTrackWithCourses as LearningTrackWithProgress,
 } from '@/services/learningTracksService'
 
@@ -38,11 +39,40 @@ export default function TrilhasAprendizado() {
   const [tracks, setTracks] = useState<LearningTrackWithProgress[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null)
+  const [realStats, setRealStats] = useState<{
+    totalCourses: number
+    totalTracks: number
+    totalCategories: number
+    aiGeneratedTracks: number
+    inProgressTracks: number
+    completedTracks: number
+  }>({
+    totalCourses: 0,
+    totalTracks: 0,
+    totalCategories: 0,
+    aiGeneratedTracks: 0,
+    inProgressTracks: 0,
+    completedTracks: 0,
+  })
 
   const loadTracks = React.useCallback(async () => {
     try {
-      const data = await getLearningTracksWithProgress(user?.id)
+      const [data, statsData] = await Promise.all([
+        getLearningTracksWithProgress(user?.id),
+        getRealLearningTracksStats().catch((err) => {
+          console.warn('Falha silenciosa ao obter estatísticas reais em TrilhasAprendizado:', err)
+          return {
+            totalCourses: 0,
+            totalTracks: 0,
+            totalCategories: 0,
+            aiGeneratedTracks: 0,
+            inProgressTracks: 0,
+            completedTracks: 0,
+          }
+        }),
+      ])
       setTracks(data)
+      setRealStats(statsData)
       if (data.length > 0 && !selectedTrackId) {
         setSelectedTrackId(data[0].id)
       }
@@ -109,6 +139,65 @@ export default function TrilhasAprendizado() {
           </div>
         }
       />
+
+      {/* Cards de Estatísticas Consolidadas do Topo (Dados Reais do Banco) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Surface className="p-3.5 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 bg-gradient-to-br from-violet-50/50 to-transparent dark:from-violet-950/30 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600 text-white font-black shrink-0 shadow-xs">
+            <Layers className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] font-bold text-muted-foreground block truncate">
+              Total de Trilhas
+            </span>
+            <div className="text-lg sm:text-xl font-black text-foreground">
+              {realStats.totalTracks}
+            </div>
+          </div>
+        </Surface>
+
+        <Surface className="p-3.5 rounded-2xl border border-amber-200/80 dark:border-amber-900/50 bg-gradient-to-br from-amber-50/50 to-transparent dark:from-amber-950/30 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-white font-black shrink-0 shadow-xs">
+            <Clock className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] font-bold text-muted-foreground block truncate">
+              Em Progresso
+            </span>
+            <div className="text-lg sm:text-xl font-black text-amber-700 dark:text-amber-300">
+              {realStats.inProgressTracks}
+            </div>
+          </div>
+        </Surface>
+
+        <Surface className="p-3.5 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-gradient-to-br from-emerald-50/50 to-transparent dark:from-emerald-950/30 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white font-black shrink-0 shadow-xs">
+            <CheckCircle2 className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] font-bold text-muted-foreground block truncate">
+              Concluídas
+            </span>
+            <div className="text-lg sm:text-xl font-black text-emerald-700 dark:text-emerald-300">
+              {realStats.completedTracks}
+            </div>
+          </div>
+        </Surface>
+
+        <Surface className="p-3.5 rounded-2xl border border-purple-200/80 dark:border-purple-900/50 bg-gradient-to-br from-purple-50/50 to-transparent dark:from-purple-950/30 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-600 text-white font-black shrink-0 shadow-xs">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[11px] font-bold text-muted-foreground block truncate">
+              Geradas com IA
+            </span>
+            <div className="text-lg sm:text-xl font-black text-purple-700 dark:text-purple-300">
+              {realStats.aiGeneratedTracks}
+            </div>
+          </div>
+        </Surface>
+      </div>
 
       {activeMainMode === 'manager' ? (
         <LearningTracksView
