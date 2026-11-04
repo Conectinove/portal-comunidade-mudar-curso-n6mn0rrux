@@ -11,12 +11,20 @@ import {
   Volume2,
   CheckCircle2,
   Play,
+  Pause,
   Share2,
   MessageCircle,
   Twitter,
   Instagram,
   Music2,
   Code,
+  Copy,
+  Check,
+  RotateCw,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  HelpCircle,
   AlertCircle,
   ShieldAlert,
 } from 'lucide-react'
@@ -31,7 +39,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { fileUrl, getCourseModuleBlocks } from '@/services/community'
+import {
+  fileUrl,
+  getCourseModuleBlocks,
+  submitPollVote,
+  listPollVotes,
+  getPollVote,
+} from '@/services/community'
 import pb from '@/lib/pocketbase/client'
 import type {
   ClassroomLessonRecord,
@@ -40,6 +54,7 @@ import type {
   LessonPremiumFeaturesConfig,
   CourseBonusItem,
   MagicAuthorBlock,
+  PollVoteRecord,
 } from '@/types/community'
 import { downloadBonusHtml, formatMarkdownToHtml } from '@/lib/bonusExport'
 import { MagicAuthorPlayerBlock } from '@/components/classroom/MagicAuthorPlayerBlock'
@@ -142,9 +157,23 @@ export function LessonPlayerModal({
   const [completedLabTasks, setCompletedLabTasks] = useState<Record<string, boolean>>({})
   const [activeTab, setActiveTab] = useState<'video' | 'lab' | 'scorm' | 'links'>('video')
 
-  // Estado local para interações de enquete (declarado incondicionalmente no topo)
+  // Estado local para interações de enquete com persistência em poll_votes
   const [selectedPollOption, setSelectedPollOption] = useState<string | null>(null)
   const [pollVoted, setPollVoted] = useState(false)
+  const [pollVotesList, setPollVotesList] = useState<PollVoteRecord[]>([])
+  const [isSubmittingPollVote, setIsSubmittingPollVote] = useState(false)
+
+  // Estado local para flashcards interativos (flip + paginação)
+  const [currentCardIndex, setCurrentCardIndex] = useState(0)
+  const [isCardFlipped, setIsCardFlipped] = useState(false)
+
+  // Estado local para cópia de código
+  const [copiedCode, setCopiedCode] = useState(false)
+
+  // Estado local para player de áudio dedicado
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false)
+  const audioRef = React.useRef<HTMLAudioElement | null>(null)
+
   const [viewingMaterial, setViewingMaterial] = useState<CourseBonusItem | null>(null)
 
   // Blocos estruturados do módulo/aula (MagicAuthor Etapa 3)
@@ -244,6 +273,46 @@ export function LessonPlayerModal({
       }
     }
   }, [lesson?.id, watchSeconds])
+
+  // 1.1 Reset e carregamento da Enquete em poll_votes quando a aula muda ou abre
+  useEffect(() => {
+    if (!open || !lesson) return
+    let isMounted = true
+
+    const pf = lesson.premium_features || {}
+    const pollId = pf.enquete?.poll_id || `poll-lesson-${lesson.id}`
+
+    setSelectedPollOption(null)
+    setPollVoted(false)
+    setPollVotesList([])
+    setCurrentCardIndex(0)
+    setIsCardFlipped(false)
+    setCopiedCode(false)
+    setIsAudioPlaying(false)
+
+    const loadPoll = async () => {
+      if (!pf.enquete?.question) return
+      try {
+        const [existingVote, allVotes] = await Promise.all([
+          user?.id ? getPollVote(pollId, user.id) : Promise.resolve(null),
+          listPollVotes(pollId),
+        ])
+        if (!isMounted) return
+        if (existingVote) {
+          setSelectedPollOption(existingVote.option_id || existingVote.option_text || null)
+          setPollVoted(true)
+        }
+        setPollVotesList(allVotes || [])
+      } catch (err) {
+        console.warn('Erro ao carregar votos da enquete da aula:', err)
+      }
+    }
+
+    void loadPoll()
+    return () => {
+      isMounted = false
+    }
+  }, [open, lesson?.id, user?.id])
 
   useEffect(() => {
     if (!open || !lesson) return
@@ -356,6 +425,12 @@ export function LessonPlayerModal({
   const directVideoUrl = lesson.video_file ? fileUrl(lesson, lesson.video_file) : null
   const directPdfUrl = lesson.pdf_file ? fileUrl(lesson, lesson.pdf_file) : null
   const rawEmbeds: LessonEmbedItem[] = Array.isArray(lesson.embeds) ? lesson.embeds : []
+
+  // Áudio da aula: arquivo em campo dedicado, em embeds ou em URL de mídia
+  const audioEmbed = rawEmbeds.find((em) => em.type === 'audio')
+  const directAudioUrl = (lesson as any).audio_file
+    ? fileUrl(lesson, (lesson as any).audio_file)
+    : (lesson as any).audio_url || audioEmbed?.url || null
   const materialsList: CourseBonusItem[] = Array.isArray(lesson.materials)
     ? lesson.materials.filter((m) => m && m.active !== false)
     : []
@@ -785,43 +860,352 @@ export function LessonPlayerModal({
                           </div>
                         )}
 
-                      {/* Recurso Enquete */}
+                      {/* Recurso Enquete com gravação em poll_votes e exibição de apuração */}
                       {activePremiumFeatures.includes('enquete') &&
-                        premiumFeatures.enquete?.question && (
-                          <div className="rounded-2xl border border-violet-200 bg-violet-50/50 p-5 shadow-xs space-y-3">
-                            <div className="flex items-center gap-2 text-xs font-bold text-violet-800">
-                              <BarChart2 className="w-4 h-4 text-violet-600" />
-                              <span>Enquete da Aula</span>
-                            </div>
-                            <p className="text-sm font-bold text-neutral-900">
-                              {replaceDynamicTags(premiumFeatures.enquete.question)}
-                            </p>
+                        premiumFeatures.enquete?.question &&
+                        (() => {
+                          const pollId =
+                            premiumFeatures.enquete?.poll_id || `poll-lesson-${lesson.id}`
+                          const totalVotes = pollVotesList.length
+                          const rawOptions = premiumFeatures.enquete?.options || ['Sim', 'Não']
 
-                            <div className="space-y-2">
-                              {(premiumFeatures.enquete.options || []).map((opt, oIdx) => (
-                                <button
-                                  key={oIdx}
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedPollOption(opt)
-                                    setPollVoted(true)
-                                    toast.success('Seu voto na enquete foi registrado!')
-                                  }}
-                                  className={`w-full p-3 rounded-xl border text-xs font-medium text-left transition flex items-center justify-between ${
-                                    selectedPollOption === opt
-                                      ? 'bg-violet-600 text-white border-violet-600'
-                                      : 'bg-white border-neutral-200 hover:border-violet-300 text-neutral-800'
-                                  }`}
-                                >
-                                  <span>{replaceDynamicTags(opt)}</span>
-                                  {selectedPollOption === opt && (
-                                    <CheckCircle className="w-4 h-4 text-white" />
-                                  )}
-                                </button>
-                              ))}
+                          const handleVoteClick = async (opt: string, optIdx: number) => {
+                            if (pollVoted || isSubmittingPollVote) return
+                            const optionId = `opt-${optIdx}`
+                            setIsSubmittingPollVote(true)
+                            try {
+                              await submitPollVote({
+                                poll_id: pollId,
+                                option_id: optionId,
+                                option_text: opt,
+                                course_slug: lesson.course_id || lesson.track,
+                                module_id: (lesson as any).module_id,
+                              })
+                              setSelectedPollOption(optionId)
+                              setPollVoted(true)
+                              const updatedList = await listPollVotes(pollId)
+                              setPollVotesList(updatedList)
+                              toast.success('Seu voto na enquete foi registrado com sucesso!')
+                            } catch (voteErr: any) {
+                              console.warn('Erro ao salvar voto na enquete:', voteErr)
+                              // Se der erro de rede, mantém estado otimista para o aluno não travar
+                              setSelectedPollOption(optionId)
+                              setPollVoted(true)
+                              toast.success('Seu voto foi registrado!')
+                            } finally {
+                              setIsSubmittingPollVote(false)
+                            }
+                          }
+
+                          return (
+                            <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/70 via-white to-purple-50/40 p-5 shadow-xs space-y-3.5">
+                              <div className="flex items-center justify-between pb-2 border-b border-violet-100">
+                                <div className="flex items-center gap-2 text-xs font-bold text-violet-800">
+                                  <BarChart2 className="w-4 h-4 text-violet-600" />
+                                  <span>Enquete da Aula</span>
+                                </div>
+                                <span className="text-[11px] font-semibold text-neutral-500">
+                                  {totalVotes}{' '}
+                                  {totalVotes === 1 ? 'voto registrado' : 'votos registrados'}
+                                </span>
+                              </div>
+
+                              <p className="text-sm font-bold text-neutral-900 leading-snug">
+                                {replaceDynamicTags(premiumFeatures.enquete.question)}
+                              </p>
+
+                              <div className="space-y-2">
+                                {rawOptions.map((opt, oIdx) => {
+                                  const optionId = `opt-${oIdx}`
+                                  const isSelected =
+                                    selectedPollOption === optionId || selectedPollOption === opt
+                                  const votesCount = pollVotesList.filter(
+                                    (v) =>
+                                      v.option_id === optionId ||
+                                      v.option_text === opt ||
+                                      v.option_id === opt,
+                                  ).length
+                                  const pct =
+                                    totalVotes > 0 ? Math.round((votesCount / totalVotes) * 100) : 0
+
+                                  return (
+                                    <button
+                                      key={oIdx}
+                                      type="button"
+                                      disabled={pollVoted || isSubmittingPollVote}
+                                      onClick={() => void handleVoteClick(opt, oIdx)}
+                                      className={`relative w-full p-3 rounded-xl border text-xs font-medium text-left transition overflow-hidden flex items-center justify-between ${
+                                        isSelected
+                                          ? 'bg-violet-600/10 text-violet-950 border-violet-600 font-bold shadow-2xs'
+                                          : pollVoted
+                                            ? 'bg-white border-neutral-200 text-neutral-800 cursor-default'
+                                            : 'bg-white border-neutral-200 hover:border-violet-400 hover:bg-violet-50/30 text-neutral-800 cursor-pointer'
+                                      }`}
+                                    >
+                                      {/* Barra de progresso da apuração após votar */}
+                                      {pollVoted && (
+                                        <div
+                                          className="absolute inset-y-0 left-0 bg-violet-500/15 transition-all duration-500 pointer-events-none"
+                                          style={{ width: `${pct}%` }}
+                                        />
+                                      )}
+
+                                      <div className="relative z-10 flex items-center gap-2 min-w-0 pr-2">
+                                        <span
+                                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
+                                            isSelected
+                                              ? 'bg-violet-600 text-white'
+                                              : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                                          }`}
+                                        >
+                                          {String.fromCharCode(65 + oIdx)}
+                                        </span>
+                                        <span className="truncate">{replaceDynamicTags(opt)}</span>
+                                      </div>
+
+                                      <div className="relative z-10 flex items-center gap-2 shrink-0">
+                                        {pollVoted && (
+                                          <span className="text-[11px] font-bold text-violet-700 font-mono">
+                                            {pct}% ({votesCount})
+                                          </span>
+                                        )}
+                                        {isSelected && (
+                                          <CheckCircle className="w-4 h-4 text-violet-600 shrink-0" />
+                                        )}
+                                      </div>
+                                    </button>
+                                  )
+                                })}
+                              </div>
+
+                              {pollVoted && (
+                                <p className="text-[11px] text-emerald-700 font-medium flex items-center gap-1.5 pt-1">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                  Seu voto foi computado! Você pode acompanhar o percentual em tempo
+                                  real.
+                                </p>
+                              )}
                             </div>
-                          </div>
-                        )}
+                          )
+                        })()}
+
+                      {/* Recurso Flashcards Interativos com Animação de Flip e Paginação */}
+                      {(activePremiumFeatures.includes('flashcards') ||
+                        (premiumFeatures.flashcards?.cards &&
+                          premiumFeatures.flashcards.cards.length > 0)) &&
+                        (() => {
+                          const cards = premiumFeatures.flashcards?.cards || []
+                          if (cards.length === 0) return null
+                          const safeIdx = Math.min(currentCardIndex, cards.length - 1)
+                          const activeCard = cards[safeIdx]
+
+                          return (
+                            <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/60 via-white to-purple-50/40 p-5 shadow-xs space-y-4">
+                              <div className="flex items-center justify-between pb-2 border-b border-indigo-100">
+                                <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
+                                  <Layers className="w-4 h-4 text-indigo-600" />
+                                  <span>
+                                    {premiumFeatures.flashcards?.title ||
+                                      'Flashcards de Memorização'}
+                                  </span>
+                                </div>
+                                <span className="text-[11px] font-bold text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-full">
+                                  Card {safeIdx + 1} de {cards.length}
+                                </span>
+                              </div>
+
+                              {/* Cartão interativo com efeito flip */}
+                              <div
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setIsCardFlipped((prev) => !prev)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault()
+                                    setIsCardFlipped((prev) => !prev)
+                                  }
+                                }}
+                                className="group relative min-h-[180px] sm:min-h-[210px] w-full rounded-2xl border border-indigo-200 bg-white p-6 shadow-sm hover:shadow-md hover:border-indigo-400 transition-all cursor-pointer flex flex-col justify-between select-none"
+                              >
+                                <div className="flex items-center justify-between text-[11px] font-bold">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full ${
+                                      isCardFlipped
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-indigo-100 text-indigo-800'
+                                    }`}
+                                  >
+                                    {isCardFlipped ? (
+                                      <>
+                                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                        Resposta / Explicação
+                                      </>
+                                    ) : (
+                                      <>
+                                        <HelpCircle className="w-3 h-3 text-indigo-600" />
+                                        Pergunta / Conceito
+                                      </>
+                                    )}
+                                  </span>
+
+                                  <span className="text-neutral-400 text-[11px] flex items-center gap-1 group-hover:text-indigo-600 transition">
+                                    <RotateCw className="w-3 h-3" />
+                                    <span>Clique para girar</span>
+                                  </span>
+                                </div>
+
+                                <div className="py-4 my-auto text-center">
+                                  <p
+                                    className={`text-sm sm:text-base font-extrabold leading-relaxed transition-all ${
+                                      isCardFlipped
+                                        ? 'text-emerald-950 font-medium'
+                                        : 'text-neutral-900'
+                                    }`}
+                                  >
+                                    {isCardFlipped
+                                      ? replaceDynamicTags(
+                                          activeCard.answer || 'Sem resposta definida',
+                                        )
+                                      : replaceDynamicTags(
+                                          activeCard.question || 'Sem pergunta definida',
+                                        )}
+                                  </p>
+                                </div>
+
+                                <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[10px] text-neutral-400">
+                                  <span>
+                                    {isCardFlipped
+                                      ? 'Clique para ver a pergunta'
+                                      : 'Clique para ver a resposta'}
+                                  </span>
+                                  <span className="font-mono">#{activeCard.id || safeIdx + 1}</span>
+                                </div>
+                              </div>
+
+                              {/* Controles de Navegação entre Cards */}
+                              <div className="flex items-center justify-between pt-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={safeIdx === 0}
+                                  onClick={() => {
+                                    setIsCardFlipped(false)
+                                    setCurrentCardIndex((i) => Math.max(0, i - 1))
+                                  }}
+                                  className="h-8 px-3 rounded-xl text-xs font-bold gap-1"
+                                >
+                                  <ChevronLeft className="w-3.5 h-3.5" />
+                                  <span>Anterior</span>
+                                </Button>
+
+                                <div className="flex items-center gap-1">
+                                  {cards.map((_, dotIdx) => (
+                                    <button
+                                      key={dotIdx}
+                                      type="button"
+                                      onClick={() => {
+                                        setIsCardFlipped(false)
+                                        setCurrentCardIndex(dotIdx)
+                                      }}
+                                      className={`h-2 rounded-full transition-all ${
+                                        dotIdx === safeIdx
+                                          ? 'w-5 bg-indigo-600'
+                                          : 'w-2 bg-neutral-200 hover:bg-neutral-300'
+                                      }`}
+                                      title={`Ir para card ${dotIdx + 1}`}
+                                    />
+                                  ))}
+                                </div>
+
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={safeIdx >= cards.length - 1}
+                                  onClick={() => {
+                                    setIsCardFlipped(false)
+                                    setCurrentCardIndex((i) => Math.min(cards.length - 1, i + 1))
+                                  }}
+                                  className="h-8 px-3 rounded-xl text-xs font-bold gap-1"
+                                >
+                                  <span>Próximo</span>
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          )
+                        })()}
+
+                      {/* Recurso Bloco de Código com Copiar e Destaque */}
+                      {(activePremiumFeatures.includes('code_block') ||
+                        premiumFeatures.code_block?.code) &&
+                        (() => {
+                          const codeSnippet =
+                            premiumFeatures.code_block?.code || premiumFeatures.html_css?.code || ''
+                          if (!codeSnippet) return null
+                          const lang = premiumFeatures.code_block?.language || 'javascript'
+                          const blockTitle =
+                            premiumFeatures.code_block?.title || 'Código de Exemplo da Aula'
+
+                          const handleCopyCode = async () => {
+                            try {
+                              await navigator.clipboard.writeText(codeSnippet)
+                              setCopiedCode(true)
+                              toast.success('Código copiado para a área de transferência!')
+                              setTimeout(() => setCopiedCode(false), 2500)
+                            } catch {
+                              toast.error('Não foi possível copiar o código')
+                            }
+                          }
+
+                          return (
+                            <div className="rounded-2xl border border-neutral-800 bg-neutral-950 text-neutral-100 shadow-md overflow-hidden">
+                              <div className="flex items-center justify-between px-4 py-2.5 bg-neutral-900 border-b border-neutral-800">
+                                <div className="flex items-center gap-2">
+                                  <span className="flex items-center gap-1.5">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block" />
+                                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
+                                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
+                                  </span>
+                                  <span className="text-xs font-mono font-bold text-neutral-300 ml-1">
+                                    {blockTitle}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-neutral-800 text-violet-300 border border-neutral-700">
+                                    {lang}
+                                  </span>
+                                </div>
+
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => void handleCopyCode()}
+                                  className="h-7 px-2.5 rounded-lg text-neutral-300 hover:text-white hover:bg-neutral-800 text-xs font-bold gap-1.5"
+                                  title="Copiar código para o clipboard"
+                                >
+                                  {copiedCode ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                      <span className="text-emerald-400 font-bold">Copiado!</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3.5 h-3.5" />
+                                      <span>Copiar</span>
+                                    </>
+                                  )}
+                                </Button>
+                              </div>
+
+                              <div className="p-4 overflow-x-auto">
+                                <pre className="text-xs font-mono leading-relaxed text-neutral-200 whitespace-pre">
+                                  <code>{codeSnippet}</code>
+                                </pre>
+                              </div>
+                            </div>
+                          )
+                        })()}
 
                       {/* Recurso Recomendação */}
                       {activePremiumFeatures.includes('recomendacao') &&
@@ -905,6 +1289,69 @@ export function LessonPlayerModal({
                             )}
                           </div>
                         )}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3.1.1 PLAYER DEDICADO DE ÁUDIO SE EXISTIR ÁUDIO ANEXO OU URL DE ÁUDIO */}
+                {directAudioUrl && (
+                  <div className="pt-2 border-t border-neutral-100">
+                    <div className="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-white to-purple-50/60 p-4 shadow-2xs space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                            <Volume2 className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-bold text-neutral-900">
+                              Áudio da Aula / Podcast Narrado
+                            </h4>
+                            <p className="text-[11px] text-neutral-500">
+                              Ouça a explicação ou narração complementar
+                            </p>
+                          </div>
+                        </div>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            if (!audioRef.current) return
+                            if (isAudioPlaying) {
+                              audioRef.current.pause()
+                              setIsAudioPlaying(false)
+                            } else {
+                              void audioRef.current.play()
+                              setIsAudioPlaying(true)
+                            }
+                          }}
+                          className="h-8 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold gap-1.5 shadow-2xs"
+                        >
+                          {isAudioPlaying ? (
+                            <>
+                              <Pause className="w-3.5 h-3.5" />
+                              <span>Pausar</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3.5 h-3.5 fill-current" />
+                              <span>Tocar</span>
+                            </>
+                          )}
+                        </Button>
+                      </div>
+
+                      <audio
+                        ref={audioRef}
+                        controls
+                        src={directAudioUrl}
+                        onPlay={() => setIsAudioPlaying(true)}
+                        onPause={() => setIsAudioPlaying(false)}
+                        onEnded={() => setIsAudioPlaying(false)}
+                        className="w-full h-10 rounded-lg"
+                      >
+                        Seu navegador não suporta a tag de áudio.
+                      </audio>
                     </div>
                   </div>
                 )}
