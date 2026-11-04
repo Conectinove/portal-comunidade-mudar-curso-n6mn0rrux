@@ -80,6 +80,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
     Boolean(config.tiktok_pixel_id?.trim()),
     Boolean(config.linkedin_partner_id?.trim()),
     Boolean(config.pinterest_tag_id?.trim()),
+    Boolean(config.google_display_id?.trim()),
     Boolean(config.snapchat_pixel_id?.trim()),
     Boolean(config.twitter_pixel_id?.trim()),
     Boolean(config.bing_uet_id?.trim()),
@@ -104,8 +105,8 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs">
-                Google Ads, Meta Pixel (Facebook), TikTok, LinkedIn, Pinterest, Snapchat, X
-                (Twitter) e Bing UET com tolerância a campos vazios.
+                Google Ads, Google Display/YouTube, Meta Pixel, TikTok, LinkedIn, Pinterest,
+                Snapchat, X (Twitter) e Bing/Microsoft Ads com tolerância a campos vazios.
               </CardDescription>
             </div>
           </div>
@@ -155,6 +156,54 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
             </div>
             <p className="text-[10px] text-muted-foreground">
               Dispara gtag(&apos;config&apos;) e conversões de matrícula e certificado emitido.
+            </p>
+          </div>
+
+          {/* GOOGLE DISPLAY / YOUTUBE ADS */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-red-500/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-red-500/10 text-red-600 font-bold flex items-center justify-center text-xs">
+                  YT
+                </div>
+                <span className="text-xs font-black">Google Display / YouTube Ads</span>
+              </div>
+              {config.google_display_id || config.google_ads_conversion_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">
+                ID de Campanha / Display (AW ou Tag ID)
+              </Label>
+              <Input
+                value={config.google_display_id || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, google_display_id: e.target.value }))}
+                placeholder="Ex: AW-987654321 / YT-CAMP"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">
+                Rótulo / Evento de Conversão (Label)
+              </Label>
+              <Input
+                value={config.google_display_conversion_label || ''}
+                onChange={(e) =>
+                  setConfig((p) => ({ ...p, google_display_conversion_label: e.target.value }))
+                }
+                placeholder="Ex: AbcDeFGhi123"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Rastreamento segmentado de campanhas em vídeo no YouTube e rede de display (GDN).
             </p>
           </div>
 
@@ -408,14 +457,14 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
             </p>
           </div>
 
-          {/* MICROSOFT BING UET */}
+          {/* MICROSOFT BING ADS */}
           <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-teal-500/40 transition-colors space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="h-7 w-7 rounded-lg bg-teal-500/10 text-teal-600 font-bold flex items-center justify-center text-xs">
                   B
                 </div>
-                <span className="text-xs font-black">Microsoft Bing Ads (UET)</span>
+                <span className="text-xs font-black">Bing / Microsoft Ads (UET)</span>
               </div>
               {config.bing_uet_id ? (
                 <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
@@ -436,8 +485,21 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 className="h-9 text-xs font-mono rounded-xl"
               />
             </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">
+                Rótulo / Evento de Conversão (Label)
+              </Label>
+              <Input
+                value={config.bing_conversion_label || ''}
+                onChange={(e) =>
+                  setConfig((p) => ({ ...p, bing_conversion_label: e.target.value }))
+                }
+                placeholder="Ex: sign_up / purchase"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
             <p className="text-[10px] text-muted-foreground">
-              Injeta bat.bing.com/bat.js e envia eventos de pageLoad e conversão UET.
+              Injeta bat.bing.com/bat.js e envia eventos de pageLoad e conversão UET Microsoft.
             </p>
           </div>
         </div>

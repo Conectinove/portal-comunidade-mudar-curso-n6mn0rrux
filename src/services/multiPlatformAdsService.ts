@@ -19,6 +19,9 @@ import { facebookAdsService } from './facebookAdsService'
 export interface MultiPlatformAdConfig {
   google_ads_conversion_id: string
   google_ads_label?: string
+  // Google Display / YouTube Ads
+  google_display_id?: string
+  google_display_conversion_label?: string
   facebook_pixel_id: string
   facebook_access_token?: string
   facebook_conversion_label?: string
@@ -32,13 +35,17 @@ export interface MultiPlatformAdConfig {
   twitter_pixel_id?: string
   twitter_conversion_label?: string
   x_ads_account_id?: string
+  // Bing / Microsoft Ads
   bing_uet_id?: string
+  bing_conversion_label?: string
   enabled: boolean
 }
 
 export const DEFAULT_MULTI_PLATFORM_CONFIG: MultiPlatformAdConfig = {
   google_ads_conversion_id: '',
   google_ads_label: '',
+  google_display_id: '',
+  google_display_conversion_label: '',
   facebook_pixel_id: '',
   facebook_access_token: '',
   facebook_conversion_label: '',
@@ -53,11 +60,22 @@ export const DEFAULT_MULTI_PLATFORM_CONFIG: MultiPlatformAdConfig = {
   twitter_conversion_label: '',
   x_ads_account_id: '',
   bing_uet_id: '',
+  bing_conversion_label: '',
   enabled: true,
 }
 
+export type PlatformKey =
+  | 'google'
+  | 'meta'
+  | 'tiktok'
+  | 'linkedin'
+  | 'pinterest'
+  | 'x'
+  | 'google_display'
+  | 'bing'
+
 export interface UnifiedAdsPlatformMetric {
-  platformKey: 'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x'
+  platformKey: PlatformKey
   platformName: string
   impressions: number
   clicks: number
@@ -97,7 +115,7 @@ export interface PlatformCampaignBreakdown {
 }
 
 export interface PlatformDetailedReport {
-  platformKey: 'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x'
+  platformKey: PlatformKey
   platformName: string
   periodDays: number
   totalImpressions: number
@@ -251,6 +269,32 @@ export async function fetchUnifiedAdsComparison(
     const xConvRate =
       xData.clicks > 0 ? Number(((xData.conversions / xData.clicks) * 100).toFixed(2)) : 0
 
+    // 7. Google Display / YouTube Ads
+    const gDisplayKeywords = ['youtube', 'display', 'yt_ads', 'gdn', 'google_display']
+    const gDisplayData = getMetricsForKeywords(gDisplayKeywords)
+    const gDisplayConfigured = Boolean(
+      multiVal.google_display_id || multiVal.google_ads_conversion_id,
+    )
+    const gDisplayCtr =
+      gDisplayData.impressions > 0
+        ? Number(((gDisplayData.clicks / gDisplayData.impressions) * 100).toFixed(2))
+        : 0
+    const gDisplayConvRate =
+      gDisplayData.clicks > 0
+        ? Number(((gDisplayData.conversions / gDisplayData.clicks) * 100).toFixed(2))
+        : 0
+
+    // 8. Bing / Microsoft Ads
+    const bingKeywords = ['bing', 'microsoft', 'msn', 'uet', 'bing_ads']
+    const bingData = getMetricsForKeywords(bingKeywords)
+    const bingConfigured = Boolean(multiVal.bing_uet_id)
+    const bingCtr =
+      bingData.impressions > 0
+        ? Number(((bingData.clicks / bingData.impressions) * 100).toFixed(2))
+        : 0
+    const bingConvRate =
+      bingData.clicks > 0 ? Number(((bingData.conversions / bingData.clicks) * 100).toFixed(2)) : 0
+
     const results: UnifiedAdsPlatformMetric[] = [
       {
         platformKey: 'meta',
@@ -324,6 +368,30 @@ export async function fetchUnifiedAdsComparison(
         status: xConfigured ? 'Ativo' : 'Não configurado',
         label: multiVal.twitter_conversion_label || 'twq Pixel',
       },
+      {
+        platformKey: 'google_display',
+        platformName: 'Google Display / YouTube',
+        impressions: gDisplayData.impressions,
+        clicks: gDisplayData.clicks,
+        conversions: gDisplayData.conversions,
+        ctr: gDisplayCtr,
+        conversionRate: gDisplayConvRate,
+        isConfigured: gDisplayConfigured,
+        status: gDisplayConfigured ? 'Ativo' : 'Não configurado',
+        label: multiVal.google_display_conversion_label || 'GDN / YouTube Video',
+      },
+      {
+        platformKey: 'bing',
+        platformName: 'Bing / Microsoft Ads',
+        impressions: bingData.impressions,
+        clicks: bingData.clicks,
+        conversions: bingData.conversions,
+        ctr: bingCtr,
+        conversionRate: bingConvRate,
+        isConfigured: bingConfigured,
+        status: bingConfigured ? 'Ativo' : 'Não configurado',
+        label: multiVal.bing_conversion_label || 'UET Tag',
+      },
     ]
 
     return results
@@ -340,25 +408,29 @@ export async function fetchUnifiedAdsComparison(
  * Retorna o relatório detalhado de uma plataforma específica (eventos, campanhas, série temporal diária, ROAS/CPA e melhor execução)
  */
 export async function fetchPlatformDetailedReport(
-  platformKey: 'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x',
+  platformKey: PlatformKey,
   days: number = 30,
 ): Promise<PlatformDetailedReport> {
   const platformKeywordsMap: Record<string, string[]> = {
     google: ['google', 'gads', 'adwords'],
+    google_display: ['youtube', 'display', 'yt_ads', 'gdn', 'google_display'],
     meta: ['facebook', 'instagram', 'meta', 'fb_ads', 'ig_ads'],
     tiktok: ['tiktok', 'bytedance', 'tt_ads'],
     linkedin: ['linkedin', 'lnkd', 'li_ads'],
     pinterest: ['pinterest', 'pintrk', 'pin_ads'],
     x: ['twitter', 'x_ads', 'twq', 'x.com'],
+    bing: ['bing', 'microsoft', 'msn', 'uet', 'bing_ads'],
   }
 
   const platformNamesMap: Record<string, string> = {
     google: 'Google Ads',
+    google_display: 'Google Display / YouTube',
     meta: 'Meta Ads (Facebook & Instagram)',
     tiktok: 'TikTok Ads',
     linkedin: 'LinkedIn Ads',
     pinterest: 'Pinterest Ads',
     x: 'X (Twitter) Ads',
+    bing: 'Bing / Microsoft Ads',
   }
 
   const keywords = platformKeywordsMap[platformKey] || [platformKey]
@@ -400,10 +472,13 @@ export async function fetchPlatformDetailedReport(
     }
 
     if (platformKey === 'google') isConfigured = Boolean(multiVal.google_ads_conversion_id)
+    else if (platformKey === 'google_display')
+      isConfigured = Boolean(multiVal.google_display_id || multiVal.google_ads_conversion_id)
     else if (platformKey === 'meta') isConfigured = Boolean(multiVal.facebook_pixel_id)
     else if (platformKey === 'tiktok') isConfigured = Boolean(multiVal.tiktok_pixel_id)
     else if (platformKey === 'linkedin') isConfigured = Boolean(multiVal.linkedin_partner_id)
     else if (platformKey === 'pinterest') isConfigured = Boolean(multiVal.pinterest_tag_id)
+    else if (platformKey === 'bing') isConfigured = Boolean(multiVal.bing_uet_id)
     else if (platformKey === 'x')
       isConfigured = Boolean(multiVal.twitter_pixel_id || multiVal.x_ads_account_id)
 

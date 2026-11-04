@@ -41,6 +41,10 @@ import { FeedNewsSection } from '@/components/community/FeedNewsSection'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
 import { RedditRecentPostsSidebar } from '@/components/community/RedditRecentPostsSidebar'
 import { RedditSearchDropdown } from '@/components/community/RedditSearchDropdown'
+import {
+  translateInterpretationToFilters,
+  type FeedAiInterpretation,
+} from '@/services/feedAiSearchService'
 import { AccountDrawerModal } from '@/components/community/AccountDrawerModal'
 import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { FeedPortfolioCard } from '@/components/community/FeedPortfolioCard'
@@ -91,6 +95,9 @@ export default function Feed() {
 
   // Filtros de busca avançados
   const [searchQuery, setSearchQuery] = useState('')
+  const [activeAiInterpretation, setActiveAiInterpretation] = useState<FeedAiInterpretation | null>(
+    null,
+  )
   const [searchFilters, setSearchFilters] = useState<PostSearchFilters>({
     query: '',
     period: 'all',
@@ -625,6 +632,16 @@ export default function Feed() {
               placeholder="Buscar na comunidade..."
               value={searchFilters.query}
               availablePosts={posts}
+              isAdminMaster={isAdminMaster}
+              onAiInterpretationChange={(interp) => {
+                setActiveAiInterpretation(interp)
+                if (interp) {
+                  setSearchFilters((prev) => translateInterpretationToFilters(interp, prev))
+                  if (interp.sortBy === 'top' || interp.sortBy === 'trending') {
+                    setSortBy(interp.sortBy === 'top' ? 'mais_votados' : 'em_alta')
+                  }
+                }
+              }}
               onSearchSubmit={(query) => {
                 setSearchFilters((prev) => ({ ...prev, query }))
                 if (query.trim()) {

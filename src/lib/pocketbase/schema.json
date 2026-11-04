@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T22:52:17.009Z",
+  "generatedAt": "2026-11-04T23:17:16.659Z",
   "collections": [
     {
       "name": "users",
@@ -1252,11 +1252,11 @@
       "name": "chat_messages",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && user = @request.auth.id",
-        "view": "@request.auth.id != '' && user = @request.auth.id",
-        "create": "@request.auth.id != '' && user = @request.auth.id",
-        "update": "@request.auth.id != '' && user = @request.auth.id",
-        "delete": "@request.auth.id != '' && user = @request.auth.id"
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')",
+        "delete": "@request.auth.id != '' && (user = @request.auth.id || @request.auth.role = 'admin_master')"
       },
       "fields": [
         {
@@ -1292,9 +1292,24 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "room",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
-      "indexes": ["CREATE INDEX idx_chat_messages_user_created ON chat_messages (user, created)"]
+      "indexes": [
+        "CREATE INDEX idx_chat_messages_user_created ON chat_messages (user, created)",
+        "CREATE INDEX idx_chat_messages_room_created ON chat_messages (room, created)"
+      ]
     },
     {
       "name": "user_settings",

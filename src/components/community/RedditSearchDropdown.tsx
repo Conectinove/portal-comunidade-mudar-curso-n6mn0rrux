@@ -13,6 +13,8 @@ import {
   FileText,
   User,
   Hash,
+  Brain,
+  Check,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
@@ -23,6 +25,10 @@ import {
   searchPosts,
 } from '@/services/community'
 import type { CommunityRecord, PostRecord } from '@/types/community'
+import {
+  interpretNaturalLanguageQuery,
+  type FeedAiInterpretation,
+} from '@/services/feedAiSearchService'
 
 interface RedditSearchDropdownProps {
   currentSubreddit?: string
@@ -33,6 +39,8 @@ interface RedditSearchDropdownProps {
   onSelectPost?: (post: PostRecord) => void
   availablePosts?: PostRecord[]
   className?: string
+  isAdminMaster?: boolean
+  onAiInterpretationChange?: (interpretation: FeedAiInterpretation | null) => void
 }
 
 const STORAGE_KEY_RECENT_SEARCHES = 'mc_recent_searches_v2'
@@ -46,6 +54,8 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
   onSelectPost,
   availablePosts = [],
   className = '',
+  isAdminMaster = false,
+  onAiInterpretationChange,
 }) => {
   const navigate = useNavigate()
   const { toast } = useToast()
@@ -65,6 +75,12 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
 
   // Navegação por teclado entre sugestões de temas
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState<number>(-1)
+
+  // Estado da Busca com IA Semântica (Exclusivo para admin_master)
+  const [aiModeActive, setAiModeActive] = useState(false)
+  const [analyzingAi, setAnalyzingAi] = useState(false)
+  const [currentAiInterpretation, setCurrentAiInterpretation] =
+    useState<FeedAiInterpretation | null>(null)
 
   // Sincroniza query se prop externa mudar
   useEffect(() => {
@@ -230,6 +246,32 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
     }
   }
 
+  const handleTriggerAiSearch = async (overrideQuery?: string) => {
+    const textToSearch = (overrideQuery ?? query).trim()
+    if (!textToSearch) {
+      toast.info(
+        'Digite uma consulta para interpretar com IA (ex: "posts recentes sobre tráfego com alto engajamento").',
+      )
+      return
+    }
+
+    setAnalyzingAi(true)
+    try {
+      const interpretation = await interpretNaturalLanguageQuery(textToSearch)
+      setCurrentAiInterpretation(interpretation)
+      setAiModeActive(true)
+      onAiInterpretationChange?.(interpretation)
+      toast.success('Busca semântica com IA interpretada com sucesso!')
+      setIsOpen(false)
+    } catch (err: unknown) {
+      console.warn('Falha na interpretação de IA:', err)
+      toast.error('Não foi possível interpretar via IA. Mantendo busca convencional.')
+      if (onSearchSubmit) onSearchSubmit(textToSearch)
+    } finally {
+      setAnalyzingAi(false)
+    }
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (topicSuggestions.length > 0) {
       if (e.key === 'ArrowDown') {
@@ -246,7 +288,9 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
 
     if (e.key === 'Enter') {
       e.preventDefault()
-      if (selectedSuggestionIndex >= 0 && topicSuggestions[selectedSuggestionIndex]) {
+      if (isAdminMaster && aiModeActive && query.trim()) {
+        handleTriggerAiSearch(query)
+      } else if (selectedSuggestionIndex >= 0 && topicSuggestions[selectedSuggestionIndex]) {
         handleSelectSearch(topicSuggestions[selectedSuggestionIndex])
       } else if (query.trim()) {
         handleSelectSearch(query)
@@ -313,11 +357,47 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder={displayPlaceholder}
+          placeholder={
+            aiModeActive
+              ? 'Busca semântica por IA ativa: digite em linguagem natural...'
+              : displayPlaceholder
+          }
           className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden"
         />
 
         {searchingPosts && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+
+        {/* Botão de Busca IA Avançada — Estritamente restrito a admin_master */}
+        {isAdminMaster && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              if (aiModeActive && !query.trim()) {
+                setAiModeActive(false)
+                setCurrentAiInterpretation(null)
+                onAiInterpretationChange?.(null)
+                toast.info('Modo IA desativado')
+              } else {
+                handleTriggerAiSearch()
+              }
+            }}
+            disabled={analyzingAi}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition-all shrink-0 shadow-2xs ${
+              aiModeActive
+                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-violet-500/20'
+                : 'bg-violet-100 hover:bg-violet-200 text-violet-800 dark:bg-violet-950/60 dark:hover:bg-violet-900 dark:text-violet-300 border border-violet-300 dark:border-violet-700'
+            }`}
+            title="Busca com IA avançada (exclusivo admin_master)"
+          >
+            {analyzingAi ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden sm:inline">IA</span>
+          </button>
+        )}
 
         {query && (
           <button
@@ -334,6 +414,54 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
           </button>
         )}
       </div>
+
+      {/* Bloco de Chips da Interpretação de IA (quando ativo para admin_master) */}
+      {isAdminMaster && currentAiInterpretation && (
+        <div className="mt-2 p-2.5 bg-violet-50/80 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/60 rounded-xl space-y-1.5 animate-in fade-in-50">
+          <div className="flex items-center justify-between text-xs">
+            <span className="flex items-center gap-1.5 font-bold text-violet-800 dark:text-violet-300">
+              <Brain className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+              IA entendeu: {currentAiInterpretation.explanation}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setCurrentAiInterpretation(null)
+                setAiModeActive(false)
+                onAiInterpretationChange?.(null)
+                toast.info('Filtro semântico de IA removido')
+              }}
+              className="text-[11px] text-muted-foreground hover:text-foreground underline"
+            >
+              Remover IA
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {currentAiInterpretation.chips.map((chip, idx) => (
+              <span
+                key={idx}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-violet-200/80 dark:bg-violet-900/60 text-violet-900 dark:text-violet-200 text-xs font-semibold"
+              >
+                <Check className="w-3 h-3 text-violet-700 dark:text-violet-300" />
+                <span>{chip}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const newChips = currentAiInterpretation.chips.filter((_, i) => i !== idx)
+                    const updated = { ...currentAiInterpretation, chips: newChips }
+                    setCurrentAiInterpretation(updated)
+                    onAiInterpretationChange?.(updated)
+                  }}
+                  className="hover:text-red-500 ml-0.5"
+                  title="Remover este critério"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Dropdown com Sugestões de Temas, Posts, Recentes e Em Alta */}
       {isOpen && (

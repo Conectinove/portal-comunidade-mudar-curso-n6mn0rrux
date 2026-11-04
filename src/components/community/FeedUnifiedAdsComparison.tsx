@@ -60,13 +60,13 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
 
   // Detalhamento da plataforma selecionada
   const [selectedPlatformKey, setSelectedPlatformKey] = useState<
-    'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x' | null
+    'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x' | 'google_display' | 'bing' | null
   >(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailedReport, setDetailedReport] = useState<PlatformDetailedReport | null>(null)
 
   const openPlatformDetail = async (
-    key: 'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x',
+    key: 'google' | 'meta' | 'tiktok' | 'linkedin' | 'pinterest' | 'x' | 'google_display' | 'bing',
   ) => {
     setSelectedPlatformKey(key)
     setDetailLoading(true)
@@ -143,11 +143,22 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
           badgeColor:
             'border-zinc-300 bg-zinc-100 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200',
         }
+      case 'google_display':
+        return {
+          iconLabel: 'YT',
+          badgeColor:
+            'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300',
+        }
+      case 'bing':
+        return {
+          iconLabel: 'B',
+          badgeColor:
+            'border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300',
+        }
       default:
         return {
-          iconLabel: 'AD',
-          badgeColor:
-            'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300',
+          iconLabel: '?',
+          badgeColor: 'border-border bg-muted text-muted-foreground',
         }
     }
   }
