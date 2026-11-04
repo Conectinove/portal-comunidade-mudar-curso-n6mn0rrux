@@ -21,24 +21,19 @@ import { cn } from '@/lib/utils'
 import { CustomDashboardReportsSection } from './CustomDashboardReportsSection'
 import { FeedDateFilter, type DateFilterValue } from './FeedDateFilter'
 import { FeedGoogleAdsSection } from './FeedGoogleAdsSection'
+import { FeedTikTokAdsSection } from './FeedTikTokAdsSection'
+import {
+  FeedMetricFilterSelector,
+  DEFAULT_VISIBLE_METRICS,
+  type FeedMetricKey,
+} from './FeedMetricFilterSelector'
 import {
   getGoogleAdsFunnelData,
   type GoogleAdsFunnelSummary,
 } from '@/services/googleAdsFunnelService'
 import type { PostRecord, UserRecord } from '@/types/community'
 
-interface FeedMetrics {
-  totalPosts: number
-  postsLast7Days: number
-  postsLast30Days: number
-  totalLikes: number
-  totalComments: number
-  totalSaved: number
-  totalViews: number
-  engagementRate: number
-}
-
-interface DailyStat {
+export interface DailyStat {
   date: string // YYYY-MM-DD
   label: string // DD/MM
   posts: number
@@ -47,7 +42,7 @@ interface DailyStat {
   comments: number
 }
 
-interface AuthorStat {
+export interface AuthorStat {
   userId: string
   name: string
   avatar?: string
@@ -55,6 +50,8 @@ interface AuthorStat {
   totalLikes: number
   totalViews: number
 }
+
+const METRICS_STORAGE_KEY = 'mudarcurso_feed_visible_metrics_v1'
 
 export function FeedAnalyticsDashboard() {
   const [loading, setLoading] = useState(true)
@@ -71,6 +68,39 @@ export function FeedAnalyticsDashboard() {
       label: 'Últimos 30 dias',
     }
   })
+
+  // Filtros de Métricas Visíveis no Dashboard (chips/toggles persistidos em localStorage)
+  const [visibleMetrics, setVisibleMetrics] = useState<FeedMetricKey[]>(() => {
+    try {
+      const stored = localStorage.getItem(METRICS_STORAGE_KEY)
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      }
+    } catch {
+      // Ignora erro de JSON
+    }
+    return DEFAULT_VISIBLE_METRICS
+  })
+
+  const handleUpdateVisibleMetrics = (newMetrics: FeedMetricKey[]) => {
+    setVisibleMetrics(newMetrics)
+    try {
+      localStorage.setItem(METRICS_STORAGE_KEY, JSON.stringify(newMetrics))
+    } catch {
+      // localStorage indisponível
+    }
+  }
+
+  const handleResetVisibleMetrics = () => {
+    setVisibleMetrics(DEFAULT_VISIBLE_METRICS)
+    try {
+      localStorage.removeItem(METRICS_STORAGE_KEY)
+    } catch {
+      // localStorage indisponível
+    }
+  }
+
   const [chartMetric, setChartMetric] = useState<'posts' | 'views' | 'engagement'>('views')
 
   const [rawPosts, setRawPosts] = useState<PostRecord[]>([])
@@ -97,7 +127,6 @@ export function FeedAnalyticsDashboard() {
       const posts = (postsResult.items || []) as unknown as PostRecord[]
 
       // 2. Contagens totais de interações nas coleções de apoio
-      // post_likes, comments, saved_posts (usando getList com perPage=1 para pegar totalItems de forma ultra rápida)
       const [likesPage, commentsPage, savedPage] = await Promise.all([
         pb
           .collection('post_likes')
@@ -111,7 +140,6 @@ export function FeedAnalyticsDashboard() {
           .collection('saved_posts')
           .getList(1, 1, { requestKey: null })
           .catch(async () => {
-            // Fallback para user_post_states se saved_posts estiver vazio
             return pb
               .collection('user_post_states')
               .getList(1, 1, { filter: 'saved=true', requestKey: null })
@@ -135,47 +163,6 @@ export function FeedAnalyticsDashboard() {
         savedPage.totalItems || 0,
         posts.reduce((acc, p) => acc + (Number(p.shares_count) || 0), 0),
       )
-
-      // Total de views somado dos posts
-      const totalViews = posts.reduce((acc, p) => acc + (Number(p.views_count) || 0), 0)
-
-      // Períodos de 7 e 30 dias
-      const now = new Date()
-      const ms7d = now.getTime() - 7 * 86400000
-      const ms30d = now.getTime() - 30 * 86400000
-
-      let posts7d = 0
-      let posts30d = 0
-
-      // Map de autores
-      const authorMap = new Map<string, AuthorStat>()
-
-      posts.forEach((post) => {
-        const postTime = new Date(post.created).getTime()
-        if (postTime >= ms7d) posts7d += 1
-        if (postTime >= ms30d) posts30d += 1
-
-        const authorObj = post.expand?.author as UserRecord | undefined
-        const authorId = post.author || authorObj?.id || 'desconhecido'
-        const authorName =
-          authorObj?.name ||
-          (authorObj as any)?.username ||
-          (authorId === 'desconhecido' ? 'Autor Anônimo' : `Usuário #${authorId.slice(0, 5)}`)
-
-        const currentAuthor = authorMap.get(authorId) || {
-          userId: authorId,
-          name: authorName,
-          avatar: authorObj?.avatar,
-          postsCount: 0,
-          totalLikes: 0,
-          totalViews: 0,
-        }
-
-        currentAuthor.postsCount += 1
-        currentAuthor.totalLikes += Number(post.likes_count) || 0
-        currentAuthor.totalViews += Number(post.views_count) || 0
-        authorMap.set(authorId, currentAuthor)
-      })
 
       setRawPosts(posts)
       setGlobalCounters({
@@ -238,14 +225,11 @@ export function FeedAnalyticsDashboard() {
           : 0
 
     // Top 5 posts no período
-    const sortedPosts = [...postsInPeriod].sort((a, b) => {
-      const diffViews = (Number(b.views_count) || 0) - (Number(a.views_count) || 0)
-      if (diffViews !== 0) return diffViews
-      return (Number(b.likes_count) || 0) - (Number(a.likes_count) || 0)
-    })
-    const topPostsList = (sortedPosts.length > 0 ? sortedPosts : rawPosts.slice(0, 5)).slice(0, 5)
+    const topPostsList = [...(postsInPeriod.length > 0 ? postsInPeriod : rawPosts)]
+      .sort((a, b) => (Number(b.views_count) || 0) - (Number(a.views_count) || 0))
+      .slice(0, 5)
 
-    // Autores no período
+    // Autores no período (Top 10 completo para alimentar relatórios e cards)
     const authorMap = new Map<string, AuthorStat>()
     const postsForAuthors = postsInPeriod.length > 0 ? postsInPeriod : rawPosts
     postsForAuthors.forEach((post) => {
@@ -272,7 +256,7 @@ export function FeedAnalyticsDashboard() {
 
     const topAuthorsList = Array.from(authorMap.values())
       .sort((a, b) => b.postsCount - a.postsCount || b.totalLikes - a.totalLikes)
-      .slice(0, 5)
+      .slice(0, 10)
 
     // Gráfico de evolução ajustado ao período (máximo de 14 barras distribuídas ou diárias)
     const displayDays = Math.min(dateFilter.daysCount, 14)
@@ -323,6 +307,30 @@ export function FeedAnalyticsDashboard() {
     void loadFeedAnalytics()
   }
 
+  // Se a métrica ativa do gráfico for escondida pelo filtro de métricas, fazer fallback
+  useEffect(() => {
+    if (chartMetric === 'views' && !visibleMetrics.includes('views')) {
+      if (visibleMetrics.includes('posts')) setChartMetric('posts')
+      else if (
+        visibleMetrics.includes('likes') ||
+        visibleMetrics.includes('comments') ||
+        visibleMetrics.includes('engagement')
+      ) {
+        setChartMetric('engagement')
+      }
+    } else if (chartMetric === 'posts' && !visibleMetrics.includes('posts')) {
+      if (visibleMetrics.includes('views')) setChartMetric('views')
+      else if (visibleMetrics.includes('engagement')) setChartMetric('engagement')
+    } else if (
+      chartMetric === 'engagement' &&
+      !visibleMetrics.includes('engagement') &&
+      !visibleMetrics.includes('likes')
+    ) {
+      if (visibleMetrics.includes('views')) setChartMetric('views')
+      else if (visibleMetrics.includes('posts')) setChartMetric('posts')
+    }
+  }, [visibleMetrics, chartMetric])
+
   // Máximo do gráfico para escala
   const chartData = useMemo(() => {
     return filteredMetricsData.dailyTimeline.map((item) => {
@@ -363,14 +371,21 @@ export function FeedAnalyticsDashboard() {
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Métricas agregadas em tempo real com engajamento, visualizações e autores
+              Métricas agregadas em tempo real com anúncios Google Ads, TikTok Ads e autores
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
-          {/* Seletor de Período (7d, 30d, 90d, customizado) */}
+        {/* Filtro de Datas + Filtro de Métricas + Ações */}
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           <FeedDateFilter value={dateFilter} onChange={setDateFilter} />
+
+          {/* Filtro de Métricas Visíveis */}
+          <FeedMetricFilterSelector
+            visibleMetrics={visibleMetrics}
+            onChange={handleUpdateVisibleMetrics}
+            onReset={handleResetVisibleMetrics}
+          />
 
           <Button
             variant="outline"
@@ -396,93 +411,110 @@ export function FeedAnalyticsDashboard() {
         </div>
       </div>
 
-      {/* Grid de Cards Resumo: 6 Métricas Principais Recalculadas */}
+      {/* Grid de Cards Resumo: Filtro Dinâmico de Métricas Visíveis */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {/* 1. Posts no Período */}
-        <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-violet-300 dark:border-violet-900/40 dark:bg-card/90">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Posts</span>
-            <div className="grid h-7 w-7 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400">
-              <Activity className="h-3.5 w-3.5" />
+        {visibleMetrics.includes('posts') && (
+          <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-violet-300 dark:border-violet-900/40 dark:bg-card/90">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="text-[11px] font-bold uppercase tracking-wider">Posts</span>
+              <div className="grid h-7 w-7 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400">
+                <Activity className="h-3.5 w-3.5" />
+              </div>
             </div>
+            <div className="mt-2 text-xl font-black text-foreground">
+              {loading ? '—' : filteredMetricsData.metrics.postsLastPeriod.toLocaleString('pt-BR')}
+            </div>
+            <span className="text-[10px] text-muted-foreground mt-0.5 block">
+              {dateFilter.label}
+            </span>
           </div>
-          <div className="mt-2 text-xl font-black text-foreground">
-            {loading ? '—' : filteredMetricsData.metrics.postsLastPeriod.toLocaleString('pt-BR')}
-          </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">{dateFilter.label}</span>
-        </div>
+        )}
 
         {/* 2. Visualizações no Período */}
-        <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-indigo-300 dark:border-violet-900/40 dark:bg-card/90">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Visualizações</span>
-            <div className="grid h-7 w-7 place-items-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
-              <Eye className="h-3.5 w-3.5" />
+        {visibleMetrics.includes('views') && (
+          <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-indigo-300 dark:border-violet-900/40 dark:bg-card/90">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="text-[11px] font-bold uppercase tracking-wider">Visualizações</span>
+              <div className="grid h-7 w-7 place-items-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                <Eye className="h-3.5 w-3.5" />
+              </div>
             </div>
+            <div className="mt-2 text-xl font-black text-indigo-600 dark:text-indigo-400">
+              {loading ? '—' : filteredMetricsData.metrics.totalViews.toLocaleString('pt-BR')}
+            </div>
+            <span className="text-[10px] text-muted-foreground mt-0.5 block">No período</span>
           </div>
-          <div className="mt-2 text-xl font-black text-indigo-600 dark:text-indigo-400">
-            {loading ? '—' : filteredMetricsData.metrics.totalViews.toLocaleString('pt-BR')}
-          </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">No período</span>
-        </div>
+        )}
 
         {/* 3. Curtidas no Período */}
-        <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-rose-300 dark:border-violet-900/40 dark:bg-card/90">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Curtidas</span>
-            <div className="grid h-7 w-7 place-items-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
-              <Heart className="h-3.5 w-3.5 fill-rose-500/20" />
+        {visibleMetrics.includes('likes') && (
+          <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-rose-300 dark:border-violet-900/40 dark:bg-card/90">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="text-[11px] font-bold uppercase tracking-wider">Curtidas</span>
+              <div className="grid h-7 w-7 place-items-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+                <Heart className="h-3.5 w-3.5 fill-rose-500/20" />
+              </div>
             </div>
+            <div className="mt-2 text-xl font-black text-rose-600 dark:text-rose-400">
+              {loading ? '—' : filteredMetricsData.metrics.totalLikes.toLocaleString('pt-BR')}
+            </div>
+            <span className="text-[10px] text-muted-foreground mt-0.5 block">Reações</span>
           </div>
-          <div className="mt-2 text-xl font-black text-rose-600 dark:text-rose-400">
-            {loading ? '—' : filteredMetricsData.metrics.totalLikes.toLocaleString('pt-BR')}
-          </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Reações</span>
-        </div>
+        )}
 
         {/* 4. Comentários no Período */}
-        <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-sky-300 dark:border-violet-900/40 dark:bg-card/90">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Comentários</span>
-            <div className="grid h-7 w-7 place-items-center rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400">
-              <MessageSquare className="h-3.5 w-3.5" />
+        {visibleMetrics.includes('comments') && (
+          <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-sky-300 dark:border-violet-900/40 dark:bg-card/90">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="text-[11px] font-bold uppercase tracking-wider">Comentários</span>
+              <div className="grid h-7 w-7 place-items-center rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400">
+                <MessageSquare className="h-3.5 w-3.5" />
+              </div>
             </div>
+            <div className="mt-2 text-xl font-black text-sky-600 dark:text-sky-400">
+              {loading ? '—' : filteredMetricsData.metrics.totalComments.toLocaleString('pt-BR')}
+            </div>
+            <span className="text-[10px] text-muted-foreground mt-0.5 block">Respostas</span>
           </div>
-          <div className="mt-2 text-xl font-black text-sky-600 dark:text-sky-400">
-            {loading ? '—' : filteredMetricsData.metrics.totalComments.toLocaleString('pt-BR')}
-          </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Respostas</span>
-        </div>
+        )}
 
         {/* 5. Salvos no Período */}
-        <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-amber-300 dark:border-violet-900/40 dark:bg-card/90">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Salvos</span>
-            <div className="grid h-7 w-7 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
-              <Bookmark className="h-3.5 w-3.5 fill-amber-500/20" />
+        {visibleMetrics.includes('saved') && (
+          <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-amber-300 dark:border-violet-900/40 dark:bg-card/90">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="text-[11px] font-bold uppercase tracking-wider">Salvos</span>
+              <div className="grid h-7 w-7 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+                <Bookmark className="h-3.5 w-3.5 fill-amber-500/20" />
+              </div>
             </div>
+            <div className="mt-2 text-xl font-black text-amber-600 dark:text-amber-400">
+              {loading ? '—' : filteredMetricsData.metrics.totalSaved.toLocaleString('pt-BR')}
+            </div>
+            <span className="text-[10px] text-muted-foreground mt-0.5 block">Guardados</span>
           </div>
-          <div className="mt-2 text-xl font-black text-amber-600 dark:text-amber-400">
-            {loading ? '—' : filteredMetricsData.metrics.totalSaved.toLocaleString('pt-BR')}
-          </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Guardados</span>
-        </div>
+        )}
 
         {/* 6. Taxa de Engajamento */}
-        <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-600 to-fuchsia-600 p-3.5 text-white shadow-xs">
-          <div className="flex items-center justify-between text-white/80">
-            <span className="text-[11px] font-black uppercase tracking-wider">Engajamento</span>
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+        {visibleMetrics.includes('engagement') && (
+          <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-600 to-fuchsia-600 p-3.5 text-white shadow-xs">
+            <div className="flex items-center justify-between text-white/80">
+              <span className="text-[11px] font-black uppercase tracking-wider">Engajamento</span>
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            </div>
+            <div className="mt-2 text-xl font-black text-white">
+              {loading ? '—' : `${filteredMetricsData.metrics.engagementRate}%`}
+            </div>
+            <span className="text-[10px] text-white/80 mt-0.5 block">(Likes+Comms)/Views</span>
           </div>
-          <div className="mt-2 text-xl font-black text-white">
-            {loading ? '—' : `${filteredMetricsData.metrics.engagementRate}%`}
-          </div>
-          <span className="text-[10px] text-white/80 mt-0.5 block">(Likes+Comms)/Views</span>
-        </div>
+        )}
       </div>
 
-      {/* Bloco 1: Google Ads Integrado */}
-      <FeedGoogleAdsSection days={dateFilter.daysCount} />
+      {/* Bloco 1: Google Ads Integrado & TikTok Ads Integrado (lado a lado no desktop) */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <FeedGoogleAdsSection days={dateFilter.daysCount} />
+        <FeedTikTokAdsSection days={dateFilter.daysCount} />
+      </div>
 
       {/* Gráfico de Evolução no Período - SVG/CSS puro */}
       <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-4 shadow-xs dark:border-violet-900/40 dark:bg-card/90 space-y-3">
@@ -494,42 +526,50 @@ export function FeedAnalyticsDashboard() {
             </strong>
           </div>
           <div className="flex items-center gap-1 rounded-xl bg-violet-50/70 p-1 dark:bg-violet-950/40">
-            <button
-              type="button"
-              onClick={() => setChartMetric('views')}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-[11px] font-bold transition',
-                chartMetric === 'views'
-                  ? 'bg-violet-600 text-white shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Visualizações
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartMetric('posts')}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-[11px] font-bold transition',
-                chartMetric === 'posts'
-                  ? 'bg-violet-600 text-white shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Novos Posts
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartMetric('engagement')}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-[11px] font-bold transition',
-                chartMetric === 'engagement'
-                  ? 'bg-violet-600 text-white shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Interações
-            </button>
+            {visibleMetrics.includes('views') && (
+              <button
+                type="button"
+                onClick={() => setChartMetric('views')}
+                className={cn(
+                  'rounded-lg px-2.5 py-1 text-[11px] font-bold transition',
+                  chartMetric === 'views'
+                    ? 'bg-violet-600 text-white shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Visualizações
+              </button>
+            )}
+            {visibleMetrics.includes('posts') && (
+              <button
+                type="button"
+                onClick={() => setChartMetric('posts')}
+                className={cn(
+                  'rounded-lg px-2.5 py-1 text-[11px] font-bold transition',
+                  chartMetric === 'posts'
+                    ? 'bg-violet-600 text-white shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Novos Posts
+              </button>
+            )}
+            {(visibleMetrics.includes('likes') ||
+              visibleMetrics.includes('comments') ||
+              visibleMetrics.includes('engagement')) && (
+              <button
+                type="button"
+                onClick={() => setChartMetric('engagement')}
+                className={cn(
+                  'rounded-lg px-2.5 py-1 text-[11px] font-bold transition',
+                  chartMetric === 'engagement'
+                    ? 'bg-violet-600 text-white shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Interações
+              </button>
+            )}
           </div>
         </div>
 
@@ -657,7 +697,7 @@ export function FeedAnalyticsDashboard() {
           </div>
 
           <div className="space-y-2">
-            {filteredMetricsData.topAuthors.map((author, idx) => (
+            {filteredMetricsData.topAuthors.slice(0, 5).map((author, idx) => (
               <div
                 key={author.userId}
                 className="flex items-center justify-between gap-3 rounded-xl border border-violet-100/80 bg-violet-50/20 p-2.5 dark:border-violet-900/40 dark:bg-background/40"
@@ -705,7 +745,7 @@ export function FeedAnalyticsDashboard() {
         </div>
       </div>
 
-      {/* Bloco 3: Relatórios Customizados */}
+      {/* Bloco 3: Relatórios Customizados (com suporte a Agrupamento por Autor e Exportação PDF) */}
       <CustomDashboardReportsSection
         currentMetrics={{
           totalPosts: filteredMetricsData.metrics.totalPosts,
@@ -719,7 +759,10 @@ export function FeedAnalyticsDashboard() {
         googleAdsSummary={googleAdsSummary}
         periodLabel={dateFilter.label}
         daysCount={dateFilter.daysCount}
+        topAuthors={filteredMetricsData.topAuthors}
       />
     </section>
   )
 }
+
+export default FeedAnalyticsDashboard
