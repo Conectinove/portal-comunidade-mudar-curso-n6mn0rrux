@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T03:59:16.949Z",
+  "generatedAt": "2026-11-04T04:24:07.003Z",
   "collections": [
     {
       "name": "users",
@@ -16991,13 +16991,106 @@
       "name": "learning_track_courses",
       "type": "base",
       "apiRules": {
-        "list": null,
+        "list": "",
         "view": "",
-        "create": null,
-        "update": "@request.auth.id != ''",
-        "delete": null
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
       },
-      "fields": [],
+      "fields": [
+        {
+          "name": "track",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "course",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "track_milestones",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "track",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "user",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "percentage",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_icon",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "xp_reward",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unlocked",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unlocked_at",
+          "type": "text",
+          "required": false,
+          "system": false
+        }
+      ],
       "indexes": []
     }
   ]
