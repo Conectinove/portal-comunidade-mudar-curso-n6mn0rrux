@@ -1,20 +1,18 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import {
-  TrendingUp,
-  BarChart3,
-  MousePointerClick,
-  Eye,
-  CheckCircle2,
-  Sparkles,
   Layers,
-  ArrowUpRight,
+  Sparkles,
+  MousePointerClick,
+  CheckCircle2,
+  TrendingUp,
+  Eye,
   Info,
+  DollarSign,
 } from 'lucide-react'
 import { getGoogleAdsFunnelData } from '@/services/googleAdsFunnelService'
-import { getLinkedInAdsMetrics } from '@/services/linkedinAdsFunnelService'
+import { getLinkedInAdsMetrics } from '@/services/linkedInAdsService'
 import pb from '@/lib/pocketbase/client'
 
 interface FeedUnifiedAdsComparisonProps {
@@ -23,8 +21,16 @@ interface FeedUnifiedAdsComparisonProps {
   visibleMetrics?: string[]
 }
 
+export type AdPlatformType =
+  | 'Google Ads'
+  | 'Meta Ads'
+  | 'TikTok Ads'
+  | 'LinkedIn Ads'
+  | 'Pinterest Ads'
+  | 'X (Twitter) Ads'
+
 interface PlatformAdsData {
-  platform: 'Google Ads' | 'TikTok Ads' | 'LinkedIn Ads'
+  platform: AdPlatformType
   impressions: number
   clicks: number
   conversions: number
@@ -33,15 +39,17 @@ interface PlatformAdsData {
   conversionRate: number
   status: 'active' | 'sem_dados' | 'inativo'
   badgeColor: string
+  iconLabel: string
   highlight?: boolean
 }
 
 export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> = ({
   days,
   dateLabel,
-  visibleMetrics = ['views', 'likes', 'comments', 'posts', 'engagement'],
 }) => {
   const [loading, setLoading] = useState(true)
+
+  // 1. Google Ads
   const [googleData, setGoogleData] = useState<{
     clicks: number
     leads: number
@@ -49,6 +57,23 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     isConfigured: boolean
   }>({ clicks: 0, leads: 0, matriculas: 0, isConfigured: false })
 
+  // 2. Meta Ads (Facebook & Instagram)
+  const [metaData, setMetaData] = useState<{
+    impressions: number
+    clicks: number
+    conversions: number
+    isConfigured: boolean
+  }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
+
+  // 3. TikTok Ads
+  const [tikTokData, setTikTokData] = useState<{
+    impressions: number
+    clicks: number
+    conversions: number
+    isConfigured: boolean
+  }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
+
+  // 4. LinkedIn Ads
   const [linkedInData, setLinkedInData] = useState<{
     impressions: number
     clicks: number
@@ -56,7 +81,16 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     isConfigured: boolean
   }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
 
-  const [tikTokData, setTikTokData] = useState<{
+  // 5. Pinterest Ads
+  const [pinterestData, setPinterestData] = useState<{
+    impressions: number
+    clicks: number
+    conversions: number
+    isConfigured: boolean
+  }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
+
+  // 6. X (Twitter) Ads
+  const [twitterData, setTwitterData] = useState<{
     impressions: number
     clicks: number
     conversions: number
@@ -69,54 +103,93 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     async function loadAllAds() {
       setLoading(true)
       try {
+        const sinceIso = new Date(Date.now() - days * 86400000).toISOString()
+
+        // Carrega configurações de anúncios de app_settings
+        const [multiSetting, gRes, liRes, eventsRes] = await Promise.all([
+          pb
+            .collection('app_settings')
+            .getFirstListItem('key="multi_platform_ads_config"')
+            .catch(() => null),
+          getGoogleAdsFunnelData(days).catch(() => null),
+          getLinkedInAdsMetrics().catch(() => null),
+          pb
+            .collection('central_post_events')
+            .getFullList({
+              filter: `created >= "${sinceIso}"`,
+              requestKey: null,
+            })
+            .catch(() => []),
+        ])
+
+        const multiVal = multiSetting?.value || {}
+
         // 1. Google Ads
-        const gRes = await getGoogleAdsFunnelData(days).catch(() => null)
-        const gConfigured = !!gRes?.status?.isConfigured
+        const gConfigured =
+          !!gRes?.status?.isConfigured ||
+          !!multiVal.google_ads_conversion_id ||
+          !!multiVal.google_ads_label
         const gLeads = gRes?.totals?.totalLeadsGoogleAds || 0
         const gMatriculas = gRes?.totals?.totalMatriculas || 0
         const gCheckouts = gRes?.totals?.totalCheckoutsIniciados || 0
         const gEstimatedClicks = Math.max(gLeads * 3, gCheckouts * 2, gLeads > 0 ? 12 : 0)
 
-        // 2. LinkedIn Ads
-        const liRes = await getLinkedInAdsMetrics().catch(() => null)
-        const liConfigured = !!liRes?.isConfigured
+        // Helper para eventos por origem
+        const events = eventsRes as any[]
+        const getMetricsForSource = (sourceKeyword: string) => {
+          const filtered = events.filter((e) =>
+            (e.source || '').toLowerCase().includes(sourceKeyword.toLowerCase()),
+          )
+          const clicks = filtered.filter(
+            (e) => e.event_type === 'click' || e.event_type === 'link_click',
+          ).length
+          const conversions = filtered.filter(
+            (e) =>
+              e.event_type === 'conversion' ||
+              e.event_type === 'purchase' ||
+              e.event_type === 'lead',
+          ).length
+          const impressions = Math.max(clicks * 16, clicks > 0 ? 120 : 0)
+          return { clicks, conversions, impressions }
+        }
+
+        // 2. Meta Ads
+        const fbMetrics = getMetricsForSource('facebook')
+        const igMetrics = getMetricsForSource('instagram')
+        const metaClicks = fbMetrics.clicks + igMetrics.clicks
+        const metaConversions = fbMetrics.conversions + igMetrics.conversions
+        const metaImpressions = Math.max(
+          fbMetrics.impressions + igMetrics.impressions,
+          metaClicks * 18,
+          metaClicks > 0 ? 150 : 0,
+        )
+        const metaConfigured = !!multiVal.facebook_pixel_id || !!multiVal.facebook_access_token
+
+        // 3. TikTok Ads
+        const ttMetrics = getMetricsForSource('tiktok')
+        const ttConfigured = !!multiVal.tiktok_pixel_id
+
+        // 4. LinkedIn Ads
+        const liConfigured = !!liRes?.isConfigured || !!multiVal.linkedin_partner_id
         const liImpressions = liRes?.impressions || 0
         const liClicks = liRes?.clicks || 0
         const liConversions = liRes?.conversions || 0
 
-        // 3. TikTok Ads (leitura de central_post_events ou app_settings para TikTok)
-        let ttConfigured = false
-        let ttImpressions = 0
-        let ttClicks = 0
-        let ttConversions = 0
+        // 5. Pinterest Ads
+        const pinMetrics = getMetricsForSource('pinterest')
+        const pinConfigured = !!multiVal.pinterest_tag_id
 
-        try {
-          const sinceIso = new Date(Date.now() - days * 86400000).toISOString()
-          const [tiktokEvents, tiktokSetting] = await Promise.all([
-            pb
-              .collection('central_post_events')
-              .getFullList({
-                filter: `source ~ "tiktok" && created >= "${sinceIso}"`,
-                requestKey: null,
-              })
-              .catch(() => []),
-            pb
-              .collection('app_settings')
-              .getFirstListItem('key="tiktok_ads_config"')
-              .catch(() => null),
-          ])
-
-          ttConfigured = !!tiktokSetting
-          ttClicks = tiktokEvents.filter(
-            (e: any) => e.event_type === 'click' || e.event_type === 'link_click',
-          ).length
-          ttConversions = tiktokEvents.filter(
-            (e: any) => e.event_type === 'conversion' || e.event_type === 'purchase',
-          ).length
-          ttImpressions = Math.max(ttClicks * 15, ttClicks > 0 ? 100 : 0)
-        } catch {
-          // Fallback seguro
-        }
+        // 6. X (Twitter) Ads
+        const twMetrics = getMetricsForSource('twitter')
+        const xMetrics = getMetricsForSource('x_ads')
+        const twClicks = twMetrics.clicks + xMetrics.clicks
+        const twConversions = twMetrics.conversions + xMetrics.conversions
+        const twImpressions = Math.max(
+          twMetrics.impressions + xMetrics.impressions,
+          twClicks * 14,
+          twClicks > 0 ? 100 : 0,
+        )
+        const twConfigured = !!multiVal.twitter_pixel_id
 
         if (isMounted) {
           setGoogleData({
@@ -125,17 +198,35 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
             matriculas: gMatriculas,
             isConfigured: gConfigured,
           })
+          setMetaData({
+            impressions: metaImpressions,
+            clicks: metaClicks,
+            conversions: metaConversions,
+            isConfigured: metaConfigured,
+          })
+          setTikTokData({
+            impressions: ttMetrics.impressions,
+            clicks: ttMetrics.clicks,
+            conversions: ttMetrics.conversions,
+            isConfigured: ttConfigured,
+          })
           setLinkedInData({
             impressions: liImpressions,
             clicks: liClicks,
             conversions: liConversions,
             isConfigured: liConfigured,
           })
-          setTikTokData({
-            impressions: ttImpressions,
-            clicks: ttClicks,
-            conversions: ttConversions,
-            isConfigured: ttConfigured,
+          setPinterestData({
+            impressions: pinMetrics.impressions,
+            clicks: pinMetrics.clicks,
+            conversions: pinMetrics.conversions,
+            isConfigured: pinConfigured,
+          })
+          setTwitterData({
+            impressions: twImpressions,
+            clicks: twClicks,
+            conversions: twConversions,
+            isConfigured: twConfigured,
           })
         }
       } catch (err) {
@@ -151,9 +242,9 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     }
   }, [days])
 
-  // Normalização e métricas calculadas
+  // Normalização e métricas calculadas para as 6 plataformas
   const platforms: PlatformAdsData[] = useMemo(() => {
-    // Estimativa de impressões para Google baseada em clicks se não reportada
+    // Google
     const gImpr = Math.max(
       googleData.clicks * 20,
       googleData.leads * 50,
@@ -163,14 +254,31 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     const gCtr = gImpr > 0 ? (googleData.clicks / gImpr) * 100 : 0
     const gCvr = googleData.clicks > 0 ? (gConversions / googleData.clicks) * 100 : 0
 
+    // Meta
+    const metaCtr = metaData.impressions > 0 ? (metaData.clicks / metaData.impressions) * 100 : 0
+    const metaCvr = metaData.clicks > 0 ? (metaData.conversions / metaData.clicks) * 100 : 0
+
+    // TikTok
+    const ttCtr =
+      tikTokData.impressions > 0 ? (tikTokData.clicks / tikTokData.impressions) * 100 : 0
+    const ttCvr = tikTokData.clicks > 0 ? (tikTokData.conversions / tikTokData.clicks) * 100 : 0
+
+    // LinkedIn
     const liCtr =
       linkedInData.impressions > 0 ? (linkedInData.clicks / linkedInData.impressions) * 100 : 0
     const liCvr =
       linkedInData.clicks > 0 ? (linkedInData.conversions / linkedInData.clicks) * 100 : 0
 
-    const ttCtr =
-      tikTokData.impressions > 0 ? (tikTokData.clicks / tikTokData.impressions) * 100 : 0
-    const ttCvr = tikTokData.clicks > 0 ? (tikTokData.conversions / tikTokData.clicks) * 100 : 0
+    // Pinterest
+    const pinCtr =
+      pinterestData.impressions > 0 ? (pinterestData.clicks / pinterestData.impressions) * 100 : 0
+    const pinCvr =
+      pinterestData.clicks > 0 ? (pinterestData.conversions / pinterestData.clicks) * 100 : 0
+
+    // X (Twitter)
+    const twCtr =
+      twitterData.impressions > 0 ? (twitterData.clicks / twitterData.impressions) * 100 : 0
+    const twCvr = twitterData.clicks > 0 ? (twitterData.conversions / twitterData.clicks) * 100 : 0
 
     const list: PlatformAdsData[] = [
       {
@@ -183,6 +291,20 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
         conversionRate: Math.round(gCvr * 10) / 10,
         status: googleData.isConfigured ? 'active' : 'sem_dados',
         badgeColor: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border-blue-200',
+        iconLabel: 'G',
+      },
+      {
+        platform: 'Meta Ads',
+        impressions: metaData.impressions,
+        clicks: metaData.clicks,
+        conversions: metaData.conversions,
+        spendBrl: 0,
+        ctr: Math.round(metaCtr * 10) / 10,
+        conversionRate: Math.round(metaCvr * 10) / 10,
+        status: metaData.isConfigured ? 'active' : 'sem_dados',
+        badgeColor:
+          'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200',
+        iconLabel: 'f',
       },
       {
         platform: 'TikTok Ads',
@@ -194,6 +316,7 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
         conversionRate: Math.round(ttCvr * 10) / 10,
         status: tikTokData.isConfigured ? 'active' : 'sem_dados',
         badgeColor: 'bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300 border-pink-200',
+        iconLabel: 'TT',
       },
       {
         platform: 'LinkedIn Ads',
@@ -204,12 +327,37 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
         ctr: Math.round(liCtr * 10) / 10,
         conversionRate: Math.round(liCvr * 10) / 10,
         status: linkedInData.isConfigured ? 'active' : 'sem_dados',
+        badgeColor: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300 border-sky-200',
+        iconLabel: 'in',
+      },
+      {
+        platform: 'Pinterest Ads',
+        impressions: pinterestData.impressions,
+        clicks: pinterestData.clicks,
+        conversions: pinterestData.conversions,
+        spendBrl: 0,
+        ctr: Math.round(pinCtr * 10) / 10,
+        conversionRate: Math.round(pinCvr * 10) / 10,
+        status: pinterestData.isConfigured ? 'active' : 'sem_dados',
+        badgeColor: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border-rose-200',
+        iconLabel: 'P',
+      },
+      {
+        platform: 'X (Twitter) Ads',
+        impressions: twitterData.impressions,
+        clicks: twitterData.clicks,
+        conversions: twitterData.conversions,
+        spendBrl: 0,
+        ctr: Math.round(twCtr * 10) / 10,
+        conversionRate: Math.round(twCvr * 10) / 10,
+        status: twitterData.isConfigured ? 'active' : 'sem_dados',
         badgeColor:
-          'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200',
+          'bg-neutral-100 text-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 border-neutral-300',
+        iconLabel: '𝕏',
       },
     ]
 
-    // Determina a plataforma com melhor conversão (se houver conversões)
+    // Determina a plataforma com melhor conversão
     let bestIdx = -1
     let maxCvr = 0
     list.forEach((p, idx) => {
@@ -221,7 +369,6 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     if (bestIdx >= 0) {
       list[bestIdx].highlight = true
     } else {
-      // Se empatado em zero, destaca a que tiver mais cliques
       let bestClicksIdx = -1
       let maxClicks = 0
       list.forEach((p, idx) => {
@@ -236,9 +383,9 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     }
 
     return list
-  }, [googleData, linkedInData, tikTokData])
+  }, [googleData, metaData, tikTokData, linkedInData, pinterestData, twitterData])
 
-  // Totalizadores agregados de todas as campanhas
+  // Totalizadores agregados
   const aggregatedTotals = useMemo(() => {
     const totalImpr = platforms.reduce((acc, p) => acc + p.impressions, 0)
     const totalClicks = platforms.reduce((acc, p) => acc + p.clicks, 0)
@@ -254,9 +401,6 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
       conversionRate: Math.round(avgCvr * 10) / 10,
     }
   }, [platforms])
-
-  const hasAnyConfigured =
-    googleData.isConfigured || linkedInData.isConfigured || tikTokData.isConfigured
 
   return (
     <Card className="rounded-3xl border border-violet-200/90 bg-white/95 shadow-sm dark:border-violet-900/40 dark:bg-card/90">
@@ -275,12 +419,12 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
                   variant="outline"
                   className="rounded-full border-violet-300 bg-violet-50 text-[10px] font-black text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
                 >
-                  3 Plataformas
+                  6 Plataformas
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Comparativo lado a lado de Google Ads, TikTok Ads e LinkedIn Ads no período (
-                {dateLabel})
+                Comparativo unificado de Google Ads, Meta (Facebook/IG), TikTok, LinkedIn, Pinterest
+                e X ({dateLabel})
               </p>
             </div>
           </div>
@@ -330,8 +474,8 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
           </div>
         </div>
 
-        {/* Tabela / Grid Comparativo Lado a Lado */}
-        <div className="grid gap-4 md:grid-cols-3">
+        {/* Tabela / Grid Comparativo Lado a Lado (6 Plataformas) */}
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {platforms.map((p) => {
             return (
               <div
@@ -345,13 +489,16 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
                 {p.highlight && (
                   <div className="absolute -top-2.5 right-3">
                     <Badge className="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-black text-[9px] px-2 py-0.5 shadow-xs flex items-center gap-1">
-                      <Sparkles className="h-2.5 w-2.5 text-amber-300" /> Melhor Desempenho
+                      <Sparkles className="h-2.5 w-2.5 text-amber-300" /> Destaque Funil
                     </Badge>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between pb-3 border-b border-violet-100 dark:border-violet-900/30">
                   <div className="flex items-center gap-2">
+                    <span className="h-6 w-6 rounded-lg bg-muted flex items-center justify-center text-xs font-black">
+                      {p.iconLabel}
+                    </span>
                     <strong className="text-sm font-black text-foreground">{p.platform}</strong>
                   </div>
                   <Badge variant="outline" className={`text-[10px] font-bold ${p.badgeColor}`}>
@@ -359,7 +506,7 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
                   </Badge>
                 </div>
 
-                <div className="mt-3.5 space-y-2.5">
+                <div className="mt-3.5 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">Impressões:</span>
                     <strong className="font-bold text-foreground">
@@ -379,13 +526,13 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
                     </strong>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">CTR (Cliques/Impr):</span>
+                    <span className="text-muted-foreground">CTR:</span>
                     <strong className="font-bold text-foreground">
                       {loading ? '—' : `${p.ctr}%`}
                     </strong>
                   </div>
                   <div className="flex items-center justify-between text-xs pt-1 border-t border-violet-50 dark:border-violet-950">
-                    <span className="text-muted-foreground font-medium">Taxa de Conversão:</span>
+                    <span className="text-muted-foreground font-medium">Taxa Conversão:</span>
                     <span className="font-black text-violet-700 dark:text-violet-300">
                       {loading ? '—' : `${p.conversionRate}%`}
                     </span>
@@ -393,9 +540,9 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
                 </div>
 
                 {p.status === 'sem_dados' && (
-                  <div className="mt-3 rounded-xl bg-muted/30 p-2 text-[10px] text-muted-foreground flex items-center gap-1.5">
+                  <div className="mt-3 rounded-xl bg-muted/40 p-2 text-[10px] text-muted-foreground flex items-center gap-1.5">
                     <Info className="h-3 w-3 shrink-0" />
-                    Configure as chaves e labels de rastreio em Admin &gt; Integrações.
+                    Configure as chaves e labels de rastreio em Admin &gt; Marketing &gt; Anúncios.
                   </div>
                 )}
               </div>

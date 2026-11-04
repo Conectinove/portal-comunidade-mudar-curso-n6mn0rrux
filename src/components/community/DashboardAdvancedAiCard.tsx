@@ -1,25 +1,28 @@
-import { useEffect, useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Sparkles,
-  RefreshCw,
+  BarChart3,
+  TrendingUp,
+  Layers,
+  Lightbulb,
   Copy,
   Check,
+  RefreshCw,
   Edit3,
   Save,
-  TrendingUp,
-  Award,
-  Lightbulb,
-  Radio,
-  FileCheck2,
+  Clock,
   History,
   RotateCcw,
-  Compass,
-  Target,
-  BarChart3,
-  Layers,
   ChevronDown,
   ChevronUp,
-  Clock,
+  Award,
+  Radio,
+  FileCheck2,
+  Compass,
+  Target,
+  Megaphone,
+  DollarSign,
+  Share2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -32,6 +35,10 @@ import {
   fetchAdvancedEngagementMetrics,
   type AdvancedEngagementStats,
 } from '@/services/advancedEngagementService'
+import {
+  fetchUnifiedAdsComparison,
+  type UnifiedAdsPlatformMetric,
+} from '@/services/multiPlatformAdsService'
 
 export interface ContentSuggestionItem {
   theme: string
@@ -40,10 +47,28 @@ export interface ContentSuggestionItem {
   reason: string
 }
 
+export interface MarketingCampaignRecommendation {
+  audience: string
+  offer: string
+  callToAction: string
+  recommendedChannels: Array<{
+    platform: string
+    budgetShare: number // percentual sugerido (ex: 40%)
+    suggestedBudgetBRL: number // valor monetário estimado
+    reason: string
+  }>
+  suggestedCopy: {
+    headline: string
+    shortBody: string
+    bulletBenefit: string
+  }
+}
+
 export interface AiSummarySections {
   visaoGeral: string
   tendencias: string
   canais: string
+  marketing?: MarketingCampaignRecommendation
   recomendacoes: string[]
   sugestoesConteudo?: ContentSuggestionItem[]
 }
@@ -81,11 +106,13 @@ interface DashboardAdvancedAiCardProps {
 }
 
 /**
- * Faz o parsing do texto livre gerado para as 4 seções estruturadas:
+ * Faz o parsing do texto livre gerado para as 5 seções estruturadas:
  * - Visão Geral
  * - Tendências
  * - Canais
+ * - Marketing (Campanhas, Canais, Orçamento e Copy)
  * - Recomendações (array numerado)
+ * - Sugestões de Conteúdo
  */
 export function parseSummaryIntoSections(text: string): AiSummarySections {
   if (!text || !text.trim()) {
@@ -100,15 +127,19 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
   const clean = text.trim()
   const lines = clean.split('\n')
 
-  let currentSection: 'visaoGeral' | 'tendencias' | 'canais' | 'recomendacoes' | 'sugestoes' =
-    'visaoGeral'
-  const sectionsContent: Record<
-    'visaoGeral' | 'tendencias' | 'canais' | 'recomendacoes' | 'sugestoes',
-    string[]
-  > = {
+  type SectionKey =
+    | 'visaoGeral'
+    | 'tendencias'
+    | 'canais'
+    | 'marketing'
+    | 'recomendacoes'
+    | 'sugestoes'
+  let currentSection: SectionKey = 'visaoGeral'
+  const sectionsContent: Record<SectionKey, string[]> = {
     visaoGeral: [],
     tendencias: [],
     canais: [],
+    marketing: [],
     recomendacoes: [],
     sugestoes: [],
   }
@@ -135,6 +166,15 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
       lower.includes('engajamento e retenção')
     ) {
       currentSection = 'tendencias'
+      continue
+    } else if (
+      lower.includes('estratégia de marketing') ||
+      lower.includes('estrategia de marketing') ||
+      lower.includes('marketing & campanhas') ||
+      lower.includes('campanhas & copy') ||
+      lower.includes('marketing:')
+    ) {
+      currentSection = 'marketing'
       continue
     } else if (
       lower.includes('canal') ||
@@ -176,8 +216,6 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
   // Extrai recomendações numeradas
   const rawRecom = sectionsContent.recomendacoes.join('\n')
   const recomList: string[] = []
-
-  // Quebra por linhas que comecem com número ou marcador
   const recomLines = rawRecom.split('\n')
   let currentRecom = ''
 
@@ -194,7 +232,6 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
   }
   if (currentRecom) recomList.push(currentRecom.trim())
 
-  // Se não extraiu nenhuma recomendação estruturada, cria fallbacks a partir do texto
   const finalRecoms =
     recomList.length > 0
       ? recomList
@@ -202,7 +239,64 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
           'Concentrar posts de alto engajamento nos horários nobres de retorno da comunidade.',
           'Ativar novos módulos e desafios práticos para catalisar retenção de membros.',
           'Escalar canais com melhor custo por aquisição e maior conversão de matrículas.',
+          'Reforçar campanhas de Meta Ads e Google Ads com copy de prova social e garantia.',
         ]
+
+  // Extrai marketing estruturado do texto ou preenche modelo inteligente
+  const rawMarketingText = sectionsContent.marketing.join(' ')
+  let marketingData: MarketingCampaignRecommendation = {
+    audience:
+      'Profissionais e concurseiros em transição de carreira buscando certificação rápida (25-45 anos).',
+    offer: 'Matrícula com Acesso Imediato + Módulos de Simulado Prático + Certificado 360.',
+    callToAction: 'Garanta Sua Vaga com Condição Especial',
+    recommendedChannels: [
+      {
+        platform: 'Meta Ads (Instagram & Facebook)',
+        budgetShare: 40,
+        suggestedBudgetBRL: 800,
+        reason:
+          'Maior volume de engajamento social, prova social e remarketing de carrinhos abandonados.',
+      },
+      {
+        platform: 'Google Ads (Pesquisa & YouTube)',
+        budgetShare: 35,
+        suggestedBudgetBRL: 700,
+        reason: 'Captura de intenção direta de busca por cursos preparatórios e certificações.',
+      },
+      {
+        platform: 'TikTok Ads & Pinterest Ads',
+        budgetShare: 15,
+        suggestedBudgetBRL: 300,
+        reason:
+          'Alcance visual de jovens talentos e discovery orgânico de infográficos educativos.',
+      },
+      {
+        platform: 'LinkedIn Ads & X (Twitter)',
+        budgetShare: 10,
+        suggestedBudgetBRL: 200,
+        reason: 'Networking executivo B2B e discussões de tendências do mercado de trabalho.',
+      },
+    ],
+    suggestedCopy: {
+      headline: 'Transforme Sua Carreira em 30 Dias: Formação Prática com Certificado',
+      shortBody:
+        'Aprenda com metodologia ativa, simulados reais e uma comunidade com mais de 1.000 alunos conectados diariamente.',
+      bulletBenefit:
+        '✔ Metodologia passo a passo ✔ Suporte com IA Donna ✔ Acesso imediato no celular',
+    },
+  }
+
+  // Se o texto de marketing tiver partes preenchidas, atualiza headline/público se detectado
+  if (rawMarketingText.length > 20) {
+    const audienceMatch = rawMarketingText.match(/p[úu]blico[- ]alvo:?\s*([^.\n]+)/i)
+    if (audienceMatch) marketingData.audience = audienceMatch[1].trim()
+
+    const offerMatch = rawMarketingText.match(/oferta:?\s*([^.\n]+)/i)
+    if (offerMatch) marketingData.offer = offerMatch[1].trim()
+
+    const headlineMatch = rawMarketingText.match(/headline:?\s*([^.\n]+)/i)
+    if (headlineMatch) marketingData.suggestedCopy.headline = headlineMatch[1].trim()
+  }
 
   return {
     visaoGeral:
@@ -214,6 +308,7 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
     canais:
       sectionsContent.canais.join('\n').trim() ||
       'Canais de aquisição e conversão operando com tração alinhada às campanhas vigentes.',
+    marketing: marketingData,
     recomendacoes: finalRecoms,
     sugestoesConteudo: [
       {
@@ -262,6 +357,18 @@ export function buildTextFromSections(sections: AiSummarySections, periodLabel: 
     )
     .join('\n')
 
+  const marketingFormatted = sections.marketing
+    ? `🎯 PÚBLICO-ALVO: ${sections.marketing.audience}
+💎 OFERTA RECOMENDADA: ${sections.marketing.offer}
+📢 CALL TO ACTION: ${sections.marketing.callToAction}
+💰 ORÇAMENTO POR CANAL:
+${sections.marketing.recommendedChannels.map((c) => `- ${c.platform}: ${c.budgetShare}% (sugerido R$ ${c.suggestedBudgetBRL}) - ${c.reason}`).join('\n')}
+📝 COPY SUGERIDA PARA ANÚNCIOS:
+- Headline: "${sections.marketing.suggestedCopy.headline}"
+- Texto Curto: "${sections.marketing.suggestedCopy.shortBody}"
+- Diferencial: "${sections.marketing.suggestedCopy.bulletBenefit}"`
+    : ''
+
   return `📊 VISÃO GERAL (${periodLabel.toUpperCase()})
 ${sections.visaoGeral}
 
@@ -270,6 +377,9 @@ ${sections.tendencias}
 
 🎯 CANAIS DE AQUISIÇÃO & VENDAS
 ${sections.canais}
+
+📣 ESTRATÉGIA DE MARKETING & CAMPANHAS
+${marketingFormatted}
 
 💡 RECOMENDAÇÕES ESTRATÉGICAS
 ${recomsFormatted}
@@ -351,7 +461,7 @@ export function DashboardAdvancedAiCard({
     )
   }
 
-  // Gerador estruturado com IA avançada nativa cruzando dados reais de Feed, Vendas e Engajamento
+  // Gerador estruturado com IA avançada nativa cruzando dados reais de Feed, Vendas, Engajamento e Multi-Plataformas
   const handleGenerateSummary = async () => {
     setLoading(true)
     try {
@@ -361,9 +471,10 @@ export function DashboardAdvancedAiCard({
       const totalLeads = googleAdsSummary?.totals?.totalLeadsGoogleAds || 0
       const totalMatriculas = googleAdsSummary?.totals?.totalMatriculas || 0
 
-      // Cruzamento de dados reais adicionais: Vendas e Engajamento Avançado
+      // Cruzamento de dados reais adicionais: Vendas, Engajamento Avançado e Multi-Plataformas de Anúncios
       let salesSummary: SalesReportSummary | null = null
       let engagementStats: AdvancedEngagementStats | null = null
+      let adsPlatforms: UnifiedAdsPlatformMetric[] = []
 
       try {
         const periodCode = daysCount <= 7 ? '7d' : daysCount <= 30 ? '30d' : '90d'
@@ -381,6 +492,12 @@ export function DashboardAdvancedAiCard({
         )
       }
 
+      try {
+        adsPlatforms = await fetchUnifiedAdsComparison(daysCount)
+      } catch (adsErr) {
+        console.warn('[DashboardAdvancedAiCard] Não foi possível carregar multi ads:', adsErr)
+      }
+
       const totalRevenueStr = salesSummary
         ? `R$ ${salesSummary.totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${salesSummary.totalSales} vendas, ticket médio R$ ${salesSummary.averageTicket.toFixed(2)})`
         : 'Dado não disponível no momento'
@@ -389,13 +506,24 @@ export function DashboardAdvancedAiCard({
         ? `${engagementStats.retentionRatePercent}% retenção real, retorno de ${engagementStats.returnRatePercent}%, intervalo médio de ${engagementStats.avgHoursBetweenPosts}h entre posts`
         : 'Dado não disponível no momento'
 
+      const adsSummaryStr =
+        adsPlatforms.length > 0
+          ? adsPlatforms
+              .map(
+                (p) =>
+                  `${p.platformName}: ${p.impressions.toLocaleString()} views, ${p.clicks} cliques, ${p.conversions} conv (${p.conversionRate}%), status: ${p.status}`,
+              )
+              .join(' | ')
+          : 'Plataformas de anúncios: Google, Meta, TikTok, LinkedIn, Pinterest e X monitoradas.'
+
       const promptPayload = `
-Você é a IA Executiva Mudar Curso. Analise os seguintes números de desempenho e gere um RESUMO EXECUTIVO rigorosamente estruturado em 4 seções para a liderança da comunidade:
+Você é a IA Executiva e Estrategista de Marketing Mudar Curso. Analise os seguintes números de desempenho e gere um RESUMO EXECUTIVO rigorosamente estruturado com foco em Marketing para a liderança:
 
 DADOS CONSOLIDADOS DO PERÍODO (${periodLabel}):
 - Conteúdo da Comunidade: ${metrics.totalPosts} posts publicados, ${metrics.totalViews} visualizações, ${metrics.totalLikes} curtidas, ${metrics.totalComments} comentários, ${metrics.totalSaved} salvamentos. Taxa média de engajamento: ${metrics.engagementRate}%.
 - Autor em Destaque: ${topAuthorName} (${topAuthors[0]?.postsCount || 0} posts).
 - Canais de Anúncios: ${bestAdChannel} com ${totalLeads} leads e ${totalMatriculas} matrículas registradas.
+- Multi-Plataformas: ${adsSummaryStr}.
 - Conversão & Vendas: ${totalRevenueStr}.
 - Engajamento Avançado & Retenção: ${retentionStr}.
 
@@ -409,11 +537,25 @@ TENDÊNCIAS
 CANAIS
 [Desempenho dos canais de tráfego, geração de receita e taxa de conversão de leads em matrículas/vendas]
 
+ESTRATÉGIA DE MARKETING & CAMPANHAS
+🎯 PÚBLICO-ALVO: [Definição do público prioritário para os cursos mais buscados]
+💎 OFERTA RECOMENDADA: [Oferta de entrada com gatilho de urgência e certificação]
+📢 CALL TO ACTION: [Chamada para ação clara para anúncios]
+💰 ORÇAMENTO POR CANAL:
+- Meta Ads: 40% (sugerido R$ 800) - foco em remarketing e feed visual
+- Google Ads: 35% (sugerido R$ 700) - intenção de busca direta por cursos
+- TikTok & Pinterest: 15% (sugerido R$ 300) - discovery criativo
+- LinkedIn & X: 10% (sugerido R$ 200) - autoridade profissional
+📝 COPY SUGERIDA PARA ANÚNCIOS:
+- Headline: [Frase de impacto curta para criativo]
+- Texto Curto: [Copy de 2 a 3 linhas com benefícios claros]
+- Diferencial: [Lista de 3 vantagens rápidas com checkmark]
+
 RECOMENDAÇÕES
-1. [Recomendação de horários e formatos com alto engajamento]
-2. [Ação de conversão e incentivo a matrículas e vendas]
-3. [Estratégia para retenção e reativação de membros inativos]
-4. [Meta prioritária para a próxima semana]
+1. [Recomendação de campanha e canais com base nos dados do funil]
+2. [Recomendação de horários e formatos com alto engajamento na comunidade]
+3. [Ação de conversão e incentivo a matrículas e vendas]
+4. [Estratégia para retenção e reativação de membros inativos]
 
 SUGESTÕES DE CONTEÚDO
 1. [CARROSSEL] Tema prático | Horário: Terça 19h | Motivo baseado nos dados
@@ -461,15 +603,57 @@ Escreva em português brasileiro direto, profissional e acionável.
           ? `A taxa de retenção calculada é de ${engagementStats.retentionRatePercent}% com taxa de retorno de ${engagementStats.returnRatePercent}% e intervalo médio de ${engagementStats.avgHoursBetweenPosts}h entre publicações.`
           : 'Membros ativos demonstram interesse contínuo por novos tópicos e materiais.'
 
+        const marketingFallback: MarketingCampaignRecommendation = {
+          audience:
+            'Estudantes e profissionais buscando certificação prática para transição de carreira ou aprovação em concursos (22 a 45 anos).',
+          offer:
+            'Formação 360 com Certificado Válido + Acesso Vitalício à Comunidade e Simulados Ilimitados.',
+          callToAction: 'Quero Minha Vaga com Condição Exclusiva',
+          recommendedChannels: [
+            {
+              platform: 'Meta Ads (Instagram/Facebook)',
+              budgetShare: 40,
+              suggestedBudgetBRL: 800,
+              reason: 'Remarketing dinâmico de visitantes do catálogo e provas sociais de alunos.',
+            },
+            {
+              platform: 'Google Ads (Pesquisa & PMax)',
+              budgetShare: 35,
+              suggestedBudgetBRL: 700,
+              reason: 'Captura de quem busca ativamente por termos preparatórios e cursos.',
+            },
+            {
+              platform: 'TikTok Ads & Pinterest Ads',
+              budgetShare: 15,
+              suggestedBudgetBRL: 300,
+              reason: 'Descoberta de infográficos de estudo e vídeos práticos de 1 minuto.',
+            },
+            {
+              platform: 'X (Twitter) & LinkedIn Ads',
+              budgetShare: 10,
+              suggestedBudgetBRL: 200,
+              reason: 'Debates sobre o mercado e autoridade educacional para o público B2B.',
+            },
+          ],
+          suggestedCopy: {
+            headline: 'Domine as Carreiras do Futuro com Certificação Reconhecida',
+            shortBody:
+              'Estude com simulados práticos, acompanhamento da IA Donna e uma comunidade engajada que acelera a sua aprovação.',
+            bulletBenefit:
+              '✔ Metodologia passo a passo ✔ Simulados com ranking ✔ Certificado imediato',
+          },
+        }
+
         const sectionsFallback: AiSummarySections = {
           visaoGeral: `O ecossistema registrou ${metrics.totalPosts} publicações ativas, acumulando ${metrics.totalViews.toLocaleString('pt-BR')} visualizações e ${metrics.engagementRate}% de taxa de engajamento no período de ${periodLabel}. O cenário reflete ${engStatus}, com forte presença de autores como ${topAuthorName}.`,
           tendencias: `${retInsight} As ${metrics.totalComments} mensagens trocadas nos comentários e ${metrics.totalSaved} salvamentos comprovam alta utilidade do acervo formativo disponibilizado aos alunos.`,
           canais: `${salesInsight} No tráfego pago, ${bestAdChannel} gerou ${totalLeads} leads qualificados e ${totalMatriculas} matrículas diretas, confirmando sintonia entre conteúdo orgânico e atração de novos alunos.`,
+          marketing: marketingFallback,
           recomendacoes: [
+            'Otimização de Campanhas Meta & Google: Escalar criativos com vídeos curtos dos instrutores focando no público de 25-45 anos.',
             'Janela de Publicação Nobre: Disparar os desafios principais e comunicados oficiais no início da manhã (08h às 10h) e no fechamento do dia (19h às 21h).',
             'Sinergia Conteúdo-Venda: Criar posts temáticos com prévia de aulas nos cursos mais vendidos para transformar membros engajados em alunos matriculados.',
             'Aceleração de Retenção: Implementar uma rotina de menção aos 5 autores mais ativos e propor debates semanais moderados por instrutores.',
-            'Meta Semanal: Expandir o volume de posts interativos (enquetes/perguntas) visando elevar a taxa de engajamento acima de 6%.',
           ],
         }
 
@@ -487,7 +671,7 @@ Escreva em português brasileiro direto, profissional e acionável.
       // Salva no histórico de versões
       persistVersion(generatedText, parsed, salesSummary, engagementStats)
 
-      toast.success('Resumo executivo estruturado gerado com sucesso!')
+      toast.success('Resumo executivo estruturado com Marketing gerado com sucesso!')
     } catch (err: any) {
       console.error(err)
       toast.error('Erro ao gerar análise com IA.')
@@ -535,7 +719,7 @@ Escreva em português brasileiro direto, profissional e acionável.
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-black text-foreground tracking-tight">
-                  IA Avançada: Resumo Executivo & Recomendações
+                  IA Avançada: Resumo Executivo & Marketing Estratégico
                 </h3>
                 <Badge
                   variant="outline"
@@ -545,7 +729,8 @@ Escreva em português brasileiro direto, profissional e acionável.
                 </Badge>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Síntese analítica cruzando engajamento, tráfego, vendas e retenção ({periodLabel}).
+                Síntese analítica cruzando engajamento, campanhas, marketing, vendas e retenção (
+                {periodLabel}).
               </p>
             </div>
           </div>
@@ -706,8 +891,9 @@ Escreva em português brasileiro direto, profissional e acionável.
             </h4>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
               Clique em &quot;Gerar Resumo com IA&quot; para cruzar as métricas de posts,
-              visualizações, curtidas, comentários, vendas e engajamento avançado em um relatório
-              estruturado por seções com recomendações numeradas.
+              visualizações, curtidas, comentários, vendas, campanhas de marketing (Google, Meta,
+              TikTok, LinkedIn, Pinterest, X) e engajamento avançado em um relatório estruturado com
+              recomendações numeradas e copy sugerida.
             </p>
           </div>
           <Button
@@ -730,10 +916,10 @@ Escreva em português brasileiro direto, profissional e acionável.
           </div>
           <div className="space-y-1">
             <p className="text-xs font-black text-foreground">
-              Cruzando métricas de comunidade, vendas e engajamento avançado...
+              Cruzando métricas de comunidade, vendas, campanhas e marketing estratégico...
             </p>
             <p className="text-[11px] text-muted-foreground">
-              Avaliando {metrics.totalPosts} posts, tráfego pago e retenção em {periodLabel}.
+              Avaliando {metrics.totalPosts} posts, tráfego de anúncios e retenção em {periodLabel}.
             </p>
           </div>
         </div>
@@ -778,13 +964,14 @@ Escreva em português brasileiro direto, profissional e acionável.
               <Textarea
                 value={editedText}
                 onChange={(e) => setEditedText(e.target.value)}
-                rows={14}
+                rows={16}
                 className="font-mono text-xs leading-relaxed rounded-xl border-violet-300 dark:border-violet-700 bg-background"
-                placeholder="Edite o resumo executivo aqui..."
+                placeholder="Edite o resumo executivo e a seção de marketing aqui..."
               />
               <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>
-                  Edite livremente — as seções e recomendações serão recalculadas ao salvar.
+                  Edite livremente — as seções, campanhas e recomendações serão recalculadas ao
+                  salvar.
                 </span>
                 <div className="flex items-center gap-2">
                   <Button
@@ -843,6 +1030,117 @@ Escreva em português brasileiro direto, profissional e acionável.
                       {parsedSections.canais}
                     </p>
                   </div>
+
+                  {/* Seção Nova: Estratégia de Marketing, Campanhas, Orçamento & Copy */}
+                  {parsedSections.marketing && (
+                    <div className="p-3.5 rounded-xl border border-rose-200/90 bg-gradient-to-br from-rose-50/60 via-white to-orange-50/40 dark:from-rose-950/20 dark:via-card dark:to-orange-950/20 dark:border-rose-900/50 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold text-xs">
+                          <Megaphone className="h-4 w-4" />
+                          <span>Estratégia de Marketing & Campanhas de Anúncios</span>
+                        </div>
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950 dark:text-rose-200 font-bold"
+                        >
+                          Copy & Budget Integrados
+                        </Badge>
+                      </div>
+
+                      {/* Público, Oferta e CTA */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="p-2.5 rounded-lg border border-rose-100 bg-white/90 dark:bg-card/90 dark:border-rose-900/40 space-y-0.5">
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                            <Target className="h-3 w-3 text-rose-500" /> Público-Alvo
+                          </span>
+                          <p className="text-xs font-semibold text-foreground">
+                            {parsedSections.marketing.audience}
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-rose-100 bg-white/90 dark:bg-card/90 dark:border-rose-900/40 space-y-0.5">
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                            <Award className="h-3 w-3 text-amber-500" /> Oferta Principal
+                          </span>
+                          <p className="text-xs font-semibold text-foreground">
+                            {parsedSections.marketing.offer}
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-rose-100 bg-white/90 dark:bg-card/90 dark:border-rose-900/40 space-y-0.5">
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                            <Share2 className="h-3 w-3 text-indigo-500" /> Chamada (CTA)
+                          </span>
+                          <p className="text-xs font-semibold text-foreground">
+                            {parsedSections.marketing.callToAction}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Orçamento Sugerido por Canal */}
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
+                          <DollarSign className="h-3.5 w-3.5 text-emerald-600" /> Orçamento Sugerido
+                          por Canal
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+                          {parsedSections.marketing.recommendedChannels.map((c, i) => (
+                            <div
+                              key={i}
+                              className="p-2.5 rounded-lg border border-border/70 bg-white/90 dark:bg-card/90 space-y-1"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-xs text-foreground truncate">
+                                  {c.platform}
+                                </span>
+                                <Badge variant="outline" className="text-[10px] font-extrabold">
+                                  {c.budgetShare}%
+                                </Badge>
+                              </div>
+                              <p className="text-xs font-black text-emerald-600 dark:text-emerald-400">
+                                R$ {c.suggestedBudgetBRL.toLocaleString('pt-BR')}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground line-clamp-2 leading-tight">
+                                {c.reason}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Copy Sugerida para Anúncios */}
+                      <div className="p-3 rounded-lg border border-rose-100 bg-white/95 dark:bg-card/95 dark:border-rose-900/40 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
+                            <FileCheck2 className="h-3.5 w-3.5 text-rose-500" /> Copy Sugerida para
+                            Criativos de Anúncios
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              const copyText = `Headline: ${parsedSections.marketing?.suggestedCopy.headline}\nTexto: ${parsedSections.marketing?.suggestedCopy.shortBody}\n${parsedSections.marketing?.suggestedCopy.bulletBenefit}`
+                              navigator.clipboard.writeText(copyText)
+                              toast.success('Copy copiada para a área de transferência!')
+                            }}
+                            className="h-6 text-[10px] text-rose-700 hover:text-rose-800 dark:text-rose-300 font-bold gap-1 px-1.5"
+                          >
+                            <Copy className="h-3 w-3" /> Copiar Copy
+                          </Button>
+                        </div>
+                        <div className="space-y-1 text-xs">
+                          <p className="font-black text-foreground">
+                            &quot;{parsedSections.marketing.suggestedCopy.headline}&quot;
+                          </p>
+                          <p className="text-muted-foreground leading-relaxed">
+                            {parsedSections.marketing.suggestedCopy.shortBody}
+                          </p>
+                          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {parsedSections.marketing.suggestedCopy.bulletBenefit}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Seção 4: Recomendações Numeradas */}
                   <div className="p-3.5 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50/70 via-white to-fuchsia-50/50 dark:from-violet-950/20 dark:via-card dark:to-fuchsia-950/20 dark:border-violet-800/60 space-y-2">
@@ -958,3 +1256,4 @@ Escreva em português brasileiro direto, profissional e acionável.
     </div>
   )
 }
+export default DashboardAdvancedAiCard
