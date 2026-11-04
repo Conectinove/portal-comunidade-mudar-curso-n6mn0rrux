@@ -111,7 +111,7 @@ export function StudentPerformanceDashboard({
     fetchData()
   }, [fetchData])
 
-  const handleOpenReport = onOpenCustomReport || (() => setInternalReportOpen(true))
+  const handleOpenReport = onOpenCustomReport || (() => setInternalIndividualReportOpen(true))
   const handleOpenImport = onOpenImportModal || (() => setInternalImportOpen(true))
 
   // Filtro de sessões pelo período selecionado (7, 30, 90 dias) — hooks incondicionais no topo
