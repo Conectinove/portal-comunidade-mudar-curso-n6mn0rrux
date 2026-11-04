@@ -668,6 +668,22 @@ export async function searchPosts(
     return []
   }
 
+  // Filtros de IA para Posts
+  if (filters.aiFilter === 'ai_generated') {
+    filterParts.push(
+      `(keywords ~ "ia" || keywords ~ "gerado por ia" || keywords ~ "ai" || title ~ "IA" || content ~ "inteligência artificial")`,
+    )
+  } else if (filters.aiFilter === 'original') {
+    filterParts.push(`!(keywords ~ "gerado por ia" || keywords ~ "ai-generated")`)
+  }
+
+  if (filters.aiTopic && filters.aiTopic.trim()) {
+    const cleanTopic = filters.aiTopic.trim().replace(/["'\\]/g, '')
+    filterParts.push(
+      `(keywords ~ "${cleanTopic}" || title ~ "${cleanTopic}" || content ~ "${cleanTopic}")`,
+    )
+  }
+
   const finalFilter = filterParts.join(' && ')
   const result = await pb.collection<PostRecord>('posts').getList(1, limit, {
     filter: finalFilter,

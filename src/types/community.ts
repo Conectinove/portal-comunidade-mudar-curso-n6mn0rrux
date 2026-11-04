@@ -626,6 +626,8 @@ export type SavedPostRecord = RecordModel & {
   }
 }
 
+export type PostAiFilterType = 'all' | 'ai_generated' | 'original' | 'for_you' | 'ai_highlight'
+
 export interface PostSearchFilters {
   query?: string
   authorId?: string
@@ -633,6 +635,8 @@ export interface PostSearchFilters {
   period?: '24h' | '7d' | '30d' | 'all'
   sort?: 'recent' | 'relevant' | 'top_voted' | 'top_viewed'
   mediaOnly?: boolean
+  aiFilter?: PostAiFilterType
+  aiTopic?: string
 }
 
 export type AchievementRecord = RecordModel & {

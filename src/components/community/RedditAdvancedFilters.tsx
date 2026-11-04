@@ -8,6 +8,10 @@ import {
   ArrowUpDown,
   Image as ImageIcon,
   RotateCcw,
+  Sparkles,
+  Bot,
+  Brain,
+  Tag,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -46,7 +50,9 @@ export function RedditAdvancedFilters({
     (filters.period && filters.period !== 'all') ||
     filters.authorId ||
     (filters.sort && filters.sort !== 'recent') ||
-    filters.mediaOnly,
+    filters.mediaOnly ||
+    (filters.aiFilter && filters.aiFilter !== 'all') ||
+    Boolean(filters.aiTopic && filters.aiTopic.trim()),
   )
 
   const activeChips: Array<{ key: string; label: string; onRemove: () => void }> = []
@@ -97,6 +103,28 @@ export function RedditAdvancedFilters({
       key: 'mediaOnly',
       label: 'Apenas com mídia',
       onRemove: () => onChange({ ...filters, mediaOnly: false }),
+    })
+  }
+
+  if (filters.aiFilter && filters.aiFilter !== 'all') {
+    const aiLabels: Record<string, string> = {
+      ai_generated: '✨ Gerado por IA',
+      original: '✍️ Conteúdo Original',
+      for_you: '🎯 Recomendados para você (IA)',
+      ai_highlight: '⭐ Destaques por IA',
+    }
+    activeChips.push({
+      key: 'aiFilter',
+      label: aiLabels[filters.aiFilter] || 'Filtro IA',
+      onRemove: () => onChange({ ...filters, aiFilter: 'all' }),
+    })
+  }
+
+  if (filters.aiTopic && filters.aiTopic.trim()) {
+    activeChips.push({
+      key: 'aiTopic',
+      label: `Tema IA: ${filters.aiTopic}`,
+      onRemove: () => onChange({ ...filters, aiTopic: undefined }),
     })
   }
 
@@ -331,6 +359,107 @@ export function RedditAdvancedFilters({
             <ImageIcon className="h-3 w-3 text-violet-500" />
             <span>Com mídia</span>
           </button>
+
+          {/* Dropdown de Filtros de IA */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={`h-8 rounded-full text-xs font-black gap-1.5 px-2.5 transition border ${
+                  (filters.aiFilter && filters.aiFilter !== 'all') || filters.aiTopic
+                    ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white border-transparent shadow-xs'
+                    : 'border-violet-300/70 text-violet-700 bg-violet-50/70 hover:bg-violet-100 dark:border-violet-700 dark:text-violet-200 dark:bg-violet-950/40'
+                }`}
+              >
+                <Sparkles className="h-3 w-3" />
+                <span>
+                  {filters.aiFilter === 'ai_generated'
+                    ? 'Gerado por IA'
+                    : filters.aiFilter === 'original'
+                      ? 'Original'
+                      : filters.aiFilter === 'for_you'
+                        ? 'Para Você (IA)'
+                        : filters.aiTopic
+                          ? `Tema: ${filters.aiTopic}`
+                          : 'Filtros de IA'}
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64 rounded-2xl p-1.5 shadow-xl">
+              <DropdownMenuLabel className="text-[11px] font-black uppercase text-violet-600 dark:text-violet-400 px-2 py-1 flex items-center gap-1.5">
+                <Brain className="h-3.5 w-3.5" /> Curadoria & Inteligência Artificial
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, aiFilter: 'all', aiTopic: undefined })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Todos os conteúdos (sem filtro IA)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, aiFilter: 'for_you' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer flex items-center gap-2"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-pink-500" />
+                <div className="flex-1">
+                  <div className="font-black text-foreground">Para Você (IA)</div>
+                  <div className="text-[10px] text-muted-foreground font-normal">
+                    Prioriza temas afins aos seus estudos
+                  </div>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, aiFilter: 'ai_generated' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer flex items-center gap-2"
+              >
+                <Bot className="h-3.5 w-3.5 text-violet-600" />
+                <div className="flex-1">
+                  <div className="font-black text-foreground">Gerados por IA</div>
+                  <div className="text-[10px] text-muted-foreground font-normal">
+                    Posts assistidos por IA e prompts
+                  </div>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, aiFilter: 'original' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer flex items-center gap-2"
+              >
+                <span className="text-sm">✍️</span>
+                <div className="flex-1">
+                  <div className="font-black text-foreground">Originais da Comunidade</div>
+                  <div className="text-[10px] text-muted-foreground font-normal">
+                    Publicações autorais de alunos e profes
+                  </div>
+                </div>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuLabel className="text-[11px] font-black uppercase text-muted-foreground px-2 py-1 flex items-center gap-1.5">
+                <Tag className="h-3 w-3" /> Temas Detectados por IA
+              </DropdownMenuLabel>
+              {[
+                'Carreira & Emprego',
+                'Tecnologia & IA',
+                'Dicas de Estudos',
+                'Redação & Escrita',
+                'Concursos Públicos',
+                'Marketing Digital',
+              ].map((topic) => (
+                <DropdownMenuItem
+                  key={topic}
+                  onClick={() => onChange({ ...filters, aiTopic: topic })}
+                  className="text-xs font-bold py-1.5 rounded-xl cursor-pointer flex items-center justify-between"
+                >
+                  <span>{topic}</span>
+                  {filters.aiTopic === topic && (
+                    <span className="text-[10px] font-black text-violet-600">SELECIONADO</span>
+                  )}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {/* Filtro por Autor */}
           {availableAuthors.length > 0 && (

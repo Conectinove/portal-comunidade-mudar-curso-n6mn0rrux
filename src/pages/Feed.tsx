@@ -321,7 +321,9 @@ export default function Feed() {
     (searchFilters.period && searchFilters.period !== 'all') ||
     searchFilters.authorId ||
     (searchFilters.sort && searchFilters.sort !== 'recent') ||
-    searchFilters.mediaOnly,
+    searchFilters.mediaOnly ||
+    (searchFilters.aiFilter && searchFilters.aiFilter !== 'all') ||
+    Boolean(searchFilters.aiTopic && searchFilters.aiTopic.trim()),
   )
 
   // Busca e filtragem avançada via searchPosts com debounce de 300ms
@@ -533,10 +535,26 @@ export default function Feed() {
     const baseSource = hasActiveFilters ? searchResults : posts
 
     // Se o usuário ocultou o post, não exibe no feed principal dele (a menos que seja admin)
-    const visiblePosts = baseSource.filter((p) => {
+    let visiblePosts = baseSource.filter((p) => {
       const state = userPostStates[p.id]
       return !state?.hidden
     })
+
+    // Filtro especial Para Você (IA): prioriza posts com relevância/engajamento ou palavras-chave de estudo
+    if (searchFilters.aiFilter === 'for_you') {
+      const userInterests = ['curso', 'carreira', 'estudo', 'ia', 'marketing', 'tecnologia', 'aula']
+      visiblePosts = [...visiblePosts].sort((a, b) => {
+        const textA = `${a.title || ''} ${a.content || ''} ${a.keywords || ''}`.toLowerCase()
+        const textB = `${b.title || ''} ${b.content || ''} ${b.keywords || ''}`.toLowerCase()
+        const scoreA =
+          userInterests.reduce((acc, term) => acc + (textA.includes(term) ? 2 : 0), 0) +
+          (a.likes_count || 0)
+        const scoreB =
+          userInterests.reduce((acc, term) => acc + (textB.includes(term) ? 2 : 0), 0) +
+          (b.likes_count || 0)
+        return scoreB - scoreA
+      })
+    }
 
     const list = [...visiblePosts]
     list.sort((a, b) => Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top)))
@@ -564,7 +582,7 @@ export default function Feed() {
       })
     }
     return list
-  }, [posts, searchResults, hasActiveFilters, sortBy, userPostStates])
+  }, [posts, searchResults, hasActiveFilters, sortBy, userPostStates, searchFilters.aiFilter])
 
   return (
     <div className="mx-auto max-w-[1400px] px-2 sm:px-4 py-3 sm:py-5">

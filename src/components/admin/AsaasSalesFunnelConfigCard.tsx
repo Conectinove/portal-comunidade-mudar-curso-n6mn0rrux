@@ -44,6 +44,8 @@ export function AsaasSalesFunnelConfigCard() {
   const [enableBoleto, setEnableBoleto] = useState(true)
   const [enableCard, setEnableCard] = useState(true)
   const [commissionPercent, setCommissionPercent] = useState('10')
+  const [notifyEmailOnConfirm, setNotifyEmailOnConfirm] = useState(true)
+  const [autoEnrollmentOnPayment, setAutoEnrollmentOnPayment] = useState(true)
 
   const webhookUrl = asaasIntegrationService.getWebhookUrl()
 
@@ -125,6 +127,8 @@ export function AsaasSalesFunnelConfigCard() {
         enableBoleto,
         enableCard,
         authorCommissionPercent: Number(commissionPercent) || 0,
+        notifyEmailOnConfirm,
+        autoEnrollmentOnPayment,
       })
       if (ok) {
         toast({
@@ -370,6 +374,76 @@ export function AsaasSalesFunnelConfigCard() {
           <span className="font-mono font-semibold text-foreground">PAYMENT_OVERDUE</span> e{' '}
           <span className="font-mono font-semibold text-foreground">PAYMENT_REFUNDED</span>.
         </p>
+
+        {/* Tabela de Eventos Suportados e Estados do Webhook */}
+        <div className="rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-card/60 p-3.5 space-y-2 mt-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-black uppercase text-violet-700 dark:text-violet-300">
+              Eventos Suportados pelo Webhook Asaas (/backend/v1/asaas/webhook)
+            </span>
+            <Badge
+              variant="outline"
+              className="text-[10px] text-emerald-600 border-emerald-300 dark:border-emerald-800"
+            >
+              Ativo no Servidor
+            </Badge>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div className="flex items-center justify-between p-2 rounded-xl bg-background/60 border border-border/50">
+              <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="font-bold">PAYMENT_CONFIRMED</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground">Ativa matrícula / curso</span>
+            </div>
+            <div className="flex items-center justify-between p-2 rounded-xl bg-background/60 border border-border/50">
+              <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="font-bold">PAYMENT_RECEIVED</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground">PIX recebido / liquidação</span>
+            </div>
+            <div className="flex items-center justify-between p-2 rounded-xl bg-background/60 border border-border/50">
+              <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                <Clock className="h-3.5 w-3.5 text-amber-500" />
+                <span className="font-bold">PAYMENT_OVERDUE</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground">Notifica cobrança vencida</span>
+            </div>
+            <div className="flex items-center justify-between p-2 rounded-xl bg-background/60 border border-border/50">
+              <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                <XCircle className="h-3.5 w-3.5 text-rose-500" />
+                <span className="font-bold">PAYMENT_REFUNDED</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground">Estorno / cancelamento</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Notificações e Ações Automáticas */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div className="flex items-center justify-between p-2.5 rounded-xl border bg-card/60">
+            <div>
+              <div className="text-xs font-bold text-foreground">Notificar Aluno por E-mail</div>
+              <div className="text-[10px] text-muted-foreground">
+                Dispara confirmação na aprovação do pagamento
+              </div>
+            </div>
+            <Switch checked={notifyEmailOnConfirm} onCheckedChange={setNotifyEmailOnConfirm} />
+          </div>
+          <div className="flex items-center justify-between p-2.5 rounded-xl border bg-card/60">
+            <div>
+              <div className="text-xs font-bold text-foreground">Liberação Imediata de Acesso</div>
+              <div className="text-[10px] text-muted-foreground">
+                Cria/ativa matrícula instantaneamente via hook
+              </div>
+            </div>
+            <Switch
+              checked={autoEnrollmentOnPayment}
+              onCheckedChange={setAutoEnrollmentOnPayment}
+            />
+          </div>
+        </div>
       </div>
 
       {/* Parâmetros do Funil e Métodos Aceitos */}
