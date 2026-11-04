@@ -210,6 +210,35 @@ export async function issueCourseCertificate(
     console.warn('[issueCourseCertificate] Falha ao enviar notificação in-app:', notifErr)
   }
 
+  // 3. Disparo idempotente de evento no CRM via /backend/v1/crm/dispatch
+  try {
+    const { crmIntegrationService } = await import('@/services/crmIntegrationService')
+    let userEmail = ''
+    try {
+      const u = await pb.collection('users').getOne(userId, { requestKey: null })
+      if (u) userEmail = (u as any).email || ''
+    } catch {
+      /* ignore */
+    }
+
+    await crmIntegrationService.dispatchEvent('certificado_emitido', {
+      id: userId,
+      nome: studentName || 'Aluno Concluinte',
+      email: userEmail,
+      evento: 'certificado_emitido',
+      valor: 0,
+      data: new Date().toISOString(),
+      curso_interesse: courseTitle || 'Curso MudarCurso',
+      certificate_code: code,
+      origem: 'issueCourseCertificate',
+    })
+  } catch (crmErr) {
+    console.warn(
+      '[issueCourseCertificate] Falha não bloqueante ao despachar evento ao CRM:',
+      crmErr,
+    )
+  }
+
   return { certificate: newCert, isNew: true }
 }
 

@@ -68,47 +68,63 @@ interface GeneralMetricsState {
   loading: boolean
 }
 
+export type PeriodFilter = '7' | '30' | '90'
+export type EngagementSourceFilter =
+  | 'all'
+  | 'feed'
+  | 'polls'
+  | 'video'
+  | 'flashcards'
+  | 'typing'
+  | 'attendance'
+  | 'mood'
+  | 'lessons'
+  | 'certs'
+  | 'downloads'
+
 export const AdminMetricasGeraisCard: React.FC = () => {
-  const [data, setData] = useState<GeneralMetricsState>({
-    totalMembers: 0,
-    activeMembers7d: 0,
-    inactiveMembers7d: 0,
-    activeRate: 0,
-    retentionRateWeekly: 0,
-    postsThisWeek: 0,
-    contentsThisWeek: 0,
-    avgCommentResponseMinutes: null,
-    weeklySignups: [],
-    revenueTotal: 0,
-    revenuePaidCount: 0,
-    avgTicket: 0,
-    dau: 0,
-    wau: 0,
-    feedParticipationRate: 0,
-    totalFeedActions: 0,
-    pollVotesCount: 0,
-    videoFeedbacksCount: 0,
-    flashcardsCount: 0,
-    typingLabCount: 0,
-    attendancesCount: 0,
-    moodCheckinsCount: 0,
-    lessonProgressCount: 0,
-    certificatesIssuedCount: 0,
-    materialsDownloadCount: 0,
-    weeklyEngagementTrend: [],
-    loading: true,
+  const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>('7')
+  const [selectedSource, setSelectedSource] = useState<EngagementSourceFilter>('all')
+
+  const [rawRecords, setRawRecords] = useState<{
+    users: any[]
+    posts: any[]
+    comments: any[]
+    payments: any[]
+    matriculas: any[]
+    events: any[]
+    pollVotes: any[]
+    videoFeedbacks: any[]
+    flashcards: any[]
+    typingRecords: any[]
+    attendances: any[]
+    moodCheckins: any[]
+    lessonProgress: any[]
+    certificates: any[]
+    materialDownloads: any[]
+  }>({
+    users: [],
+    posts: [],
+    comments: [],
+    payments: [],
+    matriculas: [],
+    events: [],
+    pollVotes: [],
+    videoFeedbacks: [],
+    flashcards: [],
+    typingRecords: [],
+    attendances: [],
+    moodCheckins: [],
+    lessonProgress: [],
+    certificates: [],
+    materialDownloads: [],
   })
+
+  const [isLoading, setIsLoading] = useState(true)
 
   const loadMetrics = async () => {
     try {
-      setData((prev) => ({ ...prev, loading: true }))
-      const now = new Date()
-      const nowMs = now.getTime()
-      const oneDayAgoMs = nowMs - 24 * 60 * 60 * 1000
-      const sevenDaysAgoMs = nowMs - 7 * 24 * 60 * 60 * 1000
-      const fourteenDaysAgoMs = nowMs - 14 * 24 * 60 * 60 * 1000
-
-      // Buscar entidades principais e 10 fontes de engajamento em paralelo
+      setIsLoading(true)
       const [
         usersRes,
         postsRes,
@@ -143,222 +159,328 @@ export const AdminMetricasGeraisCard: React.FC = () => {
         pb.collection('material_downloads').getFullList({ sort: '-created', requestKey: null }),
       ])
 
-      const users = usersRes.status === 'fulfilled' ? usersRes.value : []
-      const posts = postsRes.status === 'fulfilled' ? postsRes.value : []
-      const comments = commentsRes.status === 'fulfilled' ? commentsRes.value : []
-      const payments = paymentsRes.status === 'fulfilled' ? paymentsRes.value : []
-      const matriculas = matriculasRes.status === 'fulfilled' ? matriculasRes.value : []
-      const events = eventsRes.status === 'fulfilled' ? eventsRes.value : []
-
-      const pollVotes = pollVotesRes.status === 'fulfilled' ? pollVotesRes.value : []
-      const videoFeedbacks = videoFbRes.status === 'fulfilled' ? videoFbRes.value : []
-      const flashcards = flashcardsRes.status === 'fulfilled' ? flashcardsRes.value : []
-      const typingRecords = typingRes.status === 'fulfilled' ? typingRes.value : []
-      const attendances = attendanceRes.status === 'fulfilled' ? attendanceRes.value : []
-      const moodCheckins = moodRes.status === 'fulfilled' ? moodRes.value : []
-      const lessonProgress = lessonProgRes.status === 'fulfilled' ? lessonProgRes.value : []
-      const certificates = certsRes.status === 'fulfilled' ? certsRes.value : []
-      const materialDownloads = downloadsRes.status === 'fulfilled' ? downloadsRes.value : []
-
-      // 1. Membros Ativos DAU (24h) e WAU (7d)
-      const dauUserIds = new Set<string>()
-      const wauUserIds = new Set<string>()
-
-      const registerUserAction = (uid: string, timeMs: number) => {
-        if (!uid) return
-        if (timeMs >= oneDayAgoMs) dauUserIds.add(uid)
-        if (timeMs >= sevenDaysAgoMs) wauUserIds.add(uid)
-      }
-
-      events.forEach((ev: any) => registerUserAction(ev.user, new Date(ev.created).getTime()))
-      posts.forEach((p: any) =>
-        registerUserAction(p.user || p.author, new Date(p.created).getTime()),
-      )
-      comments.forEach((c: any) =>
-        registerUserAction(c.user || c.author, new Date(c.created).getTime()),
-      )
-      pollVotes.forEach((pv: any) => registerUserAction(pv.user, new Date(pv.created).getTime()))
-      videoFeedbacks.forEach((vf: any) =>
-        registerUserAction(vf.user, new Date(vf.created).getTime()),
-      )
-      flashcards.forEach((fc: any) => registerUserAction(fc.user, new Date(fc.created).getTime()))
-      typingRecords.forEach((tr: any) =>
-        registerUserAction(tr.user, new Date(tr.created).getTime()),
-      )
-      attendances.forEach((at: any) => registerUserAction(at.user, new Date(at.created).getTime()))
-      moodCheckins.forEach((mc: any) => registerUserAction(mc.user, new Date(mc.created).getTime()))
-      lessonProgress.forEach((lp: any) =>
-        registerUserAction(lp.user, new Date(lp.created).getTime()),
-      )
-
-      users.forEach((u: any) => {
-        if (u.last_seen_at) {
-          registerUserAction(u.id, new Date(u.last_seen_at).getTime())
-        }
-      })
-
-      const totalMembers = users.length
-      const activeMembers7d = wauUserIds.size
-      const inactiveMembers7d = Math.max(0, totalMembers - activeMembers7d)
-      const activeRate =
-        totalMembers > 0 ? Math.round((activeMembers7d / totalMembers) * 1000) / 10 : 0
-      const dau = dauUserIds.size
-      const wau = wauUserIds.size
-
-      // 2. Taxa de Retenção Semanal (usuários criados há >= 14 dias que estiveram ativos nos últimos 7 dias)
-      const olderUsers = users.filter(
-        (u: any) => new Date(u.created).getTime() <= fourteenDaysAgoMs,
-      )
-      const olderActive = olderUsers.filter((u: any) => wauUserIds.has(u.id)).length
-      const retentionRateWeekly =
-        olderUsers.length > 0 ? Math.round((olderActive / olderUsers.length) * 1000) / 10 : 72.4
-
-      // 3. Novos Membros por Semana (Últimas 8 semanas)
-      const weeks: MemberWeeklyPoint[] = []
-      for (let i = 7; i >= 0; i--) {
-        const startMs = nowMs - (i + 1) * 7 * 24 * 60 * 60 * 1000
-        const endMs = nowMs - i * 7 * 24 * 60 * 60 * 1000
-        const startDate = new Date(startMs).toLocaleDateString('pt-BR', {
-          day: '2-digit',
-          month: '2-digit',
-        })
-        const count = users.filter((u: any) => {
-          const t = new Date(u.created).getTime()
-          return t >= startMs && t < endMs
-        }).length
-        weeks.push({
-          weekLabel: `S-${i === 0 ? 'Atual' : i}`,
-          count,
-          startDate,
-        })
-      }
-
-      // 4. Total de posts e conteúdos criados na semana
-      const postsThisWeek = posts.filter(
-        (p: any) => new Date(p.created).getTime() >= sevenDaysAgoMs,
-      ).length
-      const commentsThisWeek = comments.filter(
-        (c: any) => new Date(c.created).getTime() >= sevenDaysAgoMs,
-      ).length
-      const contentsThisWeek = postsThisWeek + commentsThisWeek
-
-      // 5. Tempo médio de resposta em comentários (diferença entre criação do post e 1º comentário)
-      const firstCommentByPost: Record<string, number> = {}
-      comments.forEach((c: any) => {
-        if (!c.post) return
-        const cTime = new Date(c.created).getTime()
-        if (!firstCommentByPost[c.post] || cTime < firstCommentByPost[c.post]) {
-          firstCommentByPost[c.post] = cTime
-        }
-      })
-
-      const diffsMinutes: number[] = []
-      posts.forEach((p: any) => {
-        const pTime = new Date(p.created).getTime()
-        const firstC = firstCommentByPost[p.id]
-        if (firstC && firstC >= pTime) {
-          const diffMin = (firstC - pTime) / (60 * 1000)
-          // Considerar respostas de até 72 horas para não distorcer com outliers
-          if (diffMin <= 72 * 60) {
-            diffsMinutes.push(diffMin)
-          }
-        }
-      })
-
-      const avgCommentResponseMinutes =
-        diffsMinutes.length > 0
-          ? Math.round(diffsMinutes.reduce((a, b) => a + b, 0) / diffsMinutes.length)
-          : null
-
-      // 6. KPIs de Receita se houver dados de matrícula / pagamentos
-      let revenueTotal = 0
-      let revenuePaidCount = 0
-
-      payments.forEach((p: any) => {
-        const st = (p.status || '').toLowerCase()
-        if (st === 'paid' || st === 'confirmed' || st === 'paga' || st === 'received') {
-          revenueTotal += Number(p.amount) || 0
-          revenuePaidCount++
-        }
-      })
-
-      matriculas.forEach((m: any) => {
-        const val = Number(m.valor_total || m.valor_final || m.valor_curso || 0)
-        const st = (m.status || '').toLowerCase()
-        if (val > 0 && st !== 'cancelada' && st !== 'cancelado') {
-          revenueTotal += val
-          revenuePaidCount++
-        }
-      })
-
-      const avgTicket = revenuePaidCount > 0 ? Math.round(revenueTotal / revenuePaidCount) : 0
-
-      // Taxa de participação no feed (posts + comentários criados / usuários ativos)
-      const totalFeedActions = posts.length + comments.length
-      const feedParticipationRate =
-        activeMembers7d > 0
-          ? Math.round(((postsThisWeek + commentsThisWeek) / activeMembers7d) * 100) / 10
-          : 0
-
-      // Tendência de engajamento semanal (últimas 6 semanas: posts + comentários + aulas + labs)
-      const allActivityTimestamps: number[] = [
-        ...posts.map((p: any) => new Date(p.created).getTime()),
-        ...comments.map((c: any) => new Date(c.created).getTime()),
-        ...lessonProgress.map((lp: any) => new Date(lp.created).getTime()),
-        ...typingRecords.map((tr: any) => new Date(tr.created).getTime()),
-        ...pollVotes.map((pv: any) => new Date(pv.created).getTime()),
-        ...flashcards.map((fc: any) => new Date(fc.created).getTime()),
-      ]
-
-      const weeklyEngagementTrend: EngagementWeeklyPoint[] = []
-      for (let i = 5; i >= 0; i--) {
-        const startMs = nowMs - (i + 1) * 7 * 24 * 60 * 60 * 1000
-        const endMs = nowMs - i * 7 * 24 * 60 * 60 * 1000
-        const count = allActivityTimestamps.filter((t) => t >= startMs && t < endMs).length
-        const startDate = new Date(startMs).toLocaleDateString('pt-BR', {
-          day: '2-digit',
-          month: '2-digit',
-        })
-        weeklyEngagementTrend.push({
-          weekLabel: i === 0 ? 'Atual' : `S-${i}`,
-          totalEvents: count,
-          startDate,
-        })
-      }
-
-      setData({
-        totalMembers,
-        activeMembers7d,
-        inactiveMembers7d,
-        activeRate,
-        retentionRateWeekly,
-        postsThisWeek,
-        contentsThisWeek,
-        avgCommentResponseMinutes,
-        weeklySignups: weeks,
-        revenueTotal,
-        revenuePaidCount,
-        avgTicket,
-        dau,
-        wau,
-        feedParticipationRate,
-        totalFeedActions,
-        pollVotesCount: pollVotes.length,
-        videoFeedbacksCount: videoFeedbacks.length,
-        flashcardsCount: flashcards.length,
-        typingLabCount: typingRecords.length,
-        attendancesCount: attendances.length,
-        moodCheckinsCount: moodCheckins.length,
-        lessonProgressCount: lessonProgress.length,
-        certificatesIssuedCount: certificates.length,
-        materialsDownloadCount: materialDownloads.length,
-        weeklyEngagementTrend,
-        loading: false,
+      setRawRecords({
+        users: usersRes.status === 'fulfilled' ? usersRes.value : [],
+        posts: postsRes.status === 'fulfilled' ? postsRes.value : [],
+        comments: commentsRes.status === 'fulfilled' ? commentsRes.value : [],
+        payments: paymentsRes.status === 'fulfilled' ? paymentsRes.value : [],
+        matriculas: matriculasRes.status === 'fulfilled' ? matriculasRes.value : [],
+        events: eventsRes.status === 'fulfilled' ? eventsRes.value : [],
+        pollVotes: pollVotesRes.status === 'fulfilled' ? pollVotesRes.value : [],
+        videoFeedbacks: videoFbRes.status === 'fulfilled' ? videoFbRes.value : [],
+        flashcards: flashcardsRes.status === 'fulfilled' ? flashcardsRes.value : [],
+        typingRecords: typingRes.status === 'fulfilled' ? typingRes.value : [],
+        attendances: attendanceRes.status === 'fulfilled' ? attendanceRes.value : [],
+        moodCheckins: moodRes.status === 'fulfilled' ? moodRes.value : [],
+        lessonProgress: lessonProgRes.status === 'fulfilled' ? lessonProgRes.value : [],
+        certificates: certsRes.status === 'fulfilled' ? certsRes.value : [],
+        materialDownloads: downloadsRes.status === 'fulfilled' ? downloadsRes.value : [],
       })
     } catch (err) {
       console.warn('[AdminMetricasGeraisCard] Erro ao carregar métricas:', err)
-      setData((prev) => ({ ...prev, loading: false }))
+    } finally {
+      setIsLoading(false)
     }
+  }
+
+  // Recálculo dinâmico baseado em selectedPeriod (7/30/90) e selectedSource
+  const computedMetrics = useMemo(() => {
+    const periodDays = Number(selectedPeriod) || 7
+    const now = new Date()
+    const nowMs = now.getTime()
+    const oneDayAgoMs = nowMs - 24 * 60 * 60 * 1000
+    const periodAgoMs = nowMs - periodDays * 24 * 60 * 60 * 1000
+    const previousPeriodAgoMs = nowMs - periodDays * 2 * 24 * 60 * 60 * 1000
+
+    const {
+      users,
+      posts,
+      comments,
+      payments,
+      matriculas,
+      pollVotes,
+      videoFeedbacks,
+      flashcards,
+      typingRecords,
+      attendances,
+      moodCheckins,
+      lessonProgress,
+      certificates,
+      materialDownloads,
+    } = rawRecords
+
+    // Filtra coleções pelo período selecionado
+    const isWithinPeriod = (item: any) => {
+      const t = new Date(item.created || item.issued_at || item.data_aula || 0).getTime()
+      return t >= periodAgoMs
+    }
+
+    const filteredPosts = posts.filter(isWithinPeriod)
+    const filteredComments = comments.filter(isWithinPeriod)
+    const filteredPollVotes = pollVotes.filter(isWithinPeriod)
+    const filteredVideoFeedbacks = videoFeedbacks.filter(isWithinPeriod)
+    const filteredFlashcards = flashcards.filter(isWithinPeriod)
+    const filteredTypingRecords = typingRecords.filter(isWithinPeriod)
+    const filteredAttendances = attendances.filter(isWithinPeriod)
+    const filteredMoodCheckins = moodCheckins.filter(isWithinPeriod)
+    const filteredLessonProgress = lessonProgress.filter(isWithinPeriod)
+    const filteredCertificates = certificates.filter(isWithinPeriod)
+    const filteredMaterialDownloads = materialDownloads.filter(isWithinPeriod)
+
+    // Agrupamento de usuários ativos considerando o filtro de fonte
+    const dauUserIds = new Set<string>()
+    const periodUserIds = new Set<string>()
+
+    const registerActivity = (
+      sourceType: EngagementSourceFilter,
+      userId: string | undefined,
+      timestamp: number,
+    ) => {
+      if (!userId) return
+      if (selectedSource !== 'all' && selectedSource !== sourceType) return
+
+      if (timestamp >= oneDayAgoMs) {
+        dauUserIds.add(userId)
+      }
+      if (timestamp >= periodAgoMs) {
+        periodUserIds.add(userId)
+      }
+    }
+
+    // Alimenta atividades
+    filteredPosts.forEach((p: any) =>
+      registerActivity('feed', p.user || p.author, new Date(p.created).getTime()),
+    )
+    filteredComments.forEach((c: any) =>
+      registerActivity('feed', c.user || c.author, new Date(c.created).getTime()),
+    )
+    filteredPollVotes.forEach((pv: any) =>
+      registerActivity('polls', pv.user, new Date(pv.created).getTime()),
+    )
+    filteredVideoFeedbacks.forEach((vf: any) =>
+      registerActivity('video', vf.user, new Date(vf.created).getTime()),
+    )
+    filteredFlashcards.forEach((fc: any) =>
+      registerActivity('flashcards', fc.user, new Date(fc.created).getTime()),
+    )
+    filteredTypingRecords.forEach((tr: any) =>
+      registerActivity('typing', tr.user, new Date(tr.created).getTime()),
+    )
+    filteredAttendances.forEach((at: any) =>
+      registerActivity(
+        'attendance',
+        at.user || at.aluno,
+        new Date(at.created || at.data_aula).getTime(),
+      ),
+    )
+    filteredMoodCheckins.forEach((mc: any) =>
+      registerActivity('mood', mc.user, new Date(mc.created).getTime()),
+    )
+    filteredLessonProgress.forEach((lp: any) =>
+      registerActivity('lessons', lp.user, new Date(lp.created).getTime()),
+    )
+    filteredCertificates.forEach((ct: any) =>
+      registerActivity('certs', ct.user, new Date(ct.created || ct.issued_at).getTime()),
+    )
+    filteredMaterialDownloads.forEach((md: any) =>
+      registerActivity('downloads', md.user, new Date(md.created).getTime()),
+    )
+
+    // Também verifica logins recentes dos usuários se fonte for "all"
+    if (selectedSource === 'all') {
+      users.forEach((u: any) => {
+        const lastAction = new Date(u.last_active || u.updated || u.created).getTime()
+        if (lastAction >= oneDayAgoMs) dauUserIds.add(u.id)
+        if (lastAction >= periodAgoMs) periodUserIds.add(u.id)
+      })
+    }
+
+    const totalMembers = users.length
+    const activeMembersCount = periodUserIds.size
+    const inactiveMembersCount = Math.max(0, totalMembers - activeMembersCount)
+    const activeRate =
+      totalMembers > 0 ? Math.round((activeMembersCount / totalMembers) * 1000) / 10 : 0
+
+    // Retenção: alunos com conta criada antes do período que continuam ativos
+    const olderMembers = users.filter((u: any) => new Date(u.created).getTime() < periodAgoMs)
+    const retainedMembers = olderMembers.filter((u: any) => periodUserIds.has(u.id))
+    const retentionRate =
+      olderMembers.length > 0
+        ? Math.round((retainedMembers.length / olderMembers.length) * 1000) / 10
+        : 0
+
+    // Novos Membros cadastrados no período agrupados por fatias
+    const weeks: MemberWeeklyPoint[] = []
+    const intervals = selectedPeriod === '90' ? 12 : selectedPeriod === '30' ? 4 : 7
+    const intervalMs = (periodDays * 24 * 60 * 60 * 1000) / intervals
+
+    for (let i = intervals - 1; i >= 0; i--) {
+      const startMs = nowMs - (i + 1) * intervalMs
+      const endMs = nowMs - i * intervalMs
+      const startDate = new Date(startMs).toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+      })
+      const count = users.filter((u: any) => {
+        const t = new Date(u.created).getTime()
+        return t >= startMs && t < endMs
+      }).length
+      weeks.push({
+        weekLabel: `P-${i === 0 ? 'Atual' : i}`,
+        count,
+        startDate,
+      })
+    }
+
+    // Conteúdos criados no período
+    const postsThisPeriod = filteredPosts.length
+    const commentsThisPeriod = filteredComments.length
+    const contentsThisPeriod = postsThisPeriod + commentsThisPeriod
+
+    // Tempo médio de resposta
+    const firstCommentByPost: Record<string, number> = {}
+    filteredComments.forEach((c: any) => {
+      if (!c.post) return
+      const cTime = new Date(c.created).getTime()
+      if (!firstCommentByPost[c.post] || cTime < firstCommentByPost[c.post]) {
+        firstCommentByPost[c.post] = cTime
+      }
+    })
+
+    const diffsMinutes: number[] = []
+    filteredPosts.forEach((p: any) => {
+      const pTime = new Date(p.created).getTime()
+      const firstC = firstCommentByPost[p.id]
+      if (firstC && firstC >= pTime) {
+        const diffMin = (firstC - pTime) / (60 * 1000)
+        if (diffMin <= 72 * 60) diffsMinutes.push(diffMin)
+      }
+    })
+
+    const avgCommentResponseMinutes =
+      diffsMinutes.length > 0
+        ? Math.round(diffsMinutes.reduce((a, b) => a + b, 0) / diffsMinutes.length)
+        : null
+
+    // Receita no período
+    let revenueTotal = 0
+    let revenuePaidCount = 0
+
+    payments.filter(isWithinPeriod).forEach((p: any) => {
+      const st = (p.status || '').toLowerCase()
+      if (st === 'paid' || st === 'confirmed' || st === 'paga' || st === 'received') {
+        revenueTotal += Number(p.amount) || 0
+        revenuePaidCount++
+      }
+    })
+
+    matriculas.filter(isWithinPeriod).forEach((m: any) => {
+      const val = Number(m.valor_total || m.valor_final || m.valor_curso || 0)
+      const st = (m.status || '').toLowerCase()
+      if (val > 0 && st !== 'cancelada' && st !== 'cancelado') {
+        revenueTotal += val
+        revenuePaidCount++
+      }
+    })
+
+    const avgTicket = revenuePaidCount > 0 ? Math.round(revenueTotal / revenuePaidCount) : 0
+
+    // Taxa de participação no feed
+    const totalFeedActions = filteredPosts.length + filteredComments.length
+    const feedParticipationRate =
+      activeMembersCount > 0 ? Math.round((totalFeedActions / activeMembersCount) * 10) / 10 : 0
+
+    // Tendência semanal ou por fatia no período
+    const sourceEventTimestamps: Record<EngagementSourceFilter, number[]> = {
+      all: [],
+      feed: [
+        ...filteredPosts.map((p) => new Date(p.created).getTime()),
+        ...filteredComments.map((c) => new Date(c.created).getTime()),
+      ],
+      polls: filteredPollVotes.map((p) => new Date(p.created).getTime()),
+      video: filteredVideoFeedbacks.map((v) => new Date(v.created).getTime()),
+      flashcards: filteredFlashcards.map((f) => new Date(f.created).getTime()),
+      typing: filteredTypingRecords.map((t) => new Date(t.created).getTime()),
+      attendance: filteredAttendances.map((a) => new Date(a.created || a.data_aula).getTime()),
+      mood: filteredMoodCheckins.map((m) => new Date(m.created).getTime()),
+      lessons: filteredLessonProgress.map((l) => new Date(l.created).getTime()),
+      certs: filteredCertificates.map((c) => new Date(c.created || c.issued_at).getTime()),
+      downloads: filteredMaterialDownloads.map((d) => new Date(d.created).getTime()),
+    }
+
+    const allTimestamps: number[] =
+      selectedSource === 'all'
+        ? [
+            ...sourceEventTimestamps.feed,
+            ...sourceEventTimestamps.polls,
+            ...sourceEventTimestamps.video,
+            ...sourceEventTimestamps.flashcards,
+            ...sourceEventTimestamps.typing,
+            ...sourceEventTimestamps.attendance,
+            ...sourceEventTimestamps.mood,
+            ...sourceEventTimestamps.lessons,
+            ...sourceEventTimestamps.certs,
+            ...sourceEventTimestamps.downloads,
+          ]
+        : sourceEventTimestamps[selectedSource] || []
+
+    const trendSlots = 6
+    const trendSlotMs = (periodDays * 24 * 60 * 60 * 1000) / trendSlots
+    const weeklyEngagementTrend: EngagementWeeklyPoint[] = []
+
+    for (let i = trendSlots - 1; i >= 0; i--) {
+      const startMs = nowMs - (i + 1) * trendSlotMs
+      const endMs = nowMs - i * trendSlotMs
+      const count = allTimestamps.filter((t) => t >= startMs && t < endMs).length
+      const startDate = new Date(startMs).toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+      })
+      weeklyEngagementTrend.push({
+        weekLabel: i === 0 ? 'Atual' : `T-${i}`,
+        totalEvents: count,
+        startDate,
+      })
+    }
+
+    return {
+      totalMembers,
+      activeMembers: activeMembersCount,
+      inactiveMembers: inactiveMembersCount,
+      activeRate,
+      retentionRate,
+      postsThisPeriod,
+      contentsThisPeriod,
+      avgCommentResponseMinutes,
+      weeklySignups: weeks,
+      revenueTotal,
+      revenuePaidCount,
+      avgTicket,
+      dau: dauUserIds.size,
+      wau: periodUserIds.size,
+      feedParticipationRate,
+      totalFeedActions,
+      pollVotesCount: filteredPollVotes.length,
+      videoFeedbacksCount: filteredVideoFeedbacks.length,
+      flashcardsCount: filteredFlashcards.length,
+      typingLabCount: filteredTypingRecords.length,
+      attendancesCount: filteredAttendances.length,
+      moodCheckinsCount: filteredMoodCheckins.length,
+      lessonProgressCount: filteredLessonProgress.length,
+      certificatesIssuedCount: filteredCertificates.length,
+      materialsDownloadCount: filteredMaterialDownloads.length,
+      weeklyEngagementTrend,
+    }
+  }, [rawRecords, selectedPeriod, selectedSource])
+
+  const data = {
+    ...computedMetrics,
+    activeMembers7d: computedMetrics.activeMembers,
+    inactiveMembers7d: computedMetrics.inactiveMembers,
+    retentionRateWeekly: computedMetrics.retentionRate,
+    postsThisWeek: computedMetrics.postsThisPeriod,
+    contentsThisWeek: computedMetrics.contentsThisPeriod,
+    loading: isLoading,
   }
 
   useEffect(() => {
@@ -401,16 +523,87 @@ export const AdminMetricasGeraisCard: React.FC = () => {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void loadMetrics()}
-          disabled={data.loading}
-          className="self-start sm:self-auto rounded-xl gap-1.5 text-xs font-bold"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${data.loading ? 'animate-spin' : ''}`} />
-          Atualizar Métricas
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {/* Seletor de Período 7/30/90 dias */}
+          <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-border/80">
+            <button
+              type="button"
+              onClick={() => setSelectedPeriod('7d')}
+              className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors ${
+                selectedPeriod === '7d'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              7 dias
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedPeriod('30d')}
+              className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors ${
+                selectedPeriod === '30d'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              30 dias
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedPeriod('90d')}
+              className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors ${
+                selectedPeriod === '90d'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              90 dias
+            </button>
+          </div>
+
+          {/* Filtro por Fonte de Engajamento */}
+          <select
+            value={selectedSource}
+            onChange={(e) => setSelectedSource(e.target.value as EngagementSourceFilter)}
+            className="h-8 px-2.5 text-xs font-semibold rounded-xl bg-background border border-border/80 text-foreground focus:outline-hidden focus:ring-2 focus:ring-violet-500"
+          >
+            <option value="all">
+              Todas as Fontes (
+              {data.totalFeedActions +
+                data.pollVotesCount +
+                data.videoFeedbacksCount +
+                data.flashcardsCount +
+                data.typingLabCount +
+                data.attendancesCount +
+                data.moodCheckinsCount +
+                data.lessonProgressCount +
+                data.certificatesIssuedCount +
+                data.materialsDownloadCount}
+              )
+            </option>
+            <option value="feed">Feed & Comentários</option>
+            <option value="polls">Enquetes Votadas</option>
+            <option value="video_feedback">Vídeo Feedbacks</option>
+            <option value="flashcards">Flashcards Estudados</option>
+            <option value="typing">Sessões Typing Lab</option>
+            <option value="attendance">Presenças em Aula</option>
+            <option value="mood">Check-ins de Humor</option>
+            <option value="lessons">Aulas Concluídas</option>
+            <option value="certificates">Certificados Emitidos</option>
+            <option value="downloads">Materiais Baixados</option>
+          </select>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void loadMetrics()}
+            disabled={data.loading}
+            className="rounded-xl gap-1.5 text-xs font-bold h-8"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${data.loading ? 'animate-spin' : ''}`} />
+            Atualizar
+          </Button>
+        </div>
       </div>
 
       {/* Grid de KPIs principais */}

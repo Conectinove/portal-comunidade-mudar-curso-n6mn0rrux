@@ -1163,3 +1163,386 @@ try {
 } catch (hookErr) {
   console.warn('[CRM New Events] erro ao registrar cron aluno_inativo_30d:', hookErr)
 }
+
+// ---------------------------------------------------------------------------
+// 10. MATRÍCULA AUTOMÁTICA (coleção "enrollments")
+// ---------------------------------------------------------------------------
+try {
+  onRecordAfterCreateSuccess((e) => {
+    try {
+      const rec = e.record
+      if (!rec) {
+        e.next()
+        return
+      }
+
+      const maskName = (name) => {
+        const str = String(name || '').trim()
+        if (!str) return 'sem_nome'
+        const parts = str.split(' ')
+        return parts[0].slice(0, 2) + '*** ' + (parts[parts.length - 1] || '').slice(0, 1) + '.'
+      }
+
+      const maskEmail = (email) => {
+        const str = String(email || '').trim()
+        if (!str || str.indexOf('@') === -1) return 'sem_email'
+        const parts = str.split('@')
+        const local = parts[0]
+        const maskedLocal = local.length <= 2 ? local[0] + '*' : local.slice(0, 2) + '***'
+        return maskedLocal + '@' + parts[1]
+      }
+
+      const dispatchCrm = (eventType, payloadData, maskedContext) => {
+        try {
+          const payload = Object.assign({}, payloadData || {})
+          $http.send({
+            url: 'http://127.0.0.1:8090/backend/v1/crm/dispatch',
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ event_type: eventType, payload: payload }),
+            timeout: 8,
+          })
+          console.log(
+            '[CRM New Events] evento "' +
+              eventType +
+              '" despachado (' +
+              String(maskedContext || '') +
+              ')',
+          )
+        } catch (err) {
+          console.warn(
+            '[CRM New Events] falha silenciosa ao despachar "' +
+              eventType +
+              '" (' +
+              String(maskedContext || '') +
+              '): ' +
+              String(err),
+          )
+        }
+      }
+
+      const userId = rec.getString('user')
+      let userName = ''
+      let userEmail = ''
+      let userPhone = ''
+      if (userId) {
+        try {
+          const u = $app.findRecordById('users', userId)
+          if (u) {
+            userName = u.getString('name') || ''
+            userEmail = u.getString('email') || ''
+            userPhone = u.getString('phone') || ''
+          }
+        } catch (_) {}
+      }
+
+      const courseId = rec.getString('course')
+      let courseTitle = ''
+      let coursePrice = 0
+      if (courseId) {
+        try {
+          const c = $app.findRecordById('courses', courseId)
+          if (c) {
+            courseTitle = c.getString('title') || ''
+            coursePrice = Number(c.get('price')) || 0
+          }
+        } catch (_) {}
+      }
+
+      const valorFinal = Number(rec.get('price')) || coursePrice || 0
+      const eventDate = rec.getString('created') || new Date().toISOString()
+
+      // Payload unificado: { nome, email, evento, valor, data }
+      const payloadData = {
+        id: userId || rec.id,
+        nome: userName || 'Aluno MudarCurso',
+        email: userEmail || '',
+        whatsapp: userPhone || '',
+        evento: 'matricula',
+        valor: valorFinal,
+        data: eventDate,
+        curso_interesse: courseTitle || courseId,
+        matricula_id: rec.id,
+        origem: 'enrollments_created',
+      }
+
+      const masked = 'aluno=' + maskName(userName) + ' email=' + maskEmail(userEmail)
+      dispatchCrm('matricula', payloadData, masked)
+    } catch (err) {
+      console.warn('[CRM New Events] erro no hook enrollments create:', err)
+    } finally {
+      e.next()
+    }
+  }, 'enrollments')
+} catch (hookErr) {
+  console.warn('[CRM New Events] erro ao registrar hook enrollments create:', hookErr)
+}
+
+// ---------------------------------------------------------------------------
+// 11. EMISSÃO DE CERTIFICADO (coleção "course_certificates")
+// ---------------------------------------------------------------------------
+try {
+  onRecordAfterCreateSuccess((e) => {
+    try {
+      const rec = e.record
+      if (!rec) {
+        e.next()
+        return
+      }
+
+      const maskName = (name) => {
+        const str = String(name || '').trim()
+        if (!str) return 'sem_nome'
+        const parts = str.split(' ')
+        return parts[0].slice(0, 2) + '*** ' + (parts[parts.length - 1] || '').slice(0, 1) + '.'
+      }
+
+      const maskEmail = (email) => {
+        const str = String(email || '').trim()
+        if (!str || str.indexOf('@') === -1) return 'sem_email'
+        const parts = str.split('@')
+        const local = parts[0]
+        const maskedLocal = local.length <= 2 ? local[0] + '*' : local.slice(0, 2) + '***'
+        return maskedLocal + '@' + parts[1]
+      }
+
+      const dispatchCrm = (eventType, payloadData, maskedContext) => {
+        try {
+          const payload = Object.assign({}, payloadData || {})
+          $http.send({
+            url: 'http://127.0.0.1:8090/backend/v1/crm/dispatch',
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ event_type: eventType, payload: payload }),
+            timeout: 8,
+          })
+          console.log(
+            '[CRM New Events] evento "' +
+              eventType +
+              '" despachado (' +
+              String(maskedContext || '') +
+              ')',
+          )
+        } catch (err) {
+          console.warn(
+            '[CRM New Events] falha silenciosa ao despachar "' +
+              eventType +
+              '" (' +
+              String(maskedContext || '') +
+              '): ' +
+              String(err),
+          )
+        }
+      }
+
+      const userId = rec.getString('user')
+      let userName = rec.getString('student_name') || ''
+      let userEmail = ''
+      let userPhone = ''
+
+      if (userId) {
+        try {
+          const u = $app.findRecordById('users', userId)
+          if (u) {
+            if (!userName) userName = u.getString('name') || ''
+            userEmail = u.getString('email') || ''
+            userPhone = u.getString('phone') || ''
+          }
+        } catch (_) {}
+      }
+
+      const certCode = rec.getString('code') || ''
+      const certTitle =
+        rec.getString('course_title') || rec.getString('title') || 'Certificado de Conclusão'
+      const eventDate =
+        rec.getString('issued_at') || rec.getString('created') || new Date().toISOString()
+
+      // Payload unificado: { nome, email, evento, valor, data }
+      const payloadData = {
+        id: userId || rec.id,
+        nome: userName || 'Aluno Concluinte',
+        email: userEmail || '',
+        whatsapp: userPhone || '',
+        evento: 'certificado_emitido',
+        valor: 0,
+        data: eventDate,
+        curso_interesse: certTitle,
+        certificate_code: certCode,
+        origem: 'course_certificates_created',
+      }
+
+      const masked = 'aluno=' + maskName(userName) + ' email=' + maskEmail(userEmail)
+      dispatchCrm('certificado_emitido', payloadData, masked)
+    } catch (err) {
+      console.warn('[CRM New Events] erro no hook course_certificates create:', err)
+    } finally {
+      e.next()
+    }
+  }, 'course_certificates')
+} catch (hookErr) {
+  console.warn('[CRM New Events] erro ao registrar hook course_certificates create:', hookErr)
+}
+
+// ---------------------------------------------------------------------------
+// 12. CURSO CONCLUÍDO (coleção real "lesson_progress" e "classroom_lesson_progress")
+// ---------------------------------------------------------------------------
+try {
+  onRecordAfterCreateSuccess((e) => {
+    try {
+      const rec = e.record
+      if (!rec) {
+        e.next()
+        return
+      }
+      const status = rec.getString('status')
+      if (status !== 'concluida') {
+        e.next()
+        return
+      }
+
+      const userId = rec.getString('user')
+      if (!userId) {
+        e.next()
+        return
+      }
+
+      const lessonId = rec.getString('lesson')
+      if (!lessonId) {
+        e.next()
+        return
+      }
+
+      let courseId = ''
+      try {
+        const l = $app.findRecordById('classroom_lessons', lessonId)
+        if (l) {
+          courseId = l.getString('course_id') || l.getString('course') || ''
+        }
+      } catch (_) {}
+
+      if (!courseId) {
+        e.next()
+        return
+      }
+
+      // Checa se todas as aulas do curso foram concluídas pelo aluno
+      let totalLessons = 0
+      let completedLessons = 0
+      try {
+        const allCourseLessons = $app.findRecordsByFilter(
+          'classroom_lessons',
+          'course_id = "' + courseId + '" || course = "' + courseId + '"',
+          '',
+          500,
+          0,
+        )
+        totalLessons = allCourseLessons.length
+
+        if (totalLessons > 0) {
+          const lessonIds = allCourseLessons.map((it) => it.id)
+          // Conta quantas o aluno já concluiu
+          let filterOr = []
+          for (let li = 0; li < Math.min(lessonIds.length, 50); li++) {
+            filterOr.push('lesson = "' + lessonIds[li] + '"')
+          }
+          const filterStr =
+            'user = "' + userId + '" && status = "concluida" && (' + filterOr.join(' || ') + ')'
+          const done = $app.findRecordsByFilter('lesson_progress', filterStr, '', 500, 0)
+          completedLessons = done.length
+        }
+      } catch (_) {}
+
+      if (totalLessons <= 0 || completedLessons < totalLessons) {
+        e.next()
+        return
+      }
+
+      const maskName = (name) => {
+        const str = String(name || '').trim()
+        if (!str) return 'sem_nome'
+        const parts = str.split(' ')
+        return parts[0].slice(0, 2) + '*** ' + (parts[parts.length - 1] || '').slice(0, 1) + '.'
+      }
+
+      const maskEmail = (email) => {
+        const str = String(email || '').trim()
+        if (!str || str.indexOf('@') === -1) return 'sem_email'
+        const parts = str.split('@')
+        const local = parts[0]
+        const maskedLocal = local.length <= 2 ? local[0] + '*' : local.slice(0, 2) + '***'
+        return maskedLocal + '@' + parts[1]
+      }
+
+      const dispatchCrm = (eventType, payloadData, maskedContext) => {
+        try {
+          const payload = Object.assign({}, payloadData || {})
+          $http.send({
+            url: 'http://127.0.0.1:8090/backend/v1/crm/dispatch',
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ event_type: eventType, payload: payload }),
+            timeout: 8,
+          })
+          console.log(
+            '[CRM New Events] evento "' +
+              eventType +
+              '" despachado (' +
+              String(maskedContext || '') +
+              ')',
+          )
+        } catch (err) {
+          console.warn(
+            '[CRM New Events] falha silenciosa ao despachar "' +
+              eventType +
+              '" (' +
+              String(maskedContext || '') +
+              '): ' +
+              String(err),
+          )
+        }
+      }
+
+      let userName = ''
+      let userEmail = ''
+      let userPhone = ''
+      try {
+        const u = $app.findRecordById('users', userId)
+        if (u) {
+          userName = u.getString('name') || ''
+          userEmail = u.getString('email') || ''
+          userPhone = u.getString('phone') || ''
+        }
+      } catch (_) {}
+
+      let courseTitle = ''
+      try {
+        const c = $app.findRecordById('courses', courseId)
+        if (c) courseTitle = c.getString('title') || ''
+      } catch (_) {}
+
+      const eventDate =
+        rec.getString('completed_at') || rec.getString('created') || new Date().toISOString()
+      const payloadData = {
+        id: userId,
+        nome: userName || 'Aluno Graduado',
+        email: userEmail || '',
+        whatsapp: userPhone || '',
+        evento: 'curso_concluido',
+        valor: 0,
+        data: eventDate,
+        curso_interesse: courseTitle || courseId,
+        progresso: 100,
+        origem: 'lesson_progress_completed_100',
+      }
+
+      const masked = 'aluno=' + maskName(userName) + ' email=' + maskEmail(userEmail)
+      dispatchCrm('curso_concluido', payloadData, masked)
+    } catch (err) {
+      console.warn('[CRM New Events] erro no hook lesson_progress curso_concluido:', err)
+    } finally {
+      e.next()
+    }
+  }, 'lesson_progress')
+} catch (hookErr) {
+  console.warn('[CRM New Events] erro ao registrar hook lesson_progress curso_concluido:', hookErr)
+}

@@ -111,26 +111,39 @@ routerAdd('POST', '/backend/v1/crm/dispatch', (c) => {
     const rawPhone = String(rawData.whatsapp || rawData.telefone || rawData.phone || '')
     const phoneOut = maskPhone ? maskPhoneFn(rawPhone) : rawPhone
 
-    // Dados base
+    // Dados base unificados
+    const eventDate = rawData.data || rawData.date || rawData.created_at || new Date().toISOString()
     const baseFields = {
       id: rawData.id || '',
       nome: rawData.nome || rawData.name || '',
       email: rawData.email || '',
       whatsapp: phoneOut,
+      evento: rawData.evento || eventType,
+      valor:
+        rawData.valor !== undefined
+          ? rawData.valor
+          : rawData.amount !== undefined
+            ? rawData.amount
+            : undefined,
+      data: eventDate,
       score: typeof rawData.score === 'number' ? rawData.score : undefined,
       score_tier: rawData.score_tier || undefined,
       curso_interesse:
-        rawData.curso_interesse || rawData.material_interesse || rawData.course || '',
+        rawData.curso_interesse ||
+        rawData.material_interesse ||
+        rawData.curso ||
+        rawData.course ||
+        '',
       origem: rawData.origem || rawData.source || '',
       utm_source: rawData.utm_source || '',
       utm_medium: rawData.utm_medium || '',
       utm_campaign: rawData.utm_campaign || '',
-      valor: rawData.valor || rawData.amount || undefined,
       // Novos campos de contexto para outros eventos
       quiz_resultado: rawData.quiz_resultado || undefined,
       avaliacao_nota: rawData.avaliacao_nota || rawData.rating || undefined,
       post_titulo: rawData.post_titulo || undefined,
       matricula_id: rawData.matricula_id || undefined,
+      certificate_code: rawData.certificate_code || rawData.code || undefined,
     }
 
     // Aplicar mapeamento de campos se configurado
