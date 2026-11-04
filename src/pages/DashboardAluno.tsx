@@ -113,6 +113,7 @@ import {
 import { CourseProgressReportModal } from '@/components/student/CourseProgressReportModal'
 import { StudentIndividualReportModal } from '@/components/student/StudentIndividualReportModal'
 import { OnboardingDashboardCard } from '@/components/community/OnboardingDashboardCard'
+import { FeedAnalyticsDashboard } from '@/components/community/FeedAnalyticsDashboard'
 import type {
   AchievementRecord,
   BadgeRecord,
@@ -809,6 +810,12 @@ export default function DashboardAluno() {
           </div>
         )}
       </section>
+
+      {/* =========================================================================
+          2.5. PAINEL DE ANALÍTICOS DO FEED (EXCLUSIVO ADMIN MASTER)
+          Exibido apenas para administradores master com dados agregados em tempo real.
+          ========================================================================= */}
+      {isAdminMaster && <FeedAnalyticsDashboard />}
 
       {/* =========================================================================
           3. ACESSOS RÁPIDOS: GRID DE ATALHOS PRINCIPAIS
