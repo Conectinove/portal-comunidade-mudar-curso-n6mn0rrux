@@ -89,11 +89,13 @@ export default function Feed() {
   // Filtros de busca avançados
   const [searchQuery, setSearchQuery] = useState('')
   const [searchFilters, setSearchFilters] = useState<PostSearchFilters>({
+    query: '',
     period: 'all',
     sort: 'recent',
     mediaOnly: false,
   })
   const [isSearching, setIsSearching] = useState(false)
+  const [searchResults, setSearchResults] = useState<PostRecord[]>([])
   const [highlights, setHighlights] = useState<PostRecord[]>([])
   const [pendingCount, setPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -271,8 +273,61 @@ export default function Feed() {
     true,
   )
 
+  // Lista de autores disponíveis inferida dos posts carregados para o dropdown de filtros
+  const availableAuthors = useMemo(() => {
+    const map = new Map<string, string>()
+    posts.forEach((p) => {
+      const author = p.expand?.author
+      if (author && author.id) {
+        const name = author.name || author.username || 'Membro'
+        if (!map.has(author.id)) {
+          map.set(author.id, name)
+        }
+      }
+    })
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
+  }, [posts])
+
+  // Checagem se há filtros ativos
+  const hasActiveFilters = Boolean(
+    (searchFilters.query && searchFilters.query.trim()) ||
+    (searchFilters.period && searchFilters.period !== 'all') ||
+    searchFilters.authorId ||
+    (searchFilters.sort && searchFilters.sort !== 'recent') ||
+    searchFilters.mediaOnly,
+  )
+
+  // Busca e filtragem avançada via searchPosts com debounce de 300ms
+  useEffect(() => {
+    if (!hasActiveFilters) {
+      setSearchResults([])
+      setIsSearching(false)
+      return
+    }
+
+    setIsSearching(true)
+    const timer = setTimeout(() => {
+      searchPosts(searchFilters, 30)
+        .then((items) => {
+          setSearchResults(items)
+        })
+        .catch((err) => {
+          console.error('Erro ao buscar posts com filtros avançados:', err)
+          toast.error('Não foi possível aplicar os filtros.')
+        })
+        .finally(() => {
+          setIsSearching(false)
+        })
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [searchFilters, hasActiveFilters])
+
   // Infinite Scroll
   useEffect(() => {
+    // Não paginar infinitamente se estiver filtrando/buscando
+    if (hasActiveFilters) return
+
     const node = sentinel.current
     if (!node) return
     const observer = new IntersectionObserver(
@@ -295,14 +350,74 @@ export default function Feed() {
     )
     observer.observe(node)
     return () => observer.disconnect()
-  }, [loadingMore, page, totalPages])
+  }, [loadingMore, page, totalPages, hasActiveFilters])
+
+  // Handler para remover post dos salvos com remoção reativa
+  const handleUnsavePost = async (postId: string) => {
+    // Remoção otimista da lista de salvos
+    setSavedPosts((current) => current.filter((p) => p.id !== postId))
+    // Atualiza o estado do post no cache local
+    setUserPostStates((prev) => ({
+      ...prev,
+      [postId]: {
+        saved: false,
+        hidden: prev[postId]?.hidden || false,
+        following: prev[postId]?.following || false,
+      },
+    }))
+    try {
+      await unsavePost(postId)
+      toast.success('Post removido dos seus salvos.')
+    } catch (err) {
+      console.error('Erro ao remover post dos salvos:', err)
+      // Em caso de falha, recarrega
+      if (user?.id) {
+        listSavedPosts(1, 50)
+          .then((saved) => setSavedPosts(saved))
+          .catch(() => {})
+      }
+      toast.error('Não foi possível remover dos salvos.')
+    }
+  }
+
+  // Handler para sincronizar alternância de salvar/remover vinda do RedditPostCard
+  const handleSaveToggleFromCard = (postId: string, saved: boolean) => {
+    setUserPostStates((prev) => ({
+      ...prev,
+      [postId]: {
+        saved,
+        hidden: prev[postId]?.hidden || false,
+        following: prev[postId]?.following || false,
+      },
+    }))
+
+    if (saved) {
+      // Adicionar à lista de salvos se o post existir em posts ou searchResults
+      const found = posts.find((p) => p.id === postId) || searchResults.find((p) => p.id === postId)
+      if (found) {
+        setSavedPosts((current) =>
+          current.some((p) => p.id === postId) ? current : [found, ...current],
+        )
+      } else if (user?.id) {
+        listSavedPosts(1, 50)
+          .then((items) => setSavedPosts(items))
+          .catch(() => {})
+      }
+    } else {
+      setSavedPosts((current) => current.filter((p) => p.id !== postId))
+    }
+  }
 
   const updatePost = (post: PostRecord) => {
     setPosts((current) => current.map((item) => (item.id === post.id ? post : item)))
+    setSearchResults((current) => current.map((item) => (item.id === post.id ? post : item)))
+    setSavedPosts((current) => current.map((item) => (item.id === post.id ? post : item)))
   }
 
   const removePost = (postId: string) => {
     setPosts((current) => current.filter((item) => item.id !== postId))
+    setSearchResults((current) => current.filter((item) => item.id !== postId))
+    setSavedPosts((current) => current.filter((item) => item.id !== postId))
   }
 
   const handleQuickCreatePost = async (e: React.FormEvent) => {
@@ -381,8 +496,11 @@ export default function Feed() {
 
   // Filtragem de posts ocultados pelo usuário + Ordenação tipo Reddit
   const sortedPosts = useMemo(() => {
+    // Se houver busca/filtros ativos, usa os resultados da busca avançada
+    const baseSource = hasActiveFilters ? searchResults : posts
+
     // Se o usuário ocultou o post, não exibe no feed principal dele (a menos que seja admin)
-    const visiblePosts = posts.filter((p) => {
+    const visiblePosts = baseSource.filter((p) => {
       const state = userPostStates[p.id]
       return !state?.hidden
     })
@@ -413,7 +531,7 @@ export default function Feed() {
       })
     }
     return list
-  }, [posts, sortBy, userPostStates])
+  }, [posts, searchResults, hasActiveFilters, sortBy, userPostStates])
 
   return (
     <div className="mx-auto max-w-[1400px] px-2 sm:px-4 py-3 sm:py-5">
@@ -595,6 +713,9 @@ export default function Feed() {
               isGuest={isVisitante}
               onActionAttempt={(act) => handleInterceptGuestAction(act, 'geral')}
             />
+          ) : isSavedTab ? (
+            /* ABA DE PUBLICAÇÕES SALVAS DO USUÁRIO */
+            <SavedPostsView posts={savedPosts} loading={loadingSaved} onUnsave={handleUnsavePost} />
           ) : (
             <>
               {/* Cabeçalho da Comunidade r/mudarcurso */}
@@ -629,6 +750,13 @@ export default function Feed() {
                 onOpenEditCommunity={isAdmin ? () => setEditCommunityOpen(true) : undefined}
                 onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
                 onOpenCreateCommunity={handleOpenCreateCommunity}
+              />
+
+              {/* Barra de Filtros Avançados estilo Reddit (período, autor, ordenação, mídia, chips removíveis) */}
+              <RedditAdvancedFilters
+                filters={searchFilters}
+                onFilterChange={setSearchFilters}
+                availableAuthors={availableAuthors}
               />
 
               {/* Inserção Rápida de Post no Feed — Exclusivo Admin Master */}
@@ -981,6 +1109,9 @@ export default function Feed() {
                         onChange={updatePost}
                         onDelete={removePost}
                         onEdit={(target) => setEditingPost(target)}
+                        onSaveToggle={(postId, saved) => {
+                          handleSaveToggleFromCard(postId, saved)
+                        }}
                         onHideStateChange={(postId, hidden) => {
                           setUserPostStates((prev) => ({
                             ...prev,

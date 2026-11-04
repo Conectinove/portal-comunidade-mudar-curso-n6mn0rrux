@@ -343,6 +343,10 @@ class GoogleAdsService {
           ads?.labels?.track_challenge_claimed?.trim() ||
           this.labels?.track_challenge_claimed ||
           DEFAULT_GOOGLE_ADS_LABELS.track_challenge_claimed,
+        social_share:
+          ads?.labels?.social_share?.trim() ||
+          this.labels?.social_share ||
+          DEFAULT_GOOGLE_ADS_LABELS.social_share,
       }
 
       return {
@@ -377,6 +381,7 @@ class GoogleAdsService {
           track_challenge_claimed:
             this.labels?.track_challenge_claimed ||
             DEFAULT_GOOGLE_ADS_LABELS.track_challenge_claimed,
+          social_share: this.labels?.social_share || DEFAULT_GOOGLE_ADS_LABELS.social_share,
         },
       }
     }

@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import { recordFeedShareEvent } from '@/services/community'
+import { multiPlatformAdsService } from '@/services/multiPlatformAdsService'
 import type { FeedShareChannel, PostRecord } from '@/types/community'
 
 interface Props {

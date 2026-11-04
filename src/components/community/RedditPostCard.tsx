@@ -64,8 +64,9 @@ import { getUserPermissions } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import {
   addComment,
-  deleteComment,
-  deletePost,
+  deleteCommentRecord,
+  deletePostAdmin,
+  fileUrl,
   getCommunityAvatarUrl,
   listComments,
   moderateComment,
