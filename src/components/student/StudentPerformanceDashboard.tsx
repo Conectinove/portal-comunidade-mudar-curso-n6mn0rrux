@@ -23,6 +23,13 @@ import {
   FileText,
   Upload,
   TrendingDown,
+  MessageSquare,
+  ThumbsUp,
+  Vote,
+  MessagesSquare,
+  VideoIcon,
+  Heart,
+  Users,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Badge } from '@/components/ui/badge'
@@ -1120,6 +1127,125 @@ export function StudentPerformanceDashboard({
             </div>
           )}
         </Surface>
+      </div>
+
+      {/* Grid Nova: Engajamento Real na Comunidade & Interações (Frente 1) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-black uppercase tracking-wider text-pink-700 dark:text-pink-400 flex items-center gap-1.5">
+            <Users className="h-3.5 w-3.5" /> Engajamento na Comunidade & Colaboração
+          </span>
+          <Badge
+            variant="outline"
+            className="text-[11px] font-bold border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-300 gap-1"
+          >
+            <Sparkles className="h-3 w-3 text-pink-500" />
+            Score: {data.communityEngagementScore || 0} pts
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {/* 1: Publicações no Feed */}
+          <Surface className="p-3.5 rounded-2xl border-pink-100 dark:border-pink-900/40 bg-gradient-to-br from-pink-50/50 to-white dark:from-pink-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Posts Feed
+              </span>
+              <MessageSquare className="h-4 w-4 text-pink-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.feedPostsCount > 0 ? data.feedPostsCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Posts criados</p>
+            </div>
+          </Surface>
+
+          {/* 2: Comentários */}
+          <Surface className="p-3.5 rounded-2xl border-purple-100 dark:border-purple-900/40 bg-gradient-to-br from-purple-50/50 to-white dark:from-purple-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Comentários
+              </span>
+              <MessagesSquare className="h-4 w-4 text-purple-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.feedCommentsCount > 0 ? data.feedCommentsCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Respostas e trocas</p>
+            </div>
+          </Surface>
+
+          {/* 3: Curtidas / Reações */}
+          <Surface className="p-3.5 rounded-2xl border-rose-100 dark:border-rose-900/40 bg-gradient-to-br from-rose-50/50 to-white dark:from-rose-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Curtidas
+              </span>
+              <ThumbsUp className="h-4 w-4 text-rose-500" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.feedLikesCount > 0 ? data.feedLikesCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Apoios recebidos/dados</p>
+            </div>
+          </Surface>
+
+          {/* 4: Votos em Enquetes (poll_votes) */}
+          <Surface className="p-3.5 rounded-2xl border-amber-100 dark:border-amber-900/40 bg-gradient-to-br from-amber-50/50 to-white dark:from-amber-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Enquetes
+              </span>
+              <Vote className="h-4 w-4 text-amber-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.pollVotesCount > 0 ? data.pollVotesCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Votos computados</p>
+            </div>
+          </Surface>
+
+          {/* 5: Fórum de Dúvidas (course_forum_threads) */}
+          <Surface className="p-3.5 rounded-2xl border-indigo-100 dark:border-indigo-900/40 bg-gradient-to-br from-indigo-50/50 to-white dark:from-indigo-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Fórum Cursos
+              </span>
+              <HelpCircle className="h-4 w-4 text-indigo-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.forumThreadsCount > 0 ? data.forumThreadsCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Tópicos abertos</p>
+            </div>
+          </Surface>
+
+          {/* 6: Feedbacks de Vídeo e Humor */}
+          <Surface className="p-3.5 rounded-2xl border-emerald-100 dark:border-emerald-900/40 bg-gradient-to-br from-emerald-50/50 to-white dark:from-emerald-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Vídeos & Humor
+              </span>
+              <div className="flex items-center gap-1 text-emerald-600">
+                <VideoIcon className="h-3.5 w-3.5" />
+                {data.lastMoodEmoji && <span className="text-xs">{data.lastMoodEmoji}</span>}
+              </div>
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.videoFeedbacksCount > 0 ? data.videoFeedbacksCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {data.lastMoodEmoji ? `Humor: ${data.lastMoodEmoji}` : 'Avaliações de aula'}
+              </p>
+            </div>
+          </Surface>
+        </div>
       </div>
 
       {/* Badges Conquistados Showcase */}

@@ -24,6 +24,19 @@ export interface LearningTrackWithCourses extends Omit<LearningTrackRecord, 'cou
   completedCoursesCount?: number
   nextCourse?: TrackEnrichedCourseItem | null
   isCompleted?: boolean
+  milestones?: TrackMilestoneItem[]
+}
+
+export interface TrackMilestoneItem {
+  id: string
+  track: string
+  percentage: number
+  title: string
+  description?: string
+  badge_icon?: string
+  badge_label?: string
+  xp_reward: number
+  achieved?: boolean
 }
 
 export interface UpsertTrackPayload {
@@ -312,6 +325,71 @@ export async function getLearningTracksWithProgress(
 
     const isCompleted = coursesCount > 0 && completedCoursesCount === coursesCount
 
+    // 3. Buscar marcos de gamificação da trilha (track_milestones)
+    let milestones: TrackMilestoneItem[] = []
+    try {
+      const dbMilestones = await pb.collection('track_milestones').getFullList({
+        filter: `track = "${track.id}"`,
+        sort: 'percentage',
+        requestKey: null,
+      })
+      milestones = dbMilestones.map((m: any) => ({
+        id: m.id,
+        track: m.track,
+        percentage: Number(m.percentage || 0),
+        title: m.title || `${m.percentage}% Concluído`,
+        description: m.description || '',
+        badge_icon: m.badge_icon || 'Zap',
+        badge_label: m.badge_label || '',
+        xp_reward: Number(m.xp_reward || 0),
+        achieved: progressPercent >= Number(m.percentage || 0),
+      }))
+    } catch {
+      // Fallback determinístico dos 4 marcos padrão caso a query falhe
+      milestones = [
+        {
+          id: `m25-${track.id}`,
+          track: track.id,
+          percentage: 25,
+          title: 'Primeiro Impulso (25%)',
+          badge_icon: 'Zap',
+          badge_label: 'Impulso Inicial',
+          xp_reward: 100,
+          achieved: progressPercent >= 25,
+        },
+        {
+          id: `m50-${track.id}`,
+          track: track.id,
+          percentage: 50,
+          title: 'Metade do Caminho (50%)',
+          badge_icon: 'Flame',
+          badge_label: 'Rumo ao Topo',
+          xp_reward: 250,
+          achieved: progressPercent >= 50,
+        },
+        {
+          id: `m75-${track.id}`,
+          track: track.id,
+          percentage: 75,
+          title: 'Especialista em Formação (75%)',
+          badge_icon: 'Star',
+          badge_label: 'Quase Mestre',
+          xp_reward: 400,
+          achieved: progressPercent >= 75,
+        },
+        {
+          id: `m100-${track.id}`,
+          track: track.id,
+          percentage: 100,
+          title: 'Mestre da Trilha (100%)',
+          badge_icon: 'Trophy',
+          badge_label: 'Mestre da Trilha',
+          xp_reward: 800,
+          achieved: progressPercent >= 100,
+        },
+      ]
+    }
+
     // Disparar notificação se for 100% e o aluno ainda não foi notificado
     if (isCompleted && targetUser) {
       notifyTrackCompleted(track.title, targetUser).catch(() => {})
@@ -327,6 +405,7 @@ export async function getLearningTracksWithProgress(
       completedCoursesCount,
       nextCourse: nextCourse || (enrichedCourses[0] ?? null),
       isCompleted,
+      milestones,
     })
   }
 

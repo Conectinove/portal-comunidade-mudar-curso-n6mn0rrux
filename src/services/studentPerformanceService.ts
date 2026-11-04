@@ -118,6 +118,12 @@ export interface StudentPerformanceData {
   feedPostsCount: number
   feedCommentsCount: number
   feedLikesCount: number
+  pollVotesCount: number
+  forumThreadsCount: number
+  videoFeedbacksCount: number
+  lastMoodEmoji: string | null
+  lastMoodNote: string | null
+  communityEngagementScore: number
   rewardsClaimedCount: number
   completedMissionsCount: number
 
@@ -201,6 +207,12 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     feedPostsCount: 0,
     feedCommentsCount: 0,
     feedLikesCount: 0,
+    pollVotesCount: 0,
+    forumThreadsCount: 0,
+    videoFeedbacksCount: 0,
+    lastMoodEmoji: null,
+    lastMoodNote: null,
+    communityEngagementScore: 0,
     rewardsClaimedCount: 0,
     completedMissionsCount: 0,
     challengesSummary: {
@@ -374,6 +386,39 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       })
       .catch(() => ({ totalItems: 0 }))
 
+    // 13b. Novas fontes da Comunidade: Votos em enquetes (poll_votes)
+    const pollVotesPromise = pb
+      .collection('poll_votes')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
+    // 13c. Tópicos no fórum de cursos (course_forum_threads)
+    const forumThreadsPromise = pb
+      .collection('course_forum_threads')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
+    // 13d. Feedbacks em vídeos de aulas (video_feedback)
+    const videoFeedbackPromise = pb
+      .collection('video_feedback')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
+    // 13e. Registro de humor/humores (moods)
+    const moodsPromise = pb
+      .collection('moods')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+        sort: '-created',
+      })
+      .catch(() => ({ items: [] as any[], totalItems: 0 }))
+
     // 14. Resgates de recompensas (reward_redemptions)
     const rewardsPromise = pb
       .collection('reward_redemptions')
@@ -418,6 +463,10 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       feedPostsRes,
       feedCommentsRes,
       feedLikesRes,
+      pollVotesRes,
+      forumThreadsRes,
+      videoFeedbackRes,
+      moodsRes,
       rewardsRes,
       challengeParts,
       xpHistoryList,
@@ -439,6 +488,10 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       feedPostsPromise,
       feedCommentsPromise,
       feedLikesPromise,
+      pollVotesPromise,
+      forumThreadsPromise,
+      videoFeedbackPromise,
+      moodsPromise,
       rewardsPromise,
       challengesPromise,
       xpHistoryPromise,
@@ -548,10 +601,25 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       result.typingGoalTargetAccuracy = g.target_accuracy ? Number(g.target_accuracy) : null
     }
 
-    // Processar Interações do Feed (Frente 4)
+    // Processar Interações do Feed e Comunidade Ampliada
     result.feedPostsCount = Number(feedPostsRes?.totalItems || 0)
     result.feedCommentsCount = Number(feedCommentsRes?.totalItems || 0)
     result.feedLikesCount = Number(feedLikesRes?.totalItems || 0)
+    result.pollVotesCount = Number(pollVotesRes?.totalItems || 0)
+    result.forumThreadsCount = Number(forumThreadsRes?.totalItems || 0)
+    result.videoFeedbacksCount = Number(videoFeedbackRes?.totalItems || 0)
+    if (moodsRes && moodsRes.items && moodsRes.items.length > 0) {
+      result.lastMoodEmoji = moodsRes.items[0].emoji || null
+      result.lastMoodNote = moodsRes.items[0].note || null
+    }
+
+    result.communityEngagementScore =
+      result.feedPostsCount * 15 +
+      result.feedCommentsCount * 5 +
+      result.feedLikesCount * 2 +
+      result.pollVotesCount * 8 +
+      result.forumThreadsCount * 12 +
+      result.videoFeedbacksCount * 6
 
     // Processar Resgates de recompensas (Frente 4)
     result.rewardsClaimedCount = Number(rewardsRes?.totalItems || 0)
