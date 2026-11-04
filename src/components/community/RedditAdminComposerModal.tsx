@@ -43,24 +43,41 @@ import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantMod
 import { FeedAiToolkitModal } from './FeedAiToolkitModal'
 
 export interface RedditAdminComposerModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onCreated: (post: PostRecord) => void
+  open?: boolean
+  isOpen?: boolean
+  onOpenChange?: (open: boolean) => void
+  onClose?: () => void
+  onCreated?: (post: PostRecord) => void
+  onPostCreated?: () => void
   communities?: Array<{ id: string; name: string; display_name?: string; slug: string }>
   defaultCommunityId?: string
+  defaultTitle?: string
+  initialContent?: string
+  suggestedFormat?: string
 }
 
 export function RedditAdminComposerModal({
   open,
+  isOpen,
   onOpenChange,
+  onClose,
   onCreated,
+  onPostCreated,
   communities = [],
   defaultCommunityId,
+  defaultTitle,
+  initialContent,
 }: RedditAdminComposerModalProps) {
+  const isModalOpen = open ?? isOpen ?? false
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (onOpenChange) onOpenChange(nextOpen)
+    if (!nextOpen && onClose) onClose()
+  }
+
   const { user } = useAuth()
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(defaultTitle || '')
   const [subtitle, setSubtitle] = useState('')
-  const [content, setContent] = useState('')
+  const [content, setContent] = useState(initialContent || '')
   const [selectedCommunityId, setSelectedCommunityId] = useState(defaultCommunityId || '')
 
   // Capa / Thumbnail
@@ -97,7 +114,13 @@ export function RedditAdminComposerModal({
     if (defaultCommunityId) {
       setSelectedCommunityId(defaultCommunityId)
     }
-  }, [defaultCommunityId])
+    if (defaultTitle && !title) {
+      setTitle(defaultTitle)
+    }
+    if (initialContent && !content) {
+      setContent(initialContent)
+    }
+  }, [defaultCommunityId, defaultTitle, initialContent])
 
   useEffect(() => {
     return () => {
@@ -260,12 +283,17 @@ export function RedditAdminComposerModal({
         },
       )
 
-      onCreated({
-        ...post,
-        expand: { author: user || undefined },
-        liked: false,
-        comments_count: 0,
-      })
+      if (onCreated) {
+        onCreated({
+          ...post,
+          expand: { author: user || undefined },
+          liked: false,
+          comments_count: 0,
+        })
+      }
+      if (onPostCreated) {
+        onPostCreated()
+      }
 
       toast.success(
         finalScheduledAt
@@ -294,7 +322,7 @@ export function RedditAdminComposerModal({
       setComposerTab('geral')
       if (coverPreview && coverPreview.startsWith('blob:')) URL.revokeObjectURL(coverPreview)
       setCoverPreview('')
-      onOpenChange(false)
+      handleOpenChange(false)
     } catch (err: any) {
       console.error('Erro ao criar post de admin:', err)
       toast.error(err?.message || 'Não foi possível publicar. Tente novamente.')
@@ -304,7 +332,7 @@ export function RedditAdminComposerModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={isModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl border border-violet-100 bg-card p-6 shadow-2xl dark:border-[#2e285d] dark:bg-[#1E1B4B]">
         <DialogHeader className="border-b border-violet-100 pb-4 dark:border-white/10">
           <div className="flex items-center justify-between gap-3">
@@ -1050,7 +1078,7 @@ export function RedditAdminComposerModal({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
               className="rounded-xl font-bold"
               disabled={publishing}
             >
@@ -1136,3 +1164,5 @@ export function RedditAdminComposerModal({
     </Dialog>
   )
 }
+
+export default RedditAdminComposerModal

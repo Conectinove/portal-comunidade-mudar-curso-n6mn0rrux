@@ -37,7 +37,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { toast } from 'sonner'
-import RedditAdminComposerModal from '@/components/community/RedditAdminComposerModal'
+import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
 import pb from '@/lib/pocketbase/client'
 import type { GoogleAdsFunnelSummary } from '@/services/googleAdsFunnelService'
 import { fetchSalesReport, type SalesReportSummary } from '@/services/salesReportService'

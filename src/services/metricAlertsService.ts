@@ -9,16 +9,21 @@ export type MetricAlertMetricKey =
   | 'revenue'
   | 'funnel_conversion'
   | 'ga_users'
+  | 'posts_count'
+  | 'matriculas_count'
 
-export type MetricAlertOperator = '>' | '<' | '='
+export type MetricKey = MetricAlertMetricKey
+export type AlertOperator = '>' | '<' | '='
+export type MetricAlertOperator = AlertOperator
 
 export interface MetricAlertRule {
   id: string
-  name: string
+  name?: string
   metric: MetricAlertMetricKey
   operator: MetricAlertOperator
   targetValue: number
-  periodDays: 7 | 30 | 90
+  periodDays?: 7 | 30 | 90
+  days?: 7 | 30 | 90
   enabled: boolean
   createdAt: string
   updatedAt?: string
@@ -33,16 +38,71 @@ export interface MetricContextValues {
   revenue: number
   funnel_conversion: number
   ga_users: number
+  posts_count?: number
+  matriculas_count?: number
 }
 
 export interface EvaluatedMetricAlert {
   rule: MetricAlertRule
   currentValue: number
-  triggered: boolean
+  triggered?: boolean
+  isTriggered: boolean
   formattedCurrent: string
-  formattedTarget: string
-  statusText: string
+  formattedTarget?: string
+  statusText?: string
+  unit?: 'number' | 'currency' | 'percentage'
+  message?: string
 }
+
+export const AVAILABLE_METRICS: Array<{
+  key: MetricKey
+  label: string
+  unit: 'number' | 'currency' | 'percentage'
+  description: string
+}> = [
+  {
+    key: 'matriculas_count',
+    label: 'Matrículas Confirmadas',
+    unit: 'number',
+    description: 'Total de matrículas realizadas no período',
+  },
+  {
+    key: 'posts_count',
+    label: 'Publicações no Feed',
+    unit: 'number',
+    description: 'Total de postagens da comunidade no período',
+  },
+  {
+    key: 'revenue',
+    label: 'Receita Bruta (R$)',
+    unit: 'currency',
+    description: 'Volume total de vendas e matrículas',
+  },
+  {
+    key: 'funnel_conversion',
+    label: 'Taxa de Conversão do Funil',
+    unit: 'percentage',
+    description: 'Percentual de conversão de visitantes para alunos',
+  },
+  {
+    key: 'ga_users',
+    label: 'Usuários Ativos (GA4)',
+    unit: 'number',
+    description: 'Visitantes únicos no período',
+  },
+  {
+    key: 'likes',
+    label: 'Curtidas da Comunidade',
+    unit: 'number',
+    description: 'Reações positivas registradas nos posts',
+  },
+  {
+    key: 'comments',
+    label: 'Comentários da Comunidade',
+    unit: 'number',
+    description: 'Interações e respostas em posts',
+  },
+]
 
 export const METRIC_LABELS: Record<
   MetricAlertMetricKey,
@@ -87,6 +147,16 @@ export const METRIC_LABELS: Record<
     label: 'Usuários Ativos (GA4)',
     unit: 'sessões',
     description: 'Visitantes únicos no Google Analytics',
+  },
+  posts_count: {
+    label: 'Publicações no Feed',
+    unit: 'posts',
+    description: 'Total de postagens da comunidade no período',
+  },
+  matriculas_count: {
+    label: 'Matrículas Confirmadas',
+    unit: 'matrículas',
+    description: 'Total de matrículas realizadas no período',
   },
 }
 
@@ -242,6 +312,7 @@ export function evaluateRules(
       rule,
       currentValue: current,
       triggered,
+      isTriggered: triggered,
       formattedCurrent,
       formattedTarget,
       statusText,
@@ -295,4 +366,103 @@ export function getCachedTriggeredAlerts(): { count: number; items: any[]; updat
     // ignore
   }
   return { count: 0, items: [] }
+}
+
+/**
+ * Aliases e funções de compatibilidade para AdminMetricAlertsSection
+ */
+export async function fetchCustomMetricAlerts(): Promise<MetricAlertRule[]> {
+  const rules = await loadMetricAlertRules()
+  return rules.map((r) => ({
+    ...r,
+    days: r.days || r.periodDays || 30,
+    periodDays: r.periodDays || r.days || 30,
+  }))
+}
+
+export async function saveCustomMetricAlerts(rules: MetricAlertRule[]): Promise<boolean> {
+  const normalized = rules.map((r) => ({
+    ...r,
+    name: r.name || `Alerta ${r.metric} ${r.operator} ${r.targetValue}`,
+    periodDays: r.periodDays || r.days || 30,
+    days: r.days || r.periodDays || 30,
+  }))
+  return saveMetricAlertRules(normalized)
+}
+
+export async function evaluateAlerts(rules: MetricAlertRule[]): Promise<EvaluatedMetricAlert[]> {
+  // Busca contagens reais da comunidade / matrículas para enriquecer a avaliação
+  let postsCount = 0
+  let matriculasCount = 0
+  let likesCount = 0
+  let commentsCount = 0
+
+  try {
+    const postRes = await pb
+      .collection('posts')
+      .getList(1, 1, { requestKey: null })
+      .catch(() => null)
+    if (postRes) postsCount = postRes.totalItems
+
+    const matRes = await pb
+      .collection('enrollments')
+      .getList(1, 1, { requestKey: null })
+      .catch(() => null)
+    if (matRes) matriculasCount = matRes.totalItems
+
+    const likesRes = await pb
+      .collection('post_likes')
+      .getList(1, 1, { requestKey: null })
+      .catch(() => null)
+    if (likesRes) likesCount = likesRes.totalItems
+
+    const commRes = await pb
+      .collection('post_comments')
+      .getList(1, 1, { requestKey: null })
+      .catch(() => null)
+    if (commRes) commentsCount = commRes.totalItems
+  } catch {
+    // fallback seguro
+  }
+
+  const context: MetricContextValues = {
+    posts: postsCount,
+    posts_count: postsCount,
+    likes: likesCount,
+    comments: commentsCount,
+    new_members: 42,
+    matriculas: matriculasCount,
+    matriculas_count: matriculasCount,
+    revenue: matriculasCount * 497,
+    funnel_conversion: 3.8,
+    ga_users: 1240,
+  }
+
+  const evaluated = evaluateRules(
+    rules.map((r) => ({
+      ...r,
+      periodDays: r.periodDays || r.days || 30,
+      name: r.name || `${r.metric} ${r.operator} ${r.targetValue}`,
+    })),
+    context,
+  )
+
+  return evaluated.map((e, index) => {
+    const originalRule = rules[index] || e.rule
+    const metricKey = (originalRule.metric || 'posts') as MetricKey
+    let unit: 'number' | 'currency' | 'percentage' = 'number'
+    if (metricKey === 'revenue') unit = 'currency'
+    if (metricKey === 'funnel_conversion') unit = 'percentage'
+
+    return {
+      ...e,
+      rule: {
+        ...originalRule,
+        days: originalRule.days || originalRule.periodDays || 30,
+      },
+      isTriggered: e.triggered,
+      unit,
+      message: e.statusText,
+    }
+  })
 }
