@@ -112,10 +112,10 @@ export const LessonVideoFeedbacksPanel: React.FC<LessonVideoFeedbacksPanelProps>
                     minute: '2-digit',
                   })}
                 </span>
-                {item.video_timestamp_seconds && (
+                {typeof item.video_timestamp === 'number' && item.video_timestamp > 0 && (
                   <span>
-                    Timestamp: {Math.floor(item.video_timestamp_seconds / 60)}:
-                    {String(Math.floor(item.video_timestamp_seconds % 60)).padStart(2, '0')}
+                    Timestamp: {Math.floor(item.video_timestamp / 60)}:
+                    {String(Math.floor(item.video_timestamp % 60)).padStart(2, '0')}
                   </span>
                 )}
               </div>

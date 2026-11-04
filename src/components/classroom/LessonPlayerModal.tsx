@@ -688,35 +688,51 @@ export function LessonPlayerModal({
 
                       <div className="flex items-center gap-2 shrink-0">
                         {lessonCaptionUrl && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              setShowCaptions(!showCaptions)
-                              if (videoRef.current && videoRef.current.textTracks) {
-                                for (let i = 0; i < videoRef.current.textTracks.length; i++) {
-                                  videoRef.current.textTracks[i].mode = !showCaptions
-                                    ? 'showing'
-                                    : 'disabled'
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setShowCaptions(!showCaptions)
+                                if (videoRef.current && videoRef.current.textTracks) {
+                                  for (let i = 0; i < videoRef.current.textTracks.length; i++) {
+                                    videoRef.current.textTracks[i].mode = !showCaptions
+                                      ? 'showing'
+                                      : 'disabled'
+                                  }
                                 }
+                                toast.success(
+                                  !showCaptions ? 'Legendas ativadas' : 'Legendas desativadas',
+                                )
+                              }}
+                              className={`h-7 px-2.5 rounded-lg text-xs font-bold gap-1 transition ${
+                                showCaptions
+                                  ? 'bg-violet-600 text-white hover:bg-violet-700'
+                                  : 'bg-white/10 text-neutral-300 hover:bg-white/20'
+                              }`}
+                              title={
+                                showCaptions ? 'Desativar legendas (CC)' : 'Ativar legendas (CC)'
                               }
-                              toast.success(
-                                !showCaptions ? 'Legendas ativadas' : 'Legendas desativadas',
-                              )
-                            }}
-                            className={`h-7 px-2.5 rounded-lg text-xs font-bold gap-1 transition ${
-                              showCaptions
-                                ? 'bg-violet-600 text-white hover:bg-violet-700'
-                                : 'bg-white/10 text-neutral-300 hover:bg-white/20'
-                            }`}
-                            title={
-                              showCaptions ? 'Desativar legendas (CC)' : 'Ativar legendas (CC)'
-                            }
-                          >
-                            <Subtitles className="w-3.5 h-3.5" />
-                            <span>CC</span>
-                          </Button>
+                            >
+                              <Subtitles className="w-3.5 h-3.5" />
+                              <span>CC</span>
+                            </Button>
+
+                            <a
+                              href={lessonCaptionUrl}
+                              download={`${lesson.title
+                                .toLowerCase()
+                                .replace(/[^a-z0-9]/g, '-')}-legenda.vtt`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-neutral-200 hover:text-white text-xs font-semibold transition"
+                              title="Baixar arquivo de legendas WebVTT (.vtt)"
+                            >
+                              <Download className="w-3 h-3 text-violet-300" />
+                              <span>Baixar Legenda</span>
+                            </a>
+                          </>
                         )}
 
                         <a
@@ -770,7 +786,7 @@ export function LessonPlayerModal({
                 ) : null}
 
                 {/* FEEDBACK EM VÍDEOS: Renderiza se a aula tiver vídeo anexado ou URL de vídeo */}
-                {(Boolean(attachedVideoUrl) || Boolean(lesson.video_url)) && (
+                {(Boolean(directVideoUrl) || Boolean(lesson.video_url)) && (
                   <div className="pt-2">
                     <VideoFeedbackWidget
                       lessonId={lesson.id}
@@ -1307,7 +1323,7 @@ export function LessonPlayerModal({
                                                   // Persiste o avanço de estudo em lesson_progress / engagement
                                                   if (user?.id && lesson?.id) {
                                                     void trackEngagementEvent({
-                                                      eventType: 'quiz_answered',
+                                                      eventType: 'quiz_completed',
                                                       entityId: lesson.id,
                                                       entityName: `${lesson.title} - Card #${safeIdx + 1}`,
                                                       metadata: {
@@ -1341,7 +1357,6 @@ export function LessonPlayerModal({
                                       </div>
                                     )}
                                   {/* Áudio do card (toca a pronúncia/áudio no verso ou frente) */}
-                                  =======
                                   {activeCard.audio_url && (
                                     <div
                                       className="pt-2 max-w-sm mx-auto"

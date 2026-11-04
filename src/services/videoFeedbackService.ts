@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export interface VideoFeedbackRecord {
   id: string
@@ -22,13 +22,18 @@ export interface VideoFeedbackRecord {
 }
 
 export interface SubmitVideoFeedbackPayload {
-  lessonId: string
+  lessonId?: string
+  lesson_id?: string
   courseId?: string
-  userId: string
+  course_id?: string
+  userId?: string
+  user_id?: string
   userName?: string
+  user_name?: string
   rating: number
   comment?: string
   videoTimestamp?: number
+  video_timestamp?: number
 }
 
 const LOCAL_STORAGE_PREFIX = 'mudarcurso_video_feedback_'
@@ -82,7 +87,18 @@ export async function getUserVideoFeedback(
 export async function submitOrUpdateVideoFeedback(
   payload: SubmitVideoFeedbackPayload,
 ): Promise<VideoFeedbackRecord> {
-  const { lessonId, courseId, userId, userName, rating, comment, videoTimestamp } = payload
+  const lessonId = payload.lessonId || payload.lesson_id || ''
+  const courseId = payload.courseId || payload.course_id || ''
+  const userId = payload.userId || payload.user_id || ''
+  const userName = payload.userName || payload.user_name || 'Aluno'
+  const rating = payload.rating
+  const comment = payload.comment
+  const videoTimestamp =
+    typeof payload.videoTimestamp === 'number'
+      ? payload.videoTimestamp
+      : typeof payload.video_timestamp === 'number'
+        ? payload.video_timestamp
+        : 0
 
   const sanitizedRating = Math.min(5, Math.max(1, Math.round(rating)))
   const data = {
@@ -142,6 +158,11 @@ export async function submitOrUpdateVideoFeedback(
 }
 
 /**
+ * Alias para submitOrUpdateVideoFeedback
+ */
+export const saveVideoFeedback = submitOrUpdateVideoFeedback
+
+/**
  * Lista todos os feedbacks de uma aula (para professores/administradores)
  */
 export async function getLessonVideoFeedbacks(lessonId: string): Promise<VideoFeedbackRecord[]> {
@@ -159,6 +180,11 @@ export async function getLessonVideoFeedbacks(lessonId: string): Promise<VideoFe
     return []
   }
 }
+
+/**
+ * Alias para getLessonVideoFeedbacks
+ */
+export const listLessonVideoFeedbacks = getLessonVideoFeedbacks
 
 /**
  * Estatísticas rápidas de feedback de vídeo
