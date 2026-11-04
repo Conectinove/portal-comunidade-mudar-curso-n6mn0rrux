@@ -103,6 +103,8 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     totalTracks: 20,
     totalCategories: 18,
     aiGeneratedTracks: 16,
+    inProgressTracks: 0,
+    completedTracks: 0,
   })
   const [_loading, setLoading] = useState(false)
   const [confetti, setConfetti] = useState(false)
