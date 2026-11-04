@@ -15,6 +15,7 @@ export interface GoogleAdsLabelsConfig {
   lead_creative?: string // lead da landing de carreiras
   company_partner?: string // cadastro de empresa
   user_signup?: string // cadastro de conta
+  certificate_issued?: string // emissão/conclusão de certificado de curso
 }
 
 export interface GoogleAdsConfig {
@@ -23,12 +24,13 @@ export interface GoogleAdsConfig {
   labels?: GoogleAdsLabelsConfig
 }
 
-/** Fallback dos 4 labels fixos caso o usuário não configure individualmente no painel */
+/** Fallback dos labels caso o usuário não configure individualmente no painel */
 export const DEFAULT_GOOGLE_ADS_LABELS: Record<keyof GoogleAdsLabelsConfig, string> = {
   purchase: 'MC_PURCHASE_BRL',
   lead_creative: 'MC_LEAD_CARREIRAS',
   company_partner: 'MC_COMPANY_B2B',
   user_signup: 'MC_SIGNUP_ACCOUNT',
+  certificate_issued: 'MC_CERTIFICATE_ISSUED',
 }
 
 const SCRIPT_TAG_ID = 'google-ads-gtag-script'
@@ -66,6 +68,9 @@ class GoogleAdsService {
         company_partner:
           adsConfig.labels?.company_partner?.trim() || DEFAULT_GOOGLE_ADS_LABELS.company_partner,
         user_signup: adsConfig.labels?.user_signup?.trim() || DEFAULT_GOOGLE_ADS_LABELS.user_signup,
+        certificate_issued:
+          adsConfig.labels?.certificate_issued?.trim() ||
+          DEFAULT_GOOGLE_ADS_LABELS.certificate_issued,
       }
 
       this.injectScript(normalizedId)
@@ -97,6 +102,8 @@ class GoogleAdsService {
       lead_creative: this.labels.lead_creative || DEFAULT_GOOGLE_ADS_LABELS.lead_creative,
       company_partner: this.labels.company_partner || DEFAULT_GOOGLE_ADS_LABELS.company_partner,
       user_signup: this.labels.user_signup || DEFAULT_GOOGLE_ADS_LABELS.user_signup,
+      certificate_issued:
+        this.labels.certificate_issued || DEFAULT_GOOGLE_ADS_LABELS.certificate_issued,
     }
   }
 
@@ -310,6 +317,8 @@ class GoogleAdsService {
           company_partner:
             this.labels?.company_partner || DEFAULT_GOOGLE_ADS_LABELS.company_partner,
           user_signup: this.labels?.user_signup || DEFAULT_GOOGLE_ADS_LABELS.user_signup,
+          certificate_issued:
+            this.labels?.certificate_issued || DEFAULT_GOOGLE_ADS_LABELS.certificate_issued,
         },
       }
     }
@@ -342,6 +351,23 @@ class GoogleAdsService {
   public trackAccountRegistrationConversion(): void {
     this.sendConversion('user_signup', {
       method: 'portal_signup',
+    })
+  }
+
+  /**
+   * 5. Emissão ou Conclusão de Certificado de Curso
+   */
+  public trackCertificateIssuedConversion(params: {
+    courseId?: string
+    courseTitle?: string
+    certificateCode?: string
+    durationHours?: number
+  }): void {
+    this.sendConversion('certificate_issued', {
+      course_id: params.courseId || undefined,
+      course_title: params.courseTitle || undefined,
+      certificate_code: params.certificateCode || undefined,
+      duration_hours: params.durationHours || undefined,
     })
   }
 }

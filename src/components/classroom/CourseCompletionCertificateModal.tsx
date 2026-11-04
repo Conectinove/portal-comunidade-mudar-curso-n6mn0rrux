@@ -21,7 +21,8 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
-import { createCertificate } from '@/services/community'
+import { issueCourseCertificate } from '@/services/courseCertificatesService'
+import { useAuth } from '@/contexts/AuthContext'
 import type { CourseRecord, ClassroomLessonRecord, LessonProgressRecord } from '@/types/community'
 
 interface CourseCompletionCertificateModalProps {
@@ -53,12 +54,10 @@ export function CourseCompletionCertificateModal({
   const percent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0
   const is100Percent = totalLessons > 0 && completedLessons === totalLessons
 
+  const { user } = useAuth()
   const courseTitle = course?.title || 'Curso Conectinove'
   const courseHours = (course as any)?.duration_hours || course?.workload_hours || 15
   const issueDateStr = new Date().toLocaleDateString('pt-BR')
-  const rand1 = Math.random().toString(36).substring(2, 6).toUpperCase()
-  const rand2 = Math.random().toString(36).substring(2, 6).toUpperCase()
-  const verificationCode = `MUDAR-${rand1}-${rand2}`
 
   const handleDownloadPdf = async () => {
     if (!is100Percent) {
@@ -68,31 +67,43 @@ export function CourseCompletionCertificateModal({
 
     setDownloading(true)
     try {
-      // 1. Salvar no PocketBase
-      const cert = await createCertificate({
-        track: courseTitle,
-        user_name: userName || 'Aluno MudarCurso',
-        duration_hours: courseHours,
-        issued_at: new Date().toISOString(),
-        code: verificationCode,
-        lessons_count: totalLessons,
-      }).catch((e) => {
-        console.warn('Registro de certificado no backend:', e)
-        return null
-      })
+      let finalCode = `MUDAR-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`
 
-      if (cert && onCertificateIssued) {
-        onCertificateIssued(cert)
+      // 1. Salvar no PocketBase via issueCourseCertificate (alimenta course_certificates, certificates e notificação in-app)
+      if (user?.id && course?.id) {
+        try {
+          const { certificate: issuedCert } = await issueCourseCertificate({
+            userId: user.id,
+            courseId: course.id,
+            studentName: userName || user.name || 'Aluno MudarCurso',
+            courseTitle,
+            instructorName: (course as any).instructor_name || 'Prof. Ronaldo Barreto',
+            durationHours: courseHours,
+            track: (course as any).category || (course as any).track || 'Informática',
+            score: 100,
+            metadata: {
+              lessonsCount: totalLessons,
+            },
+          })
+          if (issuedCert) {
+            finalCode = issuedCert.code
+            if (onCertificateIssued) {
+              onCertificateIssued(issuedCert)
+            }
+          }
+        } catch (backendErr) {
+          console.warn('Registro de certificado no backend:', backendErr)
+        }
       }
 
       // 2. Download via jsPDF
       downloadCertificatePdf({
-        userName: userName || 'Aluno MudarCurso',
+        userName: userName || user?.name || 'Aluno MudarCurso',
         track: courseTitle,
         hours: courseHours,
         lessonsCount: totalLessons,
         issueDate: issueDateStr,
-        verificationCode: cert?.code || verificationCode,
+        verificationCode: finalCode,
       })
 
       toast.success('Certificado baixado com sucesso! Parabéns pela conquista! 🎓')

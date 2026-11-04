@@ -3182,48 +3182,73 @@ export function ModernCourseExperience({
           </Button>
 
           {addons.enable_certificate && (
+            <div className="inline-flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenCertificate()}
+                className="h-8 rounded-full px-3.5 text-xs font-bold gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
+                style={{
+                  borderColor: `${accentColor}55`,
+                  color: accentColor,
+                  backgroundColor: `${accentColor}10`,
+                }}
+                title={
+                  overallCoursePct === 100
+                    ? '100% Concluído — Baixar Certificado Oficial'
+                    : `Ver Certificado (${overallCoursePct}% concluído)`
+                }
+              >
+                <Award className="h-3.5 w-3.5" style={{ color: accentColor }} />
+                <span>Certificado</span>
+                {overallCoursePct === 100 && (
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                )}
+              </Button>
+              {isAdmin && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setCertificateEditorOpen(true)}
+                  className="h-8 w-8 rounded-full text-xs"
+                  title="Editar Template do Certificado (Admin)"
+                >
+                  <Settings className="h-3.5 w-3.5 text-muted-foreground" />
+                </Button>
+              )}
+            </div>
+          )}
+
+          <div className="inline-flex items-center gap-1">
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                if (isAdmin) {
-                  setCertificateEditorOpen(true)
-                } else {
-                  onOpenCertificate()
-                }
-              }}
+              onClick={() => onOpenCarteirinha()}
               className="h-8 rounded-full px-3.5 text-xs font-bold gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
               style={{
                 borderColor: `${accentColor}55`,
                 color: accentColor,
                 backgroundColor: `${accentColor}10`,
               }}
+              title="Acessar Carteirinha Estudantil Digital"
             >
-              <Award className="h-3.5 w-3.5" style={{ color: accentColor }} />
-              Certificado
+              <CreditCard className="h-3.5 w-3.5" style={{ color: accentColor }} />
+              <span>Carteirinha</span>
             </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              if (isAdmin) {
-                setCarteirinhaEditorOpen(true)
-              } else {
-                onOpenCarteirinha()
-              }
-            }}
-            className="h-8 rounded-full px-3.5 text-xs font-bold gap-1.5 shadow-2xs transition-all duration-200 hover:opacity-90"
-            style={{
-              borderColor: `${accentColor}55`,
-              color: accentColor,
-              backgroundColor: `${accentColor}10`,
-            }}
-          >
-            <CreditCard className="h-3.5 w-3.5" style={{ color: accentColor }} />
-            Carteirinha
-          </Button>
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setCarteirinhaEditorOpen(true)}
+                className="h-8 w-8 rounded-full text-xs"
+                title="Editar Carteirinha (Admin)"
+              >
+                <Settings className="h-3.5 w-3.5 text-muted-foreground" />
+              </Button>
+            )}
+          </div>
 
           {addons.enable_magicvideo && (
             <Button

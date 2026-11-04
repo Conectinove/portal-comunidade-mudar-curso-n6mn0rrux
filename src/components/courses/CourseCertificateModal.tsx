@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -24,6 +24,7 @@ import {
 import { toast } from 'sonner'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import { QRCodeRenderer } from '@/components/common/QRCodeRenderer'
+import { trackCertificateConversion } from '@/services/certificateTrackingService'
 import type { CourseCertificateRecord } from '@/types/community'
 
 export interface CourseCertificateModalProps {
@@ -111,6 +112,19 @@ export function CourseCertificateModal({
 }: CourseCertificateModalProps) {
   const [downloading, setDownloading] = useState(false)
 
+  // Disparo de conversão quando o modal é aberto com um certificado
+  useEffect(() => {
+    if (open && certificate?.code) {
+      trackCertificateConversion({
+        certificateCode: certificate.code,
+        courseId: certificate.course,
+        courseTitle: certificate.course_title,
+        durationHours: certificate.duration_hours,
+        studentName: certificate.student_name,
+      })
+    }
+  }, [open, certificate])
+
   if (!certificate) return null
 
   const studentName = certificate.student_name || 'Aluno MudarCurso'
@@ -157,6 +171,11 @@ export function CourseCertificateModal({
   }
 
   const handlePrint = () => {
+    // Sanitização de strings para evitar quebra no HTML da impressão
+    const safeStudent = studentName.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const safeCourse = courseTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const safeInstructor = instructor.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
     const printWin = window.open('', '_blank')
     if (!printWin) {
       window.print()
@@ -168,14 +187,20 @@ export function CourseCertificateModal({
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Certificado - ${studentName}</title>
+  <title>Certificado - ${safeStudent}</title>
   <style>
-    @page { size: A4 landscape; margin: 12mm; }
+    @page { size: A4 landscape; margin: 10mm; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 20px; background: #fff; color: #1e1b4b; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #ffffff;
+      color: #0f172a;
+    }
     .cert-frame {
       border: 8px double ${trackInfo.hex};
-      padding: 36px 48px;
+      padding: 32px 44px;
       position: relative;
       background: linear-gradient(145deg, #ffffff 0%, #faf8ff 100%);
       border-radius: 12px;
@@ -190,16 +215,20 @@ export function CourseCertificateModal({
     .tr { top: 10px; right: 10px; border-left: none; border-bottom: none; }
     .bl { bottom: 10px; left: 10px; border-right: none; border-top: none; }
     .br { bottom: 10px; right: 10px; border-left: none; border-top: none; }
-    .header-logo { font-size: 20px; font-weight: 900; letter-spacing: 2px; color: ${trackInfo.hex}; margin-bottom: 8px; text-transform: uppercase; }
-    .cert-title { font-size: 34px; font-weight: 900; letter-spacing: 4px; text-transform: uppercase; color: ${trackInfo.hex}; margin: 4px 0; }
-    .cert-subtitle { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #64748b; margin-bottom: 24px; font-weight: 700; }
-    .cert-body { font-size: 16px; line-height: 1.8; color: #334155; max-width: 780px; margin: 0 auto 20px; }
-    .student-name { font-size: 30px; font-weight: 900; color: #0f172a; display: block; margin: 12px 0; border-bottom: 2px solid ${trackInfo.hex}; padding-bottom: 4px; }
-    .code-box { display: inline-block; padding: 6px 14px; background: #f3e8ff; border-radius: 8px; font-family: monospace; font-size: 13px; font-weight: 900; color: ${trackInfo.hex}; margin-top: 10px; }
-    .signatures { display: flex; justify-content: space-around; margin-top: 32px; }
+    .header-logo { font-size: 16px; font-weight: 900; letter-spacing: 2px; color: ${trackInfo.hex}; margin-bottom: 6px; text-transform: uppercase; }
+    .cert-title { font-size: 32px; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; color: ${trackInfo.hex}; margin: 4px 0; }
+    .cert-subtitle { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #64748b; margin-bottom: 20px; font-weight: 700; }
+    .cert-body { font-size: 15px; line-height: 1.8; color: #334155; max-width: 820px; margin: 0 auto 16px; }
+    .student-name { font-size: 28px; font-weight: 900; color: #0f172a; display: block; margin: 10px 0; border-bottom: 2px solid ${trackInfo.hex}; padding-bottom: 4px; }
+    .code-box { display: inline-block; padding: 6px 14px; background: #f3e8ff; border-radius: 8px; font-family: monospace; font-size: 13px; font-weight: 900; color: ${trackInfo.hex}; margin-top: 8px; border: 1px solid ${trackInfo.hex}40; }
+    .signatures { display: flex; justify-content: space-around; margin-top: 28px; }
     .sign-box { width: 220px; text-align: center; }
     .sign-line { border-top: 1.5px solid #64748b; margin-bottom: 6px; }
     .sign-role { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-weight: 700; }
+    @media print {
+      body { padding: 0; }
+      .no-print { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -212,22 +241,22 @@ export function CourseCertificateModal({
       <div class="cert-subtitle">Reconhecimento Acadêmico &amp; Formação Profissional</div>
       <div class="cert-body">
         Certificamos com distinção que
-        <span class="student-name">${studentName}</span>
+        <span class="student-name">${safeStudent}</span>
         concluiu com êxito todas as etapas teórico-práticas do curso
-        <strong style="color: ${trackInfo.hex}; font-size: 18px;">${courseTitle}</strong>,
+        <strong style="color: ${trackInfo.hex}; font-size: 18px;">${safeCourse}</strong>,
         com carga horária oficial estimada de <strong>${duration} horas</strong> de imersão técnica,
         cumprindo integralmente os requisitos pedagógicos exigidos.
       </div>
       <div class="code-box">Código de Autenticidade: ${code}</div>
     </div>
     <div>
-      <p style="font-size: 12px; color: #64748b; margin-bottom: 16px;">
-        Emitido em ${issueDateFormatted}. Autenticidade verificável em ${validationUrl}.
+      <p style="font-size: 11px; color: #64748b; margin-bottom: 12px;">
+        Emitido em ${issueDateFormatted}. Autenticidade verificável publicamente em ${validationUrl}.
       </p>
       <div class="signatures">
         <div class="sign-box">
           <div class="sign-line"></div>
-          <strong style="font-size: 12px;">${instructor}</strong>
+          <strong style="font-size: 12px;">${safeInstructor}</strong>
           <div class="sign-role">Instrutor Responsável</div>
         </div>
         <div class="sign-box">
@@ -240,7 +269,10 @@ export function CourseCertificateModal({
   </div>
   <script>
     window.onload = function() {
-      setTimeout(function() { window.print(); }, 400);
+      setTimeout(function() {
+        window.focus();
+        window.print();
+      }, 300);
     };
   </script>
 </body>

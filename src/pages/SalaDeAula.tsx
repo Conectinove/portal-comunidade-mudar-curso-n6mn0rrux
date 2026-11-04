@@ -1499,7 +1499,11 @@ export default function SalaDeAula() {
             onSaveModuleConectinove={handleSaveModuleConectinove}
             onReloadLessons={() => void loadData()}
             onOpenCertificate={() => setCompletionCertModalOpen(true)}
-            onOpenCarteirinha={() => navigate('/minha-conta')}
+            onOpenCarteirinha={() => {
+              // Se tiver slug do curso ativo, abre a carteirinha digital para visualização e download
+              const slug = activeCourse?.slug || 'domine-informatica'
+              navigate(`/curso/${slug}#artefatos`)
+            }}
             onOpenLab={() => navigate('/simulado')}
             onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
             onPlayLesson={(lesson) => openPlayer(lesson)}

@@ -210,6 +210,28 @@ export function GoogleAdsSettingsCard({ value, onChange }: GoogleAdsSettingsCard
               Disparado quando um novo membro cria conta na comunidade ou LMS.
             </p>
           </div>
+
+          <div className="space-y-1.5 p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 md:col-span-2">
+            <Label className="text-xs font-bold flex items-center justify-between text-amber-700 dark:text-amber-300">
+              <span className="flex items-center gap-1.5">
+                🎓 Conclusão de Curso / Emissão de Certificado
+              </span>
+              <span className="text-[10px] font-extrabold text-amber-600 dark:text-amber-400">
+                certificate_issued
+              </span>
+            </Label>
+            <Input
+              value={current.labels?.certificate_issued || ''}
+              onChange={(e) => handleLabelChange('certificate_issued', e.target.value)}
+              placeholder="Ex: CerT1f1caT3LaB3l"
+              className="font-mono text-xs h-8 rounded-lg bg-background"
+            />
+            <p className="text-[10px] text-muted-foreground">
+              Disparado no Google Ads (gtag conversion) e Meta Pixel
+              (CustomEvent/CompleteRegistration) quando um aluno emite ou visualiza seu certificado
+              oficial de conclusão.
+            </p>
+          </div>
         </div>
       </div>
 

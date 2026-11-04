@@ -40,6 +40,7 @@ export interface GoogleAdsPortalConfig {
     lead_creative?: string
     company_partner?: string
     user_signup?: string
+    certificate_issued?: string
   }
 }
 
