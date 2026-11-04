@@ -293,7 +293,11 @@ class MultiPlatformAdsService {
         try {
           if (!win.snaptr) {
             const snaptr: any = function (...args: any[]) {
-              snaptr.handleRequest ? snaptr.handleRequest(...args) : snaptr.queue.push(args)
+              if (snaptr.handleRequest) {
+                snaptr.handleRequest(...args)
+              } else {
+                snaptr.queue.push(args)
+              }
             }
             snaptr.queue = []
             win.snaptr = snaptr
@@ -325,7 +329,11 @@ class MultiPlatformAdsService {
         try {
           if (!win.twq) {
             const twq: any = function (...args: any[]) {
-              twq.exe ? twq.exe(...args) : twq.queue.push(args)
+              if (twq.exe) {
+                twq.exe(...args)
+              } else {
+                twq.queue.push(args)
+              }
             }
             twq.version = '1.1'
             twq.queue = []

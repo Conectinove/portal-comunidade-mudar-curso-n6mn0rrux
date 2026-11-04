@@ -911,6 +911,18 @@ export type LessonStructureConfig = {
   }
 }
 
+export interface LessonFlashcardItem {
+  id: string
+  question: string
+  answer: string
+}
+
+export interface LessonCodeSnippetConfig {
+  code: string
+  language?: string
+  title?: string
+}
+
 export type PremiumFeatureKey =
   | 'escritor_ia'
   | 'imagem_ia'
@@ -922,6 +934,8 @@ export type PremiumFeatureKey =
   | 'produto'
   | 'rss_feed'
   | 'html_css'
+  | 'flashcards'
+  | 'code_block'
 
 export type LessonPremiumFeaturesConfig = {
   active_features?: PremiumFeatureKey[]
@@ -932,7 +946,13 @@ export type LessonPremiumFeaturesConfig = {
   enquete?: {
     question?: string
     options?: string[]
+    poll_id?: string
   }
+  flashcards?: {
+    title?: string
+    cards?: LessonFlashcardItem[]
+  }
+  code_block?: LessonCodeSnippetConfig
   paywall?: {
     price?: number
     plan_required?: string

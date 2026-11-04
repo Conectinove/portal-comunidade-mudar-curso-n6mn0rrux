@@ -25,6 +25,11 @@ import {
   FileText,
   HelpCircle,
   ExternalLink,
+  Music,
+  BarChart2,
+  Layers,
+  Code2,
+  Paperclip,
 } from 'lucide-react'
 import {
   updateClassroomLesson,
@@ -64,9 +69,19 @@ export function ClassroomLessonPropertiesModal({
   const [durationMinutes, setDurationMinutes] = useState<number>(15)
   const [order, setOrder] = useState<number>(1)
   const [published, setPublished] = useState<boolean>(true)
-  const [lessonType, setLessonType] = useState<'video' | 'texto' | 'quiz'>('video')
+  const [lessonType, setLessonType] = useState<
+    'video' | 'video_anexo' | 'audio' | 'texto' | 'quiz' | 'enquete' | 'flashcards' | 'codigo'
+  >('video')
   const [videoUrl, setVideoUrl] = useState('')
   const [materialUrl, setMaterialUrl] = useState('')
+  const [audioUrl, setAudioUrl] = useState('')
+  const [pollQuestion, setPollQuestion] = useState('')
+  const [pollOptionsText, setPollOptionsText] = useState('')
+  const [flashcardsList, setFlashcardsList] = useState<
+    Array<{ id: string; question: string; answer: string }>
+  >([{ id: '1', question: '', answer: '' }])
+  const [codeSnippet, setCodeSnippet] = useState('')
+  const [codeLanguage, setCodeLanguage] = useState('javascript')
 
   const [saving, setSaving] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
@@ -85,8 +100,45 @@ export function ClassroomLessonPropertiesModal({
       setVideoUrl(lesson.video_url || '')
       setMaterialUrl(lesson.material_url || '')
 
-      // Detecta tipo
-      if (lesson.quiz_config && Object.keys(lesson.quiz_config).length > 0) {
+      // Carrega dados específicos dos novos tipos
+      const pf = lesson.premium_features || {}
+      const activeFeats = pf.active_features || []
+
+      setPollQuestion(pf.enquete?.question || '')
+      setPollOptionsText((pf.enquete?.options || []).join('\n'))
+
+      if (pf.flashcards?.cards && pf.flashcards.cards.length > 0) {
+        setFlashcardsList(pf.flashcards.cards)
+      } else {
+        setFlashcardsList([{ id: '1', question: '', answer: '' }])
+      }
+
+      setCodeSnippet(pf.code_block?.code || pf.html_css?.code || '')
+      setCodeLanguage(pf.code_block?.language || 'javascript')
+
+      // Detecta áudio salvo em embeds ou link
+      const existingAudioEmbed = (lesson.embeds || []).find((em) => em.type === 'audio')
+      if (existingAudioEmbed) {
+        setAudioUrl(existingAudioEmbed.url || '')
+      } else {
+        setAudioUrl('')
+      }
+
+      // Detecta tipo de aula selecionado
+      if (
+        activeFeats.includes('flashcards') ||
+        (pf.flashcards?.cards && pf.flashcards.cards.length > 0)
+      ) {
+        setLessonType('flashcards')
+      } else if (activeFeats.includes('code_block') || pf.code_block?.code) {
+        setLessonType('codigo')
+      } else if (activeFeats.includes('enquete') || pf.enquete?.question) {
+        setLessonType('enquete')
+      } else if (existingAudioEmbed) {
+        setLessonType('audio')
+      } else if (lesson.video_file) {
+        setLessonType('video_anexo')
+      } else if (lesson.quiz_config && Object.keys(lesson.quiz_config).length > 0) {
         setLessonType('quiz')
       } else if (lesson.content && !lesson.video_url) {
         setLessonType('texto')
@@ -117,6 +169,72 @@ export function ClassroomLessonPropertiesModal({
 
     setSaving(true)
     try {
+      // Monta premium_features mesclando existentes com as novidades
+      const currentPf = lesson.premium_features || {}
+      const activeFeaturesSet = new Set(currentPf.active_features || [])
+
+      let updatedEnquete = currentPf.enquete
+      let updatedFlashcards = currentPf.flashcards
+      let updatedCodeBlock = currentPf.code_block
+
+      if (lessonType === 'enquete') {
+        activeFeaturesSet.add('enquete')
+        const rawOptions = pollOptionsText
+          .split(/[\n,]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+        const options = rawOptions.length >= 2 ? rawOptions : ['Sim', 'Não']
+        updatedEnquete = {
+          question: pollQuestion.trim() || 'Qual é a sua opinião sobre este conteúdo?',
+          options,
+          poll_id: currentPf.enquete?.poll_id || lesson.id,
+        }
+      }
+
+      if (lessonType === 'flashcards') {
+        activeFeaturesSet.add('flashcards')
+        const validCards = flashcardsList
+          .filter((c) => c.question.trim() || c.answer.trim())
+          .map((c, idx) => ({
+            id: c.id || String(idx + 1),
+            question: c.question.trim() || `Pergunta ${idx + 1}`,
+            answer: c.answer.trim() || 'Resposta',
+          }))
+        updatedFlashcards = {
+          title: cleanTitle,
+          cards:
+            validCards.length > 0
+              ? validCards
+              : [{ id: '1', question: 'Conceito chave', answer: 'Explicação' }],
+        }
+      }
+
+      if (lessonType === 'codigo') {
+        activeFeaturesSet.add('code_block')
+        updatedCodeBlock = {
+          code: codeSnippet.trim() || '// Digite seu código aqui',
+          language: codeLanguage || 'javascript',
+          title: cleanTitle,
+        }
+      }
+
+      // Trata áudio nos embeds
+      let updatedEmbeds = [...(lesson.embeds || [])]
+      if (lessonType === 'audio' && audioUrl.trim()) {
+        const audioIdx = updatedEmbeds.findIndex((em) => em.type === 'audio')
+        const newAudioItem = {
+          id: audioIdx >= 0 ? updatedEmbeds[audioIdx].id : `audio-${Date.now()}`,
+          type: 'audio' as const,
+          url: audioUrl.trim(),
+          title: cleanTitle,
+        }
+        if (audioIdx >= 0) {
+          updatedEmbeds[audioIdx] = newAudioItem
+        } else {
+          updatedEmbeds.push(newAudioItem)
+        }
+      }
+
       const updated = await updateClassroomLesson(lesson.id, {
         title: cleanTitle,
         description: cleanDescription,
@@ -125,6 +243,14 @@ export function ClassroomLessonPropertiesModal({
         published,
         video_url: videoUrl.trim() || undefined,
         material_url: materialUrl.trim() || undefined,
+        embeds: updatedEmbeds,
+        premium_features: {
+          ...currentPf,
+          active_features: Array.from(activeFeaturesSet),
+          enquete: updatedEnquete,
+          flashcards: updatedFlashcards,
+          code_block: updatedCodeBlock,
+        },
       })
 
       toast.success('Propriedades da aula salvas com sucesso!')
@@ -345,40 +471,95 @@ export function ClassroomLessonPropertiesModal({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-foreground">Tipo de Aula</Label>
-              <div className="grid grid-cols-3 gap-1 pt-0.5">
+              <Label className="text-xs font-bold text-foreground">Tipo de Aula e Conteúdo</Label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-0.5">
                 <Button
                   type="button"
                   size="sm"
                   variant={lessonType === 'video' ? 'default' : 'outline'}
                   onClick={() => setLessonType('video')}
-                  className={`h-9 px-1 rounded-xl text-[11px] font-bold ${
+                  className={`h-8 px-2 rounded-xl text-[11px] font-bold ${
                     lessonType === 'video' ? 'bg-violet-600 text-white' : ''
                   }`}
                 >
-                  <Video className="h-3 w-3 mr-1" /> Vídeo
+                  <Video className="h-3 w-3 mr-1 shrink-0" /> Vídeo URL
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lessonType === 'video_anexo' ? 'default' : 'outline'}
+                  onClick={() => setLessonType('video_anexo')}
+                  className={`h-8 px-2 rounded-xl text-[11px] font-bold ${
+                    lessonType === 'video_anexo' ? 'bg-violet-600 text-white' : ''
+                  }`}
+                >
+                  <Paperclip className="h-3 w-3 mr-1 shrink-0" /> Vídeo Anexo
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lessonType === 'audio' ? 'default' : 'outline'}
+                  onClick={() => setLessonType('audio')}
+                  className={`h-8 px-2 rounded-xl text-[11px] font-bold ${
+                    lessonType === 'audio' ? 'bg-violet-600 text-white' : ''
+                  }`}
+                >
+                  <Music className="h-3 w-3 mr-1 shrink-0" /> Áudio
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lessonType === 'enquete' ? 'default' : 'outline'}
+                  onClick={() => setLessonType('enquete')}
+                  className={`h-8 px-2 rounded-xl text-[11px] font-bold ${
+                    lessonType === 'enquete' ? 'bg-violet-600 text-white' : ''
+                  }`}
+                >
+                  <BarChart2 className="h-3 w-3 mr-1 shrink-0" /> Enquete
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lessonType === 'flashcards' ? 'default' : 'outline'}
+                  onClick={() => setLessonType('flashcards')}
+                  className={`h-8 px-2 rounded-xl text-[11px] font-bold ${
+                    lessonType === 'flashcards' ? 'bg-violet-600 text-white' : ''
+                  }`}
+                >
+                  <Layers className="h-3 w-3 mr-1 shrink-0" /> Flashcards
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={lessonType === 'codigo' ? 'default' : 'outline'}
+                  onClick={() => setLessonType('codigo')}
+                  className={`h-8 px-2 rounded-xl text-[11px] font-bold ${
+                    lessonType === 'codigo' ? 'bg-violet-600 text-white' : ''
+                  }`}
+                >
+                  <Code2 className="h-3 w-3 mr-1 shrink-0" /> Código
                 </Button>
                 <Button
                   type="button"
                   size="sm"
                   variant={lessonType === 'texto' ? 'default' : 'outline'}
                   onClick={() => setLessonType('texto')}
-                  className={`h-9 px-1 rounded-xl text-[11px] font-bold ${
+                  className={`h-8 px-2 rounded-xl text-[11px] font-bold ${
                     lessonType === 'texto' ? 'bg-violet-600 text-white' : ''
                   }`}
                 >
-                  <FileText className="h-3 w-3 mr-1" /> Texto
+                  <FileText className="h-3 w-3 mr-1 shrink-0" /> Texto
                 </Button>
                 <Button
                   type="button"
                   size="sm"
                   variant={lessonType === 'quiz' ? 'default' : 'outline'}
                   onClick={() => setLessonType('quiz')}
-                  className={`h-9 px-1 rounded-xl text-[11px] font-bold ${
+                  className={`h-8 px-2 rounded-xl text-[11px] font-bold ${
                     lessonType === 'quiz' ? 'bg-violet-600 text-white' : ''
                   }`}
                 >
-                  <HelpCircle className="h-3 w-3 mr-1" /> Quiz
+                  <HelpCircle className="h-3 w-3 mr-1 shrink-0" /> Quiz
                 </Button>
               </div>
             </div>
@@ -432,20 +613,205 @@ export function ClassroomLessonPropertiesModal({
             />
           </div>
 
-          {/* URLs de Vídeo e Material */}
-          <div className="space-y-3 pt-1">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Video className="h-3.5 w-3.5 text-violet-600" />
-                <span>URL do Vídeo / Player (YouTube, Vimeo, MP4 ou Embed)</span>
+          {/* Configurações específicas conforme o tipo selecionado */}
+          {lessonType === 'audio' && (
+            <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/40 space-y-2">
+              <Label className="text-xs font-bold text-amber-950 dark:text-amber-300 flex items-center gap-1.5">
+                <Music className="h-3.5 w-3.5 text-amber-600" />
+                <span>URL do Áudio (MP3, Podcast ou Spotify)</span>
+              </Label>
+              <Input
+                value={audioUrl}
+                onChange={(e) => setAudioUrl(e.target.value)}
+                placeholder="https://exemplo.com/aula-audio.mp3 ou link de podcast"
+                className="rounded-xl h-9 text-xs bg-white dark:bg-neutral-900 font-mono"
+              />
+              <p className="text-[11px] text-amber-800 dark:text-amber-400">
+                O aluno terá um player de áudio dedicado com controles de reprodução inline.
+              </p>
+            </div>
+          )}
+
+          {lessonType === 'video_anexo' && (
+            <div className="p-3.5 rounded-2xl bg-violet-50/70 border border-violet-200 dark:bg-violet-950/20 dark:border-violet-900/40 space-y-2">
+              <Label className="text-xs font-bold text-violet-950 dark:text-violet-300 flex items-center gap-1.5">
+                <Paperclip className="h-3.5 w-3.5 text-violet-600" />
+                <span>Vídeo Anexado ou URL Direta de MP4</span>
               </Label>
               <Input
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=..."
-                className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900 font-mono"
+                placeholder="https://cdn.exemplo.com/aula.mp4"
+                className="rounded-xl h-9 text-xs bg-white dark:bg-neutral-900 font-mono"
               />
+              <p className="text-[11px] text-violet-800 dark:text-violet-400">
+                {lesson.video_file
+                  ? `Arquivo já anexado no banco: ${lesson.video_file}. Para trocar o arquivo binário use o Editor Avançado.`
+                  : 'Insira o link direto de arquivo de vídeo ou use o Editor Avançado para fazer upload do arquivo MP4.'}
+              </p>
             </div>
+          )}
+
+          {lessonType === 'enquete' && (
+            <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 dark:bg-blue-950/20 dark:border-blue-900/40 space-y-2.5">
+              <Label className="text-xs font-bold text-blue-950 dark:text-blue-300 flex items-center gap-1.5">
+                <BarChart2 className="h-3.5 w-3.5 text-blue-600" />
+                <span>Enquete Rápida da Aula</span>
+              </Label>
+              <div>
+                <Label className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                  Pergunta:
+                </Label>
+                <Input
+                  value={pollQuestion}
+                  onChange={(e) => setPollQuestion(e.target.value)}
+                  placeholder="Ex: Você já aplicou este conceito na sua rotina?"
+                  className="rounded-xl h-9 text-xs bg-white dark:bg-neutral-900 mt-1"
+                />
+              </div>
+              <div>
+                <Label className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                  Opções de Resposta (uma por linha ou separadas por vírgula):
+                </Label>
+                <Textarea
+                  value={pollOptionsText}
+                  onChange={(e) => setPollOptionsText(e.target.value)}
+                  placeholder="Sim, já utilizo&#10;Ainda não, vou começar&#10;Tenho dúvidas"
+                  rows={3}
+                  className="rounded-xl text-xs bg-white dark:bg-neutral-900 mt-1"
+                />
+              </div>
+              <p className="text-[11px] text-blue-800 dark:text-blue-400">
+                Os votos dos alunos são salvos na coleção{' '}
+                <code className="font-mono">poll_votes</code> com apuração em tempo real.
+              </p>
+            </div>
+          )}
+
+          {lessonType === 'flashcards' && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-900/40 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-emerald-950 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Layers className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Cartões de Memorização (Flashcards)</span>
+                </Label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setFlashcardsList((prev) => [
+                      ...prev,
+                      { id: String(Date.now()), question: '', answer: '' },
+                    ])
+                  }
+                  className="h-7 px-2 text-[11px] font-bold rounded-lg border-emerald-300 text-emerald-800 dark:text-emerald-300"
+                >
+                  + Adicionar Cartão
+                </Button>
+              </div>
+
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                {flashcardsList.map((card, idx) => (
+                  <div
+                    key={card.id || idx}
+                    className="p-2.5 rounded-xl bg-white dark:bg-neutral-900 border border-emerald-100 dark:border-emerald-900/50 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                        Cartão #{idx + 1}
+                      </span>
+                      {flashcardsList.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFlashcardsList((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-[10px] font-bold text-rose-500 hover:text-rose-700"
+                        >
+                          Remover
+                        </button>
+                      )}
+                    </div>
+                    <Input
+                      value={card.question}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setFlashcardsList((prev) =>
+                          prev.map((c, i) => (i === idx ? { ...c, question: val } : c)),
+                        )
+                      }}
+                      placeholder="Frente: Pergunta ou conceito..."
+                      className="rounded-lg h-8 text-xs"
+                    />
+                    <Input
+                      value={card.answer}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setFlashcardsList((prev) =>
+                          prev.map((c, i) => (i === idx ? { ...c, answer: val } : c)),
+                        )
+                      }}
+                      placeholder="Verso: Resposta ou explicação..."
+                      className="rounded-lg h-8 text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {lessonType === 'codigo' && (
+            <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 text-neutral-100 space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                  <Code2 className="h-3.5 w-3.5 text-purple-400" />
+                  <span>Bloco de Código Didático</span>
+                </Label>
+                <select
+                  value={codeLanguage}
+                  onChange={(e) => setCodeLanguage(e.target.value)}
+                  className="bg-neutral-800 text-neutral-200 text-[11px] rounded-lg px-2 py-1 border border-neutral-700 font-mono"
+                >
+                  <option value="javascript">JavaScript</option>
+                  <option value="typescript">TypeScript</option>
+                  <option value="python">Python</option>
+                  <option value="html">HTML/CSS</option>
+                  <option value="sql">SQL</option>
+                  <option value="bash">Bash / Shell</option>
+                  <option value="json">JSON</option>
+                </select>
+              </div>
+              <Textarea
+                value={codeSnippet}
+                onChange={(e) => setCodeSnippet(e.target.value)}
+                placeholder="// Cole ou escreva o código didático aqui..."
+                rows={5}
+                className="font-mono text-xs bg-neutral-950 border-neutral-800 text-neutral-200 rounded-xl"
+              />
+              <p className="text-[10px] text-neutral-400">
+                O aluno verá o código em caixa monoespaçada estilizada com botão instantâneo de
+                "Copiar código".
+              </p>
+            </div>
+          )}
+
+          {/* URLs de Vídeo e Material (sempre disponíveis) */}
+          <div className="space-y-3 pt-1">
+            {lessonType !== 'video_anexo' && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Video className="h-3.5 w-3.5 text-violet-600" />
+                  <span>URL do Vídeo / Player (YouTube, Vimeo, MP4 ou Embed)</span>
+                </Label>
+                <Input
+                  value={videoUrl}
+                  onChange={(e) => setVideoUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900 font-mono"
+                />
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
