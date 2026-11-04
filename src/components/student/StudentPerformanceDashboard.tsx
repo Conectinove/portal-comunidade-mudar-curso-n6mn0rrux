@@ -1147,7 +1147,7 @@ export function StudentPerformanceDashboard({
           </Badge>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
           {/* 1: Publicações no Feed */}
           <Surface className="p-3.5 rounded-2xl border-pink-100 dark:border-pink-900/40 bg-gradient-to-br from-pink-50/50 to-white dark:from-pink-950/20 dark:to-card flex flex-col justify-between">
             <div className="flex items-center justify-between">
@@ -1192,7 +1192,7 @@ export function StudentPerformanceDashboard({
               <span className="text-xl font-black text-foreground block">
                 {data.feedLikesCount > 0 ? data.feedLikesCount : '0'}
               </span>
-              <p className="text-[10px] text-muted-foreground mt-0.5">Apoios recebidos/dados</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Apoios trocados</p>
             </div>
           </Surface>
 
@@ -1262,6 +1262,54 @@ export function StudentPerformanceDashboard({
                 {data.flashcardsCount > 0 ? data.flashcardsCount : '0'}
               </span>
               <p className="text-[10px] text-muted-foreground mt-0.5">Decks & cartões</p>
+            </div>
+          </Surface>
+
+          {/* 8: Certificados de Cursos Emitidos */}
+          <Surface className="p-3.5 rounded-2xl border-violet-100 dark:border-violet-900/40 bg-gradient-to-br from-violet-50/50 to-white dark:from-violet-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Certificados
+              </span>
+              <Award className="h-4 w-4 text-violet-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.courseCertificatesCount > 0 ? data.courseCertificatesCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Cursos concluídos</p>
+            </div>
+          </Surface>
+
+          {/* 9: Presença Confirmada em Aula */}
+          <Surface className="p-3.5 rounded-2xl border-blue-100 dark:border-blue-900/40 bg-gradient-to-br from-blue-50/50 to-white dark:from-blue-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Presenças
+              </span>
+              <UserCheck className="h-4 w-4 text-blue-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.presenceRecordsCount > 0 ? data.presenceRecordsCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Chamadas registradas</p>
+            </div>
+          </Surface>
+
+          {/* 10: Materiais de Apoio Baixados */}
+          <Surface className="p-3.5 rounded-2xl border-teal-100 dark:border-teal-900/40 bg-gradient-to-br from-teal-50/50 to-white dark:from-teal-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Materiais
+              </span>
+              <Download className="h-4 w-4 text-teal-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.studyMaterialsDownloadedCount > 0 ? data.studyMaterialsDownloadedCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Apostilas & PDFs</p>
             </div>
           </Surface>
         </div>

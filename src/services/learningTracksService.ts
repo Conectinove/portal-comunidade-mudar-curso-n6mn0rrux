@@ -22,6 +22,8 @@ export interface LearningTrackWithCourses extends Omit<LearningTrackRecord, 'cou
   totalDurationHours: number
   progressPercent?: number
   completedCoursesCount?: number
+  totalLessons?: number
+  completedLessons?: number
   nextCourse?: TrackEnrichedCourseItem | null
   isCompleted?: boolean
   milestones?: TrackMilestoneItem[]
@@ -403,6 +405,8 @@ export async function getLearningTracksWithProgress(
       totalDurationHours: Math.max(1, totalTrackDurationHours),
       progressPercent,
       completedCoursesCount,
+      totalLessons: totalTrackLessons,
+      completedLessons: completedTrackLessons,
       nextCourse: nextCourse || (enrichedCourses[0] ?? null),
       isCompleted,
       milestones,

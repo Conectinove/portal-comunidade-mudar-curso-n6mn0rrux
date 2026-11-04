@@ -15,7 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { Surface } from '@/components/ui/surface'
+import { Card } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { recordGamificationEvent } from '@/services/gamificationService'
@@ -191,14 +191,16 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
       if (userId) {
         await recordGamificationEvent({
           userId,
-          eventType: 'track_milestone_completed',
-          xpEarned: xp,
+          tipo: 'curso_concluido',
+          pontos: xp,
           metadata: {
             challenge_id: ch.id,
             challenge_title: ch.title,
             track_id: trackId,
             badge_label: ch.badge_label,
+            is_track_challenge: true,
           },
+          force: true,
         }).catch(() => null)
       }
 
@@ -219,7 +221,7 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
   }
 
   return (
-    <Surface className="p-5 sm:p-6 rounded-3xl border border-violet-200/80 dark:border-violet-900/40 bg-linear-to-br from-violet-50/50 via-card to-purple-50/30 dark:from-violet-950/20 dark:via-card dark:to-purple-950/10 space-y-4">
+    <Card className="p-5 sm:p-6 rounded-3xl border border-violet-200/80 dark:border-violet-900/40 bg-linear-to-br from-violet-50/50 via-card to-purple-50/30 dark:from-violet-950/20 dark:via-card dark:to-purple-950/10 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/50 pb-3">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-linear-to-tr from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/20">
@@ -361,6 +363,6 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
           })}
         </div>
       )}
-    </Surface>
+    </Card>
   )
 }

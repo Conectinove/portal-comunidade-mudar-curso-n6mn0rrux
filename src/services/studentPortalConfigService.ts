@@ -560,7 +560,7 @@ export async function fetchStudentRealContext(userId?: string): Promise<StudentR
 
     // Calcular média real de simulados se houver tentativas
     if (attempts.items.length > 0) {
-      const totalPct = attempts.items.reduce(
+      const totalPct = (attempts.items as any[]).reduce(
         (acc: number, curr: any) => acc + (Number(curr.percentage) || 0),
         0,
       )

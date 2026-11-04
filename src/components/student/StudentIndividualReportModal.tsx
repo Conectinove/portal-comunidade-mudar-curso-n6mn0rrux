@@ -91,6 +91,7 @@ export function StudentIndividualReportModal({
     digitacao: true,
     simulados: true,
     metas: true,
+    engajamento: true,
     certificacoes: true,
     badges: true,
     evolucao: true,
@@ -365,6 +366,28 @@ export function StudentIndividualReportModal({
   }
 
   ${
+    sections.engajamento && data.communityEngagementScore
+      ? `
+  <div class="section">
+    <div class="section-title">Engajamento Comunitário & Pedagógico (${data.communityEngagementScore.total} pts · Nível ${data.communityEngagementScore.level})</div>
+    <div class="kpi-grid" style="grid-template-columns: repeat(5, 1fr); margin-top: 10px;">
+      <div class="kpi-card"><div class="kpi-label">Fórum</div><div class="kpi-value">${data.communityEngagementScore.breakdown.forumThreads}</div><div class="kpi-desc">Tópicos</div></div>
+      <div class="kpi-card"><div class="kpi-label">Enquetes</div><div class="kpi-value">${data.communityEngagementScore.breakdown.pollVotes}</div><div class="kpi-desc">Votos</div></div>
+      <div class="kpi-card"><div class="kpi-label">Feedbacks</div><div class="kpi-value">${data.communityEngagementScore.breakdown.videoFeedbacks}</div><div class="kpi-desc">Avaliações</div></div>
+      <div class="kpi-card"><div class="kpi-label">Flashcards</div><div class="kpi-value">${data.communityEngagementScore.breakdown.flashcardsCount}</div><div class="kpi-desc">Cards</div></div>
+      <div class="kpi-card"><div class="kpi-label">Certificados</div><div class="kpi-value">${data.communityEngagementScore.breakdown.certificatesCount}</div><div class="kpi-desc">Emitidos</div></div>
+      <div class="kpi-card"><div class="kpi-label">Presença</div><div class="kpi-value">${data.communityEngagementScore.breakdown.attendanceCount}</div><div class="kpi-desc">Chamadas</div></div>
+      <div class="kpi-card"><div class="kpi-label">Typing Lab</div><div class="kpi-value">${data.communityEngagementScore.breakdown.typingSessionsCount}</div><div class="kpi-desc">Sessões</div></div>
+      <div class="kpi-card"><div class="kpi-label">Downloads</div><div class="kpi-value">${data.communityEngagementScore.breakdown.materialsDownloadedCount}</div><div class="kpi-desc">Materiais</div></div>
+      <div class="kpi-card"><div class="kpi-label">Feed</div><div class="kpi-value">${data.communityEngagementScore.breakdown.feedPosts}</div><div class="kpi-desc">Publicações</div></div>
+      <div class="kpi-card"><div class="kpi-label">Mood Diário</div><div class="kpi-value">${data.communityEngagementScore.breakdown.moodEntries}</div><div class="kpi-desc">Check-ins</div></div>
+    </div>
+  </div>
+  `
+      : ''
+  }
+
+  ${
     sections.metas && data.goals.length > 0
       ? `
   <div class="section">
@@ -567,6 +590,7 @@ export function StudentIndividualReportModal({
                 { key: 'digitacao', label: 'Digitação' },
                 { key: 'simulados', label: 'Simulados' },
                 { key: 'metas', label: 'Metas' },
+                { key: 'engajamento', label: 'Engajamento' },
                 { key: 'certificacoes', label: 'Certificações' },
                 { key: 'badges', label: 'Badges' },
                 { key: 'evolucao', label: 'Gráficos' },
@@ -1255,6 +1279,138 @@ export function StudentIndividualReportModal({
                             ? 'Aproveitamento Excelente'
                             : 'Em desenvolvimento'
                           : 'Nenhum simulado'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Seção 4.5: Engajamento Comunitário & Pedagógico */}
+              {sections.engajamento && data.communityEngagementScore && (
+                <div className="p-4 rounded-3xl border border-violet-100 dark:border-violet-900/40 bg-card space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+                      Engajamento Comunitário & Presença Pedagógica
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] font-bold border-violet-200 text-violet-700 dark:text-violet-300"
+                    >
+                      {data.communityEngagementScore.total} pts ·{' '}
+                      {data.communityEngagementScore.level}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Tópicos Fórum
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.forumThreads}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.forumThreads * 15} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Votos Enquetes
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.pollVotes}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.pollVotes * 5} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Vídeo Feedbacks
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.videoFeedbacks}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.videoFeedbacks * 10} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Flashcards
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.flashcardsCount}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.flashcardsCount * 10} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Certificados
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.certificatesCount}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.certificatesCount * 50} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Presença
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.attendanceCount}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.attendanceCount * 25} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Typing Lab
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.typingSessionsCount}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.typingSessionsCount * 8} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Downloads
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.materialsDownloadedCount}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.materialsDownloadedCount * 6} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Feed Posts
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.feedPosts}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.feedPosts * 12} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Mood Diário
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.moodEntries}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {data.communityEngagementScore.breakdown.moodEntries * 4} pts
                       </span>
                     </div>
                   </div>
