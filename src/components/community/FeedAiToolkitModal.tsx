@@ -25,7 +25,7 @@ import {
   Megaphone,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { generateAssistantAnswer } from '@/services/iaAssistantService'
+import pb from '@/lib/pocketbase/client'
 
 export type FeedToneStyle = 'profissional' | 'descontraido' | 'inspirador' | 'promocional'
 
@@ -127,20 +127,39 @@ export const FeedAiToolkitModal: React.FC<FeedAiToolkitModalProps> = ({
   const handleImproveTitleOnly = async () => {
     setLoading(true)
     try {
-      const prompt = `Você é um copywriter sênior especialista em comunidades de cursos e educação online.
-Tom desejado: ${selectedTone}.
-Título atual: "${previewTitle || currentTitle || 'Novo post para a comunidade'}".
-Contexto/Corpo: "${previewContent || currentContent || ''}".
+      let result = ''
+      try {
+        const res = await pb.send('/backend/v1/turbo-ai/generate-lesson-content', {
+          method: 'POST',
+          body: {
+            lesson_title: previewTitle || currentTitle || 'Post da Comunidade',
+            content_type: 'titulo_post',
+            additional_context: `Tom desejado: ${selectedTone}.\nContexto/Corpo: "${previewContent || currentContent || ''}".\nGere UM título altamente atrativo, direto e engajante (máximo 120 caracteres) para a Comunidade MudarCurso.`,
+          },
+        })
+        if (res?.content) {
+          result = res.content
+        }
+      } catch {
+        // Fallback silencioso para geração local contextualizada
+      }
 
-Gere UM título altamente atrativo, direto, engajante (máximo 120 caracteres), sem aspas extras, pronto para publicação no feed.`
+      if (result) {
+        const cleaned = result.trim().replace(/^["']|["']$/g, '')
+        setPreviewTitle(cleaned)
+      } else {
+        const toneMap: Record<FeedToneStyle, string> = {
+          profissional: `Estratégia Completa: ${previewTitle || 'Acelere sua Carreira'}`,
+          descontraido: `Bora lá! Papo reto sobre ${previewTitle || 'seus estudos'} 👀`,
+          inspirador: `Você é capaz: transformando foco em resultados reais! 🚀`,
+          promocional: `Imperdível: garanta seu avanço hoje mesmo! ⚡`,
+        }
+        setPreviewTitle(toneMap[selectedTone])
+      }
 
-      const result = await generateAssistantAnswer(prompt)
-      const cleaned = result.trim().replace(/^["']|["']$/g, '')
-      setPreviewTitle(cleaned)
       setIsGenerated(true)
       toast.success('Título aprimorado com sucesso!')
     } catch {
-      // Fallback
       const toneMap: Record<FeedToneStyle, string> = {
         profissional: `Estratégia Completa: ${previewTitle || 'Acelere sua Carreira'}`,
         descontraido: `Bora lá! Papo reto sobre ${previewTitle || 'seus estudos'} 👀`,
@@ -158,22 +177,31 @@ Gere UM título altamente atrativo, direto, engajante (máximo 120 caracteres), 
   const handleImproveContentOnly = async () => {
     setLoading(true)
     try {
-      const prompt = `Você é um redator especialista em comunidade de alunos (Comunidade MudarCurso).
-Tom desejado: ${selectedTone}.
-Título: "${previewTitle}".
-Corpo atual a refinar:
-"""
-${previewContent || currentContent || 'Compartilhar aprendizados da semana e orientações com a turma.'}
-"""
+      let result = ''
+      try {
+        const res = await pb.send('/backend/v1/turbo-ai/generate-lesson-content', {
+          method: 'POST',
+          body: {
+            lesson_title: previewTitle || 'Post da Comunidade',
+            content_type: 'aula_completa',
+            additional_context: `Tom: ${selectedTone}.\nCorpo atual:\n${previewContent || currentContent || 'Compartilhar aprendizados da semana e orientações com a turma.'}\nReescreva com parágrafo introdutório marcante, lista de 3 ou 4 pontos-chave e chamada para ação para os alunos comentarem.`,
+          },
+        })
+        if (res?.content) {
+          result = res.content
+        }
+      } catch {
+        // Fallback silencioso para geração local
+      }
 
-Reescreva e estruture o corpo com:
-1. Parágrafo introdutório marcante;
-2. Lista de 3 ou 4 pontos-chave ou aprendizados claros;
-3. Chamada para ação (CTA) convidando os alunos a comentar.
-Mantenha formatação limpa e emojis moderados adequados ao tom ${selectedTone}.`
+      if (result) {
+        setPreviewContent(result.trim())
+      } else {
+        setPreviewContent(
+          `${previewContent || currentContent || 'Aproveitando o dia para reforçar nosso compromisso com o aprendizado contínuo!'}\n\n📌 Principais destaques:\n• Foco total na prática aplicada\n• Aplicação imediata no dia a dia\n• Conteúdo revisado pelos mentores\n\n💬 Deixe sua opinião nos comentários abaixo!`,
+        )
+      }
 
-      const result = await generateAssistantAnswer(prompt)
-      setPreviewContent(result.trim())
       setIsGenerated(true)
       toast.success('Corpo do post refinado no preview!')
     } catch {
@@ -190,11 +218,24 @@ Mantenha formatação limpa e emojis moderados adequados ao tom ${selectedTone}.
   const handleGenerateHashtags = async () => {
     setLoading(true)
     try {
-      const prompt = `Com base no título "${previewTitle}" e no conteúdo "${previewContent.slice(0, 300)}", sugira entre 6 e 10 hashtags relevantes para uma comunidade de estudantes brasileiros de tecnologia, concursos, marketing e redação.
-Retorne APENAS as hashtags separadas por espaço, começando com #. Exemplo: #MudarCurso #Estudos #FocoCarreira`
+      let result = ''
+      try {
+        const res = await pb.send('/backend/v1/turbo-ai/generate-lesson-content', {
+          method: 'POST',
+          body: {
+            lesson_title: previewTitle || 'Post MudarCurso',
+            content_type: 'resumo',
+            additional_context: `Com base no título "${previewTitle}" e conteúdo "${previewContent.slice(0, 300)}", sugira entre 6 e 10 hashtags separadas por espaço começando com #. Exemplo: #MudarCurso #Estudos #FocoCarreira`,
+          },
+        })
+        if (res?.content) {
+          result = res.content
+        }
+      } catch {
+        // Fallback silencioso
+      }
 
-      const result = await generateAssistantAnswer(prompt)
-      const tags = result
+      const tags = (result || '')
         .split(/\s+/)
         .map((t) => t.trim())
         .filter((t) => t.startsWith('#') && t.length > 2)

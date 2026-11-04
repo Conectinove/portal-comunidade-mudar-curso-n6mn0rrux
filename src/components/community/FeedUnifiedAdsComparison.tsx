@@ -14,7 +14,7 @@ import {
   Info,
 } from 'lucide-react'
 import { getGoogleAdsFunnelData } from '@/services/googleAdsFunnelService'
-import { getLinkedInAdsFunnelData } from '@/services/linkedinAdsFunnelService'
+import { getLinkedInAdsMetrics } from '@/services/linkedinAdsFunnelService'
 import pb from '@/lib/pocketbase/client'
 
 interface FeedUnifiedAdsComparisonProps {
@@ -78,11 +78,11 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
         const gEstimatedClicks = Math.max(gLeads * 3, gCheckouts * 2, gLeads > 0 ? 12 : 0)
 
         // 2. LinkedIn Ads
-        const liRes = await getLinkedInAdsFunnelData(days).catch(() => null)
-        const liConfigured = !!liRes?.status?.isConfigured
-        const liImpressions = liRes?.totals?.totalImpressions || 0
-        const liClicks = liRes?.totals?.totalClicks || 0
-        const liConversions = liRes?.totals?.totalConversions || 0
+        const liRes = await getLinkedInAdsMetrics().catch(() => null)
+        const liConfigured = !!liRes?.isConfigured
+        const liImpressions = liRes?.impressions || 0
+        const liClicks = liRes?.clicks || 0
+        const liConversions = liRes?.conversions || 0
 
         // 3. TikTok Ads (leitura de central_post_events ou app_settings para TikTok)
         let ttConfigured = false

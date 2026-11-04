@@ -28,6 +28,7 @@ import {
   Eye,
   SlidersHorizontal,
   Star,
+  UserCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -397,13 +398,14 @@ export default function Catalogo() {
 
       // Novo: Filtro por Certificado (campo addons_settings ou certificate_template_id ou certificado padrão)
       if (certificateFilter !== 'todos') {
+        const rawCourse = course as unknown as Record<string, unknown>
+        const rawAddons = rawCourse.addons_settings
         const hasCert =
-          Boolean(course.certificate_template_id) ||
-          (typeof course.addons_settings === 'string' &&
-            course.addons_settings.includes('"enable_certificate":true')) ||
-          (typeof course.addons_settings === 'object' &&
-            course.addons_settings &&
-            (course.addons_settings as any).enable_certificate === true)
+          Boolean(rawCourse.certificate_template_id) ||
+          (typeof rawAddons === 'string' && rawAddons.includes('"enable_certificate":true')) ||
+          (typeof rawAddons === 'object' &&
+            rawAddons !== null &&
+            Boolean((rawAddons as Record<string, unknown>).enable_certificate))
 
         if (certificateFilter === 'com_certificado' && !hasCert) {
           return false
