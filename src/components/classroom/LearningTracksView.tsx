@@ -56,6 +56,7 @@ import {
   listUserSavedTracks,
   getRealLearningTracksStats,
   SIX_OFFICIAL_TRACK_TEMPLATES,
+  createTrackFromTemplateWithCatalog,
   type StaticTemplateItem,
 } from '@/services/learningTracksService'
 import type { LearningTrackRecord } from '@/types/community'
@@ -272,7 +273,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     }
   }
 
-  // Usar Template estático ou do banco
+  // Usar Template estático ou do banco com resolução de cursos reais do catálogo
   const handleUseStaticTemplate = async (template: StaticTemplateItem) => {
     if (!user) {
       toast.error('Sessão expirada — faça login novamente para salvar a trilha.')
@@ -280,21 +281,10 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     }
     setActionLoadingId(template.id)
     try {
-      await createLearningTrack({
-        title: template.title,
-        description: template.description,
-        target_audience: template.target_audience,
-        level: template.level,
-        category: template.category,
-        courses: template.courses,
-        is_ai_generated: false,
-        is_template: false,
-        status: 'em_andamento',
-        choices_confirmed: false,
-      })
+      const created = await createTrackFromTemplateWithCatalog(template)
       setConfetti(true)
       toast.success('Trilha criada a partir do template com sucesso!', {
-        description: `"${template.title}" agora é uma trilha real na sua conta.`,
+        description: `"${created.title}" vinculada aos cursos reais do catálogo e salva nas suas Trilhas.`,
       })
       await loadTracksData()
       setActiveTab('saved')
@@ -306,7 +296,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     }
   }
 
-  // Usar Template (quando aberto pelo modal preview)
+  // Usar Template (quando aberto pelo modal preview) com resolução de cursos reais do catálogo
   const handleUseTemplate = async (template: LearningTrackRecord | StaticTemplateItem) => {
     if (!user) {
       toast.error('Sessão expirada — faça login novamente para salvar a trilha.')
@@ -314,20 +304,11 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     }
     setActionLoadingId(template.id)
     try {
-      await createLearningTrack({
-        title: template.title,
-        description: template.description,
-        target_audience: template.target_audience,
-        level: template.level,
-        category: template.category,
-        courses: template.courses,
-        is_ai_generated: false,
-        is_template: false,
-        status: 'em_andamento',
-        choices_confirmed: false,
-      })
+      const created = await createTrackFromTemplateWithCatalog(template)
       setConfetti(true)
-      toast.success('Template adicionado às suas Trilhas Salvas!')
+      toast.success('Template adicionado às suas Trilhas Salvas!', {
+        description: `"${created.title}" sincronizada com o catálogo de cursos.`,
+      })
       await loadTracksData()
       setPreviewTrack(null)
       setActiveTab('saved')
@@ -1334,6 +1315,8 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                       target_audience: tpl.target_audience,
                       level: tpl.level,
                       category: tpl.category,
+                      total_duration_hours: tpl.total_duration_hours,
+                      journey_steps: tpl.journey_steps,
                       courses: (tpl.courses || []).map((c) => ({
                         ...c,
                         confirmed: false,
@@ -1401,7 +1384,10 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                   </Badge>
                 )}
                 {previewTrack.level && (
-                  <Badge variant="outline" className="rounded-full text-[10px]">
+                  <Badge
+                    variant="outline"
+                    className="rounded-full text-[10px] font-bold border-violet-300 dark:border-violet-700"
+                  >
                     Nível: {previewTrack.level}
                   </Badge>
                 )}
@@ -1410,7 +1396,67 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                     Categoria: {previewTrack.category}
                   </Badge>
                 )}
+                {Boolean(previewTrack.total_duration_hours) && (
+                  <Badge
+                    variant="secondary"
+                    className="rounded-full text-[10px] bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300"
+                  >
+                    ⏱️ {previewTrack.total_duration_hours}h estimadas
+                  </Badge>
+                )}
+                {Boolean(previewTrack.courses?.length) && (
+                  <Badge
+                    variant="secondary"
+                    className="rounded-full text-[10px] bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300"
+                  >
+                    📚 {previewTrack.courses?.length} cursos
+                  </Badge>
+                )}
               </div>
+
+              {/* Etapa a Etapa da Jornada Curricular (journey_steps) */}
+              {previewTrack.journey_steps && previewTrack.journey_steps.length > 0 && (
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-violet-50/70 via-purple-50/40 to-indigo-50/50 dark:from-violet-950/30 dark:via-purple-950/20 dark:to-indigo-950/30 border border-violet-200/80 dark:border-violet-800/60 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                      Jornada de Aprendizado Passo a Passo ({previewTrack.journey_steps.length}{' '}
+                      etapas)
+                    </span>
+                    {previewTrack.total_duration_hours && (
+                      <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                        Total ~{previewTrack.total_duration_hours}h
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {previewTrack.journey_steps.map((st) => (
+                      <div
+                        key={st.step}
+                        className="p-3 rounded-xl bg-card/90 border border-violet-100 dark:border-violet-900/50 shadow-2xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 text-[10px] font-black">
+                            Etapa {st.step}
+                          </span>
+                          {st.estimated_hours && (
+                            <span className="text-[10px] text-muted-foreground font-semibold">
+                              {st.estimated_hours}h
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-xs font-bold text-foreground leading-snug">
+                          {st.title}
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          {st.goal}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Barra de Progresso com Marcos de Gamificação */}
               <div className="p-4 rounded-2xl bg-violet-50/40 dark:bg-violet-950/20 border border-violet-200/60 dark:border-violet-900/60 space-y-2">
@@ -1527,9 +1573,16 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-muted-foreground">
-                              Etapa {idx + 1} de {previewTrack.courses?.length || 0}
-                              {c.duration_hours ? ` · ${c.duration_hours}h estimadas` : ''}
+                            <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                              <span>
+                                Etapa {idx + 1} de {previewTrack.courses?.length || 0}
+                              </span>
+                              {c.duration_hours ? (
+                                <span>· {c.duration_hours}h estimadas</span>
+                              ) : null}
+                              {(c as any).modules_count ? (
+                                <span>· {(c as any).modules_count} módulos</span>
+                              ) : null}
                             </div>
                           </div>
                         </div>

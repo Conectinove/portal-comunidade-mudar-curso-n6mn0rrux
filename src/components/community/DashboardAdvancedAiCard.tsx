@@ -15,7 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { toast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import type { GoogleAdsFunnelSummary } from '@/services/googleAdsFunnelService'
 
@@ -52,7 +52,10 @@ export function DashboardAdvancedAiCard({
     setLoading(true)
     try {
       const topAuthorName = topAuthors[0]?.name || 'Membros Engajados'
-      const bestAdChannel = googleAdsSummary?.campaigns?.[0]?.name || 'Google Ads Pesquisa'
+      const bestCampaign = googleAdsSummary?.campaigns?.[0]
+      const bestAdChannel = bestCampaign?.campaign || 'Google Ads Pesquisa'
+      const totalLeads = googleAdsSummary?.totals?.totalLeadsGoogleAds || 0
+      const totalMatriculas = googleAdsSummary?.totals?.totalMatriculas || 0
 
       const promptPayload = `
 Você é a IA Executiva Mudar Curso. Analise os seguintes números de desempenho e gere um RESUMO EXECUTIVO estruturado e acionável para a liderança da comunidade:
@@ -63,7 +66,7 @@ Você é a IA Executiva Mudar Curso. Analise os seguintes números de desempenho
 - Comentários: ${metrics.totalComments}
 - Posts Salvos: ${metrics.totalSaved}
 - Taxa de Engajamento: ${metrics.engagementRate}%
-- Canal de Anúncios / Campanhas: ${bestAdChannel} (Cliques: ${googleAdsSummary?.totalClicks || 0}, Conversões: ${googleAdsSummary?.totalConversions || 0})
+- Canal de Anúncios / Campanhas: ${bestAdChannel} (Leads: ${totalLeads}, Matrículas: ${totalMatriculas})
 - Autor Mais Ativo: ${topAuthorName} (${topAuthors[0]?.postsCount || 0} posts)
 
 Gere:
@@ -77,27 +80,20 @@ Escreva em português brasileiro claro, elegante e direto ao ponto.
 
       let generatedText = ''
       try {
-        const response = await fetch('/backend/v1/turbo-ai', {
+        const response = await pb.send('/backend/v1/turbo-ai', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(pb.authStore.token ? { Authorization: `Bearer ${pb.authStore.token}` } : {}),
-          },
-          body: JSON.stringify({
+          body: {
             prompt: promptPayload,
             mode: 'analytics_executive_summary',
-          }),
+          },
         })
 
-        if (response.ok) {
-          const data = await response.json()
-          if (data?.content || data?.result || data?.text) {
-            generatedText = (data.content || data.result || data.text).trim()
-          }
+        if (response && (response.content || response.result || response.text)) {
+          generatedText = (response.content || response.result || response.text).trim()
         }
       } catch (e) {
         console.warn(
-          '[DashboardAdvancedAiCard] Endpoint turbo-ai inacessível, gerando síntese analítica rica:',
+          '[DashboardAdvancedAiCard] Chamada turbo-ai via pb.send falhou, usando síntese analítica fundamentada:',
           e,
         )
       }

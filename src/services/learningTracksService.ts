@@ -642,27 +642,58 @@ export const SIX_OFFICIAL_TRACK_TEMPLATES: StaticTemplateItem[] = [
     target_audience: 'Empreendedor Iniciante',
     level: 'Completo',
     category: 'Marketing & Vendas',
+    total_duration_hours: 52,
     is_template: true,
+    journey_steps: [
+      {
+        step: 1,
+        title: 'Posicionamento & Persona',
+        goal: 'Definir proposta única de valor e público-alvo',
+        estimated_hours: 12,
+      },
+      {
+        step: 2,
+        title: 'Copywriting & Oferta',
+        goal: 'Dominar gatilhos mentais e páginas de conversão',
+        estimated_hours: 10,
+      },
+      {
+        step: 3,
+        title: 'Tráfego Pago & Escala',
+        goal: 'Configurar campanhas no Meta Ads e Google Ads com ROI positivo',
+        estimated_hours: 16,
+      },
+      {
+        step: 4,
+        title: 'Funis & Automação',
+        goal: 'Implementar esteira perpétua de captação e nutrição',
+        estimated_hours: 14,
+      },
+    ],
     courses: [
       {
         id: 'curso-marketing-essencial',
         title: 'Fundamentos de Marketing Digital & Posicionamento',
         duration_hours: 12,
+        modules_count: 5,
       },
       {
         id: 'curso-copywriting-persuasivo',
         title: 'Copywriting Persuasivo & Gatilhos Mentais',
         duration_hours: 10,
+        modules_count: 4,
       },
       {
         id: 'curso-trafego-pago',
         title: 'Tráfego Pago: Meta Ads & Google Ads Prático',
         duration_hours: 16,
+        modules_count: 6,
       },
       {
         id: 'curso-funis-vendas',
         title: 'Funis de Vendas & Automação de Conversão',
         duration_hours: 14,
+        modules_count: 5,
       },
     ],
   },
@@ -674,23 +705,58 @@ export const SIX_OFFICIAL_TRACK_TEMPLATES: StaticTemplateItem[] = [
     target_audience: 'Jovem Primeiro Emprego',
     level: 'Iniciante',
     category: 'Tecnologia & Dados',
+    total_duration_hours: 62,
     is_template: true,
+    journey_steps: [
+      {
+        step: 1,
+        title: 'Ambiente Windows & Digitação',
+        goal: 'Operar o computador com agilidade e produtividade corporativa',
+        estimated_hours: 20,
+      },
+      {
+        step: 2,
+        title: 'Planilhas & Dashboards',
+        goal: 'Construir fórmulas, tabelas dinâmicas e gráficos no Excel',
+        estimated_hours: 24,
+      },
+      {
+        step: 3,
+        title: 'Padronização de Documentos',
+        goal: 'Criar relatórios e ofícios de alto padrão com Word',
+        estimated_hours: 8,
+      },
+      {
+        step: 4,
+        title: 'Comunicação Visual',
+        goal: 'Montar apresentações executivas profissionais em PowerPoint',
+        estimated_hours: 10,
+      },
+    ],
     courses: [
       {
         id: 'curso-informatica-essencial',
         title: 'Informática Essencial & Produtividade Digital',
         duration_hours: 20,
+        modules_count: 6,
       },
       {
         id: 'curso-excel-negocios',
         title: 'Excel do Zero ao Avançado para Negócios',
         duration_hours: 24,
+        modules_count: 8,
       },
-      { id: 'curso-word-documentos', title: 'Word & Documentação Corporativa', duration_hours: 8 },
+      {
+        id: 'curso-word-documentos',
+        title: 'Word & Documentação Corporativa',
+        duration_hours: 8,
+        modules_count: 3,
+      },
       {
         id: 'curso-powerpoint-apresentacoes',
         title: 'PowerPoint & Apresentações Visuais',
         duration_hours: 10,
+        modules_count: 4,
       },
     ],
   },
@@ -702,23 +768,58 @@ export const SIX_OFFICIAL_TRACK_TEMPLATES: StaticTemplateItem[] = [
     target_audience: 'Estudante Universitário',
     level: 'Avançado',
     category: 'Educação & Treinamentos',
+    total_duration_hours: 54,
     is_template: true,
+    journey_steps: [
+      {
+        step: 1,
+        title: 'Método das 5 Etapas',
+        goal: 'Estruturar tese, introdução, desenvolvimento e proposta de intervenção',
+        estimated_hours: 18,
+      },
+      {
+        step: 2,
+        title: 'Coesão & Gramática Viva',
+        goal: 'Eliminar desvios gramaticais e conectar parágrafos com fluidez',
+        estimated_hours: 14,
+      },
+      {
+        step: 3,
+        title: 'Repertório Multidisciplinar',
+        goal: 'Acumular alusões filosóficas, sociológicas e leis para fundamentação',
+        estimated_hours: 12,
+      },
+      {
+        step: 4,
+        title: 'Simulados Cronometrados',
+        goal: 'Produzir redações em tempo real com critérios oficiais de correção',
+        estimated_hours: 10,
+      },
+    ],
     courses: [
-      { id: 'curso-redacao-1000', title: 'Redação 1000: Método das 5 Etapas', duration_hours: 18 },
+      {
+        id: 'curso-redacao-1000',
+        title: 'Redação 1000: Método das 5 Etapas',
+        duration_hours: 18,
+        modules_count: 5,
+      },
       {
         id: 'curso-gramatica-aplicada',
         title: 'Gramática Aplicada & Coesão Textual',
         duration_hours: 14,
+        modules_count: 4,
       },
       {
         id: 'curso-repertorio-temas',
         title: 'Repertório Sociocultural & Atualidades para Provas',
         duration_hours: 12,
+        modules_count: 4,
       },
       {
         id: 'curso-simulados-redacao',
         title: 'Oficina de Correção & Prática Cronometrada',
         duration_hours: 10,
+        modules_count: 3,
       },
     ],
   },
@@ -730,27 +831,58 @@ export const SIX_OFFICIAL_TRACK_TEMPLATES: StaticTemplateItem[] = [
     target_audience: 'Empreendedor Iniciante',
     level: 'Intermediário',
     category: 'Administração & Finanças',
+    total_duration_hours: 52,
     is_template: true,
+    journey_steps: [
+      {
+        step: 1,
+        title: 'Caixa & DRE Descomplicados',
+        goal: 'Monitorar entradas, saídas e saúde financeira do negócio',
+        estimated_hours: 16,
+      },
+      {
+        step: 2,
+        title: 'Formação de Preço e Margem',
+        goal: 'Calcular custos fixos, variáveis e lucro real por produto/serviço',
+        estimated_hours: 10,
+      },
+      {
+        step: 3,
+        title: 'Liderança & Cultura',
+        goal: 'Delegar tarefas, motivar equipes e alinhar metas',
+        estimated_hours: 12,
+      },
+      {
+        step: 4,
+        title: 'Plano de Negócios 360°',
+        goal: 'Projetar cenários e estruturar crescimento sustentável',
+        estimated_hours: 14,
+      },
+    ],
     courses: [
       {
         id: 'curso-gestao-financeira',
         title: 'Gestão Financeira & Fluxo de Caixa',
         duration_hours: 16,
+        modules_count: 5,
       },
       {
         id: 'curso-precificacao-lucro',
         title: 'Precificação Estratégica & Margem de Lucro',
         duration_hours: 10,
+        modules_count: 3,
       },
       {
         id: 'curso-lideranca-gestao',
         title: 'Liderança de Equipes & Gestão de Pessoas',
         duration_hours: 12,
+        modules_count: 4,
       },
       {
         id: 'curso-planejamento-estrategico',
         title: 'Plano de Negócios & Crescimento Escalável',
         duration_hours: 14,
+        modules_count: 4,
       },
     ],
   },
@@ -762,27 +894,58 @@ export const SIX_OFFICIAL_TRACK_TEMPLATES: StaticTemplateItem[] = [
     target_audience: 'Profissional em Transição',
     level: 'Intermediário',
     category: 'Logística & Serviços',
+    total_duration_hours: 44,
     is_template: true,
+    journey_steps: [
+      {
+        step: 1,
+        title: 'Experiência & Empatia',
+        goal: 'Encantar o cliente no primeiro contato e reter clientes insatisfeitos',
+        estimated_hours: 10,
+      },
+      {
+        step: 2,
+        title: 'Técnicas de Fechamento',
+        goal: 'Identificar dores do prospect e conduzir a negociação com segurança',
+        estimated_hours: 14,
+      },
+      {
+        step: 3,
+        title: 'WhatsApp Comercial',
+        goal: 'Automatizar funil de mensagens e tirar dúvidas sem perder o toque humano',
+        estimated_hours: 12,
+      },
+      {
+        step: 4,
+        title: 'Pós-Venda & LTV',
+        goal: 'Transformar clientes em defensores da marca e gerar recompra contínua',
+        estimated_hours: 8,
+      },
+    ],
     courses: [
       {
         id: 'curso-atendimento-encantamento',
         title: 'Atendimento de Excelência & Experiência do Cliente',
         duration_hours: 10,
+        modules_count: 3,
       },
       {
         id: 'curso-vendas-consultivas',
         title: 'Vendas Consultivas & Técnicas de Fechamento',
         duration_hours: 14,
+        modules_count: 5,
       },
       {
         id: 'curso-vendas-whatsapp',
         title: 'Vendas pelo WhatsApp & Automação de Mensagens',
         duration_hours: 12,
+        modules_count: 4,
       },
       {
         id: 'curso-pos-venda-fidelizacao',
         title: 'Pós-Venda, Retenção & Up-sell Inteligente',
         duration_hours: 8,
+        modules_count: 3,
       },
     ],
   },
@@ -794,27 +957,58 @@ export const SIX_OFFICIAL_TRACK_TEMPLATES: StaticTemplateItem[] = [
     target_audience: 'Freelancer Digital',
     level: 'Iniciante',
     category: 'Economia Criativa & Arte',
+    total_duration_hours: 46,
     is_template: true,
+    journey_steps: [
+      {
+        step: 1,
+        title: 'Composição & Tipografia',
+        goal: 'Criar layouts harmônicos no Canva e Figma com cores estratégicas',
+        estimated_hours: 14,
+      },
+      {
+        step: 2,
+        title: 'Identidade & Branding',
+        goal: 'Desenvolver manual de marca completo para marcas e criadores',
+        estimated_hours: 10,
+      },
+      {
+        step: 3,
+        title: 'Vídeos Dinâmicos para Reels',
+        goal: 'Editar cortes rápidos com legendas animadas pelo celular',
+        estimated_hours: 12,
+      },
+      {
+        step: 4,
+        title: 'Linha Editorial & Calendário',
+        goal: 'Planejar 30 dias de conteúdo estratégico em apenas 1 dia',
+        estimated_hours: 10,
+      },
+    ],
     courses: [
       {
         id: 'curso-design-canva-figma',
         title: 'Design Visual: Canva & Figma para Social Media',
         duration_hours: 14,
+        modules_count: 5,
       },
       {
         id: 'curso-identidade-visual',
         title: 'Branding & Identidade Visual Descomplicada',
         duration_hours: 10,
+        modules_count: 3,
       },
       {
         id: 'curso-edicao-video-celular',
         title: 'Edição de Vídeos Curtos para Reels & TikTok',
         duration_hours: 12,
+        modules_count: 4,
       },
       {
         id: 'curso-estrategia-conteudo',
         title: 'Estratégia de Conteúdo & Calendário Editorial',
         duration_hours: 10,
+        modules_count: 3,
       },
     ],
   },
@@ -1109,4 +1303,164 @@ Responda ESTRITAMENTE em formato JSON no formato:
     category,
     courses: selectedCourses,
   }
+}
+
+/**
+ * Cria uma trilha a partir de um template estático ou cadastrado,
+ * resolvendo e casando os cursos com cursos REAIS existentes no catálogo.
+ */
+export async function createTrackFromTemplateWithCatalog(
+  template: StaticTemplateItem | LearningTrackRecord,
+): Promise<LearningTrackRecord> {
+  const currentUserId = pb.authStore?.record?.id
+
+  // 1. Buscar cursos reais do catálogo para resolver links
+  let catalogCourses: CourseRecord[] = []
+  try {
+    catalogCourses = await pb.collection<CourseRecord>('courses').getFullList({
+      filter: 'active = true',
+      sort: '-created',
+      fields: 'id,title,category,duration_hours',
+      requestKey: null,
+    })
+  } catch {
+    try {
+      catalogCourses = await pb.collection<CourseRecord>('courses').getFullList({
+        sort: '-created',
+        fields: 'id,title,category',
+        requestKey: null,
+      })
+    } catch {
+      catalogCourses = []
+    }
+  }
+
+  // 2. Resolver cada curso do template para um curso real do catálogo
+  const resolvedCourses: Array<{
+    id: string
+    title: string
+    duration_hours?: number
+    modules_count?: number
+    confirmed?: boolean
+    matched_course_id?: string
+  }> = []
+
+  const templateCourses = template.courses || []
+  const usedCatalogCourseIds = new Set<string>()
+
+  for (const tplCourse of templateCourses) {
+    const rawTitle = (tplCourse.title || '').toLowerCase()
+    const searchWords = rawTitle.split(/[\s,.:;—\-–/]+/).filter((w) => w.length > 3)
+
+    // Tentar match exato ou pontuado
+    let bestMatch: CourseRecord | null = null
+    let bestScore = 0
+
+    for (const catCourse of catalogCourses) {
+      if (usedCatalogCourseIds.has(catCourse.id)) continue
+
+      let score = 0
+      const catTitle = catCourse.title.toLowerCase()
+
+      // Match direto de id se for um id real de pocketbase (15 caracteres alfanuméricos)
+      if (tplCourse.id === catCourse.id) {
+        score += 100
+      }
+
+      // Match por similaridade no título
+      if (catTitle === rawTitle) {
+        score += 50
+      } else if (catTitle.includes(rawTitle) || rawTitle.includes(catTitle)) {
+        score += 25
+      }
+
+      // Palavras-chave
+      for (const word of searchWords) {
+        if (catTitle.includes(word)) score += 5
+      }
+
+      // Match por categoria
+      if (
+        template.category &&
+        catCourse.category &&
+        catCourse.category.toLowerCase().includes(template.category.toLowerCase())
+      ) {
+        score += 3
+      }
+
+      if (score > bestScore) {
+        bestScore = score
+        bestMatch = catCourse
+      }
+    }
+
+    if (bestMatch && bestScore >= 5) {
+      usedCatalogCourseIds.add(bestMatch.id)
+      resolvedCourses.push({
+        id: bestMatch.id,
+        title: bestMatch.title,
+        duration_hours: tplCourse.duration_hours || 10,
+        modules_count: (tplCourse as any).modules_count || 4,
+        confirmed: false,
+        matched_course_id: bestMatch.id,
+      })
+    } else {
+      // Manter o curso do template original
+      resolvedCourses.push({
+        id: tplCourse.id,
+        title: tplCourse.title,
+        duration_hours: tplCourse.duration_hours || 10,
+        modules_count: (tplCourse as any).modules_count || 4,
+        confirmed: false,
+      })
+    }
+  }
+
+  // 3. Montar payload completo e salvar no PocketBase
+  const payload: Record<string, any> = {
+    title: template.title.trim(),
+    description: template.description || '',
+    target_audience: template.target_audience || '',
+    level: template.level || 'Intermediário',
+    category: template.category || 'Geral',
+    courses: resolvedCourses,
+    is_ai_generated: false,
+    is_template: false,
+    status: 'em_andamento',
+    cover_url: '',
+    color: '#8b5cf6',
+    icon: 'GraduationCap',
+    active: true,
+    choices_confirmed: false,
+  }
+
+  if ((template as any).total_duration_hours) {
+    payload.total_duration_hours = (template as any).total_duration_hours
+  }
+  if ((template as any).journey_steps) {
+    payload.journey_steps = (template as any).journey_steps
+  }
+
+  if (currentUserId) {
+    payload.user = currentUserId
+  }
+
+  const created = await pb
+    .collection<LearningTrackRecord>('learning_tracks')
+    .create(payload as any, { requestKey: null })
+
+  // Sincronizar vínculos na tabela relacional learning_track_courses para cursos com IDs reais
+  const realCourseIds = resolvedCourses
+    .map((c) => c.matched_course_id || c.id)
+    .filter(
+      (id) => id && !id.startsWith('curso-') && !id.startsWith('mock-') && !id.startsWith('tpl-'),
+    )
+
+  if (realCourseIds.length > 0) {
+    syncTrackCourses(created.id, realCourseIds).catch((err) => {
+      console.warn('Erro ao sincronizar learning_track_courses para template:', err)
+    })
+  }
+
+  return created
 }

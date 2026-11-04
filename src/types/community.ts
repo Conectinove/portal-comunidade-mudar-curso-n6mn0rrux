@@ -2292,6 +2292,8 @@ export interface LearningTrackCourseItem {
   order?: number
   confirmed?: boolean
   confirmed_at?: string
+  modules_count?: number
+  matched_course_id?: string
 }
 
 export interface LearningTrackRecord {
@@ -2311,6 +2313,13 @@ export interface LearningTrackRecord {
   icon?: string
   color?: string
   active?: boolean
+  total_duration_hours?: number
+  journey_steps?: Array<{
+    step: number
+    title: string
+    goal: string
+    estimated_hours?: number
+  }>
   created?: string
   updated?: string
 }
