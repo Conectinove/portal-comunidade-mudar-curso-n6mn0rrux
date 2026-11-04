@@ -28,9 +28,7 @@ export function FeedShareModal({ open, onOpenChange, post, onShared }: Props) {
   const shareUrl = useMemo(() => {
     if (!post) return ''
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://mudarcurso.com'
-    const slug = (post as any)?.community_slug || (post as any)?.community_id || ''
-    if (slug) return `${origin}/comunidade/post/${slug}/${post.id}`
-    return `${origin}/comunidade/post/${post.id}`
+    return `${origin}/comunidade/feed?post=${post.id}`
   }, [post])
 
   const shareText = useMemo(

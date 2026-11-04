@@ -610,13 +610,68 @@ export async function listPosts(
   return { ...result, items: await enrichPosts(result.items) }
 }
 
-export async function searchPosts(query: string, limit = 8): Promise<PostRecord[]> {
-  const clean = query.trim().replace(/["'\\]/g, '')
-  if (!clean) return []
-  const filter = `status = 'publicado' && (title ~ "${clean}" || content ~ "${clean}" || keywords ~ "${clean}")`
+export async function searchPosts(
+  queryOrFilters: string | import('@/types/community').PostSearchFilters,
+  limit = 20,
+): Promise<PostRecord[]> {
+  const filters: import('@/types/community').PostSearchFilters =
+    typeof queryOrFilters === 'string' ? { query: queryOrFilters } : queryOrFilters
+
+  const query = (filters.query || '').trim().replace(/["'\\]/g, '')
+  const filterParts: string[] = ["status = 'publicado'"]
+
+  if (query) {
+    filterParts.push(`(title ~ "${query}" || content ~ "${query}" || keywords ~ "${query}")`)
+  }
+
+  if (filters.authorId) {
+    const cleanAuthor = filters.authorId.trim().replace(/["'\\]/g, '')
+    filterParts.push(`author = "${cleanAuthor}"`)
+  }
+
+  if (filters.communityId) {
+    const cleanComm = filters.communityId.trim().replace(/["'\\]/g, '')
+    filterParts.push(`community = "${cleanComm}"`)
+  }
+
+  if (filters.period && filters.period !== 'all') {
+    const now = new Date()
+    let pastDate = new Date()
+    if (filters.period === '24h') {
+      pastDate = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+    } else if (filters.period === '7d') {
+      pastDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+    } else if (filters.period === '30d') {
+      pastDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+    }
+    const isoString = pastDate.toISOString().replace('T', ' ').slice(0, 19)
+    filterParts.push(`created >= "${isoString}"`)
+  }
+
+  if (filters.mediaOnly) {
+    filterParts.push(`(image != "" || cover_image != "")`)
+  }
+
+  let sortClause = '-created'
+  if (filters.sort === 'top_voted') {
+    sortClause = '-likes_count,-created'
+  } else if (filters.sort === 'top_viewed') {
+    sortClause = '-views_count,-created'
+  } else if (filters.sort === 'relevant') {
+    sortClause = '-pin_to_top,-likes_count,-created'
+  } else {
+    sortClause = '-created'
+  }
+
+  // Se não houver query nem filtros específicos que justifiquem a busca, mas foi chamado com query string vazia
+  if (typeof queryOrFilters === 'string' && !query) {
+    return []
+  }
+
+  const finalFilter = filterParts.join(' && ')
   const result = await pb.collection<PostRecord>('posts').getList(1, limit, {
-    filter,
-    sort: '-created',
+    filter: finalFilter,
+    sort: sortClause,
     expand: 'author,certificate,duel_friend,community',
   })
   return enrichPosts(result.items)
@@ -1578,6 +1633,26 @@ export async function toggleUserPostState(
     const updated = await pb.collection('user_post_states').update(existingRecord.id, {
       [field]: nextVal,
     })
+    // Se o campo for 'saved', manter sincronizado com a coleção saved_posts
+    if (field === 'saved') {
+      try {
+        if (nextVal) {
+          await pb
+            .collection('saved_posts')
+            .create({ user: userId, post: postId }, { requestKey: null })
+        } else {
+          const sp = await pb
+            .collection('saved_posts')
+            .getFirstListItem(`user = "${userId}" && post = "${postId}"`)
+            .catch(() => null)
+          if (sp) {
+            await pb.collection('saved_posts').delete(sp.id, { requestKey: null })
+          }
+        }
+      } catch (_) {
+        // Ignora conflitos ou se já existia
+      }
+    }
     return {
       saved: Boolean(updated.saved),
       hidden: Boolean(updated.hidden),
@@ -1591,11 +1666,158 @@ export async function toggleUserPostState(
       hidden: field === 'hidden' ? nextVal : false,
       following: field === 'following' ? nextVal : false,
     })
+    if (field === 'saved') {
+      try {
+        if (nextVal) {
+          await pb
+            .collection('saved_posts')
+            .create({ user: userId, post: postId }, { requestKey: null })
+        }
+      } catch {
+        /* intentionally ignored */
+      }
+    }
     return {
       saved: Boolean(created.saved),
       hidden: Boolean(created.hidden),
       following: Boolean(created.following),
     }
+  }
+}
+
+/**
+ * Salva um post nos favoritos do usuário autenticado.
+ */
+export async function savePost(postId: string): Promise<boolean> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para salvar o post.')
+  try {
+    // 1. Inserir ou garantir na coleção saved_posts
+    const existing = await pb
+      .collection('saved_posts')
+      .getFirstListItem(`user = "${userId}" && post = "${postId}"`)
+      .catch(() => null)
+
+    if (!existing) {
+      await pb.collection('saved_posts').create(
+        {
+          user: userId,
+          post: postId,
+        },
+        { requestKey: null },
+      )
+    }
+
+    // 2. Sincronizar em user_post_states
+    await toggleUserPostState(postId, 'saved', true).catch(() => {})
+    return true
+  } catch (err) {
+    console.error('Erro ao salvar post:', err)
+    return false
+  }
+}
+
+/**
+ * Remove um post dos favoritos do usuário autenticado.
+ */
+export async function unsavePost(postId: string): Promise<boolean> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para gerenciar posts salvos.')
+  try {
+    const existing = await pb
+      .collection('saved_posts')
+      .getFirstListItem(`user = "${userId}" && post = "${postId}"`)
+      .catch(() => null)
+
+    if (existing) {
+      await pb.collection('saved_posts').delete(existing.id, { requestKey: null })
+    }
+
+    // Sincronizar em user_post_states
+    await toggleUserPostState(postId, 'saved', false).catch(() => {})
+    return true
+  } catch (err) {
+    console.error('Erro ao remover post salvo:', err)
+    return false
+  }
+}
+
+/**
+ * Lista todos os posts salvos (favoritados) do usuário logado.
+ */
+export async function listSavedPosts(page = 1, perPage = 20): Promise<PostRecord[]> {
+  const userId = pb.authStore.record?.id
+  if (!userId) return []
+
+  try {
+    // Buscar da coleção saved_posts
+    const result = await pb
+      .collection<import('@/types/community').SavedPostRecord>('saved_posts')
+      .getList(page, perPage, {
+        filter: `user = "${userId}"`,
+        sort: '-created',
+        expand: 'post,post.author,post.community,post.certificate',
+        requestKey: null,
+      })
+
+    const postsFromSaved: PostRecord[] = []
+    const missingPostIds: string[] = []
+
+    for (const item of result.items) {
+      if (item.expand?.post) {
+        postsFromSaved.push(item.expand.post as PostRecord)
+      } else if (item.post) {
+        missingPostIds.push(item.post)
+      }
+    }
+
+    // Se houver algum post que não veio no expand, buscar individualmente
+    if (missingPostIds.length > 0) {
+      const fetched = await Promise.all(
+        missingPostIds.map((id) =>
+          pb
+            .collection<PostRecord>('posts')
+            .getOne(id, { expand: 'author,certificate,duel_friend,community', requestKey: null })
+            .catch(() => null),
+        ),
+      )
+      for (const p of fetched) {
+        if (p) postsFromSaved.push(p)
+      }
+    }
+
+    // Também verificar se há posts marcados como saved em user_post_states que não estejam em saved_posts
+    try {
+      const legacyStates = await pb
+        .collection<import('@/types/community').UserPostStateRecord>('user_post_states')
+        .getList(1, 50, {
+          filter: `user = "${userId}" && saved = true`,
+          sort: '-updated',
+          requestKey: null,
+        })
+      const currentIds = new Set(postsFromSaved.map((p) => p.id))
+      const extraIds = legacyStates.items.map((s) => s.post).filter((id) => !currentIds.has(id))
+      if (extraIds.length > 0) {
+        const extraPosts = await Promise.all(
+          extraIds.map((id) =>
+            pb
+              .collection<PostRecord>('posts')
+              .getOne(id, { expand: 'author,certificate,duel_friend,community', requestKey: null })
+              .catch(() => null),
+          ),
+        )
+        for (const ep of extraPosts) {
+          if (ep) postsFromSaved.push(ep)
+        }
+      }
+    } catch {
+      /* intentionally ignored */
+    }
+
+    return enrichPosts(postsFromSaved)
+  } catch (err) {
+    console.error('Erro ao listar posts salvos:', err)
+    return []
   }
 }
 

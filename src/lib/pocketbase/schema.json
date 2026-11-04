@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T07:30:32.536Z",
+  "generatedAt": "2026-11-04T07:42:55.906Z",
   "collections": [
     {
       "name": "users",
@@ -17207,6 +17207,51 @@
       "indexes": [
         "CREATE INDEX idx_track_challenges_track ON track_challenges (track)",
         "CREATE INDEX idx_track_challenges_active ON track_challenges (active)"
+      ]
+    },
+    {
+      "name": "saved_posts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_saved_posts_user_post ON saved_posts (user, post)",
+        "CREATE INDEX idx_saved_posts_user ON saved_posts (user)"
       ]
     }
   ]

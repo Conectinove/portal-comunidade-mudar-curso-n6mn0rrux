@@ -424,6 +424,8 @@ export function RedditPostCard({
   }
 
   const handleShare = () => {
+    // Também copia o link para a área de transferência no clique do botão principal e abre o menu de redes
+    handleCopyLinkDirect()
     setShareModalOpen(true)
   }
 

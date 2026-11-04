@@ -614,6 +614,24 @@ export type UserPostStateRecord = RecordModel & {
   following?: boolean
 }
 
+export type SavedPostRecord = RecordModel & {
+  user: string
+  post: string
+  expand?: {
+    post?: PostRecord
+    user?: UserRecord
+  }
+}
+
+export interface PostSearchFilters {
+  query?: string
+  authorId?: string
+  communityId?: string
+  period?: '24h' | '7d' | '30d' | 'all'
+  sort?: 'recent' | 'relevant' | 'top_voted' | 'top_viewed'
+  mediaOnly?: boolean
+}
+
 export type AchievementRecord = RecordModel & {
   user: string
   key: string
