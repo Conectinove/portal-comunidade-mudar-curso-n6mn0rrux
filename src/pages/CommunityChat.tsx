@@ -106,13 +106,16 @@ export default function CommunityChat() {
     const courseRooms: ChatRoom[] = courses
       .filter((c) => c.title && c.title.trim().length > 0)
       .slice(0, 10)
-      .map((c) => ({
-        id: `curso-${c.id}`,
-        name: c.title,
-        description: c.subtitle || `Sala dedicada ao curso ${c.title}`,
-        icon: 'course',
-        color: 'from-purple-500 to-pink-600',
-      }))
+      .map((c) => {
+        const desc = (c as any).subtitle || c.description || `Sala dedicada ao curso ${c.title}`
+        return {
+          id: `curso-${c.id}`,
+          name: c.title,
+          description: desc,
+          icon: 'course' as const,
+          color: 'from-purple-500 to-pink-600',
+        }
+      })
 
     return [...DEFAULT_ROOMS, ...courseRooms]
   }, [courses])
@@ -176,7 +179,7 @@ export default function CommunityChat() {
           if (!rec.expand?.user && rec.user) {
             try {
               const u = await pb.collection('users').getOne(rec.user, { requestKey: null })
-              expandedRecord = { ...rec, expand: { user: u } }
+              expandedRecord = { ...rec, expand: { user: u as any } }
             } catch {
               // fallback
             }
@@ -236,9 +239,11 @@ export default function CommunityChat() {
           /* ignore */
         }
       } else {
-        subPromise
+        void subPromise
           .then((fn) => {
-            if (fn) fn()
+            if (typeof fn === 'function') {
+              ;(fn as () => void)()
+            }
           })
           .catch(() => {})
       }
@@ -533,12 +538,7 @@ export default function CommunityChat() {
                   >
                     {!isMe && (
                       <div className="shrink-0 mb-1">
-                        <MemberAvatar
-                          avatar={authorUser?.avatar}
-                          name={authorName}
-                          size="sm"
-                          record={authorUser}
-                        />
+                        <MemberAvatar user={authorUser || { name: authorName }} size="sm" />
                       </div>
                     )}
 
@@ -605,12 +605,7 @@ export default function CommunityChat() {
 
                     {isMe && (
                       <div className="shrink-0 mb-1">
-                        <MemberAvatar
-                          avatar={user?.avatar}
-                          name={user?.name || 'Eu'}
-                          size="sm"
-                          record={user as any}
-                        />
+                        <MemberAvatar user={user || { name: 'Eu' }} size="sm" />
                       </div>
                     )}
                   </div>

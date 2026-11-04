@@ -147,19 +147,19 @@ export function translateInterpretationToFilters(
   interpretation: FeedAiInterpretation,
   baseFilters: PostSearchFilters,
 ): PostSearchFilters {
-  const periodMap: Record<string, 'all' | 'today' | 'week' | 'month' | 'year'> = {
-    today: 'today',
-    week: 'week',
-    month: 'month',
-    year: 'year',
+  const periodMap: Record<string, '24h' | '7d' | '30d' | 'all'> = {
+    today: '24h',
+    week: '7d',
+    month: '30d',
+    year: 'all',
     all: 'all',
   }
 
-  const sortMap: Record<string, 'recent' | 'popular' | 'relevance' | 'views'> = {
-    trending: 'popular',
-    top: 'popular',
+  const sortMap: Record<string, 'recent' | 'relevant' | 'top_voted' | 'top_viewed'> = {
+    trending: 'top_viewed',
+    top: 'top_voted',
     newest: 'recent',
-    relevant: 'relevance',
+    relevant: 'relevant',
   }
 
   const queryTerm =

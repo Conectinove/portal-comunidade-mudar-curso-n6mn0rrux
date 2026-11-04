@@ -79,6 +79,7 @@ export default function Feed() {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
   const isAdmin = perms.isAdminMaster
+  const isAdminMaster = perms.isAdminMaster
   const isPremium = perms.isPremium
   const isVisitante = perms.role === 'visitante' || !user
 
@@ -638,7 +639,7 @@ export default function Feed() {
                 if (interp) {
                   setSearchFilters((prev) => translateInterpretationToFilters(interp, prev))
                   if (interp.sortBy === 'top' || interp.sortBy === 'trending') {
-                    setSortBy(interp.sortBy === 'top' ? 'mais_votados' : 'em_alta')
+                    setSortBy('mais_votados')
                   }
                 }
               }}
