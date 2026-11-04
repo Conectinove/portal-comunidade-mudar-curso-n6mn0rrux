@@ -5,7 +5,7 @@ import type {
   LearningTrackRecord,
 } from '@/types/community'
 
-export interface LearningTrackCourseItem {
+export interface TrackEnrichedCourseItem {
   id: string
   course_id: string
   course_title: string
@@ -15,14 +15,14 @@ export interface LearningTrackCourseItem {
   duration_hours?: number
 }
 
-export interface LearningTrackWithCourses extends LearningTrackRecord {
+export interface LearningTrackWithCourses extends Omit<LearningTrackRecord, 'courses'> {
   coursesList: CourseRecord[]
-  courses: LearningTrackCourseItem[]
+  courses: TrackEnrichedCourseItem[]
   coursesCount: number
   totalDurationHours: number
   progressPercent?: number
   completedCoursesCount?: number
-  nextCourse?: LearningTrackCourseItem | null
+  nextCourse?: TrackEnrichedCourseItem | null
   isCompleted?: boolean
 }
 
@@ -266,7 +266,8 @@ export async function getLearningTracksWithProgress(
     let completedTrackLessons = 0
     let totalTrackDurationHours = 0
     let completedCoursesCount = 0
-    let nextCourse: CourseRecord | null = null
+    const enrichedCourses: TrackEnrichedCourseItem[] = []
+    let nextCourse: TrackEnrichedCourseItem | null = null
 
     for (const course of coursesList) {
       const stats = courseLessonMap.get(course.id) || { total: 0, completed: 0, duration: 0 }
@@ -280,10 +281,24 @@ export async function getLearningTracksWithProgress(
       completedTrackLessons += stats.completed
 
       const isCourseDone = stats.total > 0 && stats.completed >= stats.total
+      const courseProgPercent =
+        stats.total > 0 ? Math.min(100, Math.round((stats.completed / stats.total) * 100)) : 0
+
+      const enrichedItem: TrackEnrichedCourseItem = {
+        id: course.id,
+        course_id: course.id,
+        course_title: course.title,
+        completed_lessons: stats.completed,
+        total_lessons: stats.total,
+        progress_percent: courseProgPercent,
+        duration_hours: Number(courseHours),
+      }
+      enrichedCourses.push(enrichedItem)
+
       if (isCourseDone) {
         completedCoursesCount++
       } else if (!nextCourse) {
-        nextCourse = course
+        nextCourse = enrichedItem
       }
     }
 
@@ -305,11 +320,12 @@ export async function getLearningTracksWithProgress(
     results.push({
       ...track,
       coursesList,
+      courses: enrichedCourses,
       coursesCount,
       totalDurationHours: Math.max(1, totalTrackDurationHours),
       progressPercent,
       completedCoursesCount,
-      nextCourse: nextCourse || (coursesList[0] ?? null),
+      nextCourse: nextCourse || (enrichedCourses[0] ?? null),
       isCompleted,
     })
   }
