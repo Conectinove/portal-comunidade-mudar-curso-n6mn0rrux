@@ -570,7 +570,18 @@ export default function Feed() {
             <RedditSearchDropdown
               placeholder="Buscar no Reddit MudarCurso..."
               onSearchSubmit={(query) => {
-                toast.info(`Buscando por "${query}"`)
+                setSearchFilters((prev) => ({ ...prev, query }))
+                if (query.trim()) {
+                  toast.info(`Buscando por "${query}"`)
+                }
+              }}
+              onSelectPost={(p) => {
+                const el = document.getElementById(`post-${p.id}`)
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  el.classList.add('ring-2', 'ring-[#7C3AED]')
+                  setTimeout(() => el.classList.remove('ring-2', 'ring-[#7C3AED]'), 2500)
+                }
               }}
             />
           </div>
@@ -586,12 +597,32 @@ export default function Feed() {
                 setSortBy('melhores')
               }}
               className={`px-3 py-1.5 rounded-full shrink-0 transition ${
-                !isNewsTab && sortBy === 'melhores'
+                !isNewsTab && !isSavedTab && sortBy === 'melhores'
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >
               Feed principal
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const nextParams = new URLSearchParams(searchParams)
+                nextParams.set('tab', 'salvos')
+                setSearchParams(nextParams)
+              }}
+              className={`px-3 py-1.5 rounded-full shrink-0 transition flex items-center gap-1 ${
+                isSavedTab
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'bg-muted/60 text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span>Salvos</span>
+              {savedPosts.length > 0 && (
+                <span className="rounded-full bg-violet-200/80 text-violet-900 dark:bg-violet-950 dark:text-violet-200 px-1 text-[9px] font-black">
+                  {savedPosts.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -715,7 +746,20 @@ export default function Feed() {
             />
           ) : isSavedTab ? (
             /* ABA DE PUBLICAÇÕES SALVAS DO USUÁRIO */
-            <SavedPostsView posts={savedPosts} loading={loadingSaved} onUnsave={handleUnsavePost} />
+            <SavedPostsView
+              posts={savedPosts}
+              loading={loadingSaved}
+              onUnsave={handleUnsavePost}
+              userPostStates={userPostStates}
+              onUpdatePost={updatePost}
+              onDeletePost={removePost}
+              onEditPost={(target) => setEditingPost(target)}
+              onGoToFeed={() => {
+                const nextParams = new URLSearchParams(searchParams)
+                nextParams.delete('tab')
+                setSearchParams(nextParams)
+              }}
+            />
           ) : (
             <>
               {/* Cabeçalho da Comunidade r/mudarcurso */}
@@ -755,7 +799,15 @@ export default function Feed() {
               {/* Barra de Filtros Avançados estilo Reddit (período, autor, ordenação, mídia, chips removíveis) */}
               <RedditAdvancedFilters
                 filters={searchFilters}
-                onFilterChange={setSearchFilters}
+                onChange={setSearchFilters}
+                onReset={() => {
+                  setSearchFilters({
+                    query: '',
+                    period: 'all',
+                    sort: 'recent',
+                    mediaOnly: false,
+                  })
+                }}
                 availableAuthors={availableAuthors}
               />
 
@@ -1109,7 +1161,10 @@ export default function Feed() {
                         onChange={updatePost}
                         onDelete={removePost}
                         onEdit={(target) => setEditingPost(target)}
-                        onSaveToggle={(postId, saved) => {
+                        onSaveToggle={(saved) => {
+                          handleSaveToggleFromCard(post.id, saved)
+                        }}
+                        onSaveStateChange={(postId, saved) => {
                           handleSaveToggleFromCard(postId, saved)
                         }}
                         onHideStateChange={(postId, hidden) => {
