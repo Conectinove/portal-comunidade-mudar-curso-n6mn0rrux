@@ -109,6 +109,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   // 1. COMUM A TODOS VISITANTES
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, tier: 'comum' },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText, tier: 'comum' },
+  { label: 'Chat Ao Vivo', path: '/comunidade/chat', icon: MessageSquare, tier: 'comum' },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays, tier: 'comum' },
   { label: 'Catálogo', path: '/catalogo', icon: BookOpen, tier: 'comum' },
   { label: 'Grupos de Estudo', path: '/comunidade/grupos', icon: UsersRound, tier: 'comum' },

@@ -709,8 +709,13 @@ export type NotificationRecord = RecordModel & {
 
 export type ChatMessageRecord = RecordModel & {
   user: string
-  role: 'user' | 'assistant'
-  content: string
+  role?: 'user' | 'assistant'
+  content?: string
+  room?: string
+  message?: string
+  expand?: {
+    user?: UserRecord
+  }
 }
 
 export type LessonTrack =

@@ -109,6 +109,12 @@ export function RedditNavSidebar({
       active: isMainFeedActive,
     },
     {
+      label: 'Chat Ao Vivo',
+      path: '/comunidade/chat',
+      icon: MessageSquare,
+      active: location.pathname === '/comunidade/chat',
+    },
+    {
       label: 'Salvos',
       path: '/comunidade/feed?tab=salvos',
       icon: Bookmark,

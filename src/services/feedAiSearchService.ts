@@ -1,6 +1,6 @@
 // src/services/feedAiSearchService.ts
 // Serviço para busca semântica com IA no feed, restrito estritamente para admin_master.
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import type { PostSearchFilters } from '@/types/community'
 
 export interface FeedAiInterpretation {

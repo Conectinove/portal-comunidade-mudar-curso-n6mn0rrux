@@ -16,7 +16,7 @@ import {
   Brain,
   Check,
 } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import {
   listCommunities,
@@ -58,7 +58,6 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
   onAiInterpretationChange,
 }) => {
   const navigate = useNavigate()
-  const { toast } = useToast()
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
