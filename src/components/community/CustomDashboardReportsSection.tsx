@@ -1,12 +1,19 @@
 import { useState, useEffect } from 'react'
 import {
+  Activity,
+  BarChart3,
   Calendar,
   Check,
   CheckSquare,
   Clock,
+  DollarSign,
   Download,
   FileSpreadsheet,
   FileText,
+  Filter,
+  Layers,
+  LayoutGrid,
+  Pencil,
   Plus,
   Printer,
   Sparkles,
@@ -39,6 +46,7 @@ export interface CustomReportRecord {
   name: string
   period: string
   metrics: string[]
+  blocks?: string[]
   created_by?: string
   notes?: string
   created: string
@@ -62,17 +70,56 @@ interface CustomDashboardReportsSectionProps {
   topAuthors?: AuthorStat[]
 }
 
-const AVAILABLE_METRICS = [
+export const AVAILABLE_METRICS = [
   { id: 'posts', label: 'Posts Publicados', category: 'Feed' },
   { id: 'views', label: 'Visualizações', category: 'Feed' },
   { id: 'likes', label: 'Curtidas / Reações', category: 'Feed' },
   { id: 'comments', label: 'Comentários', category: 'Feed' },
   { id: 'saved', label: 'Posts Salvos', category: 'Feed' },
   { id: 'engagement', label: 'Taxa de Engajamento (%)', category: 'Feed' },
-  { id: 'ads_leads', label: 'Leads Google Ads', category: 'Google Ads' },
-  { id: 'ads_checkouts', label: 'Checkouts Google Ads', category: 'Google Ads' },
-  { id: 'ads_conversions', label: 'Matrículas / Conversões Google Ads', category: 'Google Ads' },
-  { id: 'ads_revenue', label: 'Receita Atribuída Google Ads (R$)', category: 'Google Ads' },
+  { id: 'ads_leads', label: 'Leads de Anúncios (Funil)', category: 'Anúncios' },
+  { id: 'ads_checkouts', label: 'Checkouts de Anúncios', category: 'Anúncios' },
+  { id: 'ads_conversions', label: 'Matrículas / Conversões', category: 'Anúncios' },
+  { id: 'ads_revenue', label: 'Receita Atribuída (R$)', category: 'Anúncios' },
+]
+
+export const AVAILABLE_BLOCKS = [
+  {
+    id: 'kpis',
+    title: 'KPIs Principais & Resumo',
+    description: 'Cards de visão geral (Posts, Visualizações, Curtidas, Salvos e Taxa)',
+    icon: 'bar-chart-3',
+  },
+  {
+    id: 'funnel',
+    title: 'Funil Visual de Vendas B2C',
+    description: 'Etapas de Visitas, Leads, Checkouts, Matrículas e Certificados',
+    icon: 'funnel',
+  },
+  {
+    id: 'ads_comparison',
+    title: 'Comparativo Unificado de Anúncios (6 Plataformas)',
+    description: 'Meta, Google, TikTok, LinkedIn, Pinterest e X em tabela consolidada',
+    icon: 'layers',
+  },
+  {
+    id: 'engagement',
+    title: 'Engajamento Detalhado da Comunidade',
+    description: 'Comentários, salvamentos, compartilhamentos e picos de interação',
+    icon: 'activity',
+  },
+  {
+    id: 'authors',
+    title: 'Desempenho por Autores / Membros Ativos',
+    description: 'Top membros que mais publicam e geram visualizações',
+    icon: 'users',
+  },
+  {
+    id: 'sales_report',
+    title: 'Relatório de Vendas & Faturamento',
+    description: 'Volume de transações, ticket médio e formas de pagamento',
+    icon: 'dollar-sign',
+  },
 ]
 
 export function CustomDashboardReportsSection({
@@ -86,8 +133,9 @@ export function CustomDashboardReportsSection({
   const [reports, setReports] = useState<CustomReportRecord[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Modal Novo Relatório
+  // Modal Criar / Editar Relatório
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editingReportId, setEditingReportId] = useState<string | null>(null)
   const [reportName, setReportName] = useState('')
   const [groupByAuthor, setGroupByAuthor] = useState(false)
   const [selectedMetrics, setSelectedMetrics] = useState<string[]>([
@@ -99,6 +147,13 @@ export function CustomDashboardReportsSection({
     'engagement',
     'ads_conversions',
     'ads_revenue',
+  ])
+  const [selectedBlocks, setSelectedBlocks] = useState<string[]>([
+    'kpis',
+    'funnel',
+    'ads_comparison',
+    'engagement',
+    'authors',
   ])
   const [reportNotes, setReportNotes] = useState('')
   const [saving, setSaving] = useState(false)
@@ -112,12 +167,15 @@ export function CustomDashboardReportsSection({
         sort: '-created',
         requestKey: null,
       })
-      // Mapear campos incluindo group_by_author
+      // Mapear campos incluindo group_by_author e blocks
       const mapped = (records || []).map((r: any) => ({
         id: r.id,
         name: r.name,
         period: r.period,
         metrics: Array.isArray(r.metrics) ? r.metrics : [],
+        blocks: Array.isArray(r.blocks)
+          ? r.blocks
+          : ['kpis', 'funnel', 'ads_comparison', 'engagement', 'authors'],
         created_by: r.created_by,
         notes: r.notes,
         created: r.created,

@@ -186,6 +186,19 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 className="h-9 text-xs font-mono rounded-xl"
               />
             </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">
+                Rótulo / Evento de Conversão (Label)
+              </Label>
+              <Input
+                value={config.facebook_conversion_label || ''}
+                onChange={(e) =>
+                  setConfig((p) => ({ ...p, facebook_conversion_label: e.target.value }))
+                }
+                placeholder="Ex: Purchase / CompleteRegistration"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
             <p className="text-[10px] text-muted-foreground">
               Injeta fbevents.js no cliente e sincroniza com Conversions API (CAPI).
             </p>
@@ -298,6 +311,19 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 className="h-9 text-xs font-mono rounded-xl"
               />
             </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">
+                Rótulo / Evento de Conversão (Label)
+              </Label>
+              <Input
+                value={config.pinterest_conversion_label || ''}
+                onChange={(e) =>
+                  setConfig((p) => ({ ...p, pinterest_conversion_label: e.target.value }))
+                }
+                placeholder="Ex: checkout / signup"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
             <p className="text-[10px] text-muted-foreground">
               Injeta s.pinimg.com/ct/core.js e dispara eventos de page, checkout e lead.
             </p>
@@ -361,6 +387,19 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 value={config.twitter_pixel_id || ''}
                 onChange={(e) => setConfig((p) => ({ ...p, twitter_pixel_id: e.target.value }))}
                 placeholder="Ex: o0abc"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">
+                Rótulo / Evento de Conversão (Label)
+              </Label>
+              <Input
+                value={config.twitter_conversion_label || ''}
+                onChange={(e) =>
+                  setConfig((p) => ({ ...p, twitter_conversion_label: e.target.value }))
+                }
+                placeholder="Ex: tw-lead / tw-purchase"
                 className="h-9 text-xs font-mono rounded-xl"
               />
             </div>

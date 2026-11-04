@@ -12,7 +12,7 @@ import {
   DollarSign,
 } from 'lucide-react'
 import { getGoogleAdsFunnelData } from '@/services/googleAdsFunnelService'
-import { getLinkedInAdsMetrics } from '@/services/linkedInAdsService'
+import { getLinkedInAdsMetrics } from '@/services/linkedinAdsFunnelService'
 import pb from '@/lib/pocketbase/client'
 
 interface FeedUnifiedAdsComparisonProps {

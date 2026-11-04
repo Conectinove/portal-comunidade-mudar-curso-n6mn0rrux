@@ -6,6 +6,7 @@ export interface CustomReportPdfOptions {
   period: string
   notes?: string
   groupByAuthor?: boolean
+  blocks?: string[]
   metrics: Array<{
     id: string
     label: string
@@ -14,6 +15,11 @@ export interface CustomReportPdfOptions {
   }>
   topAuthors?: AuthorStat[]
   generatedAt?: Date
+  blockSummaries?: Array<{
+    id: string
+    title: string
+    summary: string
+  }>
 }
 
 export function generateCustomReportPdf(options: CustomReportPdfOptions): jsPDF {
@@ -138,6 +144,56 @@ export function generateCustomReportPdf(options: CustomReportPdfOptions): jsPDF 
   })
 
   currentY += 6
+
+  // 2.5 Se houver blocos analíticos adicionais selecionados
+  if (options.blockSummaries && options.blockSummaries.length > 0) {
+    if (currentY > pageHeight - 60) {
+      doc.addPage()
+      currentY = 20
+    }
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10)
+    doc.setTextColor(15, 23, 42)
+    doc.text('Blocos Analíticos Inclusos', margin, currentY)
+    currentY += 4
+
+    doc.setFillColor(241, 245, 249)
+    doc.setDrawColor(203, 213, 225)
+    doc.rect(margin, currentY, contentWidth, 7, 'FD')
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.setTextColor(71, 85, 105)
+    doc.text('BLOCO ANALÍTICO', margin + 3, currentY + 4.8)
+    doc.text('RESUMO DO PERÍODO', margin + 80, currentY + 4.8)
+    currentY += 7
+
+    options.blockSummaries.forEach((b, bIdx) => {
+      if (currentY > pageHeight - 20) {
+        doc.addPage()
+        currentY = 20
+      }
+
+      const isEven = bIdx % 2 === 0
+      doc.setFillColor(isEven ? 255 : 248, isEven ? 255 : 250, isEven ? 255 : 252)
+      doc.setDrawColor(241, 245, 249)
+      doc.rect(margin, currentY, contentWidth, 6.5, 'FD')
+
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(7.5)
+      doc.setTextColor(15, 23, 42)
+      doc.text(b.title.slice(0, 36), margin + 3, currentY + 4.5)
+
+      doc.setFont('helvetica', 'normal')
+      doc.setTextColor(71, 85, 105)
+      doc.text(b.summary.slice(0, 60), margin + 80, currentY + 4.5)
+
+      currentY += 6.5
+    })
+
+    currentY += 6
+  }
 
   // 3. Se for agrupado por autor OU houver lista de top autores para exibir
   if (options.groupByAuthor && options.topAuthors && options.topAuthors.length > 0) {
