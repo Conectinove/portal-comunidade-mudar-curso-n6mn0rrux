@@ -20,6 +20,7 @@ export interface GoogleAdsLabelsConfig {
   lesson_completed?: string // conclusão de aula individual
   course_completed?: string // conclusão total de um curso
   track_challenge_claimed?: string // resgate de desafio ou marco de trilha
+  social_share?: string // compartilhamento de post nas redes sociais
 }
 
 export interface GoogleAdsConfig {
@@ -39,6 +40,7 @@ export const DEFAULT_GOOGLE_ADS_LABELS: Record<keyof GoogleAdsLabelsConfig, stri
   lesson_completed: 'MC_LESSON_COMPLETED',
   course_completed: 'MC_COURSE_COMPLETED',
   track_challenge_claimed: 'MC_CHALLENGE_CLAIMED',
+  social_share: 'MC_SOCIAL_SHARE',
 }
 
 const SCRIPT_TAG_ID = 'google-ads-gtag-script'
@@ -89,6 +91,8 @@ class GoogleAdsService {
         track_challenge_claimed:
           adsConfig.labels?.track_challenge_claimed?.trim() ||
           DEFAULT_GOOGLE_ADS_LABELS.track_challenge_claimed,
+        social_share:
+          adsConfig.labels?.social_share?.trim() || DEFAULT_GOOGLE_ADS_LABELS.social_share,
       }
 
       this.injectScript(normalizedId)
@@ -128,6 +132,7 @@ class GoogleAdsService {
       course_completed: this.labels.course_completed || DEFAULT_GOOGLE_ADS_LABELS.course_completed,
       track_challenge_claimed:
         this.labels.track_challenge_claimed || DEFAULT_GOOGLE_ADS_LABELS.track_challenge_claimed,
+      social_share: this.labels.social_share || DEFAULT_GOOGLE_ADS_LABELS.social_share,
     }
   }
 
@@ -479,6 +484,21 @@ class GoogleAdsService {
       challenge_title: params.challengeTitle || undefined,
       xp: params.xp || 0,
       track_id: params.trackId || undefined,
+    })
+  }
+
+  /**
+   * 10. Compartilhamento de Conteúdo / Post em Redes Sociais (Social Share)
+   */
+  public trackShareConversion(params: {
+    postId?: string
+    postTitle?: string
+    channel?: string
+  }): void {
+    this.sendConversion('social_share', {
+      post_id: params.postId || undefined,
+      content_title: params.postTitle || undefined,
+      channel: params.channel || undefined,
     })
   }
 }

@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Code, Copy, LoaderCircle, Mail, Send, Share2, MessageCircle } from 'lucide-react'
+import {
+  Check,
+  Code,
+  Copy,
+  Instagram,
+  LoaderCircle,
+  Mail,
+  Send,
+  Share2,
+  MessageCircle,
+} from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -102,6 +112,14 @@ export function FeedShareModal({ open, onOpenChange, post, onShared }: Props) {
           `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`,
         )
         break
+      case 'instagram': {
+        // Instagram não tem Web Share URL direta para feed/stories.
+        // Estratégia recomendada: copia o link + texto na área de transferência e abre o Instagram.
+        await copyToClipboard(`${shareText}\n\n${shareUrl}`, 'instagram')
+        toast.success('Link do post copiado! Abrindo o Instagram para você colar e compartilhar.')
+        openExternal('https://www.instagram.com/')
+        break
+      }
       case 'email': {
         const subject = encodeURIComponent(`Compartilhado da Comunidade MudarCurso: ${post.title}`)
         const body = encodeURIComponent(`${shareText}\n\n${shareUrl}`)
@@ -143,6 +161,17 @@ export function FeedShareModal({ open, onOpenChange, post, onShared }: Props) {
     try {
       const { trackSocialShare } = await import('@/services/portalAnalyticsService')
       trackSocialShare('post', channel, post.id)
+    } catch {
+      /* no-op */
+    }
+
+    // Disparo em Google Ads e demais plataformas de publicidade (Facebook, TikTok, etc.)
+    try {
+      void multiPlatformAdsService.trackShare({
+        postId: post.id,
+        title: post.title,
+        channel,
+      })
     } catch {
       /* no-op */
     }
@@ -196,6 +225,13 @@ export function FeedShareModal({ open, onOpenChange, post, onShared }: Props) {
         </svg>
       ),
       className: 'bg-[#0077b5] text-white hover:bg-[#006097] shadow-sm',
+    },
+    {
+      key: 'instagram',
+      label: 'Instagram',
+      icon: <Instagram className="h-4 w-4 sm:h-5 sm:w-5" />,
+      className:
+        'bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 text-white hover:opacity-95 shadow-sm',
     },
     {
       key: 'email',

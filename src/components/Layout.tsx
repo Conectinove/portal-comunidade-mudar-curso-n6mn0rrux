@@ -567,12 +567,32 @@ export default function Layout() {
             <ThemeCustomizer align="end" variant="button" />
 
             {user && (
-              <Popover>
+              <Popover
+                onOpenChange={(isOpen) => {
+                  if (isOpen && unread > 0) {
+                    // Ao abrir a central de notificações, marca localmente e persiste no backend
+                    setNotifications((current) => current.map((item) => ({ ...item, read: true })))
+                    void markAllNotificationsAsRead(user?.id)
+                  }
+                }}
+              >
                 <PopoverTrigger asChild>
-                  <button className="icon-button" aria-label={`${unread} notificações não lidas`}>
-                    <Bell />
+                  <button
+                    className={cn(
+                      'icon-button relative transition-all',
+                      unread > 0 &&
+                        'text-violet-600 dark:text-violet-400 ring-2 ring-violet-400/40 bg-violet-50/80 dark:bg-violet-950/40',
+                    )}
+                    aria-label={`${unread} notificações não lidas`}
+                  >
+                    <Bell className={cn('h-5 w-5', unread > 0 && 'animate-wiggle')} />
                     {unread > 0 && (
-                      <span className="notification-dot">{unread > 9 ? '9+' : unread}</span>
+                      <span
+                        className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-gradient-to-r from-rose-500 to-pink-600 px-1 text-[10px] font-black text-white shadow-md ring-2 ring-background animate-in zoom-in-75 duration-200"
+                        title={`${unread} notificações não lidas`}
+                      >
+                        {unread > 99 ? '99+' : unread}
+                      </span>
                     )}
                   </button>
                 </PopoverTrigger>
@@ -693,14 +713,29 @@ export default function Layout() {
                           key={item.id}
                           onClick={() => void readNotification(item)}
                           className={cn(
-                            'notification-item text-left w-full cursor-pointer hover:bg-violet-50/70 dark:hover:bg-white/5 transition',
-                            !item.read && 'unread',
+                            'notification-item text-left w-full cursor-pointer hover:bg-violet-50/70 dark:hover:bg-white/5 transition rounded-xl p-2.5 flex items-start gap-2.5',
+                            !item.read &&
+                              'unread bg-violet-50/60 dark:bg-violet-950/30 border-l-2 border-violet-600',
                           )}
                         >
-                          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-500" />
+                          <span
+                            className={cn(
+                              'mt-1 h-2 w-2 shrink-0 rounded-full',
+                              item.title?.toLowerCase().includes('curti')
+                                ? 'bg-rose-500 ring-2 ring-rose-200 dark:ring-rose-900'
+                                : item.title?.toLowerCase().includes('coment')
+                                  ? 'bg-blue-500 ring-2 ring-blue-200 dark:ring-blue-900'
+                                  : 'bg-violet-500',
+                            )}
+                          />
                           <span className="min-w-0 flex-1">
-                            <strong className="block text-xs font-black text-foreground">
-                              {item.title}
+                            <strong className="block text-xs font-black text-foreground flex items-center gap-1.5">
+                              <span>{item.title}</span>
+                              {!item.read && (
+                                <span className="inline-block text-[9px] font-black uppercase text-violet-600 dark:text-violet-400 bg-violet-100 dark:bg-violet-900/60 px-1.5 py-0.2 rounded-full">
+                                  Novo
+                                </span>
+                              )}
                             </strong>
                             <small className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
                               {item.body?.replace(/\s*\[origem:[^\]]+\]/, '')}

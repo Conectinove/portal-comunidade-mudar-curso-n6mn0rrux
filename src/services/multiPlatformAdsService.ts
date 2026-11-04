@@ -928,6 +928,90 @@ class MultiPlatformAdsService {
   /**
    * Dispara Lead gerado
    */
+  /**
+   * Dispara Compartilhamento Social (Social Share) em todas as plataformas de Ads configuradas
+   */
+  public async trackShare(params: {
+    postId?: string
+    title?: string
+    channel?: string
+  }): Promise<void> {
+    const win = typeof window !== 'undefined' ? (window as any) : null
+
+    // Google Ads
+    try {
+      googleAdsService.trackShareConversion({
+        postId: params.postId,
+        postTitle: params.title,
+        channel: params.channel,
+      })
+    } catch {
+      /* ignore */
+    }
+
+    // Facebook Pixel / CAPI
+    try {
+      void facebookAdsService.trackEvent('Share', {
+        content_name: params.title,
+        content_id: params.postId,
+        content_type: 'post',
+        channel: params.channel,
+      })
+    } catch {
+      /* ignore */
+    }
+
+    // TikTok Pixel
+    try {
+      if (win?.ttq && typeof win.ttq.track === 'function') {
+        win.ttq.track('Share', {
+          content_name: params.title,
+          content_id: params.postId,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Twitter Pixel
+    try {
+      if (typeof win?.twq === 'function') {
+        win.twq('event', 'Share', {
+          content_name: params.title,
+          content_id: params.postId,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Pinterest
+    try {
+      if (typeof win?.pintrk === 'function') {
+        win.pintrk('track', 'custom', {
+          event_name: 'Share',
+          content_name: params.title,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Bing UET
+    try {
+      if (Array.isArray(win?.uetq)) {
+        win.uetq.push('event', 'share', {
+          event_label: params.title,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /**
+   * Dispara Lead gerado
+   */
   public async trackLead(params: {
     source: string
     title?: string
