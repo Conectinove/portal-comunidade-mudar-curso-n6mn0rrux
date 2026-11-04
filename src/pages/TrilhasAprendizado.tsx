@@ -18,13 +18,14 @@ import {
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { Surface, PageHeader, LoadingState, EmptyState } from '@/components/community/CommunityUI'
+import { Surface, PageHeader, LoadingState } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/contexts/AuthContext'
 import { TrackMilestonesProgressBar } from '@/components/classroom/TrackMilestonesProgressBar'
 import { TrackChallengesSection } from '@/components/classroom/TrackChallengesSection'
+import { LearningTracksView } from '@/components/classroom/LearningTracksView'
 import {
   getLearningTracksWithProgress,
   type LearningTrackWithCourses as LearningTrackWithProgress,
@@ -33,6 +34,7 @@ import {
 export default function TrilhasAprendizado() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [activeMainMode, setActiveMainMode] = useState<'manager' | 'progress'>('manager')
   const [tracks, setTracks] = useState<LearningTrackWithProgress[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null)
@@ -66,44 +68,70 @@ export default function TrilhasAprendizado() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
-        eyebrow="JORNADA PEDAGÓGICA GUIADA"
+        eyebrow="JORNADA PEDAGÓGICA & CURADORIA IA"
         title="Trilhas de Aprendizado"
-        description="Acompanhe sua progressão passo a passo. Cada trilha organiza os cursos recomendados na sequência ideal de evolução profissional com cálculo dinâmico de conclusão."
+        description="Crie trilhas inteligentes com IA, gerencie suas formações salvas e acelere sua evolução com templates oficiais e acompanhamento de progresso."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center rounded-xl bg-violet-100/70 dark:bg-violet-950/60 p-1 border border-violet-200 dark:border-violet-800">
+              <Button
+                size="sm"
+                variant={activeMainMode === 'manager' ? 'default' : 'ghost'}
+                onClick={() => setActiveMainMode('manager')}
+                className={`h-7 px-3 text-xs font-bold rounded-lg ${
+                  activeMainMode === 'manager' ? 'bg-violet-600 text-white' : 'text-foreground'
+                }`}
+              >
+                <Sparkles className="mr-1 h-3.5 w-3.5" />
+                Criador & Trilhas
+              </Button>
+              <Button
+                size="sm"
+                variant={activeMainMode === 'progress' ? 'default' : 'ghost'}
+                onClick={() => setActiveMainMode('progress')}
+                className={`h-7 px-3 text-xs font-bold rounded-lg ${
+                  activeMainMode === 'progress' ? 'bg-violet-600 text-white' : 'text-foreground'
+                }`}
+              >
+                <Compass className="mr-1 h-3.5 w-3.5" />
+                Progresso Guiado
+              </Button>
+            </div>
             <Link to="/comunidade/sala-de-aula">
               <Button
                 variant="outline"
                 className="rounded-full text-xs font-bold border-violet-200"
               >
                 <GraduationCap className="mr-1.5 h-4 w-4 text-violet-600" />
-                Catálogo de Cursos
-              </Button>
-            </Link>
-            <Link to="/comunidade/certificados">
-              <Button variant="outline" className="rounded-full text-xs font-bold border-amber-200">
-                <Award className="mr-1.5 h-4 w-4 text-amber-600" />
-                Certificados
+                Catálogo
               </Button>
             </Link>
           </div>
         }
       />
 
-      {tracks.length === 0 ? (
-        <EmptyState
-          icon={<Compass className="h-10 w-10 text-violet-500" />}
-          title="Nenhuma trilha ativa cadastrada no momento"
-          description="A coordenação pedagógica está preparando novas trilhas integradas para acelerar sua formação."
-          action={
-            <Link to="/comunidade/sala-de-aula">
-              <Button className="gradient-button rounded-full px-6">
-                <Sparkles className="mr-1.5 h-4 w-4" />
-                Explorar Cursos Disponíveis
-              </Button>
-            </Link>
-          }
+      {activeMainMode === 'manager' ? (
+        <LearningTracksView
+          onSelectCourse={(courseId) => navigate(`/comunidade/curso/${courseId}`)}
         />
+      ) : tracks.length === 0 ? (
+        <div className="p-8 text-center border rounded-2xl bg-card space-y-3">
+          <Compass className="mx-auto h-10 w-10 text-violet-500" />
+          <h3 className="text-base font-bold text-foreground">
+            Nenhuma trilha com progresso ativo
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Crie sua primeira trilha com inteligência artificial para acompanhar o progresso aula a
+            aula.
+          </p>
+          <Button
+            onClick={() => setActiveMainMode('manager')}
+            className="gradient-button rounded-full text-xs font-bold"
+          >
+            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+            Criar Trilha Agora
+          </Button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Coluna Esquerda: Listagem de Trilhas Disponíveis */}

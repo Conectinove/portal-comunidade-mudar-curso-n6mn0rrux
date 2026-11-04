@@ -47,13 +47,17 @@ import {
   createLearningTrack,
   deleteLearningTrack,
   duplicateLearningTrack,
-  generateAiLearningTrack,
-  listLearningTracks,
-  getLearningTracksStats,
   listUserLessonProgress,
   toggleLearningTrackChoices,
   updateLearningTrack,
 } from '@/services/community'
+import {
+  generateAiTrackWithCatalog,
+  listUserSavedTracks,
+  getRealLearningTracksStats,
+  SIX_OFFICIAL_TRACK_TEMPLATES,
+  type StaticTemplateItem,
+} from '@/services/learningTracksService'
 import type { LearningTrackRecord } from '@/types/community'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
@@ -113,6 +117,17 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
   const [lastGeneratedAt, setLastGeneratedAt] = useState<number>(0)
   const [generationError, setGenerationError] = useState<string | null>(null)
 
+  // Preview editável antes de salvar na aba Criar com IA
+  const [editableDraft, setEditableDraft] = useState<{
+    title: string
+    description: string
+    target_audience: string
+    level: string
+    category: string
+    courses: Array<{ id: string; title: string }>
+  } | null>(null)
+  const [isSavingDraft, setIsSavingDraft] = useState(false)
+
   // Modais de Visualização e Confirmação
   const [previewTrack, setPreviewTrack] = useState<LearningTrackRecord | null>(null)
   const [trackToDelete, setTrackToDelete] = useState<LearningTrackRecord | null>(null)
@@ -125,17 +140,19 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     setLoading(true)
     try {
       const [list, statsData, userProgress] = await Promise.all([
-        listLearningTracks().catch((err) => {
-          console.warn('Falha silenciosa ao obter trilhas:', err)
+        listUserSavedTracks().catch((err) => {
+          console.warn('Falha ao listar trilhas salvas:', err)
           return []
         }),
-        getLearningTracksStats().catch((err) => {
+        getRealLearningTracksStats().catch((err) => {
           console.warn('Falha silenciosa ao obter estatísticas:', err)
           return {
-            totalCourses: 210,
-            totalTracks: 20,
-            totalCategories: 18,
-            aiGeneratedTracks: 16,
+            totalCourses: 0,
+            totalTracks: 0,
+            totalCategories: 0,
+            aiGeneratedTracks: 0,
+            inProgressTracks: 0,
+            completedTracks: 0,
           }
         }),
         listUserLessonProgress().catch(() => []),
@@ -187,24 +204,15 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     setGenerationError(null)
 
     try {
-      const res = await generateAiLearningTrack({
+      const draft = await generateAiTrackWithCatalog({
         objective: objective.trim(),
         target_audience: selectedAudience,
         level: selectedLevel,
         category: selectedCategory,
-        save: true,
       })
 
-      if (res.success && res.track) {
-        setConfetti(true)
-        toast.success('Trilha criada com Inteligência Artificial!', {
-          description: `"${res.track.title}" foi salva com sucesso nas suas Trilhas.`,
-        })
-        await loadTracksData()
-        setActiveTab('saved')
-      } else {
-        throw new Error('Não foi possível gerar a trilha.')
-      }
+      setEditableDraft(draft)
+      toast.success('Trilha gerada pela IA! Revise e edite os campos antes de salvar.')
     } catch (err: any) {
       console.error(err)
       const msg =
@@ -216,8 +224,54 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
     }
   }
 
-  // Usar Template
-  const handleUseTemplate = async (template: LearningTrackRecord) => {
+  // Salvar o draft editável gerado por IA
+  const handleSaveEditableDraft = async () => {
+    if (!editableDraft) return
+    if (!user) {
+      toast.error('Faça login para salvar a trilha na sua conta.')
+      return
+    }
+    if (!editableDraft.title.trim()) {
+      toast.error('Informe um título para a trilha.')
+      return
+    }
+    if (!editableDraft.courses || editableDraft.courses.length === 0) {
+      toast.error('A trilha precisa conter ao menos uma etapa com curso.')
+      return
+    }
+
+    setIsSavingDraft(true)
+    try {
+      const created = await createLearningTrack({
+        title: editableDraft.title.trim(),
+        description: editableDraft.description,
+        target_audience: editableDraft.target_audience,
+        level: editableDraft.level,
+        category: editableDraft.category,
+        courses: editableDraft.courses,
+        is_ai_generated: true,
+        is_template: false,
+        status: 'em_andamento',
+        choices_confirmed: false,
+      })
+
+      setConfetti(true)
+      toast.success('Trilha salva com sucesso na sua conta!', {
+        description: `"${created.title}" já está disponível na aba Trilhas Salvas.`,
+      })
+      setEditableDraft(null)
+      await loadTracksData()
+      setActiveTab('saved')
+    } catch (err: any) {
+      console.error('Erro ao salvar trilha editável:', err)
+      toast.error('Não foi possível salvar a trilha no banco de dados.')
+    } finally {
+      setIsSavingDraft(false)
+    }
+  }
+
+  // Usar Template estático ou do banco
+  const handleUseStaticTemplate = async (template: StaticTemplateItem) => {
     if (!user) {
       toast.error('Sessão expirada — faça login novamente para salvar a trilha.')
       return
@@ -233,6 +287,42 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
         courses: template.courses,
         is_ai_generated: false,
         is_template: false,
+        status: 'em_andamento',
+        choices_confirmed: false,
+      })
+      setConfetti(true)
+      toast.success('Trilha criada a partir do template com sucesso!', {
+        description: `"${template.title}" agora é uma trilha real na sua conta.`,
+      })
+      await loadTracksData()
+      setActiveTab('saved')
+    } catch (err) {
+      console.error(err)
+      toast.error('Erro ao salvar trilha a partir do template.')
+    } finally {
+      setActionLoadingId(null)
+    }
+  }
+
+  // Usar Template (quando aberto pelo modal preview)
+  const handleUseTemplate = async (template: LearningTrackRecord | StaticTemplateItem) => {
+    if (!user) {
+      toast.error('Sessão expirada — faça login novamente para salvar a trilha.')
+      return
+    }
+    setActionLoadingId(template.id)
+    try {
+      await createLearningTrack({
+        title: template.title,
+        description: template.description,
+        target_audience: template.target_audience,
+        level: template.level,
+        category: template.category,
+        courses: template.courses,
+        is_ai_generated: false,
+        is_template: false,
+        status: 'em_andamento',
+        choices_confirmed: false,
       })
       setConfetti(true)
       toast.success('Template adicionado às suas Trilhas Salvas!')
@@ -424,12 +514,14 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
   const templateTracks = tracks.filter((t) => t.is_template)
 
   const getTemplateEmoji = (title: string) => {
-    if (title.includes('Design')) return '🎨'
-    if (title.includes('Web') || title.includes('Stack')) return '💻'
     if (title.includes('Marketing')) return '📱'
-    if (title.includes('Office') || title.includes('Produtividade')) return '📊'
-    if (title.includes('Idiomas')) return '🌍'
-    if (title.includes('Gastronomia')) return '🍳'
+    if (title.includes('Informática') || title.includes('Office') || title.includes('Web'))
+      return '💻'
+    if (title.includes('Redação')) return '✍️'
+    if (title.includes('Concurso') || title.includes('SERPRÓ')) return '🏛️'
+    if (title.includes('Vendas') || title.includes('Afiliados')) return '💰'
+    if (title.includes('Webinar') || title.includes('Eventos')) return '🎙️'
+    if (title.includes('Design')) return '🎨'
     return '🎓'
   }
 
@@ -467,12 +559,15 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
           </div>
 
           {/* Quick Stats Compactos na Faixa */}
-          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+          <div className="flex items-center gap-2 self-start sm:self-center shrink-0 flex-wrap">
             <span className="inline-flex items-center gap-1 rounded-xl bg-violet-50/80 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-300">
-              <span>📚</span> {stats.totalCourses} cursos
+              <Layers className="h-3 w-3" /> {stats.totalTracks} criadas
             </span>
-            <span className="inline-flex items-center gap-1 rounded-xl bg-violet-50/80 dark:bg-violet-950/60 border border-violet-200/60 dark:border-violet-800 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:text-violet-300">
-              <Sparkles className="h-3 w-3" /> {stats.aiGeneratedTracks || 16} por IA
+            <span className="inline-flex items-center gap-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+              <Clock className="h-3 w-3" /> {stats.inProgressTracks || 0} em andamento
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="h-3 w-3" /> {stats.completedTracks || 0} concluídas
             </span>
           </div>
         </div>
@@ -518,7 +613,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
             )}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            Templates ({templateTracks.length})
+            Templates ({SIX_OFFICIAL_TRACK_TEMPLATES.length})
           </button>
         </div>
       </Surface>
@@ -698,12 +793,139 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                   ) : (
                     <>
                       <Sparkles className="h-3.5 w-3.5" />
-                      Gerar Trilha Inteligente
+                      Gerar Trilha com IA
                     </>
                   )}
                 </Button>
               </div>
             </form>
+
+            {/* PREVIEW EDITÁVEL DA TRILHA GERADA PELA IA ANTES DE SALVAR */}
+            {editableDraft && (
+              <div className="mt-4 p-4 rounded-2xl border-2 border-violet-400 dark:border-violet-600 bg-violet-50/40 dark:bg-violet-950/20 space-y-3.5">
+                <div className="flex items-start justify-between gap-2 border-b border-violet-200 dark:border-violet-800 pb-2.5">
+                  <div className="space-y-0.5">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                      <Sparkles className="h-3.5 w-3.5" /> Preview Editável da Trilha
+                    </span>
+                    <p className="text-xs text-muted-foreground">
+                      Revise o título, descrição e etapas com cursos reais antes de gravar na sua
+                      conta.
+                    </p>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="bg-white dark:bg-card text-violet-700 border-violet-300"
+                  >
+                    {editableDraft.courses.length} cursos mapeados
+                  </Badge>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-foreground">Título da Trilha</Label>
+                    <Input
+                      value={editableDraft.title}
+                      onChange={(e) =>
+                        setEditableDraft({ ...editableDraft, title: e.target.value })
+                      }
+                      className="h-9 rounded-xl text-xs font-bold bg-white dark:bg-card"
+                      placeholder="Ex: Formação Especialista..."
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-foreground">
+                      Descrição / Proposta de Valor
+                    </Label>
+                    <Textarea
+                      value={editableDraft.description}
+                      onChange={(e) =>
+                        setEditableDraft({ ...editableDraft, description: e.target.value })
+                      }
+                      rows={2}
+                      className="rounded-xl text-xs bg-white dark:bg-card resize-none"
+                    />
+                  </div>
+
+                  {/* Etapas / Cursos Vinculados Editáveis */}
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold text-foreground flex items-center justify-between">
+                      <span>Etapas e Cursos Vinculados</span>
+                      <span className="text-[11px] text-muted-foreground font-normal">
+                        Você pode editar o nome ou remover etapas
+                      </span>
+                    </Label>
+                    <div className="space-y-2">
+                      {editableDraft.courses.map((c, idx) => (
+                        <div
+                          key={c.id || idx}
+                          className="flex items-center gap-2 p-2.5 rounded-xl border border-violet-200/80 dark:border-violet-800/80 bg-white dark:bg-card shadow-2xs"
+                        >
+                          <span className="h-6 w-6 rounded-lg bg-violet-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <Input
+                              value={c.title}
+                              onChange={(e) => {
+                                const nextCourses = [...editableDraft.courses]
+                                nextCourses[idx] = { ...nextCourses[idx], title: e.target.value }
+                                setEditableDraft({ ...editableDraft, courses: nextCourses })
+                              }}
+                              className="h-7 text-xs font-semibold rounded-lg bg-transparent border-dashed"
+                            />
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              const nextCourses = editableDraft.courses.filter((_, i) => i !== idx)
+                              setEditableDraft({ ...editableDraft, courses: nextCourses })
+                            }}
+                            className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Remover etapa"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Ações do Preview */}
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-violet-200 dark:border-violet-800">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setEditableDraft(null)}
+                      className="h-8 rounded-xl text-xs font-bold"
+                    >
+                      Descartar Preview
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={isSavingDraft || !editableDraft.title.trim()}
+                      onClick={() => void handleSaveEditableDraft()}
+                      className="h-8 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs gap-1.5"
+                    >
+                      {isSavingDraft ? (
+                        <>
+                          <RefreshCw className="h-3 w-3 animate-spin" />
+                          Salvando na Conta...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Salvar Trilha na Minha Conta
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </Surface>
           {/* ESTATÍSTICAS REAIS E DICAS DE SUCESSO (Visual idêntico à imagem de referência) */}
           <div className="space-y-3">
@@ -714,17 +936,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                {/* 1. Cursos Disponíveis */}
-                <div className="p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
-                  <div className="text-xl font-black text-violet-700 dark:text-violet-300">
-                    {stats.totalCourses}
-                  </div>
-                  <div className="text-[10px] font-bold text-muted-foreground leading-tight">
-                    Cursos Disponíveis
-                  </div>
-                </div>
-
-                {/* 2. Trilhas Criadas */}
+                {/* 1. Trilhas Criadas */}
                 <div className="p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
                   <div className="text-xl font-black text-violet-700 dark:text-violet-300">
                     {stats.totalTracks}
@@ -734,20 +946,30 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                   </div>
                 </div>
 
-                {/* 3. Categorias */}
-                <div className="p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
-                  <div className="text-xl font-black text-violet-700 dark:text-violet-300">
-                    {stats.totalCategories}
+                {/* 2. Em Andamento */}
+                <div className="p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-amber-700 dark:text-amber-300">
+                    {stats.inProgressTracks || 0}
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground leading-tight">
-                    Categorias
+                    Em Andamento
+                  </div>
+                </div>
+
+                {/* 3. Concluídas */}
+                <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 text-center space-y-0.5">
+                  <div className="text-xl font-black text-emerald-700 dark:text-emerald-300">
+                    {stats.completedTracks || 0}
+                  </div>
+                  <div className="text-[10px] font-bold text-muted-foreground leading-tight">
+                    Concluídas
                   </div>
                 </div>
 
                 {/* 4. Geradas por IA */}
                 <div className="p-3 rounded-xl bg-violet-50/50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 text-center space-y-0.5">
                   <div className="text-xl font-black text-violet-700 dark:text-violet-300">
-                    {stats.aiGeneratedTracks || 16}
+                    {stats.aiGeneratedTracks || 0}
                   </div>
                   <div className="text-[10px] font-bold text-muted-foreground leading-tight">
                     Geradas por IA
@@ -1038,17 +1260,17 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
       )}
 
       {/* =========================================================
-          ABA 3: TEMPLATES (GRID DENSO DE 2-3 COLUNAS)
+          ABA 3: TEMPLATES (GRID COM OS 6 TEMPLATES ESTÁTICOS OFICIAIS)
           ========================================================= */}
       {activeTab === 'templates' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {templateTracks.map((tpl) => (
+          {SIX_OFFICIAL_TRACK_TEMPLATES.map((tpl) => (
             <Surface
               key={tpl.id}
               className="group p-3.5 sm:p-4 rounded-2xl border border-violet-200/80 dark:border-violet-900/50 shadow-xs h-full flex flex-col hover:border-violet-400 transition-all bg-card"
             >
               <div className="space-y-2.5">
-                {/* Topo: Ícone + Título com altura fixa de ~2.75rem e line-clamp-2 */}
+                {/* Topo: Ícone + Título com altura fixa e line-clamp-2 */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <span className="text-2xl shrink-0 mt-0.5">{getTemplateEmoji(tpl.title)}</span>
@@ -1096,30 +1318,55 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                 </div>
               </div>
 
-              {/* Rodapé alinhado na base via mt-auto */}
-              <div className="mt-auto pt-3 border-t border-violet-100 dark:border-violet-900/40">
+              {/* Rodapé: Botões "Ver preview" e "Criar trilha a partir deste template" */}
+              <div className="mt-auto pt-3 border-t border-violet-100 dark:border-violet-900/40 grid grid-cols-2 gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => {
                     const clonedForPreview: LearningTrackRecord = {
-                      ...tpl,
                       id: tpl.id,
+                      user: user?.id || '',
+                      title: tpl.title,
+                      description: tpl.description,
+                      target_audience: tpl.target_audience,
+                      level: tpl.level,
+                      category: tpl.category,
                       courses: (tpl.courses || []).map((c) => ({
                         ...c,
-                        confirmed: Boolean(c.confirmed),
+                        confirmed: false,
                       })),
+                      is_ai_generated: false,
+                      is_template: true,
+                      status: 'em_andamento',
+                      choices_confirmed: false,
+                      created: new Date().toISOString(),
+                      updated: new Date().toISOString(),
                     }
                     setPreviewTrack(clonedForPreview)
                   }}
-                  className="w-full rounded-xl border-violet-300 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-8 text-xs font-black gap-1.5 shadow-2xs"
+                  className="rounded-xl border-violet-300 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 h-8 text-[11px] font-black gap-1 shadow-2xs"
                 >
-                  <Eye className="h-3.5 w-3.5" />
+                  <Eye className="h-3 w-3" />
                   Ver preview
+                </Button>
+
+                <Button
+                  type="button"
+                  disabled={actionLoadingId === tpl.id}
+                  onClick={() => void handleUseStaticTemplate(tpl)}
+                  className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white h-8 text-[11px] font-black gap-1 shadow-xs"
+                >
+                  {actionLoadingId === tpl.id ? (
+                    <RefreshCw className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Plus className="h-3 w-3" />
+                  )}
+                  Criar trilha
                 </Button>
               </div>
             </Surface>
-          ))}{' '}
+          ))}
         </div>
       )}
 

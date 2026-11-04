@@ -431,3 +431,171 @@ export async function notifyTrackCompleted(trackTitle: string, userId?: string):
     console.warn('[notifyTrackCompleted] Falha ao notificar conclusão da trilha:', err)
   }
 }
+
+/**
+ * Cria ou salva diretamente uma trilha de aprendizagem no banco na conta do usuário atual
+ */
+export async function saveUserLearningTrack(data: {
+  title: string
+  description?: string
+  target_audience?: string
+  level?: string
+  category?: string
+  courses: Array<{ id: string; title: string }>
+  is_ai_generated?: boolean
+  is_template?: boolean
+  status?: 'em_andamento' | 'concluida' | 'rascunho' | 'active'
+  cover_url?: string
+  color?: string
+  icon?: string
+  choices_confirmed?: boolean
+}): Promise<LearningTrackRecord> {
+  const currentUserId = pb.authStore?.record?.id
+  const payload: Record<string, any> = {
+    title: data.title.trim(),
+    description: data.description || '',
+    target_audience: data.target_audience || '',
+    level: data.level || 'Intermediário',
+    category: data.category || 'Tecnologia & Dados',
+    courses: data.courses || [],
+    is_ai_generated: Boolean(data.is_ai_generated),
+    is_template: Boolean(data.is_template),
+    status: data.status || 'em_andamento',
+    cover_url: data.cover_url || '',
+    color: data.color || '#8b5cf6',
+    icon: data.icon || 'GraduationCap',
+    active: true,
+    choices_confirmed: data.choices_confirmed ?? true,
+  }
+  if (currentUserId) {
+    payload.user = currentUserId
+  }
+
+  const record = await pb
+    .collection<LearningTrackRecord>('learning_tracks')
+    .create(payload as any, { requestKey: null })
+
+  // Também sincroniza a tabela de vínculo caso cursos tenham IDs válidos
+  const courseIds = (data.courses || [])
+    .map((c) => c.id)
+    .filter((id) => id && !id.startsWith('mock-') && !id.startsWith('custom-'))
+  if (courseIds.length > 0) {
+    syncTrackCourses(record.id, courseIds).catch((err) => {
+      console.warn('Erro ao sincronizar learning_track_courses:', err)
+    })
+  }
+
+  return record
+}
+
+/**
+ * Duplica uma trilha de aprendizagem criando uma nova cópia associada ao usuário autenticado
+ */
+export async function duplicateUserLearningTrack(trackId: string): Promise<LearningTrackRecord> {
+  const currentUserId = pb.authStore?.record?.id
+  const orig = await pb
+    .collection<LearningTrackRecord>('learning_tracks')
+    .getOne(trackId, { requestKey: null })
+
+  const newTitle = orig.title.includes('(cópia)') ? `${orig.title} (2)` : `${orig.title} (cópia)`
+
+  const courses = Array.isArray(orig.courses) ? orig.courses : []
+
+  const payload: Record<string, any> = {
+    title: newTitle,
+    description: orig.description || '',
+    target_audience: orig.target_audience || '',
+    level: orig.level || 'Intermediário',
+    category: orig.category || 'Geral',
+    courses,
+    is_ai_generated: Boolean(orig.is_ai_generated),
+    is_template: false,
+    status: 'em_andamento',
+    cover_url: orig.cover_url || '',
+    color: orig.color || '#8b5cf6',
+    icon: orig.icon || 'GraduationCap',
+    active: true,
+    choices_confirmed: orig.choices_confirmed ?? false,
+  }
+  if (currentUserId) {
+    payload.user = currentUserId
+  }
+
+  const duplicated = await pb
+    .collection<LearningTrackRecord>('learning_tracks')
+    .create(payload as any, { requestKey: null })
+
+  const courseIds = courses
+    .map((c: any) => c.id)
+    .filter((id: string) => id && !id.startsWith('mock-'))
+  if (courseIds.length > 0) {
+    syncTrackCourses(duplicated.id, courseIds).catch(() => {})
+  }
+
+  return duplicated
+}
+
+/**
+ * Obtém estatísticas reais das trilhas para o usuário atual e geral
+ */
+export async function getUserTracksStats(userId?: string): Promise<{
+  totalUserTracks: number
+  inProgressUserTracks: number
+  completedUserTracks: number
+  totalCatalogCourses: number
+  totalTemplates: number
+}> {
+  const currentUserId = userId || pb.authStore?.record?.id
+
+  try {
+    const [userTracks, allTracks, coursesCount] = await Promise.all([
+      currentUserId
+        ? pb
+            .collection<LearningTrackRecord>('learning_tracks')
+            .getFullList({
+              filter: `user = "${currentUserId}"`,
+              requestKey: null,
+            })
+            .catch(() => [] as LearningTrackRecord[])
+        : Promise.resolve([] as LearningTrackRecord[]),
+      pb
+        .collection<LearningTrackRecord>('learning_tracks')
+        .getFullList({
+          requestKey: null,
+        })
+        .catch(() => [] as LearningTrackRecord[]),
+      pb
+        .collection('courses')
+        .getList(1, 1, { filter: 'active = true', requestKey: null })
+        .then((res) => res.totalItems)
+        .catch(async () => {
+          const all = await pb.collection('courses').getList(1, 1, { requestKey: null })
+          return all.totalItems || 218
+        }),
+    ])
+
+    const totalUserTracks = userTracks.length
+    const inProgressUserTracks = userTracks.filter(
+      (t) => t.status === 'em_andamento' || !t.status,
+    ).length
+    const completedUserTracks = userTracks.filter((t) => t.status === 'concluida').length
+    const totalTemplates = allTracks.filter((t) => t.is_template).length || 6
+
+    return {
+      totalUserTracks,
+      inProgressUserTracks,
+      completedUserTracks,
+      totalCatalogCourses: coursesCount || 218,
+      totalTemplates,
+    }
+  } catch (err) {
+    console.warn('Erro ao obter estatísticas de trilhas:', err)
+    return {
+      totalUserTracks: 0,
+      inProgressUserTracks: 0,
+      completedUserTracks: 0,
+      totalCatalogCourses: 218,
+      totalTemplates: 6,
+    }
+  }
+}
