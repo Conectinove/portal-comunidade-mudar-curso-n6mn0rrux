@@ -29,7 +29,25 @@ interface CourseProgressSummary {
   lastActiveLesson?: ClassroomLessonRecord
 }
 
-export function ContinueLearningCard() {
+interface ContinueLearningCardProps {
+  customPlannerTitle?: string
+  customPlannerBadge?: string
+  customPlannerSubtitle?: string
+  isEditMode?: boolean
+  onUpdatePlannerTitle?: (val: string) => void
+  onUpdatePlannerSubtitle?: (val: string) => void
+  onUpdatePlannerBadge?: (val: string) => void
+}
+
+export function ContinueLearningCard({
+  customPlannerTitle,
+  customPlannerBadge,
+  customPlannerSubtitle,
+  isEditMode = false,
+  onUpdatePlannerTitle,
+  onUpdatePlannerSubtitle,
+  onUpdatePlannerBadge,
+}: ContinueLearningCardProps = {}) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
@@ -199,20 +217,50 @@ export function ContinueLearningCard() {
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#b332dc] via-[#9436ea] to-[#d63384] text-white shadow-xs">
               <Sparkles className="h-5 w-5" />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                  COMECE AGORA
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  contentEditable={isEditMode}
+                  suppressContentEditableWarning
+                  onBlur={(e) =>
+                    onUpdatePlannerBadge?.(e.currentTarget.textContent || 'COMECE AGORA')
+                  }
+                  className={`rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-700 dark:bg-violet-950 dark:text-violet-300 ${
+                    isEditMode
+                      ? 'ring-1 ring-violet-400 bg-amber-100 text-amber-900 cursor-text'
+                      : ''
+                  }`}
+                >
+                  {customPlannerBadge || 'COMECE AGORA'}
                 </span>
-                <span className="text-[11px] font-bold text-muted-foreground">
-                  Sala de Aula Planner 360
+                <span
+                  contentEditable={isEditMode}
+                  suppressContentEditableWarning
+                  onBlur={(e) =>
+                    onUpdatePlannerTitle?.(
+                      e.currentTarget.textContent || 'Sala de Aula Planner 360',
+                    )
+                  }
+                  className={`text-[11px] font-bold text-muted-foreground ${
+                    isEditMode ? 'ring-1 ring-violet-400 bg-amber-50 cursor-text px-1 rounded' : ''
+                  }`}
+                >
+                  {customPlannerTitle || 'Sala de Aula Planner 360'}
                 </span>
               </div>
               <h3 className="mt-0.5 text-sm font-black text-foreground sm:text-base truncate">
                 Inicie seus estudos na Comunidade MudarCurso
               </h3>
-              <p className="text-xs text-muted-foreground line-clamp-1">
-                Acesse as aulas em vídeo, apostilas digitais e ganhe +20 XP a cada aula concluída.
+              <p
+                contentEditable={isEditMode}
+                suppressContentEditableWarning
+                onBlur={(e) => onUpdatePlannerSubtitle?.(e.currentTarget.textContent || '')}
+                className={`text-xs text-muted-foreground line-clamp-1 ${
+                  isEditMode ? 'ring-1 ring-violet-400 bg-amber-50 cursor-text px-1 rounded' : ''
+                }`}
+              >
+                {customPlannerSubtitle ||
+                  'Acesse as aulas em vídeo, apostilas digitais e ganhe +20 XP a cada aula concluída.'}
               </p>
             </div>
           </div>
@@ -264,14 +312,32 @@ export function ContinueLearningCard() {
             </div>
 
             {/* Informações textuais */}
-            <div className="min-w-0 space-y-0.5">
+            <div className="min-w-0 space-y-0.5 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-800 dark:bg-violet-950/80 dark:text-violet-300">
+                <span
+                  contentEditable={isEditMode}
+                  suppressContentEditableWarning
+                  onBlur={(e) =>
+                    onUpdatePlannerBadge?.(e.currentTarget.textContent || 'CONTINUAR AULA')
+                  }
+                  className={`inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-violet-800 dark:bg-violet-950/80 dark:text-violet-300 ${
+                    isEditMode
+                      ? 'ring-1 ring-violet-400 bg-amber-100 text-amber-900 cursor-text'
+                      : ''
+                  }`}
+                >
                   <PlayCircle className="h-3 w-3 text-violet-600 dark:text-violet-400" />
-                  CONTINUAR AULA
+                  {customPlannerBadge || 'CONTINUAR AULA'}
                 </span>
-                <span className="text-[11px] font-bold text-muted-foreground truncate">
-                  {courseTitle}
+                <span
+                  contentEditable={isEditMode}
+                  suppressContentEditableWarning
+                  onBlur={(e) => onUpdatePlannerTitle?.(e.currentTarget.textContent || courseTitle)}
+                  className={`text-[11px] font-bold text-muted-foreground truncate ${
+                    isEditMode ? 'ring-1 ring-violet-400 bg-amber-50 cursor-text px-1 rounded' : ''
+                  }`}
+                >
+                  {customPlannerTitle || courseTitle}
                 </span>
               </div>
 
@@ -317,6 +383,19 @@ export function ContinueLearningCard() {
             </Button>
           </div>
         </div>
+
+        {customPlannerSubtitle && (
+          <p
+            contentEditable={isEditMode}
+            suppressContentEditableWarning
+            onBlur={(e) => onUpdatePlannerSubtitle?.(e.currentTarget.textContent || '')}
+            className={`text-xs text-muted-foreground ${
+              isEditMode ? 'ring-1 ring-violet-400 bg-amber-50 cursor-text px-1 rounded' : ''
+            }`}
+          >
+            {customPlannerSubtitle}
+          </p>
+        )}
 
         {/* Rodapé do card: Barra de Progresso Fina (3px) e Métricas */}
         <div className="space-y-1.5 pt-1">
