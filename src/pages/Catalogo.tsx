@@ -1083,7 +1083,7 @@ export default function Catalogo() {
                       {/* Rodapé da Vitrine: Botão de Checkout E-Commerce + Ver Detalhes */}
                       <div className="p-4 sm:p-5 pt-0 space-y-2">
                         <Link
-                          to={`/checkout/${course.slug || course.id}`}
+                          to={`/matricula/serpro?curso=${encodeURIComponent(course.slug || course.id)}`}
                           className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl text-xs font-black text-white transition-all shadow-md hover:shadow-lg hover:opacity-95 gradient-button"
                         >
                           <ShoppingBag className="h-3.5 w-3.5" />

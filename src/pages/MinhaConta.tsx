@@ -1049,7 +1049,11 @@ export default function MinhaConta() {
                                   size="sm"
                                   className="gradient-button rounded-xl text-xs font-bold"
                                 >
-                                  <Link to={`/checkout/${cp.course}`}>Concluir Pagamento</Link>
+                                  <Link
+                                    to={`/matricula/serpro?curso=${encodeURIComponent(cp.course)}`}
+                                  >
+                                    Concluir Pagamento
+                                  </Link>
                                 </Button>
                               )}
 

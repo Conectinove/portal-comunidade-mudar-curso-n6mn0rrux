@@ -770,7 +770,7 @@ export const CoursePublicLandingView: React.FC = () => {
 
             <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
               <Link
-                to={`/checkout/${course?.slug || course?.id || effectiveSlug}`}
+                to={`/matricula/serpro?curso=${encodeURIComponent(course?.slug || course?.id || effectiveSlug)}`}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black text-white shadow-lg transition-all hover:scale-105"
                 style={{ backgroundColor: accentColor }}
               >
@@ -1231,7 +1231,7 @@ export const CoursePublicLandingView: React.FC = () => {
               </p>
               <div className="pt-2">
                 <Link
-                  to={`/checkout/${course?.slug || course?.id || effectiveSlug}`}
+                  to={`/matricula/serpro?curso=${encodeURIComponent(course?.slug || course?.id || effectiveSlug)}`}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white font-black text-xs sm:text-sm shadow-xl transition-all"
                 >
                   <Lock className="w-4 h-4" />

@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect, FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   Sparkles,
   ShieldCheck,
@@ -42,6 +42,7 @@ import {
   submitPublicCheckout,
   recordCheckoutLead,
   getCheckoutSettings,
+  getCourse,
   validateCoupon,
   backendUrl,
 } from '@/services/community'
@@ -50,7 +51,9 @@ import type {
   PublicCheckoutResponse,
   CheckoutSettingsRecord,
   CouponValidationResult,
+  CourseRecord,
 } from '@/types/community'
+import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { BrandLogo, BRAND_INFO } from '@/components/common/BrandLogo'
@@ -87,9 +90,13 @@ function isValidCpf(raw: string): boolean {
 
 export default function CheckoutSerpro() {
   const { slug } = useParams<{ slug?: string }>()
-  const effectiveSlug = (slug || 'serpro').trim()
+  const [searchParams] = useSearchParams()
+  const cursoParam = (searchParams.get('curso') || '').trim()
+  const effectiveSlug = (cursoParam || slug || 'serpro').trim()
 
   const { user } = useAuth()
+  const [selectedCourse, setSelectedCourse] = useState<CourseRecord | null>(null)
+  const [availableCourses, setAvailableCourses] = useState<CourseRecord[]>([])
   const isAdmin = user?.role === 'admin'
 
   // Configurações do checkout
@@ -125,27 +132,99 @@ export default function CheckoutSerpro() {
   // Rastreamento automático de lead
   const lastRecordedEmail = useRef<string>('')
 
-  // Carregar configurações dinâmicas por slug
+  // Carregar lista de cursos do catálogo para permitir seleção / troca
+  useEffect(() => {
+    let mounted = true
+    async function loadCourses() {
+      try {
+        const res = await pb.collection('courses').getFullList<CourseRecord>({
+          filter: 'active = true',
+          sort: 'title',
+          requestKey: null,
+        })
+        if (mounted && res && res.length > 0) {
+          setAvailableCourses(res)
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar cursos para o checkout:', err)
+      }
+    }
+    void loadCourses()
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  // Carregar configurações dinâmicas por slug e resolver o curso selecionado
   useEffect(() => {
     let mounted = true
     async function load() {
       try {
         setLoadingConfig(true)
+
+        // 1. Tentar buscar curso pelo effectiveSlug (id, slug exato ou título)
+        let foundCourse: CourseRecord | null = null
+        if (effectiveSlug && effectiveSlug !== 'serpro') {
+          try {
+            foundCourse = await getCourse(effectiveSlug)
+          } catch {
+            try {
+              foundCourse = await pb
+                .collection('courses')
+                .getFirstListItem<CourseRecord>(
+                  `slug = "${effectiveSlug}" || id = "${effectiveSlug}"`,
+                )
+            } catch {
+              try {
+                const list = await pb.collection('courses').getList<CourseRecord>(1, 1, {
+                  filter: `title ~ "${effectiveSlug}" || slug ~ "${effectiveSlug}"`,
+                })
+                if (list.items.length > 0) foundCourse = list.items[0]
+              } catch {
+                /* fallback */
+              }
+            }
+          }
+        }
+
+        // 2. Buscar configurações de checkout_settings
         const data = await getCheckoutSettings(effectiveSlug)
-        if (mounted && data) {
-          setConfig({
-            ...DEFAULT_CHECKOUT_CONFIG,
-            ...data,
-            benefits: Array.isArray(data.benefits)
-              ? data.benefits
-              : DEFAULT_CHECKOUT_CONFIG.benefits,
-          })
-        } else if (mounted) {
-          // Se não encontrou slug específico e for diferente de 'serpro', tenta fallback
-          setConfig((prev) => ({
-            ...prev,
-            slug: effectiveSlug,
-          }))
+        if (mounted) {
+          if (data) {
+            setConfig({
+              ...DEFAULT_CHECKOUT_CONFIG,
+              ...data,
+              benefits: Array.isArray(data.benefits)
+                ? data.benefits
+                : DEFAULT_CHECKOUT_CONFIG.benefits,
+            })
+          } else if (foundCourse) {
+            // Se tem curso mas não tem checkout_settings específico, personalizar título e imagem
+            const coursePrice = Number(foundCourse.price) > 0 ? Number(foundCourse.price) : 497
+            setConfig((prev) => ({
+              ...prev,
+              ...DEFAULT_CHECKOUT_CONFIG,
+              slug: foundCourse?.slug || effectiveSlug,
+              course_slug: foundCourse?.slug || effectiveSlug,
+              product_title: foundCourse?.title || prev.product_title,
+              product_description:
+                foundCourse?.description ||
+                `Acesso completo ao curso ${foundCourse?.title}, materiais, suporte com Donna e certificado oficial.`,
+              product_image_url: foundCourse?.course_cover || prev.product_image_url,
+              promo_price: coursePrice,
+              original_price: Math.max(coursePrice * 2, 597),
+            }))
+          } else {
+            // Fallback genérico mantendo o slug
+            setConfig((prev) => ({
+              ...prev,
+              slug: effectiveSlug,
+            }))
+          }
+
+          if (foundCourse) {
+            setSelectedCourse(foundCourse)
+          }
         }
       } catch (err) {
         console.warn('Falha ao obter checkout_settings:', err)

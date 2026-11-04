@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { initAccessibilitySettings } from '@/lib/accessibility'
 
 import { Toaster } from '@/components/ui/toaster'
@@ -57,6 +57,12 @@ const MinhaConta = lazy(() => import('@/pages/MinhaConta'))
 const TelaPublicaAluno = lazy(() => import('@/pages/TelaPublicaAluno'))
 const CheckoutSerpro = lazy(() => import('@/pages/CheckoutSerpro'))
 const CheckoutCurso = lazy(() => import('@/pages/CheckoutCurso'))
+
+function CheckoutSlugRedirect() {
+  const { slug } = useParams<{ slug?: string }>()
+  const search = slug ? `?curso=${encodeURIComponent(slug)}` : ''
+  return <Navigate to={`/matricula/serpro${search}`} replace />
+}
 const CursoSerpro = lazy(() => import('@/pages/CursoSerpro'))
 const PostPublicView = lazy(() => import('@/pages/PostPublicView'))
 const LandingPagePublicView = lazy(() => import('@/pages/LandingPagePublicView'))
@@ -255,8 +261,8 @@ export default function App() {
                 <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
                 <Route path="/curso/:id" element={<CoursePortal />} />
                 <Route path="/comunidade/curso/:id" element={<CoursePortal />} />
-                <Route path="/checkout/:slug" element={<CheckoutCurso />} />
-                <Route path="/comprar/:slug" element={<CheckoutCurso />} />
+                <Route path="/checkout/:slug" element={<CheckoutSlugRedirect />} />
+                <Route path="/comprar/:slug" element={<CheckoutSlugRedirect />} />
                 <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
                 <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
                 <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
