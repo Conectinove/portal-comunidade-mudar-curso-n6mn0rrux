@@ -31,6 +31,8 @@ import {
   Heart,
   Users,
   Layers,
+  Download,
+  UserCheck,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Badge } from '@/components/ui/badge'

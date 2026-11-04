@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T04:38:13.596Z",
+  "generatedAt": "2026-11-04T05:04:25.639Z",
   "collections": [
     {
       "name": "users",
@@ -17092,6 +17092,91 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "track_challenges",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\" && (@request.auth.role = \"admin\" || @request.auth.role = \"admin_master\")"
+      },
+      "fields": [
+        {
+          "name": "track",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "learning_tracks"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "lessons_count",
+            "track_percent",
+            "quiz_score",
+            "typing_speed",
+            "general"
+          ]
+        },
+        {
+          "name": "target_value",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "xp_reward",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "badge_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unit_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "deadline_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_track_challenges_track ON track_challenges (track)",
+        "CREATE INDEX idx_track_challenges_active ON track_challenges (active)"
+      ]
     }
   ]
 }

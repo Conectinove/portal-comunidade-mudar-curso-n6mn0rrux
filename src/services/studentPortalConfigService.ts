@@ -11,6 +11,9 @@ export interface StudentAiRecommendationItem {
   actionHref: string
   realMetricsCited: string
   urgency: 'alta' | 'media' | 'baixa'
+  type?: 'lesson' | 'quiz' | 'track' | 'typing' | 'frequency' | 'xp'
+  entityId?: string
+  entityTitle?: string
 }
 
 export interface StudentAiSectionConfig {
@@ -443,7 +446,7 @@ export async function generateStudentPortalAiCopy(params: {
 /**
  * Gera recomendações pedagógicas reais usando as estatísticas concretas do aluno.
  */
-export function generateStudentRealRecommendations(studentStats: {
+export interface StudentRealDataContext {
   xp: number
   frequency: number
   simulationsAverage: number
@@ -451,9 +454,196 @@ export function generateStudentRealRecommendations(studentStats: {
   typingAccuracy: number
   streak: number
   studentName?: string
-}): StudentAiRecommendationItem[] {
-  const { xp, frequency, simulationsAverage, typingWpm, typingAccuracy, streak, studentName } =
-    studentStats
+  pendingLessons?: Array<{ id: string; title: string; courseTitle?: string; order?: number }>
+  lowScoreQuizzes?: Array<{ id: string; title: string; scorePercentage: number; track?: string }>
+  recommendedTrack?: { id: string; title: string; color?: string; reason: string }
+}
+
+export async function fetchStudentRealContext(userId?: string): Promise<StudentRealDataContext> {
+  const defaultContext: StudentRealDataContext = {
+    xp: 0,
+    frequency: 85,
+    simulationsAverage: 75,
+    typingWpm: 40,
+    typingAccuracy: 95,
+    streak: 1,
+    studentName: 'Aluno',
+    pendingLessons: [],
+    lowScoreQuizzes: [],
+  }
+
+  const effectiveUserId = userId || pb.authStore.record?.id
+  if (!effectiveUserId) {
+    return defaultContext
+  }
+
+  try {
+    // 1. Dados do usuário (XP, streak, nome)
+    const userRecord = await pb
+      .collection('users')
+      .getOne(effectiveUserId)
+      .catch(() => null)
+    if (userRecord) {
+      defaultContext.xp = Number(userRecord.xp_total || userRecord.xp_month || 0)
+      defaultContext.streak = Number(userRecord.streak || 0)
+      defaultContext.studentName = userRecord.name || userRecord.email?.split('@')[0] || 'Aluno'
+    }
+
+    // 2. Aulas concluídas vs Aulas totais cadastradas
+    const [progressList, allLessons] = await Promise.all([
+      pb
+        .collection('lesson_progress')
+        .getFullList({
+          filter: `user = "${effectiveUserId}" && status = "concluida"`,
+          fields: 'lesson',
+        })
+        .catch(() => []),
+      pb
+        .collection('classroom_lessons')
+        .getList(1, 40, {
+          sort: 'order',
+          fields: 'id,title,order,course',
+        })
+        .catch(() => ({ items: [] })),
+    ])
+
+    const completedLessonIds = new Set(progressList.map((p: any) => p.lesson))
+    const pendingLessons = allLessons.items
+      .filter((lesson: any) => !completedLessonIds.has(lesson.id))
+      .slice(0, 3)
+      .map((lesson: any) => ({
+        id: lesson.id,
+        title: lesson.title,
+        order: lesson.order,
+      }))
+    defaultContext.pendingLessons = pendingLessons
+
+    // 3. Simulados com nota abaixo de 60%
+    const attempts = await pb
+      .collection('quiz_attempts')
+      .getList(1, 30, {
+        filter: `user = "${effectiveUserId}"`,
+        sort: '-created',
+        fields: 'quiz,percentage,score,total_questions',
+      })
+      .catch(() => ({ items: [] }))
+
+    const lowScoreAttempts = attempts.items.filter((a: any) => Number(a.percentage) < 60)
+    if (lowScoreAttempts.length > 0) {
+      // Buscar dados dos quizzes correspondentes
+      const quizIds = Array.from(new Set(lowScoreAttempts.map((a: any) => a.quiz))).slice(0, 3)
+      const lowQuizzes: Array<{
+        id: string
+        title: string
+        scorePercentage: number
+        track?: string
+      }> = []
+
+      for (const qId of quizIds) {
+        try {
+          const quizRecord = await pb.collection('quizzes').getOne(qId, {
+            fields: 'id,title,track',
+          })
+          const attempt = lowScoreAttempts.find((a: any) => a.quiz === qId)
+          lowQuizzes.push({
+            id: quizRecord.id,
+            title: quizRecord.title,
+            track: quizRecord.track,
+            scorePercentage: Number(attempt?.percentage || 0),
+          })
+        } catch {
+          // ignora falha individual
+        }
+      }
+      defaultContext.lowScoreQuizzes = lowQuizzes
+    }
+
+    // Calcular média real de simulados se houver tentativas
+    if (attempts.items.length > 0) {
+      const totalPct = attempts.items.reduce(
+        (acc: number, curr: any) => acc + (Number(curr.percentage) || 0),
+        0,
+      )
+      defaultContext.simulationsAverage = Math.round(totalPct / attempts.items.length)
+    }
+
+    // 4. Buscar trilha ideal recomendada pelo desempenho
+    const tracks = await pb
+      .collection('learning_tracks')
+      .getList(1, 10, {
+        filter: 'active = true',
+        fields: 'id,title,color,description',
+      })
+      .catch(() => ({ items: [] }))
+
+    if (tracks.items.length > 0) {
+      // Regra pedagógica: se tem simulado de Redação baixo, recomenda trilha de Redação
+      // Se tem simulado de Informática/digitação baixo, recomenda Informática
+      // Caso contrário, recomenda a primeira trilha ativa
+      let chosenTrack = tracks.items[0]
+      let reason = 'Trilha estruturada recomendada para elevar seu nível de domínio prático.'
+
+      const hasRedacaoWeakness = defaultContext.lowScoreQuizzes?.some(
+        (q) =>
+          q.title.toLowerCase().includes('redação') ||
+          (q.track && q.track.toLowerCase().includes('redação')),
+      )
+      const hasInformaticaWeakness = defaultContext.lowScoreQuizzes?.some(
+        (q) =>
+          q.title.toLowerCase().includes('informática') ||
+          (q.track && q.track.toLowerCase().includes('informática')),
+      )
+
+      if (hasRedacaoWeakness) {
+        const found = tracks.items.find((t: any) => t.title.toLowerCase().includes('redação'))
+        if (found) {
+          chosenTrack = found
+          reason =
+            'Baseado no seu aproveitamento no Simulado de Redação, esta trilha consolidará sua pontuação até o topo.'
+        }
+      } else if (hasInformaticaWeakness) {
+        const found = tracks.items.find(
+          (t: any) =>
+            t.title.toLowerCase().includes('informática') ||
+            t.title.toLowerCase().includes('digital'),
+        )
+        if (found) {
+          chosenTrack = found
+          reason =
+            'Baseado no seu diagnóstico em Informática e rotinas digitais, acelere sua certificação profissional aqui.'
+        }
+      }
+
+      defaultContext.recommendedTrack = {
+        id: chosenTrack.id,
+        title: chosenTrack.title,
+        color: chosenTrack.color,
+        reason,
+      }
+    }
+
+    return defaultContext
+  } catch (err) {
+    console.warn('[studentPortalConfigService] Erro ao carregar contexto real do aluno:', err)
+    return defaultContext
+  }
+}
+
+export function generateStudentRealRecommendations(
+  studentStats: StudentRealDataContext,
+): StudentAiRecommendationItem[] {
+  const {
+    xp,
+    frequency,
+    simulationsAverage,
+    typingWpm,
+    typingAccuracy,
+    streak,
+    studentName,
+    pendingLessons = [],
+    lowScoreQuizzes = [],
+    recommendedTrack,
+  } = studentStats
 
   const firstName = (studentName || 'Aluno').split(' ')[0]
   const recommendations: StudentAiRecommendationItem[] = []
@@ -539,7 +729,63 @@ export function generateStudentRealRecommendations(studentStats: {
     })
   }
 
-  // 4. Recomendação de Gamificação / XP e Ofensiva
+  // 4. Recomendação de Aulas Específicas Pendentes (Citando a aula pelo nome real)
+  if (pendingLessons.length > 0) {
+    const nextLesson = pendingLessons[0]
+    recommendations.push({
+      id: `rec-lesson-${nextLesson.id}`,
+      title: `Próxima aula recomendada: "${nextLesson.title}"`,
+      category: 'Grade Curricular',
+      badge: 'Aula Pendente',
+      description: `Identificamos que a aula "${nextLesson.title}" está aguardando sua conclusão para destravar o próximo módulo. Assista ao conteúdo e registre sua presença ativa.`,
+      actionLabel: `Assistir "${nextLesson.title.slice(0, 24)}..."`,
+      actionHref: '/comunidade/sala-de-aula',
+      realMetricsCited: `Aula pendente na grade: "${nextLesson.title}" (Ordem ${nextLesson.order || 1})`,
+      urgency: 'alta',
+      type: 'lesson',
+      entityId: nextLesson.id,
+      entityTitle: nextLesson.title,
+    })
+  }
+
+  // 5. Recomendação de Simulados Fracos (< 60%) Citando o Simulado pelo Nome Real
+  if (lowScoreQuizzes.length > 0) {
+    const weakQuiz = lowScoreQuizzes[0]
+    recommendations.push({
+      id: `rec-weakquiz-${weakQuiz.id}`,
+      title: `Reforce o conteúdo do "${weakQuiz.title}"`,
+      category: 'Recuperação Pedagógica',
+      badge: `${weakQuiz.scorePercentage}% de Aproveitamento`,
+      description: `No "${weakQuiz.title}", seu resultado recente foi de ${weakQuiz.scorePercentage}%. Recomendamos refazer as questões comentadas e revisar o material de apoio para alcançar nota acima de 70%.`,
+      actionLabel: `Refazer "${weakQuiz.title.slice(0, 24)}..."`,
+      actionHref: '/comunidade/sala-de-aula',
+      realMetricsCited: `Aproveitamento de ${weakQuiz.scorePercentage}% no simulado "${weakQuiz.title}"`,
+      urgency: 'alta',
+      type: 'quiz',
+      entityId: weakQuiz.id,
+      entityTitle: weakQuiz.title,
+    })
+  }
+
+  // 6. Recomendação de Trilha de Aprendizado Ideal (com afinidade pedagógica real)
+  if (recommendedTrack) {
+    recommendations.push({
+      id: `rec-track-${recommendedTrack.id}`,
+      title: `Trilha Recomendada: ${recommendedTrack.title}`,
+      category: 'Trilhas de Aprendizado',
+      badge: 'Afinidade Pedagógica',
+      description: recommendedTrack.reason,
+      actionLabel: 'Explorar Trilha',
+      actionHref: '/comunidade/trilhas',
+      realMetricsCited: `Trilha ideal para o seu perfil: "${recommendedTrack.title}"`,
+      urgency: 'media',
+      type: 'track',
+      entityId: recommendedTrack.id,
+      entityTitle: recommendedTrack.title,
+    })
+  }
+
+  // 7. Recomendação de Gamificação / XP e Ofensiva
   recommendations.push({
     id: `rec-xp-${Date.now()}`,
     title: `${xp} XP acumulados e ${streak} dias de ofensiva`,
@@ -553,6 +799,7 @@ export function generateStudentRealRecommendations(studentStats: {
     actionHref: '/comunidade/sala-de-aula',
     realMetricsCited: `${xp} XP conquistados | ${streak} dias de ofensiva contínua`,
     urgency: 'baixa',
+    type: 'xp',
   })
 
   return recommendations

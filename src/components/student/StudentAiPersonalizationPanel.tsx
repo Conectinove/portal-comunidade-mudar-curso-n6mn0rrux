@@ -9,35 +9,21 @@ import {
   generateStudentPortalAiCopy,
   generateStudentRealRecommendations,
   saveStudentPortalConfig,
+  StudentRealDataContext,
+  fetchStudentRealContext,
 } from '@/services/studentPortalConfigService'
 import { useToast } from '@/hooks/use-toast'
 
 interface StudentAiPersonalizationPanelProps {
   config: StudentPortalConfig
   onConfigChange: (newConfig: StudentPortalConfig) => void
-  studentRealStats?: {
-    xp: number
-    frequency: number
-    simulationsAverage: number
-    typingWpm: number
-    typingAccuracy: number
-    streak: number
-    studentName?: string
-  }
+  studentRealStats?: StudentRealDataContext
 }
 
 export const StudentAiPersonalizationPanel: React.FC<StudentAiPersonalizationPanelProps> = ({
   config,
   onConfigChange,
-  studentRealStats = {
-    xp: 750,
-    frequency: 100,
-    simulationsAverage: 85,
-    typingWpm: 42,
-    typingAccuracy: 97,
-    streak: 4,
-    studentName: 'Ronaldo Barreto',
-  },
+  studentRealStats,
 }) => {
   const { toast } = useToast()
   const [prompt, setPrompt] = useState('')
@@ -146,7 +132,13 @@ export const StudentAiPersonalizationPanel: React.FC<StudentAiPersonalizationPan
   const handleGenerateStudentRecommendations = async () => {
     setIsGeneratingRecs(true)
     try {
-      const realCards = generateStudentRealRecommendations(studentRealStats)
+      // Carrega dados reais do banco se não fornecido com aulas/simulados
+      let effectiveStats = studentRealStats
+      if (!effectiveStats || !effectiveStats.pendingLessons) {
+        effectiveStats = await fetchStudentRealContext()
+      }
+
+      const realCards = generateStudentRealRecommendations(effectiveStats)
       const nextConfig: StudentPortalConfig = {
         ...config,
         aiRecommendations: {
@@ -154,7 +146,7 @@ export const StudentAiPersonalizationPanel: React.FC<StudentAiPersonalizationPan
           visible: true,
           cards: realCards,
           generatedAt: new Date().toISOString(),
-          lastFocusPrompt: `Baseado em métricas reais: ${studentRealStats.frequency}% presença, ${studentRealStats.simulationsAverage} simulados, ${studentRealStats.typingWpm} WPM`,
+          lastFocusPrompt: `Baseado em métricas reais: ${effectiveStats.frequency}% presença, ${effectiveStats.simulationsAverage} simulados, ${effectiveStats.typingWpm} WPM`,
         },
       }
 
@@ -163,7 +155,7 @@ export const StudentAiPersonalizationPanel: React.FC<StudentAiPersonalizationPan
 
       toast({
         title: 'Recomendações geradas com dados reais!',
-        description: `Criadas ${realCards.length} recomendações citando frequência, simulados, WPM e XP do aluno.`,
+        description: `Criadas ${realCards.length} recomendações citando aulas pendentes, simulados, trilhas e métricas reais do aluno.`,
       })
     } finally {
       setIsGeneratingRecs(false)

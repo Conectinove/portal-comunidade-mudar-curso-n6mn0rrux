@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/contexts/AuthContext'
 import { TrackMilestonesProgressBar } from '@/components/classroom/TrackMilestonesProgressBar'
+import { TrackChallengesSection } from '@/components/classroom/TrackChallengesSection'
 import {
   getLearningTracksWithProgress,
   type LearningTrackWithCourses as LearningTrackWithProgress,
@@ -36,31 +37,25 @@ export default function TrilhasAprendizado() {
   const [loading, setLoading] = useState(true)
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null)
 
-  useEffect(() => {
-    let isMounted = true
-    setLoading(true)
-    getLearningTracksWithProgress(user?.id)
-      .then((data) => {
-        if (isMounted) {
-          setTracks(data)
-          if (data.length > 0 && !selectedTrackId) {
-            // Se houver trilha ativa, seleciona a primeira por padrão
-            setSelectedTrackId(data[0].id)
-          }
-        }
-      })
-      .catch((err) => {
-        console.error('Erro ao carregar trilhas:', err)
-        toast.error('Não foi possível carregar as trilhas de aprendizado.')
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false)
-      })
-
-    return () => {
-      isMounted = false
+  const loadTracks = React.useCallback(async () => {
+    try {
+      const data = await getLearningTracksWithProgress(user?.id)
+      setTracks(data)
+      if (data.length > 0 && !selectedTrackId) {
+        setSelectedTrackId(data[0].id)
+      }
+    } catch (err) {
+      console.error('Erro ao carregar trilhas:', err)
+      toast.error('Não foi possível carregar as trilhas de aprendizado.')
+    } finally {
+      setLoading(false)
     }
-  }, [user?.id])
+  }, [user?.id, selectedTrackId])
+
+  useEffect(() => {
+    setLoading(true)
+    void loadTracks()
+  }, [loadTracks])
 
   const selectedTrack = tracks.find((t) => t.id === selectedTrackId) || tracks[0] || null
 
@@ -259,6 +254,19 @@ export default function TrilhasAprendizado() {
                         insígnias!
                       </p>
                     </div>
+
+                    {/* Desafios de Gamificação da Trilha */}
+                    <TrackChallengesSection
+                      trackId={selectedTrack.id}
+                      trackTitle={selectedTrack.title}
+                      trackProgressPercent={selectedTrack.progressPercent}
+                      completedLessonsCount={selectedTrack.completedLessons}
+                      quizBestScore={82}
+                      typingBestWpm={45}
+                      onRewardClaimed={() => {
+                        void loadTracks()
+                      }}
+                    />
 
                     {/* Próximo Curso Recomendado */}
                     {selectedTrack.nextCourse ? (

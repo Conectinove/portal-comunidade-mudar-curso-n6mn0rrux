@@ -122,6 +122,9 @@ export interface StudentPerformanceData {
   forumThreadsCount: number
   videoFeedbacksCount: number
   flashcardsCount: number
+  courseCertificatesCount: number
+  studyMaterialsDownloadedCount: number
+  presenceRecordsCount: number
   lastMoodEmoji: string | null
   lastMoodNote: string | null
   communityEngagementScore: number
@@ -212,6 +215,9 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     forumThreadsCount: 0,
     videoFeedbacksCount: 0,
     flashcardsCount: 0,
+    courseCertificatesCount: 0,
+    studyMaterialsDownloadedCount: 0,
+    presenceRecordsCount: 0,
     lastMoodEmoji: null,
     lastMoodNote: null,
     communityEngagementScore: 0,
@@ -429,6 +435,22 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       })
       .catch(() => ({ totalItems: 0 }))
 
+    // 13g. Certificados de cursos emitidos pelo portal (course_certificates)
+    const courseCertificatesPromise = pb
+      .collection('course_certificates')
+      .getList(1, 1, {
+        filter: `student = "${studentId}" || user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
+    // 13h. Downloads de materiais de apoio (study_material_downloads)
+    const materialDownloadsPromise = pb
+      .collection('study_material_downloads')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
     // 14. Resgates de recompensas (reward_redemptions)
     const rewardsPromise = pb
       .collection('reward_redemptions')
@@ -478,6 +500,8 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       videoFeedbackRes,
       moodsRes,
       flashcardsRes,
+      courseCertsRes,
+      materialDownloadsRes,
       rewardsRes,
       challengeParts,
       xpHistoryList,
@@ -504,12 +528,13 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       videoFeedbackPromise,
       moodsPromise,
       flashcardsPromise,
+      courseCertificatesPromise,
+      materialDownloadsPromise,
       rewardsPromise,
       challengesPromise,
       xpHistoryPromise,
       coursesProgressPromise,
     ])
-
     if (coursesProgressRes) {
       result.coursesEnrolledCount = coursesProgressRes.totalEnrolledCourses
       result.coursesCompletedCount = coursesProgressRes.totalCompletedCourses
@@ -621,6 +646,10 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     result.forumThreadsCount = Number(forumThreadsRes?.totalItems || 0)
     result.videoFeedbacksCount = Number(videoFeedbackRes?.totalItems || 0)
     result.flashcardsCount = Number(flashcardsRes?.totalItems || 0)
+    result.courseCertificatesCount = Number(courseCertsRes?.totalItems || 0)
+    result.studyMaterialsDownloadedCount = Number(materialDownloadsRes?.totalItems || 0)
+    result.presenceRecordsCount = result.presentCount
+
     if (moodsRes && moodsRes.items && moodsRes.items.length > 0) {
       result.lastMoodEmoji = moodsRes.items[0].emoji || null
       result.lastMoodNote = moodsRes.items[0].note || null
@@ -633,7 +662,11 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       result.pollVotesCount * 8 +
       result.forumThreadsCount * 12 +
       result.videoFeedbacksCount * 6 +
-      result.flashcardsCount * 10
+      result.flashcardsCount * 10 +
+      result.courseCertificatesCount * 25 +
+      result.studyMaterialsDownloadedCount * 4 +
+      result.presenceRecordsCount * 5 +
+      (result.typingTotalSessions || 0) * 3
 
     // Processar Resgates de recompensas (Frente 4)
     result.rewardsClaimedCount = Number(rewardsRes?.totalItems || 0)

@@ -1694,15 +1694,6 @@ export default function StudentPortal() {
                 onConfigChange={(newConfig) => {
                   setPortalConfig(newConfig)
                 }}
-                studentRealStats={{
-                  xp: 1450,
-                  frequency: 92,
-                  simulationsAverage: 88,
-                  typingWpm: 46,
-                  typingAccuracy: 98,
-                  streak: 5,
-                  studentName,
-                }}
               />
             </div>
           )}
