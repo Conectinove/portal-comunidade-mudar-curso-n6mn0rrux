@@ -59,6 +59,8 @@ import type {
 import { downloadBonusHtml, formatMarkdownToHtml } from '@/lib/bonusExport'
 import { MagicAuthorPlayerBlock } from '@/components/classroom/MagicAuthorPlayerBlock'
 import { StructuredLessonPlayerView } from '@/components/courses/StructuredLessonPlayerView'
+import { DedicatedVideoPlayer } from '@/components/classroom/DedicatedVideoPlayer'
+import { EnhancedAudioPlayer } from '@/components/classroom/EnhancedAudioPlayer'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 import { trackEngagementEvent } from '@/services/engagementEventsService'
@@ -169,10 +171,6 @@ export function LessonPlayerModal({
 
   // Estado local para cópia de código
   const [copiedCode, setCopiedCode] = useState(false)
-
-  // Estado local para player de áudio dedicado
-  const [isAudioPlaying, setIsAudioPlaying] = useState(false)
-  const audioRef = React.useRef<HTMLAudioElement | null>(null)
 
   const [viewingMaterial, setViewingMaterial] = useState<CourseBonusItem | null>(null)
 
@@ -288,7 +286,6 @@ export function LessonPlayerModal({
     setCurrentCardIndex(0)
     setIsCardFlipped(false)
     setCopiedCode(false)
-    setIsAudioPlaying(false)
 
     const loadPoll = async () => {
       if (!pf.enquete?.question) return
@@ -652,15 +649,18 @@ export function LessonPlayerModal({
                     </video>
                   </div>
                 ) : mainVideoEmbedUrl ? (
-                  <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-lg">
-                    <iframe
-                      src={mainVideoEmbedUrl}
-                      title={lesson.title}
-                      className="h-full w-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
+                  <DedicatedVideoPlayer
+                    embedUrl={mainVideoEmbedUrl}
+                    title={lesson.title}
+                    rawUrl={lesson.video_url}
+                    provider={
+                      mainVideoEmbedUrl.includes('vimeo')
+                        ? 'vimeo'
+                        : mainVideoEmbedUrl.includes('youtube')
+                          ? 'youtube'
+                          : 'external'
+                    }
+                  />
                 ) : lesson.video_url ? (
                   <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-5 text-center space-y-2">
                     <Film className="mx-auto h-8 w-8 text-violet-500" />
@@ -725,35 +725,25 @@ export function LessonPlayerModal({
 
                             {/* Renderização real por tipo */}
                             {emb.type === 'youtube' && ytUrl ? (
-                              <div className="aspect-video w-full rounded-xl overflow-hidden bg-black shadow-xs">
-                                <iframe
-                                  src={ytUrl}
-                                  title={emb.title || 'YouTube Media'}
-                                  className="w-full h-full border-0"
-                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                  allowFullScreen
-                                />
-                              </div>
+                              <DedicatedVideoPlayer
+                                embedUrl={ytUrl}
+                                title={emb.title || 'YouTube Media'}
+                                rawUrl={emb.url}
+                                provider="youtube"
+                              />
                             ) : emb.type === 'vimeo' && vimUrl ? (
-                              <div className="aspect-video w-full rounded-xl overflow-hidden bg-black shadow-xs">
-                                <iframe
-                                  src={vimUrl}
-                                  title={emb.title || 'Vimeo Media'}
-                                  className="w-full h-full border-0"
-                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                  allowFullScreen
-                                />
-                              </div>
+                              <DedicatedVideoPlayer
+                                embedUrl={vimUrl}
+                                title={emb.title || 'Vimeo Media'}
+                                rawUrl={emb.url}
+                                provider="vimeo"
+                              />
                             ) : emb.type === 'audio' ? (
-                              <div className="p-3 bg-white rounded-xl border border-neutral-200 flex flex-col gap-2">
-                                <div className="flex items-center gap-2 text-xs text-neutral-700 font-semibold">
-                                  <Volume2 className="w-4 h-4 text-[#8031dc]" />
-                                  <span>Player de Áudio</span>
-                                </div>
-                                <audio controls className="w-full h-10" src={emb.url}>
-                                  Seu navegador não suporta a tag de áudio.
-                                </audio>
-                              </div>
+                              <EnhancedAudioPlayer
+                                src={emb.url}
+                                title={emb.title || 'Player de Áudio Complementar'}
+                                subtitle="Mídia de áudio incorporada desta aula"
+                              />
                             ) : emb.type === 'custom' && emb.url.includes('<iframe') ? (
                               <div
                                 className="aspect-video w-full rounded-xl overflow-hidden bg-neutral-900 shadow-xs flex items-center justify-center [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0"
@@ -934,43 +924,57 @@ export function LessonPlayerModal({
                                       type="button"
                                       disabled={pollVoted || isSubmittingPollVote}
                                       onClick={() => void handleVoteClick(opt, oIdx)}
-                                      className={`relative w-full p-3 rounded-xl border text-xs font-medium text-left transition overflow-hidden flex items-center justify-between ${
+                                      className={`group/poll relative w-full p-3 sm:p-3.5 rounded-xl border text-xs font-medium text-left transition-all duration-300 overflow-hidden flex items-center justify-between ${
                                         isSelected
-                                          ? 'bg-violet-600/10 text-violet-950 border-violet-600 font-bold shadow-2xs'
+                                          ? 'bg-violet-100/70 text-violet-950 border-violet-600 ring-2 ring-violet-500/30 font-bold shadow-xs scale-[1.01]'
                                           : pollVoted
-                                            ? 'bg-white border-neutral-200 text-neutral-800 cursor-default'
-                                            : 'bg-white border-neutral-200 hover:border-violet-400 hover:bg-violet-50/30 text-neutral-800 cursor-pointer'
+                                            ? 'bg-white/80 border-neutral-200 text-neutral-700 cursor-default opacity-90'
+                                            : 'bg-white border-neutral-200 hover:border-violet-400 hover:bg-violet-50/40 text-neutral-800 cursor-pointer hover:shadow-2xs active:scale-[0.99]'
                                       }`}
                                     >
-                                      {/* Barra de progresso da apuração após votar */}
+                                      {/* Barra animada de apuração com preenchimento suave */}
                                       {pollVoted && (
                                         <div
-                                          className="absolute inset-y-0 left-0 bg-violet-500/15 transition-all duration-500 pointer-events-none"
+                                          className={`absolute inset-y-0 left-0 transition-all duration-700 ease-out pointer-events-none ${
+                                            isSelected ? 'bg-violet-500/25' : 'bg-neutral-300/25'
+                                          }`}
                                           style={{ width: `${pct}%` }}
                                         />
                                       )}
 
-                                      <div className="relative z-10 flex items-center gap-2 min-w-0 pr-2">
+                                      <div className="relative z-10 flex items-center gap-2.5 min-w-0 pr-2">
                                         <span
-                                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
+                                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 transition-transform ${
                                             isSelected
-                                              ? 'bg-violet-600 text-white'
-                                              : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                                              ? 'bg-violet-600 text-white shadow-xs scale-110'
+                                              : 'bg-neutral-100 text-neutral-600 border border-neutral-200 group-hover/poll:border-violet-300'
                                           }`}
                                         >
                                           {String.fromCharCode(65 + oIdx)}
                                         </span>
-                                        <span className="truncate">{replaceDynamicTags(opt)}</span>
+                                        <span className="truncate font-semibold">
+                                          {replaceDynamicTags(opt)}
+                                        </span>
                                       </div>
 
                                       <div className="relative z-10 flex items-center gap-2 shrink-0">
-                                        {pollVoted && (
-                                          <span className="text-[11px] font-bold text-violet-700 font-mono">
-                                            {pct}% ({votesCount})
+                                        {isSelected && (
+                                          <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wide uppercase px-2 py-0.5 rounded-full bg-violet-600 text-white shadow-2xs animate-pulse">
+                                            <CheckCircle className="w-3 h-3" />
+                                            <span>Seu voto</span>
                                           </span>
                                         )}
-                                        {isSelected && (
-                                          <CheckCircle className="w-4 h-4 text-violet-600 shrink-0" />
+
+                                        {pollVoted && (
+                                          <span
+                                            className={`text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
+                                              isSelected
+                                                ? 'bg-violet-200/80 text-violet-950 font-black'
+                                                : 'text-neutral-600 bg-neutral-100/70'
+                                            }`}
+                                          >
+                                            {pct}% ({votesCount})
+                                          </span>
                                         )}
                                       </div>
                                     </button>
@@ -979,11 +983,18 @@ export function LessonPlayerModal({
                               </div>
 
                               {pollVoted && (
-                                <p className="text-[11px] text-emerald-700 font-medium flex items-center gap-1.5 pt-1">
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                  Seu voto foi computado! Você pode acompanhar o percentual em tempo
-                                  real.
-                                </p>
+                                <div className="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-2 text-[11px] text-emerald-800 font-semibold animate-in fade-in slide-in-from-bottom-1 duration-300">
+                                  <div className="flex items-center gap-1.5">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <span>
+                                      Voto registrado com sucesso! Você pode acompanhar a apuração
+                                      em tempo real.
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md shrink-0">
+                                    Voto computado
+                                  </span>
+                                </div>
                               )}
                             </div>
                           )
@@ -1054,7 +1065,32 @@ export function LessonPlayerModal({
                                   </span>
                                 </div>
 
-                                <div className="py-4 my-auto text-center">
+                                <div className="py-4 my-auto text-center space-y-3">
+                                  {/* Imagem do card (pode ser configurada no verso/resposta ou na pergunta) */}
+                                  {activeCard.image_url && (
+                                    <div className="flex justify-center">
+                                      <div className="relative max-h-40 sm:max-h-48 overflow-hidden rounded-xl border border-neutral-200/80 bg-neutral-50 shadow-2xs group-hover:border-indigo-300 transition-all">
+                                        <img
+                                          src={activeCard.image_url}
+                                          alt={
+                                            isCardFlipped
+                                              ? activeCard.answer || 'Ilustração do flashcard'
+                                              : activeCard.question || 'Ilustração do flashcard'
+                                          }
+                                          className="max-h-40 sm:max-h-48 w-auto object-contain mx-auto"
+                                          loading="lazy"
+                                          onError={(e) => {
+                                            // Se falhar o carregamento da imagem, esconde silenciosamente o elemento
+                                            ;(e.currentTarget as HTMLElement).style.display = 'none'
+                                          }}
+                                        />
+                                        <span className="absolute bottom-1 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-mono backdrop-blur-xs">
+                                          {isCardFlipped ? 'Verso' : 'Frente'}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  )}
+
                                   <p
                                     className={`text-sm sm:text-base font-extrabold leading-relaxed transition-all ${
                                       isCardFlipped
@@ -1293,66 +1329,14 @@ export function LessonPlayerModal({
                   </div>
                 )}
 
-                {/* 3.1.1 PLAYER DEDICADO DE ÁUDIO SE EXISTIR ÁUDIO ANEXO OU URL DE ÁUDIO */}
+                {/* 3.1.1 PLAYER DEDICADO DE ÁUDIO REFINADO SE EXISTIR ÁUDIO ANEXO OU URL DE ÁUDIO */}
                 {directAudioUrl && (
                   <div className="pt-2 border-t border-neutral-100">
-                    <div className="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-white to-purple-50/60 p-4 shadow-2xs space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                            <Volume2 className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h4 className="text-xs sm:text-sm font-bold text-neutral-900">
-                              Áudio da Aula / Podcast Narrado
-                            </h4>
-                            <p className="text-[11px] text-neutral-500">
-                              Ouça a explicação ou narração complementar
-                            </p>
-                          </div>
-                        </div>
-
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => {
-                            if (!audioRef.current) return
-                            if (isAudioPlaying) {
-                              audioRef.current.pause()
-                              setIsAudioPlaying(false)
-                            } else {
-                              void audioRef.current.play()
-                              setIsAudioPlaying(true)
-                            }
-                          }}
-                          className="h-8 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold gap-1.5 shadow-2xs"
-                        >
-                          {isAudioPlaying ? (
-                            <>
-                              <Pause className="w-3.5 h-3.5" />
-                              <span>Pausar</span>
-                            </>
-                          ) : (
-                            <>
-                              <Play className="w-3.5 h-3.5 fill-current" />
-                              <span>Tocar</span>
-                            </>
-                          )}
-                        </Button>
-                      </div>
-
-                      <audio
-                        ref={audioRef}
-                        controls
-                        src={directAudioUrl}
-                        onPlay={() => setIsAudioPlaying(true)}
-                        onPause={() => setIsAudioPlaying(false)}
-                        onEnded={() => setIsAudioPlaying(false)}
-                        className="w-full h-10 rounded-lg"
-                      >
-                        Seu navegador não suporta a tag de áudio.
-                      </audio>
-                    </div>
+                    <EnhancedAudioPlayer
+                      src={directAudioUrl}
+                      title="Áudio da Aula / Podcast Narrado"
+                      subtitle="Ouça a explicação ou narração complementar com controles e velocidade"
+                    />
                   </div>
                 )}
 

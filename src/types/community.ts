@@ -915,6 +915,7 @@ export interface LessonFlashcardItem {
   id: string
   question: string
   answer: string
+  image_url?: string
 }
 
 export interface LessonCodeSnippetConfig {

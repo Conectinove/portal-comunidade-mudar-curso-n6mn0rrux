@@ -30,6 +30,8 @@ import {
   Layers,
   Code2,
   Paperclip,
+  Image as ImageIcon,
+  Upload,
 } from 'lucide-react'
 import {
   updateClassroomLesson,
@@ -37,6 +39,7 @@ import {
   duplicateClassroomLesson,
   reorderClassroomLessons,
 } from '@/services/community'
+import pb from '@/lib/pocketbase/client'
 import type { ClassroomLessonRecord, CourseModuleRecord } from '@/types/community'
 
 interface ClassroomLessonPropertiesModalProps {
@@ -78,8 +81,11 @@ export function ClassroomLessonPropertiesModal({
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptionsText, setPollOptionsText] = useState('')
   const [flashcardsList, setFlashcardsList] = useState<
-    Array<{ id: string; question: string; answer: string }>
-  >([{ id: '1', question: '', answer: '' }])
+    Array<{ id: string; question: string; answer: string; image_url?: string }>
+  >([{ id: '1', question: '', answer: '', image_url: '' }])
+  const fileInputFlashcardRef = React.useRef<HTMLInputElement | null>(null)
+  const activeCardIndexForUpload = React.useRef<number | null>(null)
+  const [uploadingCardImage, setUploadingCardImage] = useState<number | null>(null)
   const [codeSnippet, setCodeSnippet] = useState('')
   const [codeLanguage, setCodeLanguage] = useState('javascript')
 
@@ -108,9 +114,16 @@ export function ClassroomLessonPropertiesModal({
       setPollOptionsText((pf.enquete?.options || []).join('\n'))
 
       if (pf.flashcards?.cards && pf.flashcards.cards.length > 0) {
-        setFlashcardsList(pf.flashcards.cards)
+        setFlashcardsList(
+          pf.flashcards.cards.map((c) => ({
+            id: c.id,
+            question: c.question,
+            answer: c.answer,
+            image_url: c.image_url || '',
+          })),
+        )
       } else {
-        setFlashcardsList([{ id: '1', question: '', answer: '' }])
+        setFlashcardsList([{ id: '1', question: '', answer: '', image_url: '' }])
       }
 
       setCodeSnippet(pf.code_block?.code || pf.html_css?.code || '')
@@ -194,11 +207,12 @@ export function ClassroomLessonPropertiesModal({
       if (lessonType === 'flashcards') {
         activeFeaturesSet.add('flashcards')
         const validCards = flashcardsList
-          .filter((c) => c.question.trim() || c.answer.trim())
+          .filter((c) => c.question.trim() || c.answer.trim() || c.image_url?.trim())
           .map((c, idx) => ({
             id: c.id || String(idx + 1),
             question: c.question.trim() || `Pergunta ${idx + 1}`,
             answer: c.answer.trim() || 'Resposta',
+            image_url: c.image_url?.trim() || undefined,
           }))
         updatedFlashcards = {
           title: cleanTitle,
@@ -318,8 +332,53 @@ export function ClassroomLessonPropertiesModal({
     }
   }
 
+  const handleUploadFlashcardImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    const cardIdx = activeCardIndexForUpload.current
+    if (!file || cardIdx === null || cardIdx === undefined) return
+
+    setUploadingCardImage(cardIdx)
+    try {
+      let uploadedUrl = ''
+      try {
+        const formData = new FormData()
+        formData.append('title', `flashcard-${Date.now()}`)
+        formData.append('slide_images', file)
+        const record = await (pb.collection('carrossel_slides') as any).create(formData)
+        if (record?.slide_images?.[0]) {
+          uploadedUrl = pb.files.getUrl(record, record.slide_images[0])
+        }
+      } catch (errUpload) {
+        console.warn('Fallback para URL de objeto:', errUpload)
+      }
+
+      if (!uploadedUrl) {
+        uploadedUrl = URL.createObjectURL(file)
+      }
+
+      setFlashcardsList((prev) =>
+        prev.map((c, i) => (i === cardIdx ? { ...c, image_url: uploadedUrl } : c)),
+      )
+      toast.success('Imagem anexada ao flashcard com sucesso!')
+    } catch {
+      toast.error('Erro ao anexar imagem do flashcard')
+    } finally {
+      setUploadingCardImage(null)
+      if (fileInputFlashcardRef.current) {
+        fileInputFlashcardRef.current.value = ''
+      }
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <input
+        ref={fileInputFlashcardRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => void handleUploadFlashcardImage(e)}
+      />
       <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-violet-100 dark:border-violet-900/50 p-6 sm:p-7 shadow-2xl">
         <DialogHeader className="space-y-1.5 pb-2 border-b border-border">
           <div className="flex items-center justify-between gap-3">
@@ -755,6 +814,69 @@ export function ClassroomLessonPropertiesModal({
                       placeholder="Verso: Resposta ou explicação..."
                       className="rounded-lg h-8 text-xs"
                     />
+
+                    {/* Campo de Imagem (URL ou Anexar Arquivo) */}
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <div className="relative flex-1">
+                        <Input
+                          value={card.image_url || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setFlashcardsList((prev) =>
+                              prev.map((c, i) => (i === idx ? { ...c, image_url: val } : c)),
+                            )
+                          }}
+                          placeholder="URL da imagem ilustrativa (opcional)..."
+                          className="rounded-lg h-7 text-[11px] pr-8"
+                        />
+                        {card.image_url && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFlashcardsList((prev) =>
+                                prev.map((c, i) => (i === idx ? { ...c, image_url: '' } : c)),
+                              )
+                            }
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-rose-500 text-xs"
+                            title="Remover imagem"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={uploadingCardImage === idx}
+                        onClick={() => {
+                          activeCardIndexForUpload.current = idx
+                          fileInputFlashcardRef.current?.click()
+                        }}
+                        className="h-7 px-2 text-[10px] font-bold rounded-lg shrink-0 gap-1 border-emerald-200 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/60"
+                        title="Anexar arquivo de imagem do computador"
+                      >
+                        <Upload className="w-3 h-3" />
+                        <span>{uploadingCardImage === idx ? 'Enviando...' : 'Anexar'}</span>
+                      </Button>
+
+                      {card.image_url && (
+                        <div
+                          className="w-7 h-7 rounded-md border border-emerald-300 overflow-hidden shrink-0 bg-neutral-100"
+                          title="Preview da imagem do card"
+                        >
+                          <img
+                            src={card.image_url}
+                            alt={`Preview card ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              ;(e.currentTarget as HTMLElement).style.display = 'none'
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

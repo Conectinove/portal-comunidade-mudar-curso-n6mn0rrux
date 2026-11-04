@@ -1,0 +1,280 @@
+import React, { useState, useRef, useEffect, useCallback } from 'react'
+import { Play, Pause, Volume2, RotateCcw, RotateCw, Gauge } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+
+interface EnhancedAudioPlayerProps {
+  src: string
+  title?: string
+  subtitle?: string
+  className?: string
+}
+
+const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2] as const
+
+function formatAudioTime(seconds: number): string {
+  if (!seconds || isNaN(seconds) || seconds < 0) return '00:00'
+  const totalSecs = Math.floor(seconds)
+  const mins = Math.floor(totalSecs / 60)
+  const secs = totalSecs % 60
+  const formattedMins = String(mins).padStart(2, '0')
+  const formattedSecs = String(secs).padStart(2, '0')
+  return `${formattedMins}:${formattedSecs}`
+}
+
+/**
+ * Player de Áudio dedicado e refinado para o fluxo da aula:
+ * - Play / Pause real com tratamento de erro
+ * - Barra de progresso clicável e arrastável (seek)
+ * - Tempo atual e tempo total formatados (mm:ss)
+ * - Saltos rápidos (-10s / +10s)
+ * - Controle de velocidade de reprodução (0.75x, 1x, 1.25x, 1.5x, 2x)
+ * - Identidade visual alinhada com o portal
+ */
+export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
+  src,
+  title = 'Áudio da Aula / Podcast Narrado',
+  subtitle = 'Ouça a explicação ou narração complementar',
+  className = '',
+}) => {
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const progressBarRef = useRef<HTMLDivElement | null>(null)
+
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [speed, setSpeed] = useState<number>(1)
+  const [isSeeking, setIsSeeking] = useState(false)
+
+  // Atualização do tempo atual
+  const handleTimeUpdate = () => {
+    if (!audioRef.current || isSeeking) return
+    setCurrentTime(audioRef.current.currentTime)
+  }
+
+  // Carregamento de metadados (duração)
+  const handleLoadedMetadata = () => {
+    if (!audioRef.current) return
+    const dur = audioRef.current.duration
+    if (dur && !isNaN(dur) && isFinite(dur)) {
+      setDuration(dur)
+    }
+  }
+
+  // Toggle Play / Pause
+  const togglePlay = async () => {
+    if (!audioRef.current) return
+    if (isPlaying) {
+      audioRef.current.pause()
+      setIsPlaying(false)
+    } else {
+      try {
+        await audioRef.current.play()
+        setIsPlaying(true)
+      } catch (err) {
+        console.warn('Erro ao reproduzir áudio:', err)
+      }
+    }
+  }
+
+  // Mudança de velocidade
+  const cycleSpeed = () => {
+    const currentIdx = SPEED_OPTIONS.indexOf(speed as any)
+    const nextIdx = currentIdx === -1 || currentIdx >= SPEED_OPTIONS.length - 1 ? 0 : currentIdx + 1
+    const nextSpeed = SPEED_OPTIONS[nextIdx]
+    setSpeed(nextSpeed)
+    if (audioRef.current) {
+      audioRef.current.playbackRate = nextSpeed
+    }
+  }
+
+  // Pular -10s ou +10s
+  const skipTime = (delta: number) => {
+    if (!audioRef.current) return
+    const newTime = Math.max(0, Math.min(duration || 0, audioRef.current.currentTime + delta))
+    audioRef.current.currentTime = newTime
+    setCurrentTime(newTime)
+  }
+
+  // Cálculo de posição no seek
+  const calculateSeekTime = useCallback(
+    (clientX: number) => {
+      if (!progressBarRef.current || !duration) return 0
+      const rect = progressBarRef.current.getBoundingClientRect()
+      const clickX = Math.max(0, Math.min(clientX - rect.left, rect.width))
+      const pct = clickX / rect.width
+      return pct * duration
+    },
+    [duration],
+  )
+
+  const handleSeekStart = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!duration) return
+    setIsSeeking(true)
+    const targetTime = calculateSeekTime(e.clientX)
+    setCurrentTime(targetTime)
+    if (audioRef.current) {
+      audioRef.current.currentTime = targetTime
+    }
+
+    const onMouseMove = (moveEvt: MouseEvent) => {
+      const movedTime = calculateSeekTime(moveEvt.clientX)
+      setCurrentTime(movedTime)
+      if (audioRef.current) {
+        audioRef.current.currentTime = movedTime
+      }
+    }
+
+    const onMouseUp = () => {
+      setIsSeeking(false)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
+  }
+
+  // Touch seek para mobile
+  const handleTouchSeek = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!duration || !e.touches[0]) return
+    const targetTime = calculateSeekTime(e.touches[0].clientX)
+    setCurrentTime(targetTime)
+    if (audioRef.current) {
+      audioRef.current.currentTime = targetTime
+    }
+  }
+
+  // Aplica velocidade inicial ou quando src mudar
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = speed
+    }
+  }, [speed, src])
+
+  const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
+
+  return (
+    <div
+      className={`rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/90 via-white to-purple-50/70 p-4 sm:p-5 shadow-sm space-y-3.5 ${className}`}
+    >
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onTimeUpdate={handleTimeUpdate}
+        onLoadedMetadata={handleLoadedMetadata}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => {
+          setIsPlaying(false)
+          setCurrentTime(0)
+        }}
+        className="hidden"
+      />
+
+      {/* Cabeçalho do player com metadados e botão de play/pause principal */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-2xl bg-[#8031dc] text-white flex items-center justify-center shrink-0 shadow-md shadow-violet-200">
+            <Volume2 className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h4 className="text-xs sm:text-sm font-extrabold text-neutral-900 truncate tracking-tight">
+              {title}
+            </h4>
+            <p className="text-[11px] text-neutral-500 truncate">{subtitle}</p>
+          </div>
+        </div>
+
+        {/* Controles de reprodução: Play/Pause, Saltos e Velocidade */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => skipTime(-10)}
+            title="Voltar 10 segundos"
+            className="h-8 w-8 p-0 rounded-xl text-neutral-600 hover:text-violet-700 hover:bg-violet-100/60"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void togglePlay()}
+            className="h-9 px-3.5 rounded-xl bg-[#8031dc] hover:bg-[#6c24be] text-white text-xs font-black gap-1.5 shadow-xs transition"
+          >
+            {isPlaying ? (
+              <>
+                <Pause className="w-3.5 h-3.5 fill-current" />
+                <span>Pausar</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Tocar</span>
+              </>
+            )}
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => skipTime(10)}
+            title="Avançar 10 segundos"
+            className="h-8 w-8 p-0 rounded-xl text-neutral-600 hover:text-violet-700 hover:bg-violet-100/60"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={cycleSpeed}
+            title="Alterar velocidade de reprodução"
+            className="h-8 px-2 rounded-xl border-violet-200 bg-white hover:bg-violet-50 text-violet-800 text-[11px] font-black font-mono shadow-2xs gap-1"
+          >
+            <Gauge className="w-3 h-3 text-violet-600" />
+            <span>{speed}x</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Barra de Progresso Interativa com Seek e Timer */}
+      <div className="space-y-1.5 pt-1">
+        <div
+          ref={progressBarRef}
+          role="slider"
+          aria-valuemin={0}
+          aria-valuemax={duration || 100}
+          aria-valuenow={currentTime}
+          tabIndex={0}
+          onMouseDown={handleSeekStart}
+          onTouchStart={handleTouchSeek}
+          onTouchMove={handleTouchSeek}
+          className="group relative h-2.5 w-full bg-violet-200/60 rounded-full cursor-pointer overflow-visible select-none transition-all hover:h-3"
+        >
+          {/* Preenchimento do progresso */}
+          <div
+            className="absolute inset-y-0 left-0 bg-[#8031dc] rounded-full transition-all duration-75 relative"
+            style={{ width: `${progressPct}%` }}
+          >
+            {/* Indicador visual de ponteiro no topo da barra */}
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3.5 h-3.5 bg-white border-2 border-[#8031dc] rounded-full shadow-md scale-0 group-hover:scale-100 transition-transform" />
+          </div>
+        </div>
+
+        {/* Marcadores de tempo: decorrido e restante/total */}
+        <div className="flex items-center justify-between text-[11px] font-mono font-bold text-neutral-500">
+          <span className="text-violet-900">{formatAudioTime(currentTime)}</span>
+          <span className="text-neutral-400">
+            {duration > 0 ? formatAudioTime(duration) : 'Carregando...'}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
