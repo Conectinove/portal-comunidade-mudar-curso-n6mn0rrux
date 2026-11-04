@@ -13,6 +13,9 @@ import {
   GraduationCap,
   Timer,
   Loader2,
+  CalendarCheck,
+  Video,
+  Radio,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -35,6 +38,9 @@ export interface TrackChallengeItem {
     | 'feed_posts'
     | 'streak_days'
     | 'study_hours'
+    | 'event_attendance'
+    | 'event_live_participate'
+    | 'event_rsvp'
     | 'general'
   target_value: number
   xp_reward: number
@@ -83,6 +89,11 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
   const [userPosts, setUserPosts] = useState(feedPostsCount ?? 0)
   const [userHours, setUserHours] = useState(studyHours ?? 0)
 
+  // Métricas de eventos do aluno (presenças, lives participadas, rsvp)
+  const [eventAttendances, setEventAttendances] = useState(0)
+  const [eventLiveParticipations, setEventLiveParticipations] = useState(0)
+  const [eventRsvps, setEventRsvps] = useState(0)
+
   useEffect(() => {
     let isMounted = true
     const currentUserId = pb.authStore.record?.id
@@ -113,6 +124,53 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
           const estimatedHours = Math.max(1, Math.round((completedLessonsCount * 45) / 60))
           if (isMounted) setUserHours(estimatedHours)
         }
+
+        // Métricas de Eventos e Presenças
+        const [attRes, liveRes, eventsRes, commEventsRes] = await Promise.allSettled([
+          // Presenças registradas na chamada
+          pb.collection('attendance_records').getList(1, 1, {
+            filter: `user = "${currentUserId}" && (status = "present" || status = "late")`,
+          }),
+          // Participação em aulas/salas ao vivo
+          pb.collection('live_room_events').getList(1, 1, {
+            filter: `user = "${currentUserId}"`,
+          }),
+          // Eventos gerais da comunidade com RSVP/presença
+          pb.collection('events').getFullList({
+            filter: `attendees ~ "${currentUserId}"`,
+            fields: 'id,type',
+          }),
+          // Eventos adicionais da comunidade
+          pb.collection('community_events').getFullList({
+            filter: `attendee_ids ~ "${currentUserId}"`,
+            fields: 'id',
+          }),
+        ])
+
+        if (!isMounted) return
+
+        const attCount = attRes.status === 'fulfilled' ? attRes.value.totalItems || 0 : 0
+        const liveCount = liveRes.status === 'fulfilled' ? liveRes.value.totalItems || 0 : 0
+        const eventsAttList = eventsRes.status === 'fulfilled' ? eventsRes.value : []
+        const commEventsList = commEventsRes.status === 'fulfilled' ? commEventsRes.value : []
+
+        // Total de RSVPs / confirmações de presença (eventos onde o aluno consta na lista de inscritos)
+        const totalRsvps = eventsAttList.length + commEventsList.length
+
+        // Eventos do tipo Live ou Workshop participados
+        const eventsLiveCount = eventsAttList.filter((e: any) => {
+          const t = String(e.type || '').toLowerCase()
+          return t.includes('live') || t.includes('workshop')
+        }).length
+
+        // Presenças totais: registros de presença em chamada + presenças em eventos
+        setEventAttendances(attCount + eventsAttList.length)
+
+        // Participação ao vivo: sessões de live_room_events + eventos tipo Live
+        setEventLiveParticipations(liveCount + eventsLiveCount)
+
+        // Inscrições/RSVP em eventos
+        setEventRsvps(totalRsvps)
       } catch {
         /* fallback silencioso */
       }
@@ -245,6 +303,15 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
       case 'study_hours':
         current = studyHours !== undefined ? studyHours : userHours
         break
+      case 'event_attendance':
+        current = eventAttendances
+        break
+      case 'event_live_participate':
+        current = eventLiveParticipations
+        break
+      case 'event_rsvp':
+        current = eventRsvps
+        break
       default:
         current = completedLessonsCount
     }
@@ -375,6 +442,15 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
                           <Flame className="w-3.5 h-3.5 text-orange-500" />
                         )}
                         {ch.type === 'study_hours' && <Timer className="w-3.5 h-3.5" />}
+                        {ch.type === 'event_attendance' && (
+                          <CalendarCheck className="w-3.5 h-3.5 text-blue-500" />
+                        )}
+                        {ch.type === 'event_live_participate' && (
+                          <Radio className="w-3.5 h-3.5 text-red-500 animate-pulse" />
+                        )}
+                        {ch.type === 'event_rsvp' && (
+                          <Video className="w-3.5 h-3.5 text-violet-500" />
+                        )}
                         {ch.type === 'general' && <Trophy className="w-3.5 h-3.5" />}
                       </span>
                       <h4 className="text-xs font-black text-foreground leading-snug">

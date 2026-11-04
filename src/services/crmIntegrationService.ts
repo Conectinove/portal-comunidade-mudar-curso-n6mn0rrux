@@ -551,3 +551,38 @@ export async function resendCrmLog(logId: string): Promise<{ success: boolean; m
   }
   return await response.json()
 }
+
+/**
+ * Despacha um evento genérico para o webhook do CRM via /backend/v1/crm/dispatch
+ */
+export async function dispatchCrmEvent(
+  eventType: string,
+  payload: Record<string, any>,
+): Promise<CrmDispatchResult> {
+  const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
+  const response = await fetch(`${baseUrl}/backend/v1/crm/dispatch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      event_type: eventType,
+      payload,
+    }),
+  })
+  if (!response.ok) {
+    throw new Error(`Falha ao disparar evento CRM (HTTP ${response.status})`)
+  }
+  return await response.json()
+}
+
+export const crmIntegrationService = {
+  listCrmIntegrations,
+  saveCrmIntegration,
+  deleteCrmIntegration,
+  sendTestLeadToCrm,
+  pingCrmWebhook,
+  listCrmLogs,
+  resendCrmLog,
+  dispatchEvent: dispatchCrmEvent,
+  listCrmContactStatuses,
+  syncBatchContactsToCrm,
+}

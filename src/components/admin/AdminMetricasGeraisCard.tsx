@@ -68,7 +68,7 @@ interface GeneralMetricsState {
   loading: boolean
 }
 
-export type PeriodFilter = '7' | '30' | '90'
+export type PeriodFilter = '7d' | '30d' | '90d' | '7' | '30' | '90'
 export type EngagementSourceFilter =
   | 'all'
   | 'feed'
@@ -83,7 +83,7 @@ export type EngagementSourceFilter =
   | 'downloads'
 
 export const AdminMetricasGeraisCard: React.FC = () => {
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>('7')
+  const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>('7d')
   const [selectedSource, setSelectedSource] = useState<EngagementSourceFilter>('all')
 
   const [rawRecords, setRawRecords] = useState<{
@@ -183,9 +183,9 @@ export const AdminMetricasGeraisCard: React.FC = () => {
     }
   }
 
-  // Recálculo dinâmico baseado em selectedPeriod (7/30/90) e selectedSource
+  // Recálculo dinâmico baseado em selectedPeriod (7/30/90 ou 7d/30d/90d) e selectedSource
   const computedMetrics = useMemo(() => {
-    const periodDays = Number(selectedPeriod) || 7
+    const periodDays = Number(String(selectedPeriod).replace('d', '')) || 7
     const now = new Date()
     const nowMs = now.getTime()
     const oneDayAgoMs = nowMs - 24 * 60 * 60 * 1000
@@ -311,7 +311,11 @@ export const AdminMetricasGeraisCard: React.FC = () => {
 
     // Novos Membros cadastrados no período agrupados por fatias
     const weeks: MemberWeeklyPoint[] = []
-    const intervals = selectedPeriod === '90' ? 12 : selectedPeriod === '30' ? 4 : 7
+    const intervals = String(selectedPeriod).startsWith('90')
+      ? 12
+      : String(selectedPeriod).startsWith('30')
+        ? 4
+        : 7
     const intervalMs = (periodDays * 24 * 60 * 60 * 1000) / intervals
 
     for (let i = intervals - 1; i >= 0; i--) {
@@ -530,7 +534,7 @@ export const AdminMetricasGeraisCard: React.FC = () => {
               type="button"
               onClick={() => setSelectedPeriod('7d')}
               className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors ${
-                selectedPeriod === '7d'
+                selectedPeriod === '7d' || selectedPeriod === '7'
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
@@ -541,7 +545,7 @@ export const AdminMetricasGeraisCard: React.FC = () => {
               type="button"
               onClick={() => setSelectedPeriod('30d')}
               className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors ${
-                selectedPeriod === '30d'
+                selectedPeriod === '30d' || selectedPeriod === '30'
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
@@ -552,7 +556,7 @@ export const AdminMetricasGeraisCard: React.FC = () => {
               type="button"
               onClick={() => setSelectedPeriod('90d')}
               className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-colors ${
-                selectedPeriod === '90d'
+                selectedPeriod === '90d' || selectedPeriod === '90'
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
