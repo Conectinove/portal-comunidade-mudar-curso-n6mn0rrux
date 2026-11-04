@@ -44,6 +44,7 @@ export interface RedditNavSidebarProps {
   onOpenLabConfig?: () => void
   onOpenAccountMenu?: () => void
   onOpenAvatarBuilder?: () => void
+  savedCount?: number
   user?: {
     name?: string
     avatar?: string
@@ -71,6 +72,7 @@ export function RedditNavSidebar({
   onOpenLabConfig,
   onOpenAccountMenu,
   onOpenAvatarBuilder,
+  savedCount,
   user,
 }: RedditNavSidebarProps) {
   const location = useLocation()
@@ -111,6 +113,7 @@ export function RedditNavSidebar({
       path: '/comunidade/feed?tab=salvos',
       icon: Bookmark,
       active: isSavedActive,
+      badge: savedCount !== undefined && savedCount > 0 ? String(savedCount) : undefined,
     },
     {
       label: 'Popular',

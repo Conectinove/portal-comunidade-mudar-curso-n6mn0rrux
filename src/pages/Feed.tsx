@@ -189,25 +189,51 @@ export default function Feed() {
         .then((port) => setUserPortfolio(port))
         .catch(() => {})
 
-      listUserPostStates(user.id)
-        .then((states) => setUserPostStates(states))
-        .catch(() => {})
-
-      // Carregar posts salvos do usuário
+      // Carregar simultaneamente os estados locais e a lista de salvos do banco
       setLoadingSaved(true)
-      listSavedPosts(1, 50)
-        .then((saved) => setSavedPosts(saved))
+      Promise.all([
+        listUserPostStates(user.id).catch(() => ({})),
+        listSavedPosts(1, 100).catch(() => []),
+      ])
+        .then(([states, saved]) => {
+          // Fundir estados com os posts salvos confirmados pelo banco de dados
+          const mergedStates = { ...states }
+          saved.forEach((item) => {
+            if (item.id) {
+              mergedStates[item.id] = {
+                ...(mergedStates[item.id] || { hidden: false, following: false }),
+                saved: true,
+              }
+            }
+          })
+          setUserPostStates(mergedStates)
+          setSavedPosts(saved)
+        })
         .catch(() => {})
         .finally(() => setLoadingSaved(false))
     }
   }, [isAdmin, user?.id])
 
-  // Recarregar posts salvos quando a aba Salvos for selecionada
+  // Recarregar posts salvos quando a aba Salvos for selecionada e atualizar userPostStates
   useEffect(() => {
     if (isSavedTab && user?.id) {
       setLoadingSaved(true)
-      listSavedPosts(1, 50)
-        .then((saved) => setSavedPosts(saved))
+      listSavedPosts(1, 100)
+        .then((saved) => {
+          setSavedPosts(saved)
+          setUserPostStates((prev) => {
+            const next = { ...prev }
+            saved.forEach((item) => {
+              if (item.id) {
+                next[item.id] = {
+                  ...(next[item.id] || { hidden: false, following: false }),
+                  saved: true,
+                }
+              }
+            })
+            return next
+          })
+        })
         .catch(() => {})
         .finally(() => setLoadingSaved(false))
     }
@@ -381,44 +407,50 @@ export default function Feed() {
   }
 
   // Handler para sincronizar alternância de salvar/remover vinda do RedditPostCard
-  const handleSaveToggleFromCard = (postId: string, saved: boolean) => {
-    setUserPostStates((prev) => ({
-      ...prev,
-      [postId]: {
-        saved,
-        hidden: prev[postId]?.hidden || false,
-        following: prev[postId]?.following || false,
-      },
-    }))
+  const handleSaveToggleFromCard = useCallback(
+    (postId: string, saved: boolean) => {
+      setUserPostStates((prev) => ({
+        ...prev,
+        [postId]: {
+          saved,
+          hidden: prev[postId]?.hidden || false,
+          following: prev[postId]?.following || false,
+        },
+      }))
 
-    if (saved) {
-      // Adicionar à lista de salvos se o post existir em posts ou searchResults
-      const found = posts.find((p) => p.id === postId) || searchResults.find((p) => p.id === postId)
-      if (found) {
-        setSavedPosts((current) =>
-          current.some((p) => p.id === postId) ? current : [found, ...current],
-        )
-      } else if (user?.id) {
-        listSavedPosts(1, 50)
-          .then((items) => setSavedPosts(items))
-          .catch(() => {})
+      if (saved) {
+        // Adicionar à lista de salvos se o post existir em posts ou searchResults
+        setPosts((allPosts) => {
+          const found = allPosts.find((p) => p.id === postId)
+          if (found) {
+            setSavedPosts((current) =>
+              current.some((p) => p.id === postId) ? current : [found, ...current],
+            )
+          } else if (user?.id) {
+            listSavedPosts(1, 100)
+              .then((items) => setSavedPosts(items))
+              .catch(() => {})
+          }
+          return allPosts
+        })
+      } else {
+        setSavedPosts((current) => current.filter((p) => p.id !== postId))
       }
-    } else {
-      setSavedPosts((current) => current.filter((p) => p.id !== postId))
-    }
-  }
+    },
+    [user?.id],
+  )
 
-  const updatePost = (post: PostRecord) => {
+  const updatePost = useCallback((post: PostRecord) => {
     setPosts((current) => current.map((item) => (item.id === post.id ? post : item)))
     setSearchResults((current) => current.map((item) => (item.id === post.id ? post : item)))
     setSavedPosts((current) => current.map((item) => (item.id === post.id ? post : item)))
-  }
+  }, [])
 
-  const removePost = (postId: string) => {
+  const removePost = useCallback((postId: string) => {
     setPosts((current) => current.filter((item) => item.id !== postId))
     setSearchResults((current) => current.filter((item) => item.id !== postId))
     setSavedPosts((current) => current.filter((item) => item.id !== postId))
-  }
+  }, [])
 
   const handleQuickCreatePost = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -559,6 +591,7 @@ export default function Feed() {
             onOpenAdminPosts={isAdmin ? () => setAdminPostsOpen(true) : undefined}
             onOpenAccountMenu={() => setAccountDrawerOpen(true)}
             onOpenAvatarBuilder={() => setAvatarBuilderOpen(true)}
+            savedCount={savedPosts.length}
             user={user}
           />
         </aside>
@@ -990,6 +1023,29 @@ export default function Feed() {
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Publicar
+                    </Button>
+                  )}
+
+                  {/* Botão de Salvos no topo do feed */}
+                  {!isVisitante && user && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const nextParams = new URLSearchParams(searchParams)
+                        nextParams.set('tab', 'salvos')
+                        setSearchParams(nextParams)
+                      }}
+                      className="h-8 rounded-full text-xs font-black border-violet-200 text-[#7C3AED] hover:bg-violet-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5 gap-1.5 shadow-2xs"
+                      title="Ver publicações salvas"
+                    >
+                      <Bookmark className="h-3.5 w-3.5 fill-[#7C3AED]/20 text-[#7C3AED]" />
+                      <span className="hidden sm:inline">Salvos</span>
+                      {savedPosts.length > 0 && (
+                        <span className="rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300 px-1.5 text-[10px] font-black">
+                          {savedPosts.length}
+                        </span>
+                      )}
                     </Button>
                   )}
 

@@ -345,6 +345,8 @@ export type FeedShareChannel =
   | 'twitter'
   | 'linkedin'
   | 'instagram'
+  | 'pinterest'
+  | 'reddit'
   | 'email'
   | 'incorporar'
   | 'native'

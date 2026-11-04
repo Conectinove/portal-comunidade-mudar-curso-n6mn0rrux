@@ -124,6 +124,23 @@ export function FeedShareModal({ open, onOpenChange, post, onShared }: Props) {
         openExternal('https://www.instagram.com/')
         break
       }
+      case 'pinterest': {
+        const mediaParam = post.image ? fileUrl(post, post.image) : post.cover_image || ''
+        const pinterestUrl = `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(
+          shareUrl,
+        )}&description=${encodeURIComponent(shareText)}${
+          mediaParam ? `&media=${encodeURIComponent(mediaParam)}` : ''
+        }`
+        openExternal(pinterestUrl)
+        break
+      }
+      case 'reddit': {
+        const redditUrl = `https://www.reddit.com/submit?url=${encodeURIComponent(
+          shareUrl,
+        )}&title=${encodeURIComponent(post.title || shareText)}`
+        openExternal(redditUrl)
+        break
+      }
       case 'email': {
         const subject = encodeURIComponent(`Compartilhado da Comunidade MudarCurso: ${post.title}`)
         const body = encodeURIComponent(`${shareText}\n\n${shareUrl}`)
@@ -240,6 +257,26 @@ export function FeedShareModal({ open, onOpenChange, post, onShared }: Props) {
       icon: <Instagram className="h-4 w-4 sm:h-5 sm:w-5" />,
       className:
         'bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 text-white hover:opacity-95 shadow-sm',
+    },
+    {
+      key: 'pinterest',
+      label: 'Pinterest',
+      icon: (
+        <svg className="h-4 w-4 sm:h-5 sm:w-5 fill-current" viewBox="0 0 24 24">
+          <path d="M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738.098.119.112.224.083.345-.09.375-.291 1.199-.334 1.357-.053.225-.172.271-.401.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.354-.629-2.758-1.379l-.749 2.848c-.269 1.045-1.004 2.352-1.498 3.146 1.123.345 2.306.535 3.55.535 6.607 0 11.985-5.365 11.985-11.987C23.97 5.39 18.592.026 11.987.026l.03-.026z" />
+        </svg>
+      ),
+      className: 'bg-[#E60023] text-white hover:bg-[#c9001f] shadow-sm',
+    },
+    {
+      key: 'reddit',
+      label: 'Reddit',
+      icon: (
+        <svg className="h-4 w-4 sm:h-5 sm:w-5 fill-current" viewBox="0 0 24 24">
+          <path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.688-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z" />
+        </svg>
+      ),
+      className: 'bg-[#FF4500] text-white hover:bg-[#e03d00] shadow-sm',
     },
     {
       key: 'email',

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { memo, useEffect, useState, type FormEvent } from 'react'
 import { FeedShareModal } from '@/components/community/FeedShareModal'
 
 import { recordPostVisitHistory } from '@/services/community'
@@ -119,7 +119,7 @@ export interface RedditPostCardProps {
   onToggleJoin?: () => void
 }
 
-export function RedditPostCard({
+function RedditPostCardComponent({
   post,
   compact = false,
   isSaved: initialSaved = false,
@@ -1233,6 +1233,7 @@ export function RedditPostCard({
               alt="Imagem do post"
               className="max-h-[500px] w-full object-contain mx-auto"
               loading="lazy"
+              decoding="async"
             />
           </div>
         )}
@@ -1820,3 +1821,5 @@ export function RedditPostCard({
     </article>
   )
 }
+
+export const RedditPostCard = memo(RedditPostCardComponent)
