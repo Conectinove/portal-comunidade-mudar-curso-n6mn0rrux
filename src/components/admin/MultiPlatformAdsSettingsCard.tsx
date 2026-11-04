@@ -25,6 +25,10 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
     linkedin_partner_id: '',
     tiktok_conversion_token: '',
     linkedin_conversion_id: '',
+    pinterest_tag_id: '',
+    snapchat_pixel_id: '',
+    twitter_pixel_id: '',
+    bing_uet_id: '',
     enabled: true,
   })
   const [loading, setLoading] = useState(true)
@@ -75,6 +79,10 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
     Boolean(config.facebook_pixel_id?.trim()),
     Boolean(config.tiktok_pixel_id?.trim()),
     Boolean(config.linkedin_partner_id?.trim()),
+    Boolean(config.pinterest_tag_id?.trim()),
+    Boolean(config.snapchat_pixel_id?.trim()),
+    Boolean(config.twitter_pixel_id?.trim()),
+    Boolean(config.bing_uet_id?.trim()),
   ].filter(Boolean).length
 
   return (
@@ -92,12 +100,12 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                   variant="outline"
                   className="text-[11px] font-bold border-pink-500/30 text-pink-600 dark:text-pink-400"
                 >
-                  {activeCount} de 4 conectadas
+                  {activeCount} de 8 conectadas
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs">
-                Google Ads, Meta Pixel (Facebook), TikTok Ads e LinkedIn Insight Tag com tolerância
-                a campos vazios.
+                Google Ads, Meta Pixel (Facebook), TikTok, LinkedIn, Pinterest, Snapchat, X
+                (Twitter) e Bing UET com tolerância a campos vazios.
               </CardDescription>
             </div>
           </div>
@@ -259,6 +267,138 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
             </div>
             <p className="text-[10px] text-muted-foreground">
               Injeta insight.min.js para rastreamento de público corporativo e conversões B2B.
+            </p>
+          </div>
+
+          {/* PINTEREST TAG */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-red-500/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-red-500/10 text-red-600 font-black flex items-center justify-center text-xs">
+                  P
+                </div>
+                <span className="text-xs font-black">Pinterest Tag</span>
+              </div>
+              {config.pinterest_tag_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Tag ID (pintrk)</Label>
+              <Input
+                value={config.pinterest_tag_id || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, pinterest_tag_id: e.target.value }))}
+                placeholder="Ex: 2612345678901"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Injeta s.pinimg.com/ct/core.js e dispara eventos de page, checkout e lead.
+            </p>
+          </div>
+
+          {/* SNAPCHAT PIXEL */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-yellow-500/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-yellow-500/10 text-yellow-600 font-black flex items-center justify-center text-xs">
+                  👻
+                </div>
+                <span className="text-xs font-black">Snapchat Pixel</span>
+              </div>
+              {config.snapchat_pixel_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Pixel ID (snaptr)</Label>
+              <Input
+                value={config.snapchat_pixel_id || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, snapchat_pixel_id: e.target.value }))}
+                placeholder="Ex: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Injeta sc-static.net/scevent.min.js com suporte a PAGE_VIEW, PURCHASE e SIGN_UP.
+            </p>
+          </div>
+
+          {/* X / TWITTER PIXEL */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-neutral-500/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-black text-white dark:bg-white dark:text-black font-black flex items-center justify-center text-xs">
+                  𝕏
+                </div>
+                <span className="text-xs font-black">X / Twitter Pixel</span>
+              </div>
+              {config.twitter_pixel_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Pixel ID (twq)</Label>
+              <Input
+                value={config.twitter_pixel_id || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, twitter_pixel_id: e.target.value }))}
+                placeholder="Ex: o0abc"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Injeta static.ads-twitter.com/uwt.js e dispara eventos PageView, Purchase e Lead.
+            </p>
+          </div>
+
+          {/* MICROSOFT BING UET */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-teal-500/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-teal-500/10 text-teal-600 font-bold flex items-center justify-center text-xs">
+                  B
+                </div>
+                <span className="text-xs font-black">Microsoft Bing Ads (UET)</span>
+              </div>
+              {config.bing_uet_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Tag ID / Tag Id UET (uetq)</Label>
+              <Input
+                value={config.bing_uet_id || ''}
+                onChange={(e) => setConfig((p) => ({ ...p, bing_uet_id: e.target.value }))}
+                placeholder="Ex: 12345678"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Injeta bat.bing.com/bat.js e envia eventos de pageLoad e conversão UET.
             </p>
           </div>
         </div>

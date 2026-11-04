@@ -23,6 +23,10 @@ export interface MultiPlatformAdConfig {
   linkedin_partner_id: string
   tiktok_conversion_token?: string
   linkedin_conversion_id?: string
+  pinterest_tag_id?: string
+  snapchat_pixel_id?: string
+  twitter_pixel_id?: string
+  bing_uet_id?: string
   enabled: boolean
 }
 
@@ -31,6 +35,10 @@ export const DEFAULT_MULTI_PLATFORM_CONFIG: MultiPlatformAdConfig = {
   facebook_pixel_id: '',
   tiktok_pixel_id: '',
   linkedin_partner_id: '',
+  pinterest_tag_id: '',
+  snapchat_pixel_id: '',
+  twitter_pixel_id: '',
+  bing_uet_id: '',
   enabled: true,
 }
 
@@ -137,12 +145,13 @@ class MultiPlatformAdsService {
   }
 
   /**
-   * Injeta os scripts de TikTok Ads e LinkedIn Ads dinamicamente quando IDs configurados
+   * Injeta os scripts de TikTok Ads, LinkedIn Ads, Pinterest Tag, Snapchat Pixel, Twitter/X Pixel e Bing UET dinamicamente
    */
   public async initClientScripts(): Promise<void> {
     if (typeof window === 'undefined' || typeof document === 'undefined') return
 
     const config = await this.getConfig()
+    if (!config.enabled) return
     const win = window as any
 
     // 1. TikTok Pixel
@@ -241,6 +250,128 @@ class MultiPlatformAdsService {
     } else if (existingLi) {
       existingLi.remove()
     }
+
+    // 3. Pinterest Tag (pintrk)
+    const pinId = config.pinterest_tag_id?.trim()
+    const PIN_SCRIPT_ID = 'pinterest-tag-script'
+    const existingPin = document.getElementById(PIN_SCRIPT_ID)
+
+    if (pinId && pinId.length >= 4) {
+      if (!existingPin) {
+        try {
+          if (!win.pintrk) {
+            win.pintrk = function (...args: any[]) {
+              win.pintrk.queue.push(args)
+            }
+            win.pintrk.queue = []
+            win.pintrk.version = '3.0'
+            const s = document.createElement('script')
+            s.type = 'text/javascript'
+            s.async = true
+            s.src = 'https://s.pinimg.com/ct/core.js'
+            s.id = PIN_SCRIPT_ID
+            const head = document.getElementsByTagName('head')[0]
+            head?.appendChild(s)
+          }
+          win.pintrk('load', pinId)
+          win.pintrk('page')
+        } catch (e) {
+          console.warn('[MultiPlatformAds] Falha ao inicializar Pinterest Tag:', e)
+        }
+      }
+    } else if (existingPin) {
+      existingPin.remove()
+    }
+
+    // 4. Snapchat Pixel (snaptr)
+    const snapId = config.snapchat_pixel_id?.trim()
+    const SNAP_SCRIPT_ID = 'snapchat-pixel-script'
+    const existingSnap = document.getElementById(SNAP_SCRIPT_ID)
+
+    if (snapId && snapId.length >= 5) {
+      if (!existingSnap) {
+        try {
+          if (!win.snaptr) {
+            const snaptr: any = function (...args: any[]) {
+              snaptr.handleRequest ? snaptr.handleRequest(...args) : snaptr.queue.push(args)
+            }
+            snaptr.queue = []
+            win.snaptr = snaptr
+            const s = document.createElement('script')
+            s.type = 'text/javascript'
+            s.async = true
+            s.src = 'https://sc-static.net/scevent.min.js'
+            s.id = SNAP_SCRIPT_ID
+            const head = document.getElementsByTagName('head')[0]
+            head?.appendChild(s)
+          }
+          win.snaptr('init', snapId)
+          win.snaptr('track', 'PAGE_VIEW')
+        } catch (e) {
+          console.warn('[MultiPlatformAds] Falha ao inicializar Snapchat Pixel:', e)
+        }
+      }
+    } else if (existingSnap) {
+      existingSnap.remove()
+    }
+
+    // 5. Twitter / X Pixel (twq)
+    const twId = config.twitter_pixel_id?.trim()
+    const TW_SCRIPT_ID = 'twitter-pixel-script'
+    const existingTw = document.getElementById(TW_SCRIPT_ID)
+
+    if (twId && twId.length >= 4) {
+      if (!existingTw) {
+        try {
+          if (!win.twq) {
+            const twq: any = function (...args: any[]) {
+              twq.exe ? twq.exe(...args) : twq.queue.push(args)
+            }
+            twq.version = '1.1'
+            twq.queue = []
+            win.twq = twq
+            const s = document.createElement('script')
+            s.type = 'text/javascript'
+            s.async = true
+            s.src = 'https://static.ads-twitter.com/uwt.js'
+            s.id = TW_SCRIPT_ID
+            const a = document.getElementsByTagName('script')[0]
+            a?.parentNode?.insertBefore(s, a)
+          }
+          win.twq('config', twId)
+          win.twq('event', 'PageView')
+        } catch (e) {
+          console.warn('[MultiPlatformAds] Falha ao inicializar Twitter Pixel:', e)
+        }
+      }
+    } else if (existingTw) {
+      existingTw.remove()
+    }
+
+    // 6. Microsoft Bing Ads UET (uetq)
+    const bingId = config.bing_uet_id?.trim()
+    const BING_SCRIPT_ID = 'bing-uet-script'
+    const existingBing = document.getElementById(BING_SCRIPT_ID)
+
+    if (bingId && bingId.length >= 4) {
+      if (!existingBing) {
+        try {
+          win.uetq = win.uetq || []
+          const s = document.createElement('script')
+          s.type = 'text/javascript'
+          s.async = true
+          s.src = 'https://bat.bing.com/bat.js'
+          s.id = BING_SCRIPT_ID
+          const a = document.getElementsByTagName('script')[0]
+          a?.parentNode?.insertBefore(s, a)
+          win.uetq.push('pageLoad', { ti: bingId })
+        } catch (e) {
+          console.warn('[MultiPlatformAds] Falha ao inicializar Bing UET:', e)
+        }
+      }
+    } else if (existingBing) {
+      existingBing.remove()
+    }
   }
 
   /**
@@ -272,6 +403,42 @@ class MultiPlatformAdsService {
     try {
       if (typeof win.lintrk === 'function') {
         win.lintrk('track', { conversion_id: 0 })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Pinterest
+    try {
+      if (typeof win.pintrk === 'function') {
+        win.pintrk('page')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Snapchat
+    try {
+      if (typeof win.snaptr === 'function') {
+        win.snaptr('track', 'PAGE_VIEW')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Twitter / X
+    try {
+      if (typeof win.twq === 'function') {
+        win.twq('event', 'PageView')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Bing UET
+    try {
+      if (Array.isArray(win.uetq)) {
+        win.uetq.push('pageLoad')
       }
     } catch {
       /* ignore */
@@ -346,6 +513,68 @@ class MultiPlatformAdsService {
       /* ignore */
     }
 
+    // 5. Pinterest Tag (Checkout)
+    try {
+      if (win && typeof win.pintrk === 'function') {
+        win.pintrk('track', 'checkout', {
+          value: params.value,
+          order_quantity: 1,
+          currency: params.currency || 'BRL',
+          order_id: params.transactionId,
+          product_name: params.productTitle,
+        })
+        dispatched.push('Pinterest Tag')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 6. Snapchat (PURCHASE)
+    try {
+      if (win && typeof win.snaptr === 'function') {
+        win.snaptr('track', 'PURCHASE', {
+          currency: params.currency || 'BRL',
+          price: params.value,
+          item_category: 'Course',
+          item_ids: [params.transactionId],
+          transaction_id: params.transactionId,
+        })
+        dispatched.push('Snapchat Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 7. Twitter / X (Purchase)
+    try {
+      if (win && typeof win.twq === 'function') {
+        win.twq('event', 'Purchase', {
+          value: String(params.value),
+          currency: params.currency || 'BRL',
+          num_items: '1',
+          content_type: 'product',
+          content_name: params.productTitle,
+          order_id: params.transactionId,
+        })
+        dispatched.push('Twitter/X Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 8. Microsoft Bing UET (purchase)
+    try {
+      if (win && Array.isArray(win.uetq)) {
+        win.uetq.push('event', 'purchase', {
+          revenue_value: params.value,
+          currency: params.currency || 'BRL',
+        })
+        dispatched.push('Microsoft Bing UET')
+      }
+    } catch {
+      /* ignore */
+    }
+
     return { dispatched }
   }
 
@@ -407,6 +636,57 @@ class MultiPlatformAdsService {
       /* ignore */
     }
 
+    // 5. Pinterest (custom CertificateIssued)
+    try {
+      if (win && typeof win.pintrk === 'function') {
+        win.pintrk('track', 'custom', {
+          event_name: 'CertificateIssued',
+          lead_type: params.courseTitle,
+        })
+        dispatched.push('Pinterest Tag')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 6. Snapchat (SIGN_UP / COMPLETE_REGISTRATION)
+    try {
+      if (win && typeof win.snaptr === 'function') {
+        win.snaptr('track', 'COMPLETE_REGISTRATION', {
+          item_category: 'Certificate',
+          description: params.courseTitle,
+        })
+        dispatched.push('Snapchat Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 7. Twitter / X (CompleteRegistration)
+    try {
+      if (win && typeof win.twq === 'function') {
+        win.twq('event', 'CompleteRegistration', {
+          content_name: params.courseTitle,
+        })
+        dispatched.push('Twitter/X Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // 8. Bing UET (custom event)
+    try {
+      if (win && Array.isArray(win.uetq)) {
+        win.uetq.push('event', 'certificate_issued', {
+          event_category: 'Achievement',
+          event_label: params.courseTitle,
+        })
+        dispatched.push('Microsoft Bing UET')
+      }
+    } catch {
+      /* ignore */
+    }
+
     return { dispatched }
   }
 
@@ -442,6 +722,51 @@ class MultiPlatformAdsService {
       if (win?.ttq && typeof win.ttq.track === 'function') {
         win.ttq.track('SubmitForm', {
           content_name: params.title || params.source,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Pinterest
+    try {
+      if (typeof win?.pintrk === 'function') {
+        win.pintrk('track', 'lead', {
+          lead_type: params.title || params.source,
+          value: params.value || 0,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Snapchat
+    try {
+      if (typeof win?.snaptr === 'function') {
+        win.snaptr('track', 'SIGN_UP', {
+          description: params.title || params.source,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Twitter
+    try {
+      if (typeof win?.twq === 'function') {
+        win.twq('event', 'Lead', {
+          content_name: params.title || params.source,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Bing UET
+    try {
+      if (Array.isArray(win?.uetq)) {
+        win.uetq.push('event', 'lead_form_submitted', {
+          event_label: params.title || params.source,
         })
       }
     } catch {
