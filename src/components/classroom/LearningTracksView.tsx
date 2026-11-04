@@ -16,6 +16,7 @@ import {
   Clock,
   Layers,
   Compass,
+  Calendar,
 } from 'lucide-react'
 import { Surface, Confetti } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
@@ -55,11 +56,13 @@ import {
   generateAiTrackWithCatalog,
   listUserSavedTracks,
   getRealLearningTracksStats,
+  saveUserLearningTrack,
   SIX_OFFICIAL_TRACK_TEMPLATES,
   createTrackFromTemplateWithCatalog,
   type StaticTemplateItem,
 } from '@/services/learningTracksService'
-import type { LearningTrackRecord } from '@/types/community'
+import type { LearningTrackRecord, CourseRecord } from '@/types/community'
+import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -283,7 +286,7 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
 
     setIsSavingDraft(true)
     try {
-      const created = await createLearningTrack({
+      const created = await saveUserLearningTrack({
         title: editableDraft.title.trim(),
         description: editableDraft.description,
         target_audience: editableDraft.target_audience,
