@@ -246,8 +246,8 @@ export default function TrilhasAprendizado() {
                       <TrackMilestonesProgressBar
                         progressPercent={selectedTrack.progressPercent}
                         milestones={selectedTrack.milestones}
-                        trackTitle={selectedTrack.track.title}
-                        trackId={selectedTrack.track.id}
+                        trackTitle={selectedTrack.title}
+                        trackId={selectedTrack.id}
                         onRewardClaimed={() => {
                           void loadTracks()
                         }}

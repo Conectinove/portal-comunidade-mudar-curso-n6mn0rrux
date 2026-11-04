@@ -30,6 +30,7 @@ import {
   VideoIcon,
   Heart,
   Users,
+  Layers,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Badge } from '@/components/ui/badge'
@@ -1144,7 +1145,7 @@ export function StudentPerformanceDashboard({
           </Badge>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
           {/* 1: Publicações no Feed */}
           <Surface className="p-3.5 rounded-2xl border-pink-100 dark:border-pink-900/40 bg-gradient-to-br from-pink-50/50 to-white dark:from-pink-950/20 dark:to-card flex flex-col justify-between">
             <div className="flex items-center justify-between">
@@ -1243,6 +1244,22 @@ export function StudentPerformanceDashboard({
               <p className="text-[10px] text-muted-foreground mt-0.5">
                 {data.lastMoodEmoji ? `Humor: ${data.lastMoodEmoji}` : 'Avaliações de aula'}
               </p>
+            </div>
+          </Surface>
+
+          {/* 7: Flashcards de Memorização (user_flashcards) */}
+          <Surface className="p-3.5 rounded-2xl border-cyan-100 dark:border-cyan-900/40 bg-gradient-to-br from-cyan-50/50 to-white dark:from-cyan-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Flashcards
+              </span>
+              <Layers className="h-4 w-4 text-cyan-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.flashcardsCount > 0 ? data.flashcardsCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Decks & cartões</p>
             </div>
           </Surface>
         </div>

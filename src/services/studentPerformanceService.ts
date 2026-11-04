@@ -121,6 +121,7 @@ export interface StudentPerformanceData {
   pollVotesCount: number
   forumThreadsCount: number
   videoFeedbacksCount: number
+  flashcardsCount: number
   lastMoodEmoji: string | null
   lastMoodNote: string | null
   communityEngagementScore: number
@@ -210,6 +211,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     pollVotesCount: 0,
     forumThreadsCount: 0,
     videoFeedbacksCount: 0,
+    flashcardsCount: 0,
     lastMoodEmoji: null,
     lastMoodNote: null,
     communityEngagementScore: 0,
@@ -419,6 +421,14 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       })
       .catch(() => ({ items: [] as any[], totalItems: 0 }))
 
+    // 13f. Flashcards criados/estudados pelo aluno (user_flashcards)
+    const flashcardsPromise = pb
+      .collection('user_flashcards')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
     // 14. Resgates de recompensas (reward_redemptions)
     const rewardsPromise = pb
       .collection('reward_redemptions')
@@ -467,6 +477,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       forumThreadsRes,
       videoFeedbackRes,
       moodsRes,
+      flashcardsRes,
       rewardsRes,
       challengeParts,
       xpHistoryList,
@@ -492,6 +503,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       forumThreadsPromise,
       videoFeedbackPromise,
       moodsPromise,
+      flashcardsPromise,
       rewardsPromise,
       challengesPromise,
       xpHistoryPromise,
@@ -608,6 +620,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     result.pollVotesCount = Number(pollVotesRes?.totalItems || 0)
     result.forumThreadsCount = Number(forumThreadsRes?.totalItems || 0)
     result.videoFeedbacksCount = Number(videoFeedbackRes?.totalItems || 0)
+    result.flashcardsCount = Number(flashcardsRes?.totalItems || 0)
     if (moodsRes && moodsRes.items && moodsRes.items.length > 0) {
       result.lastMoodEmoji = moodsRes.items[0].emoji || null
       result.lastMoodNote = moodsRes.items[0].note || null
@@ -619,7 +632,8 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       result.feedLikesCount * 2 +
       result.pollVotesCount * 8 +
       result.forumThreadsCount * 12 +
-      result.videoFeedbacksCount * 6
+      result.videoFeedbacksCount * 6 +
+      result.flashcardsCount * 10
 
     // Processar Resgates de recompensas (Frente 4)
     result.rewardsClaimedCount = Number(rewardsRes?.totalItems || 0)
