@@ -76,7 +76,8 @@ import {
   toggleUserPostState,
   unsavePost,
   updatePostRecord,
-} from '@/services/community'import {
+} from '@/services/community'
+import {
   notifyPostLiked,
   notifyPostCommented,
   notifyCommentReplied,
@@ -108,6 +109,7 @@ export interface RedditPostCardProps {
   onEdit?: (post: PostRecord) => void
   onHideStateChange?: (postId: string, hidden: boolean) => void
   onSaveStateChange?: (postId: string, saved: boolean) => void
+  onSaveToggle?: (saved: boolean) => void
   onActionAttempt?: (
     actionText: string,
     feature?: 'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral',
@@ -127,6 +129,7 @@ export function RedditPostCard({
   onEdit,
   onHideStateChange,
   onSaveStateChange,
+  onSaveToggle,
   onActionAttempt,
   isJoined = false,
   onToggleJoin,
@@ -493,6 +496,7 @@ export function RedditPostCard({
     const nextVal = !isSaved
     setIsSaved(nextVal)
     onSaveStateChange?.(post.id, nextVal)
+    onSaveToggle?.(nextVal)
     try {
       if (nextVal) {
         await savePost(post.id)
@@ -505,6 +509,7 @@ export function RedditPostCard({
     } catch {
       setIsSaved(!nextVal)
       onSaveStateChange?.(post.id, !nextVal)
+      onSaveToggle?.(!nextVal)
       toast.error('Não foi possível salvar o post.')
     }
   }

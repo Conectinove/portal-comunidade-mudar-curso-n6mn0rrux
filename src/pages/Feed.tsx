@@ -193,7 +193,7 @@ export default function Feed() {
 
       // Carregar posts salvos do usuário
       setLoadingSaved(true)
-      listSavedPosts(user.id)
+      listSavedPosts(1, 50)
         .then((saved) => setSavedPosts(saved))
         .catch(() => {})
         .finally(() => setLoadingSaved(false))
@@ -204,7 +204,7 @@ export default function Feed() {
   useEffect(() => {
     if (isSavedTab && user?.id) {
       setLoadingSaved(true)
-      listSavedPosts(user.id)
+      listSavedPosts(1, 50)
         .then((saved) => setSavedPosts(saved))
         .catch(() => {})
         .finally(() => setLoadingSaved(false))
