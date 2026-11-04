@@ -33,6 +33,7 @@ import {
   Layers,
   Download,
   UserCheck,
+  Star,
 } from 'lucide-react'
 import { Surface } from '@/components/community/CommunityUI'
 import { Badge } from '@/components/ui/badge'
@@ -1143,7 +1144,14 @@ export function StudentPerformanceDashboard({
             className="text-[11px] font-bold border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-300 gap-1"
           >
             <Sparkles className="h-3 w-3 text-pink-500" />
-            Score: {data.communityEngagementScore || 0} pts
+            Score:{' '}
+            {typeof data.communityEngagementScore === 'object'
+              ? data.communityEngagementScore.total
+              : data.communityEngagementScore || 0}{' '}
+            pts ·{' '}
+            {typeof data.communityEngagementScore === 'object'
+              ? data.communityEngagementScore.level
+              : 'Ativo'}
           </Badge>
         </div>
 
@@ -1310,6 +1318,38 @@ export function StudentPerformanceDashboard({
                 {data.studyMaterialsDownloadedCount > 0 ? data.studyMaterialsDownloadedCount : '0'}
               </span>
               <p className="text-[10px] text-muted-foreground mt-0.5">Apostilas & PDFs</p>
+            </div>
+          </Surface>
+
+          {/* 11: Avaliações de Cursos (course_reviews) */}
+          <Surface className="p-3.5 rounded-2xl border-amber-100 dark:border-amber-900/40 bg-gradient-to-br from-amber-50/50 to-white dark:from-amber-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Avaliações
+              </span>
+              <Star className="h-4 w-4 text-amber-500" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.courseReviewsCount > 0 ? data.courseReviewsCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Reviews em cursos</p>
+            </div>
+          </Surface>
+
+          {/* 12: Entregas de Lições Práticas (lesson_submissions) */}
+          <Surface className="p-3.5 rounded-2xl border-indigo-100 dark:border-indigo-900/40 bg-gradient-to-br from-indigo-50/50 to-white dark:from-indigo-950/20 dark:to-card flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                Submissões
+              </span>
+              <Sparkles className="h-4 w-4 text-indigo-600" />
+            </div>
+            <div className="mt-2">
+              <span className="text-xl font-black text-foreground block">
+                {data.lessonSubmissionsCount > 0 ? data.lessonSubmissionsCount : '0'}
+              </span>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Tarefas entregues</p>
             </div>
           </Surface>
         </div>

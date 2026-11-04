@@ -567,19 +567,17 @@ export async function fetchStudentRealContext(userId?: string): Promise<StudentR
       defaultContext.simulationsAverage = Math.round(totalPct / attempts.items.length)
     }
 
-    // 4. Buscar trilha ideal recomendada pelo desempenho
+    // 4. Buscar trilha ideal recomendada pelo algoritmo de afinidade pedagógica
+    // Considera: tema dos simulados com nota baixa, velocidade de digitação, frequência e streak
     const tracks = await pb
       .collection('learning_tracks')
-      .getList(1, 10, {
+      .getList(1, 15, {
         filter: 'active = true',
         fields: 'id,title,color,description',
       })
       .catch(() => ({ items: [] }))
 
     if (tracks.items.length > 0) {
-      // Regra pedagógica: se tem simulado de Redação baixo, recomenda trilha de Redação
-      // Se tem simulado de Informática/digitação baixo, recomenda Informática
-      // Caso contrário, recomenda a primeira trilha ativa
       let chosenTrack = tracks.items[0]
       let reason = 'Trilha estruturada recomendada para elevar seu nível de domínio prático.'
 
@@ -588,10 +586,21 @@ export async function fetchStudentRealContext(userId?: string): Promise<StudentR
           q.title.toLowerCase().includes('redação') ||
           (q.track && q.track.toLowerCase().includes('redação')),
       )
-      const hasInformaticaWeakness = defaultContext.lowScoreQuizzes?.some(
+      const hasInformaticaWeakness =
+        defaultContext.lowScoreQuizzes?.some(
+          (q) =>
+            q.title.toLowerCase().includes('informática') ||
+            (q.track && q.track.toLowerCase().includes('informática')),
+        ) ||
+        defaultContext.typingWpm < 30 ||
+        defaultContext.typingAccuracy < 85
+
+      const hasConcursoInterest = defaultContext.lowScoreQuizzes?.some(
         (q) =>
-          q.title.toLowerCase().includes('informática') ||
-          (q.track && q.track.toLowerCase().includes('informática')),
+          q.title.toLowerCase().includes('concurso') ||
+          (q.track && q.track.toLowerCase().includes('concurso')) ||
+          q.title.toLowerCase().includes('serpró') ||
+          q.title.toLowerCase().includes('português'),
       )
 
       if (hasRedacaoWeakness) {
@@ -610,7 +619,33 @@ export async function fetchStudentRealContext(userId?: string): Promise<StudentR
         if (found) {
           chosenTrack = found
           reason =
-            'Baseado no seu diagnóstico em Informática e rotinas digitais, acelere sua certificação profissional aqui.'
+            defaultContext.typingWpm < 30
+              ? `Seu WPM atual (${defaultContext.typingWpm}) pede foco prático em rotinas digitais e ferramentas essenciais de trabalho.`
+              : 'Baseado no seu diagnóstico em Informática e rotinas digitais, acelere sua certificação profissional aqui.'
+        }
+      } else if (hasConcursoInterest) {
+        const found = tracks.items.find(
+          (t: any) =>
+            t.title.toLowerCase().includes('concurso') ||
+            t.title.toLowerCase().includes('serpró') ||
+            t.title.toLowerCase().includes('carreira'),
+        )
+        if (found) {
+          chosenTrack = found
+          reason =
+            'Foco em aprovação em carreiras públicas e provas seletivas com cronograma intensivo.'
+        }
+      } else if (defaultContext.streak >= 5) {
+        // Aluno disciplinado em alta ofensiva: direciona para trilha avançada
+        const advanced = tracks.items.find(
+          (t: any) =>
+            t.title.toLowerCase().includes('avançad') ||
+            t.title.toLowerCase().includes('gestão') ||
+            t.title.toLowerCase().includes('marketing'),
+        )
+        if (advanced) {
+          chosenTrack = advanced
+          reason = `Com sua ofensiva de ${defaultContext.streak} dias consecutivos, você está no ritmo perfeito para dominar este currículo completo.`
         }
       }
 

@@ -21,6 +21,21 @@ export interface StudentGoalSummary {
   evidence_url?: string
 }
 
+export interface CommunityEngagementBreakdown {
+  forumThreads: number
+  pollVotes: number
+  videoFeedbacks: number
+  flashcardsCount: number
+  certificatesCount: number
+  attendanceCount: number
+  typingSessionsCount: number
+  materialsDownloadedCount: number
+  feedPosts: number
+  moodEntries: number
+  courseReviewsCount?: number
+  lessonSubmissionsCount?: number
+}
+
 export interface StudentPerformanceData {
   // Frequência
   attendanceRate: number | null // null se não houver registros
@@ -127,7 +142,13 @@ export interface StudentPerformanceData {
   presenceRecordsCount: number
   lastMoodEmoji: string | null
   lastMoodNote: string | null
-  communityEngagementScore: number
+  courseReviewsCount: number
+  lessonSubmissionsCount: number
+  communityEngagementScore: {
+    total: number
+    level: string
+    breakdown: CommunityEngagementBreakdown
+  }
   rewardsClaimedCount: number
   completedMissionsCount: number
 
@@ -220,7 +241,26 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     presenceRecordsCount: 0,
     lastMoodEmoji: null,
     lastMoodNote: null,
-    communityEngagementScore: 0,
+    courseReviewsCount: 0,
+    lessonSubmissionsCount: 0,
+    communityEngagementScore: {
+      total: 0,
+      level: 'Iniciante',
+      breakdown: {
+        forumThreads: 0,
+        pollVotes: 0,
+        videoFeedbacks: 0,
+        flashcardsCount: 0,
+        certificatesCount: 0,
+        attendanceCount: 0,
+        typingSessionsCount: 0,
+        materialsDownloadedCount: 0,
+        feedPosts: 0,
+        moodEntries: 0,
+        courseReviewsCount: 0,
+        lessonSubmissionsCount: 0,
+      },
+    },
     rewardsClaimedCount: 0,
     completedMissionsCount: 0,
     challengesSummary: {
@@ -451,6 +491,22 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       })
       .catch(() => ({ totalItems: 0 }))
 
+    // 13i. Avaliações de cursos feitas pelo aluno (course_reviews)
+    const courseReviewsPromise = pb
+      .collection('course_reviews')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
+    // 13j. Submissões de lições/atividades práticas (lesson_submissions)
+    const lessonSubmissionsPromise = pb
+      .collection('lesson_submissions')
+      .getList(1, 1, {
+        filter: `user = "${studentId}"`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+
     // 14. Resgates de recompensas (reward_redemptions)
     const rewardsPromise = pb
       .collection('reward_redemptions')
@@ -502,6 +558,8 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       flashcardsRes,
       courseCertsRes,
       materialDownloadsRes,
+      courseReviewsRes,
+      lessonSubmissionsRes,
       rewardsRes,
       challengeParts,
       xpHistoryList,
@@ -530,6 +588,8 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       flashcardsPromise,
       courseCertificatesPromise,
       materialDownloadsPromise,
+      courseReviewsPromise,
+      lessonSubmissionsPromise,
       rewardsPromise,
       challengesPromise,
       xpHistoryPromise,
@@ -648,25 +708,61 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     result.flashcardsCount = Number(flashcardsRes?.totalItems || 0)
     result.courseCertificatesCount = Number(courseCertsRes?.totalItems || 0)
     result.studyMaterialsDownloadedCount = Number(materialDownloadsRes?.totalItems || 0)
-    result.presenceRecordsCount = result.presentCount
+    result.presenceRecordsCount = Number(
+      attendances?.filter((a: any) => a.status === 'present').length || 0,
+    )
+    result.courseReviewsCount = Number(courseReviewsRes?.totalItems || 0)
+    result.lessonSubmissionsCount = Number(lessonSubmissionsRes?.totalItems || 0)
 
     if (moodsRes && moodsRes.items && moodsRes.items.length > 0) {
       result.lastMoodEmoji = moodsRes.items[0].emoji || null
       result.lastMoodNote = moodsRes.items[0].note || null
     }
 
-    result.communityEngagementScore =
-      result.feedPostsCount * 15 +
-      result.feedCommentsCount * 5 +
-      result.feedLikesCount * 2 +
-      result.pollVotesCount * 8 +
-      result.forumThreadsCount * 12 +
-      result.videoFeedbacksCount * 6 +
+    const moodEntriesCount = moodsRes && moodsRes.items ? moodsRes.items.length : 0
+
+    const engagementTotal =
+      result.feedPostsCount * 12 +
+      result.pollVotesCount * 5 +
+      result.forumThreadsCount * 15 +
+      result.videoFeedbacksCount * 10 +
       result.flashcardsCount * 10 +
-      result.courseCertificatesCount * 25 +
-      result.studyMaterialsDownloadedCount * 4 +
-      result.presenceRecordsCount * 5 +
-      (result.typingTotalSessions || 0) * 3
+      result.courseCertificatesCount * 50 +
+      result.presenceRecordsCount * 25 +
+      result.courseReviewsCount * 20 +
+      result.lessonSubmissionsCount * 15 +
+      (result.typingTotalSessions || 0) * 8 +
+      result.studyMaterialsDownloadedCount * 6 +
+      moodEntriesCount * 4
+    let engagementLevel = 'Explorador'
+    if (engagementTotal >= 500) {
+      engagementLevel = 'Lenda da Comunidade'
+    } else if (engagementTotal >= 250) {
+      engagementLevel = 'Líder Colaborador'
+    } else if (engagementTotal >= 100) {
+      engagementLevel = 'Aluno Ativo'
+    } else if (engagementTotal >= 30) {
+      engagementLevel = 'Participante'
+    }
+
+    result.communityEngagementScore = {
+      total: engagementTotal,
+      level: engagementLevel,
+      breakdown: {
+        forumThreads: result.forumThreadsCount,
+        pollVotes: result.pollVotesCount,
+        videoFeedbacks: result.videoFeedbacksCount,
+        flashcardsCount: result.flashcardsCount,
+        certificatesCount: result.courseCertificatesCount,
+        attendanceCount: result.presenceRecordsCount,
+        typingSessionsCount: result.typingTotalSessions || 0,
+        materialsDownloadedCount: result.studyMaterialsDownloadedCount,
+        feedPosts: result.feedPostsCount,
+        moodEntries: moodEntriesCount,
+        courseReviewsCount: result.courseReviewsCount,
+        lessonSubmissionsCount: result.lessonSubmissionsCount,
+      },
+    }
 
     // Processar Resgates de recompensas (Frente 4)
     result.rewardsClaimedCount = Number(rewardsRes?.totalItems || 0)

@@ -381,6 +381,8 @@ export function StudentIndividualReportModal({
       <div class="kpi-card"><div class="kpi-label">Downloads</div><div class="kpi-value">${data.communityEngagementScore.breakdown.materialsDownloadedCount}</div><div class="kpi-desc">Materiais</div></div>
       <div class="kpi-card"><div class="kpi-label">Feed</div><div class="kpi-value">${data.communityEngagementScore.breakdown.feedPosts}</div><div class="kpi-desc">Publicações</div></div>
       <div class="kpi-card"><div class="kpi-label">Mood Diário</div><div class="kpi-value">${data.communityEngagementScore.breakdown.moodEntries}</div><div class="kpi-desc">Check-ins</div></div>
+      <div class="kpi-card"><div class="kpi-label">Avaliações</div><div class="kpi-value">${data.communityEngagementScore.breakdown.courseReviewsCount || 0}</div><div class="kpi-desc">Cursos</div></div>
+      <div class="kpi-card"><div class="kpi-label">Tarefas</div><div class="kpi-value">${data.communityEngagementScore.breakdown.lessonSubmissionsCount || 0}</div><div class="kpi-desc">Entregas</div></div>
     </div>
   </div>
   `
@@ -1411,6 +1413,29 @@ export function StudentIndividualReportModal({
                       </span>
                       <span className="text-[9px] text-muted-foreground block">
                         {data.communityEngagementScore.breakdown.moodEntries * 4} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Avaliações Cursos
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.courseReviewsCount || 0}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {(data.communityEngagementScore.breakdown.courseReviewsCount || 0) * 20} pts
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl border border-border/60 bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground font-bold block">
+                        Tarefas & Lições
+                      </span>
+                      <span className="text-base font-black text-foreground mt-0.5 block">
+                        {data.communityEngagementScore.breakdown.lessonSubmissionsCount || 0}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground block">
+                        {(data.communityEngagementScore.breakdown.lessonSubmissionsCount || 0) * 15}{' '}
+                        pts
                       </span>
                     </div>
                   </div>
