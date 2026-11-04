@@ -31,6 +31,7 @@ import {
   Tag,
   X,
   MessageSquareText,
+  Receipt,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -124,7 +125,18 @@ export default function CheckoutSerpro() {
   const [copiedBoleto, setCopiedBoleto] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
 
-  // Dropdown de parcelamento
+  // Seleção de método de pagamento (6 modos explícitos)
+  type PaymentMode =
+    | 'pix'
+    | 'pix_parcelado'
+    | 'boleto'
+    | 'boleto_parcelado'
+    | 'cartao'
+    | 'cartao_parcelado'
+
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('pix')
+
+  // Dropdown de parcelamento (para métodos parcelados: índice relativo às parcelas disponíveis)
   const [isInstallmentOpen, setIsInstallmentOpen] = useState(false)
   const [selectedInstallmentIndex, setSelectedInstallmentIndex] = useState(0)
 
@@ -317,7 +329,40 @@ export default function CheckoutSerpro() {
     return options
   }, [totalPrice, maxInstallments, interestFree, monthlyRate, config.monthly_interest_rate])
 
-  const selectedInstallment = installmentOptions[selectedInstallmentIndex] || installmentOptions[0]
+  // Determina se o modo atual é parcelável
+  const isInstallmentMode =
+    paymentMode === 'pix_parcelado' ||
+    paymentMode === 'boleto_parcelado' ||
+    paymentMode === 'cartao_parcelado'
+
+  // Opções de parcelas para os modos parcelados (2x até maxInstallments)
+  const installmentChoices = useMemo(() => {
+    return installmentOptions.filter((opt) => opt.times >= 2)
+  }, [installmentOptions])
+
+  // Parcela ativa: se parcelado usa a opção do dropdown (mínimo 2x); se à vista usa 1x
+  const selectedInstallment = useMemo(() => {
+    if (!isInstallmentMode) {
+      return (
+        installmentOptions[0] || {
+          times: 1,
+          value: totalPrice,
+          label: `1x de R$ ${totalPrice.toFixed(2).replace('.', ',')}`,
+          tag: 'à vista',
+          isInterestFree: true,
+        }
+      )
+    }
+    return (
+      installmentChoices[selectedInstallmentIndex] || installmentChoices[0] || installmentOptions[0]
+    )
+  }, [
+    isInstallmentMode,
+    installmentChoices,
+    selectedInstallmentIndex,
+    installmentOptions,
+    totalPrice,
+  ])
 
   const handleApplyCoupon = async () => {
     const code = couponInput.trim().toUpperCase()
@@ -395,6 +440,17 @@ export default function CheckoutSerpro() {
         course_slug: config.course_slug || effectiveSlug,
       }).catch(() => {})
 
+      // Mapear modo para método de pagamento do gateway
+      // Para parcelados com boleto/pix parcelado usa BOLETO (carnê Asaas).
+      // Cartão parcelado ou à vista pode usar CREDIT_CARD / UNDEFINED.
+      let backendPaymentMethod = 'UNDEFINED'
+      if (paymentMode === 'pix') backendPaymentMethod = 'PIX'
+      else if (paymentMode === 'pix_parcelado') backendPaymentMethod = 'BOLETO'
+      else if (paymentMode === 'boleto') backendPaymentMethod = 'BOLETO'
+      else if (paymentMode === 'boleto_parcelado') backendPaymentMethod = 'BOLETO'
+      else if (paymentMode === 'cartao') backendPaymentMethod = 'CREDIT_CARD'
+      else if (paymentMode === 'cartao_parcelado') backendPaymentMethod = 'CREDIT_CARD'
+
       const resp = await submitPublicCheckout({
         name: name.trim(),
         email: email.trim(),
@@ -404,9 +460,9 @@ export default function CheckoutSerpro() {
         include_order_bump: includeBump,
         bump_price: bumpPrice,
         coupon_code: appliedCoupon?.code || undefined,
-        installment_count: selectedInstallment.times,
-        installment_value: selectedInstallment.value,
-        payment_method: selectedInstallment.times > 1 ? 'BOLETO' : 'UNDEFINED',
+        installment_count: isInstallmentMode ? selectedInstallment.times : 1,
+        installment_value: isInstallmentMode ? selectedInstallment.value : totalPrice,
+        payment_method: backendPaymentMethod,
       })
       setResult(resp)
 
@@ -1052,103 +1108,251 @@ export default function CheckoutSerpro() {
                 </div>
 
                 {/* CARD "FORMA DE PAGAMENTO & PARCELAMENTO COMPLETO" */}
-                <div className="bg-card border rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
-                  <h3 className="text-lg font-black text-foreground">Forma de Pagamento</h3>
-
-                  {/* Dropdown com lista suspensa estilo screenshot */}
-                  <div className="space-y-2 relative">
-                    <label className="text-xs font-bold text-muted-foreground block">
-                      Condições de parcelamento disponíveis:
-                    </label>
-
-                    {/* Botão Gatilho do Dropdown */}
-                    <button
-                      type="button"
-                      onClick={() => setIsInstallmentOpen(!isInstallmentOpen)}
-                      className={cn(
-                        'w-full text-left rounded-2xl border p-3.5 bg-background flex items-center justify-between transition-all shadow-xs',
-                        isInstallmentOpen
-                          ? 'ring-2 ring-violet-500 border-violet-500'
-                          : 'hover:border-violet-300',
-                      )}
+                <div className="bg-card border rounded-3xl p-6 sm:p-7 shadow-sm space-y-5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-black text-foreground">Forma de Pagamento</h3>
+                    <Badge
+                      variant="outline"
+                      className="text-[11px] font-bold border-violet-300 text-violet-700 dark:text-violet-300"
                     >
-                      <div className="flex items-center gap-3">
-                        <CreditCard className="h-4 w-4 text-violet-600" />
-                        <span className="text-sm font-black text-foreground">
-                          {selectedInstallment.label}
-                        </span>
-                        <span
+                      Asaas Gateway
+                    </Badge>
+                  </div>
+
+                  {/* 6 BOTÕES EXPLÍCITOS DE MÉTODO DE PAGAMENTO */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        id: 'pix' as const,
+                        label: 'Pix',
+                        subtitle: 'À vista instantâneo',
+                        badge: 'Liberação imediata',
+                        icon: QrCode,
+                      },
+                      {
+                        id: 'pix_parcelado' as const,
+                        label: 'Pix Parcelado',
+                        subtitle: `Até ${maxInstallments}x no carnê Pix`,
+                        badge: 'Sem cartão',
+                        icon: QrCode,
+                      },
+                      {
+                        id: 'boleto' as const,
+                        label: 'Boleto',
+                        subtitle: 'À vista com desconto',
+                        badge: 'Compensa em 1-2 dias',
+                        icon: Receipt,
+                      },
+                      {
+                        id: 'boleto_parcelado' as const,
+                        label: 'Boleto Parcelado',
+                        subtitle: `Carnê em até ${maxInstallments}x`,
+                        badge: 'Carnê Asaas',
+                        icon: Receipt,
+                      },
+                      {
+                        id: 'cartao' as const,
+                        label: 'Cartão',
+                        subtitle: '1x à vista no crédito',
+                        badge: 'Aprovação na hora',
+                        icon: CreditCard,
+                      },
+                      {
+                        id: 'cartao_parcelado' as const,
+                        label: 'Cartão Parcelado',
+                        subtitle: `Em até ${maxInstallments}x no cartão`,
+                        badge: `${interestFree}x sem juros`,
+                        icon: CreditCard,
+                      },
+                    ].map((mode) => {
+                      const isSelected = paymentMode === mode.id
+                      const Icon = mode.icon
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => {
+                            setPaymentMode(mode.id)
+                            setIsInstallmentOpen(false)
+                          }}
                           className={cn(
-                            'text-[10px] font-black px-2.5 py-0.5 rounded-full border',
-                            selectedInstallment.isInterestFree
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
-                              : 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300',
+                            'p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-2 transition-all relative overflow-hidden group',
+                            isSelected
+                              ? 'border-violet-600 bg-violet-50/80 dark:bg-violet-950/40 ring-2 ring-violet-500 shadow-sm'
+                              : 'border-border/80 bg-background hover:border-violet-300 hover:bg-slate-50/50 dark:hover:bg-slate-900/50',
                           )}
                         >
-                          {selectedInstallment.tag}
-                        </span>
-                      </div>
-                      <ChevronDown
-                        className={cn(
-                          'h-4 w-4 text-muted-foreground transition-transform duration-200',
-                          isInstallmentOpen && 'rotate-180',
-                        )}
-                      />
-                    </button>
-
-                    {/* MENU SUSPENSO ABERTO COM TODAS AS PARCELAS (IGUAL AO SCREENSHOT) */}
-                    {isInstallmentOpen && (
-                      <div className="mt-1 w-full rounded-2xl border border-violet-200 dark:border-violet-800 bg-card shadow-xl overflow-hidden z-20 transition-all divide-y divide-border/60">
-                        {installmentOptions.map((opt, idx) => {
-                          const isSelected = selectedInstallmentIndex === idx
-                          return (
-                            <button
-                              key={opt.times}
-                              type="button"
-                              onClick={() => {
-                                setSelectedInstallmentIndex(idx)
-                                setIsInstallmentOpen(false)
-                              }}
+                          <div className="flex items-center justify-between w-full">
+                            <div
                               className={cn(
-                                'w-full text-left px-4 py-3 flex items-center justify-between text-xs sm:text-sm font-bold transition-colors',
+                                'p-2 rounded-xl transition-colors',
                                 isSelected
-                                  ? 'bg-violet-600 text-white font-black'
-                                  : 'hover:bg-violet-50 dark:hover:bg-violet-950/30 text-foreground',
+                                  ? 'bg-violet-600 text-white'
+                                  : 'bg-muted text-muted-foreground group-hover:text-foreground',
                               )}
                             >
-                              <div className="flex items-center gap-2">
-                                {isSelected ? (
-                                  <Check className="h-4 w-4 text-white" />
-                                ) : (
-                                  <span className="w-4" />
-                                )}
-                                <span>{opt.label}</span>
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            {isSelected && (
+                              <div className="h-5 w-5 rounded-full bg-violet-600 text-white flex items-center justify-center">
+                                <Check className="h-3 w-3 stroke-[3]" />
                               </div>
-                              <span
+                            )}
+                          </div>
+                          <div>
+                            <span className="text-xs sm:text-sm font-black text-foreground block">
+                              {mode.label}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground block leading-tight mt-0.5">
+                              {mode.subtitle}
+                            </span>
+                          </div>
+                          <span
+                            className={cn(
+                              'text-[9px] font-black uppercase px-2 py-0.5 rounded-md w-fit tracking-wider',
+                              isSelected
+                                ? 'bg-violet-200 text-violet-900 dark:bg-violet-900/60 dark:text-violet-200'
+                                : 'bg-muted text-muted-foreground',
+                            )}
+                          >
+                            {mode.badge}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {/* QUANDO FOR PARCELÁVEL: EXIBE DROPDOWN DE NÚMERO DE PARCELAS */}
+                  {isInstallmentMode ? (
+                    <div className="pt-2 border-t border-border/80 space-y-2 relative">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                          <CreditCard className="h-3.5 w-3.5 text-violet-600" />
+                          Escolha o número de parcelas:
+                        </label>
+                        <span className="text-[10px] font-bold text-muted-foreground">
+                          Até {maxInstallments}x (sendo {interestFree}x sem juros)
+                        </span>
+                      </div>
+
+                      {/* Botão Gatilho do Dropdown de Parcelas */}
+                      <button
+                        type="button"
+                        onClick={() => setIsInstallmentOpen(!isInstallmentOpen)}
+                        className={cn(
+                          'w-full text-left rounded-2xl border p-3.5 bg-background flex items-center justify-between transition-all shadow-xs',
+                          isInstallmentOpen
+                            ? 'ring-2 ring-violet-500 border-violet-500'
+                            : 'hover:border-violet-300',
+                        )}
+                      >
+                        <div className="flex items-center gap-3">
+                          <CreditCard className="h-4 w-4 text-violet-600" />
+                          <span className="text-sm font-black text-foreground">
+                            {selectedInstallment.label}
+                          </span>
+                          <span
+                            className={cn(
+                              'text-[10px] font-black px-2.5 py-0.5 rounded-full border',
+                              selectedInstallment.isInterestFree
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300',
+                            )}
+                          >
+                            {selectedInstallment.tag}
+                          </span>
+                        </div>
+                        <ChevronDown
+                          className={cn(
+                            'h-4 w-4 text-muted-foreground transition-transform duration-200',
+                            isInstallmentOpen && 'rotate-180',
+                          )}
+                        />
+                      </button>
+
+                      {/* MENU SUSPENSO ABERTO COM AS PARCELAS DISPONÍVEIS */}
+                      {isInstallmentOpen && (
+                        <div className="mt-1 w-full rounded-2xl border border-violet-200 dark:border-violet-800 bg-card shadow-xl overflow-hidden z-20 transition-all divide-y divide-border/60 max-h-64 overflow-y-auto">
+                          {installmentChoices.map((opt, idx) => {
+                            const isSelected = selectedInstallment.times === opt.times
+                            return (
+                              <button
+                                key={opt.times}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedInstallmentIndex(idx)
+                                  setIsInstallmentOpen(false)
+                                }}
                                 className={cn(
-                                  'text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider',
+                                  'w-full text-left px-4 py-3 flex items-center justify-between text-xs sm:text-sm font-bold transition-colors',
                                   isSelected
-                                    ? 'bg-white/20 text-white'
-                                    : opt.isInterestFree
-                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                      : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+                                    ? 'bg-violet-600 text-white font-black'
+                                    : 'hover:bg-violet-50 dark:hover:bg-violet-950/30 text-foreground',
                                 )}
                               >
-                                {opt.tag}
-                              </span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
+                                <div className="flex items-center gap-2">
+                                  {isSelected ? (
+                                    <Check className="h-4 w-4 text-white" />
+                                  ) : (
+                                    <span className="w-4" />
+                                  )}
+                                  <span>{opt.label}</span>
+                                </div>
+                                <span
+                                  className={cn(
+                                    'text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider',
+                                    isSelected
+                                      ? 'bg-white/20 text-white'
+                                      : opt.isInterestFree
+                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                        : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+                                  )}
+                                >
+                                  {opt.tag}
+                                </span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
 
-                    {/* Nota do Boleto */}
-                    <div className="pt-2 text-xs text-muted-foreground">
-                      <p>
-                        {config.bank_slip_note ||
-                          '1 boleto à vista, vencimento em 3 dias úteis. Acesso após compensação.'}
-                      </p>
+                      <div className="pt-1 text-[11px] text-muted-foreground flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span>
+                          {paymentMode === 'pix_parcelado' &&
+                            'Carnê com boletos Pix gerados com QR Code individual por mês.'}
+                          {paymentMode === 'boleto_parcelado' &&
+                            'Carnê emitido pelo Asaas com código de barras para cada parcela.'}
+                          {paymentMode === 'cartao_parcelado' &&
+                            'Cobrança recorrente/parcelada com amortização transparente.'}
+                        </span>
+                      </div>
                     </div>
+                  ) : (
+                    /* MODO À VISTA (SEM PARCELAMENTO) */
+                    <div className="pt-2 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground bg-muted/30 p-3 rounded-2xl">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <span className="font-bold text-foreground">
+                          Pagamento à vista:{' '}
+                          <span className="text-violet-700 dark:text-violet-300 font-black">
+                            R$ {totalPrice.toFixed(2).replace('.', ',')}
+                          </span>
+                        </span>
+                      </div>
+                      <Badge variant="secondary" className="text-[10px] font-bold">
+                        1x sem acréscimo
+                      </Badge>
+                    </div>
+                  )}
+
+                  {/* Nota explicativa de segurança */}
+                  <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      {config.bank_slip_note ||
+                        'Transação 100% segura processada via Asaas. Acesso liberado após a confirmação.'}
+                    </span>
                   </div>
                 </div>
 
