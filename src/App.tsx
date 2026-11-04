@@ -70,6 +70,11 @@ const PesquisaPublicaView = lazy(() => import('@/pages/PesquisaPublicaView'))
 const SeriesPublicView = lazy(() => import('@/pages/SeriesPublicView'))
 const CoursePublicLandingView = lazy(() => import('@/pages/CoursePublicLandingView'))
 const Catalogo = lazy(() => import('@/pages/Catalogo'))
+const LandingMarketplaceDigital = lazy(() => import('@/pages/LandingMarketplaceDigital'))
+const LandingAfiliados = lazy(() => import('@/pages/LandingAfiliados'))
+const LandingLancamento = lazy(() => import('@/pages/LandingLancamento'))
+const LandingWebinar = lazy(() => import('@/pages/LandingWebinar'))
+const LandingVendaCursos = lazy(() => import('@/pages/LandingVendaCursos'))
 const Perfil = lazy(() => import('@/pages/Perfil'))
 const Notificacoes = lazy(() => import('@/pages/Notificacoes'))
 
@@ -257,6 +262,11 @@ export default function App() {
                 <Route path="/sala-do-aluno" element={<Navigate to="/aluno" replace />} />
                 <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
                 <Route path="/catalogo" element={<Catalogo />} />
+                <Route path="/marketplace-digital" element={<LandingMarketplaceDigital />} />
+                <Route path="/afiliados" element={<LandingAfiliados />} />
+                <Route path="/lancamento" element={<LandingLancamento />} />
+                <Route path="/webinar" element={<LandingWebinar />} />
+                <Route path="/venda-cursos" element={<LandingVendaCursos />} />
                 <Route path="/curso/serpro" element={<CursoSerpro />} />
                 <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
                 <Route path="/curso/:id" element={<CoursePortal />} />

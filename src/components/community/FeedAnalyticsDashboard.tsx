@@ -22,6 +22,7 @@ import { CustomDashboardReportsSection } from './CustomDashboardReportsSection'
 import { FeedDateFilter, type DateFilterValue } from './FeedDateFilter'
 import { FeedGoogleAdsSection } from './FeedGoogleAdsSection'
 import { FeedTikTokAdsSection } from './FeedTikTokAdsSection'
+import { FeedLinkedInAdsSection } from './FeedLinkedInAdsSection'
 import {
   FeedMetricFilterSelector,
   DEFAULT_VISIBLE_METRICS,
@@ -510,10 +511,11 @@ export function FeedAnalyticsDashboard() {
         )}
       </div>
 
-      {/* Bloco 1: Google Ads Integrado & TikTok Ads Integrado (lado a lado no desktop) */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Bloco 1: Google Ads Integrado, TikTok Ads e LinkedIn Ads */}
+      <div className="grid gap-4 lg:grid-cols-3">
         <FeedGoogleAdsSection days={dateFilter.daysCount} />
         <FeedTikTokAdsSection days={dateFilter.daysCount} />
+        <FeedLinkedInAdsSection />
       </div>
 
       {/* Gráfico de Evolução no Período - SVG/CSS puro */}

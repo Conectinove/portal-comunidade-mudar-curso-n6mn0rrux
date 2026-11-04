@@ -198,6 +198,9 @@ export default function Catalogo() {
     'relevancia' | 'mais_avaliados' | 'mais_buscados' | 'recentes' | 'menor_preco' | 'maior_preco'
   >('relevancia')
   const [modalityFilter, setModalityFilter] = useState<'todas' | 'com_preco' | 'gratuitos'>('todas')
+  const [priceRangeFilter, setPriceRangeFilter] = useState<
+    'todos' | 'ate300' | '300a500' | 'acima500'
+  >('todos')
 
   // Carregar TODOS os cursos da coleção real via getFullList (sem limite de página que esconda itens), ordenados por título
   const loadCourses = useCallback(async () => {
@@ -328,6 +331,20 @@ export default function Catalogo() {
         return false
       }
 
+      // Filtro por faixa de preço
+      if (priceRangeFilter !== 'todos') {
+        const p = course.price || 0
+        if (priceRangeFilter === 'ate300' && (p <= 0 || p > 300)) {
+          return false
+        }
+        if (priceRangeFilter === '300a500' && (p <= 300 || p > 500)) {
+          return false
+        }
+        if (priceRangeFilter === 'acima500' && p <= 500) {
+          return false
+        }
+      }
+
       // Filtro combinável por nível (Iniciante, Intermediário, Avançado)
       if (levelFilter !== 'todos') {
         const detected = detectCourseLevel(course)
@@ -396,6 +413,7 @@ export default function Catalogo() {
     activeTrack,
     search,
     modalityFilter,
+    priceRangeFilter,
     levelFilter,
     sortBy,
     lessonsCountMap,
@@ -431,6 +449,7 @@ export default function Catalogo() {
     setLevelFilter('todos')
     setSortBy('relevancia')
     setModalityFilter('todas')
+    setPriceRangeFilter('todos')
   }
 
   const hasActiveFilters =
@@ -438,6 +457,7 @@ export default function Catalogo() {
     activeTrack !== 'todas' ||
     levelFilter !== 'todos' ||
     modalityFilter !== 'todas' ||
+    priceRangeFilter !== 'todos' ||
     sortBy !== 'relevancia'
 
   const activeTrackMeta = TRACK_TABS.find((t) => t.id === activeTrack) || TRACK_TABS[0]
@@ -674,6 +694,23 @@ export default function Catalogo() {
                       <option value="menor_preco">Menor Preço</option>
                       <option value="maior_preco">Maior Preço</option>
                       <option value="mais_buscados">Mais Conteúdo (Aulas)</option>
+                    </select>
+                  </div>
+
+                  {/* Filtro por Faixa de Preço */}
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border border-border bg-background text-xs font-bold text-foreground">
+                    <Filter className="h-3.5 w-3.5 text-emerald-500" />
+                    <span className="text-muted-foreground text-[11px]">Faixa de Preço:</span>
+                    <select
+                      value={priceRangeFilter}
+                      onChange={(e) => setPriceRangeFilter(e.target.value as any)}
+                      aria-label="Filtrar por faixa de preço"
+                      className="bg-transparent font-black text-xs text-foreground focus:outline-hidden cursor-pointer"
+                    >
+                      <option value="todos">Qualquer Valor</option>
+                      <option value="ate300">Até R$ 300</option>
+                      <option value="300a500">R$ 301 a R$ 500</option>
+                      <option value="acima500">Acima de R$ 500</option>
                     </select>
                   </div>
 
