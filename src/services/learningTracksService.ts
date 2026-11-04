@@ -603,6 +603,13 @@ export async function getUserTracksStats(userId?: string): Promise<{
 /**
  * Interface de template estático oficial para a aba Templates
  */
+export interface TrackJourneyStep {
+  step: number
+  title: string
+  goal: string
+  estimated_hours?: number
+}
+
 export interface StaticTemplateItem {
   id: string
   title: string
@@ -610,7 +617,16 @@ export interface StaticTemplateItem {
   target_audience?: string
   level?: string
   category?: string
-  courses: Array<{ id: string; title: string; duration_hours?: number; confirmed?: boolean }>
+  total_duration_hours?: number
+  journey_steps?: TrackJourneyStep[]
+  courses: Array<{
+    id: string
+    title: string
+    duration_hours?: number
+    confirmed?: boolean
+    modules_count?: number
+    matched_course_id?: string
+  }>
   is_template: boolean
 }
 

@@ -194,6 +194,17 @@ export default function Catalogo() {
   // Filtros e ordenação estilo vitrine / e-commerce
   const [search, setSearch] = useState('')
   const [activeTrack, setActiveTrack] = useState<string>('todas')
+  const [selectedFeaturedTrackId, setSelectedFeaturedTrackId] = useState<string | null>(null)
+  const [featuredTracksList, setFeaturedTracksList] = useState<
+    Array<{
+      id: string
+      title: string
+      category?: string
+      level?: string
+      courseIds?: string[]
+      count: number
+    }>
+  >([])
   const [levelFilter, setLevelFilter] = useState<CourseLevelKey>('todos')
   const [sortBy, setSortBy] = useState<
     'relevancia' | 'mais_avaliados' | 'mais_buscados' | 'recentes' | 'menor_preco' | 'maior_preco'
@@ -288,6 +299,38 @@ export default function Catalogo() {
       } catch {
         /* fallback silencioso */
       }
+
+      // Carregar trilhas de aprendizado existentes para exibição em destaque
+      try {
+        const tracks = await pb.collection('learning_tracks').getFullList<any>({
+          sort: '-created',
+        })
+        if (tracks && tracks.length > 0) {
+          const formatted = tracks.map((t) => {
+            let courseIds: string[] = []
+            if (Array.isArray(t.course_ids)) {
+              courseIds = t.course_ids
+            } else if (typeof t.course_ids === 'string') {
+              try {
+                courseIds = JSON.parse(t.course_ids)
+              } catch {
+                courseIds = []
+              }
+            }
+            return {
+              id: t.id,
+              title: t.title || 'Trilha de Aprendizado',
+              category: t.category,
+              level: t.level,
+              courseIds,
+              count: courseIds.length,
+            }
+          })
+          setFeaturedTracksList(formatted)
+        }
+      } catch {
+        /* fallback silencioso caso a coleção não tenha registros */
+      }
     } catch (err) {
       console.warn('Aviso: falha ao carregar cursos do catálogo:', err)
     } finally {
@@ -316,6 +359,26 @@ export default function Catalogo() {
 
     const list = courses.filter((course) => {
       const track = detectTrackForCourse(course)
+
+      // Filtro por Trilha em Destaque selecionada
+      if (selectedFeaturedTrackId) {
+        const selectedTrackObj = featuredTracksList.find((t) => t.id === selectedFeaturedTrackId)
+        if (selectedTrackObj) {
+          if (selectedTrackObj.courseIds && selectedTrackObj.courseIds.length > 0) {
+            if (!selectedTrackObj.courseIds.includes(course.id)) {
+              return false
+            }
+          } else if (selectedTrackObj.category) {
+            // Se não houver IDs fixos, filtra pela categoria da trilha
+            if (
+              track.id !== selectedTrackObj.category &&
+              (course.category || '').toLowerCase() !== selectedTrackObj.category.toLowerCase()
+            ) {
+              return false
+            }
+          }
+        }
+      }
 
       // Filtro por trilha
       if (activeTrack !== 'todas' && track.id !== activeTrack) {
@@ -481,6 +544,8 @@ export default function Catalogo() {
   }, [
     courses,
     activeTrack,
+    selectedFeaturedTrackId,
+    featuredTracksList,
     search,
     modalityFilter,
     priceRangeFilter,
@@ -520,6 +585,7 @@ export default function Catalogo() {
   const clearFilters = () => {
     setSearch('')
     setActiveTrack('todas')
+    setSelectedFeaturedTrackId(null)
     setLevelFilter('todos')
     setSortBy('relevancia')
     setModalityFilter('todas')
@@ -531,17 +597,17 @@ export default function Catalogo() {
   }
 
   const hasActiveFilters =
-    search.trim() !== '' ||
     activeTrack !== 'todas' ||
-    levelFilter !== 'todos' ||
+    Boolean(selectedFeaturedTrackId) ||
+    Boolean(search) ||
     modalityFilter !== 'todas' ||
     priceRangeFilter !== 'todos' ||
+    levelFilter !== 'todos' ||
     ratingFilter !== 'todos' ||
     onlyNewFilter ||
     certificateFilter !== 'todos' ||
     instructorFilter !== 'todos' ||
     sortBy !== 'relevancia'
-
   const activeTrackMeta = TRACK_TABS.find((t) => t.id === activeTrack) || TRACK_TABS[0]
 
   // Metadados dinâmicos e dados estruturados JSON-LD do Catálogo
@@ -706,6 +772,103 @@ export default function Catalogo() {
         {/* 4. Vitrine / Loja Dinâmica de Cursos Oficiais (Estilo E-commerce Moderno) */}
         <section id="cursos" className="py-12 sm:py-20">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+            {/* Seção Nova: Trilhas em Destaque no Topo do Catálogo */}
+            {featuredTracksList.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-6 w-6 place-items-center rounded-lg bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300">
+                      <GraduationCap className="h-3.5 w-3.5" />
+                    </span>
+                    <h3 className="text-sm font-black text-foreground tracking-tight">
+                      Trilhas de Aprendizado em Destaque
+                    </h3>
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] font-extrabold border-violet-200"
+                    >
+                      Jornadas Prontas
+                    </Badge>
+                  </div>
+                  {selectedFeaturedTrackId && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFeaturedTrackId(null)}
+                      className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+                    >
+                      Ver todas as trilhas
+                    </button>
+                  )}
+                </div>
+
+                {/* Cards horizontais das Trilhas com Cursos Vinculados */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {featuredTracksList.slice(0, 6).map((track) => {
+                    const isSelected = selectedFeaturedTrackId === track.id
+                    return (
+                      <div
+                        key={track.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          setSelectedFeaturedTrackId((prev) =>
+                            prev === track.id ? null : track.id,
+                          )
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            setSelectedFeaturedTrackId((prev) =>
+                              prev === track.id ? null : track.id,
+                            )
+                          }
+                        }}
+                        className={cn(
+                          'p-4 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden group',
+                          isSelected
+                            ? 'border-violet-600 bg-violet-50/80 dark:bg-violet-950/40 shadow-sm ring-2 ring-violet-500/20'
+                            : 'border-border/80 bg-card hover:border-violet-300 hover:shadow-xs',
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] font-black uppercase tracking-wider mb-1"
+                            >
+                              {track.category || 'Formação'}
+                            </Badge>
+                            <h4 className="text-sm font-black text-foreground group-hover:text-violet-600 transition-colors line-clamp-1">
+                              {track.title}
+                            </h4>
+                          </div>
+                          <span
+                            className={cn(
+                              'text-[10px] font-black px-2 py-0.5 rounded-full shrink-0',
+                              isSelected
+                                ? 'bg-violet-600 text-white'
+                                : 'bg-muted text-muted-foreground',
+                            )}
+                          >
+                            {track.count > 0 ? `${track.count} cursos` : 'Trilha'}
+                          </span>
+                        </div>
+
+                        <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+                          <span className="text-[11px] font-medium">
+                            {isSelected ? '✓ Filtrando catálogo' : 'Clique para ver cursos'}
+                          </span>
+                          <span className="text-[11px] font-bold text-violet-600 flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+                            {isSelected ? 'Limpar filtro' : 'Filtrar →'}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Header da Vitrine / Loja Dinâmica */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border/80 pb-6">
               <div className="space-y-2">
@@ -942,6 +1105,22 @@ export default function Catalogo() {
                     <SlidersHorizontal className="h-3 w-3 text-violet-500" />
                     Filtros ativos:
                   </span>
+
+                  {selectedFeaturedTrackId && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-[11px] font-bold">
+                      Trilha em Destaque:{' '}
+                      {featuredTracksList.find((t) => t.id === selectedFeaturedTrackId)?.title ||
+                        'Trilha Selecionada'}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedFeaturedTrackId(null)}
+                        aria-label="Remover filtro de trilha em destaque"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
 
                   {search.trim() && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200 border border-violet-200 dark:border-violet-800 text-[11px] font-bold">

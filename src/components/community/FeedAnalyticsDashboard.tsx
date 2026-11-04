@@ -19,6 +19,8 @@ import { Button } from '@/components/ui/button'
 import pb from '@/lib/pocketbase/client'
 import { cn } from '@/lib/utils'
 import { CustomDashboardReportsSection } from './CustomDashboardReportsSection'
+import { DashboardAdvancedAiCard } from './DashboardAdvancedAiCard'
+import { CommunityDashboardReportBlock } from './CommunityDashboardReportBlock'
 import { FeedDateFilter, type DateFilterValue } from './FeedDateFilter'
 import { FeedGoogleAdsSection } from './FeedGoogleAdsSection'
 import { FeedTikTokAdsSection } from './FeedTikTokAdsSection'
@@ -518,6 +520,25 @@ export function FeedAnalyticsDashboard() {
         dateLabel={dateFilter.label}
         visibleMetrics={visibleMetrics}
       />
+
+      {/* Bloco Novo: IA Avançada Executiva do Painel (Exclusivo Master) */}
+      <DashboardAdvancedAiCard
+        metrics={{
+          totalPosts: filteredMetricsData.metrics.totalPosts,
+          postsLastPeriod: filteredMetricsData.metrics.postsLastPeriod,
+          totalViews: filteredMetricsData.metrics.totalViews,
+          totalLikes: filteredMetricsData.metrics.totalLikes,
+          totalComments: filteredMetricsData.metrics.totalComments,
+          totalSaved: filteredMetricsData.metrics.totalSaved,
+          engagementRate: filteredMetricsData.metrics.engagementRate,
+        }}
+        googleAdsSummary={googleAdsSummary}
+        periodLabel={dateFilter.label}
+        topAuthors={filteredMetricsData.topAuthors}
+      />
+
+      {/* Bloco Novo: Relatório Agregado da Comunidade com Exportação */}
+      <CommunityDashboardReportBlock initialDays={dateFilter.daysCount || 30} />
 
       {/* Bloco 1: Google Ads Integrado, TikTok Ads e LinkedIn Ads */}
       <div className="grid gap-4 lg:grid-cols-3">
