@@ -19,13 +19,15 @@ import {
 } from 'lucide-react'
 import {
   fetchUnifiedAdsComparison,
-  UnifiedAdsComparisonResult,
+  type UnifiedAdsPlatformMetric,
 } from '@/services/multiPlatformAdsService'
 import { formatCompactNumber, formatPercent } from '@/utils/analyticsFormatters'
+import type { FeedMetricKey } from './FeedMetricFilterSelector'
 
 interface FeedUnifiedAdsComparisonProps {
   days: number
   dateLabel: string
+  visibleMetrics?: FeedMetricKey[]
 }
 
 type PeriodPreset = 'previous_equal' | 'last_7_vs_prev' | 'last_30_vs_prev' | 'custom'
@@ -33,10 +35,11 @@ type PeriodPreset = 'previous_equal' | 'last_7_vs_prev' | 'last_30_vs_prev' | 'c
 export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> = ({
   days,
   dateLabel,
+  visibleMetrics,
 }) => {
   const [loading, setLoading] = useState(true)
-  const [currentResult, setCurrentResult] = useState<UnifiedAdsComparisonResult | null>(null)
-  const [previousResult, setPreviousResult] = useState<UnifiedAdsComparisonResult | null>(null)
+  const [currentResult, setCurrentResult] = useState<UnifiedAdsPlatformMetric[] | null>(null)
+  const [previousResult, setPreviousResult] = useState<UnifiedAdsPlatformMetric[] | null>(null)
 
   // Comparação por período
   const [compareEnabled, setCompareEnabled] = useState(true)
@@ -66,15 +69,62 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     loadData()
   }, [days, periodPreset])
 
+  // Metadados visuais de cada plataforma
+  const getPlatformMeta = (key: string) => {
+    switch (key) {
+      case 'google':
+        return {
+          iconLabel: 'G',
+          badgeColor:
+            'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
+        }
+      case 'meta':
+        return {
+          iconLabel: 'M',
+          badgeColor:
+            'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+        }
+      case 'tiktok':
+        return {
+          iconLabel: 'TT',
+          badgeColor:
+            'border-pink-200 bg-pink-50 text-pink-700 dark:border-pink-800 dark:bg-pink-950/60 dark:text-pink-300',
+        }
+      case 'linkedin':
+        return {
+          iconLabel: 'in',
+          badgeColor:
+            'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
+        }
+      case 'pinterest':
+        return {
+          iconLabel: 'P',
+          badgeColor:
+            'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
+        }
+      case 'x':
+        return {
+          iconLabel: 'X',
+          badgeColor:
+            'border-zinc-300 bg-zinc-100 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200',
+        }
+      default:
+        return {
+          iconLabel: 'AD',
+          badgeColor:
+            'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300',
+        }
+    }
+  }
+
   // Cálculo da variação percentual para cada plataforma
   const comparisonRows = useMemo(() => {
     if (!currentResult) return []
 
-    const currentMap = new Map(currentResult.platforms.map((p) => [p.platform, p]))
-    const prevMap = new Map((previousResult?.platforms || []).map((p) => [p.platform, p]))
+    const prevMap = new Map((previousResult || []).map((p) => [p.platformKey, p]))
 
-    return currentResult.platforms.map((p) => {
-      const prev = prevMap.get(p.platform)
+    return currentResult.map((p) => {
+      const prev = prevMap.get(p.platformKey)
 
       // Estimativa do período anterior puro: total de 2x dias menos período atual
       const prevClicks = Math.max(0, (prev?.clicks || 0) - p.clicks)
@@ -92,12 +142,14 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
       const clickGrowthPct = calcPctChange(p.clicks, prevClicks)
       const convGrowthPct = calcPctChange(p.conversions, prevConv)
       const cvrDiff = Math.round((p.conversionRate - prevCvr) * 10) / 10
+      const meta = getPlatformMeta(p.platformKey)
 
       return {
-        platform: p.platform,
-        badgeColor: p.badgeColor,
-        iconLabel: p.iconLabel,
-        status: p.status,
+        platform: p.platformName,
+        platformKey: p.platformKey,
+        badgeColor: meta.badgeColor,
+        iconLabel: meta.iconLabel,
+        status: p.isConfigured ? 'active' : 'sem_dados',
         current: {
           impressions: p.impressions,
           clicks: p.clicks,
@@ -141,13 +193,33 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
     return best
   }, [comparisonRows])
 
-  const totalsA = currentResult?.totals || {
-    impressions: 0,
-    clicks: 0,
-    conversions: 0,
-    ctr: 0,
-    conversionRate: 0,
-  }
+  const totalsA = useMemo(() => {
+    if (!currentResult || currentResult.length === 0) {
+      return {
+        impressions: 0,
+        clicks: 0,
+        conversions: 0,
+        ctr: 0,
+        conversionRate: 0,
+      }
+    }
+
+    const totalImpressions = currentResult.reduce((acc, p) => acc + (p.impressions || 0), 0)
+    const totalClicks = currentResult.reduce((acc, p) => acc + (p.clicks || 0), 0)
+    const totalConversions = currentResult.reduce((acc, p) => acc + (p.conversions || 0), 0)
+    const totalCtr =
+      totalImpressions > 0 ? Number(((totalClicks / totalImpressions) * 100).toFixed(2)) : 0
+    const totalConvRate =
+      totalClicks > 0 ? Number(((totalConversions / totalClicks) * 100).toFixed(2)) : 0
+
+    return {
+      impressions: totalImpressions,
+      clicks: totalClicks,
+      conversions: totalConversions,
+      ctr: totalCtr,
+      conversionRate: totalConvRate,
+    }
+  }, [currentResult])
 
   return (
     <Card className="rounded-3xl border border-violet-200/90 bg-white/95 shadow-sm dark:border-violet-900/40 dark:bg-card/90">
