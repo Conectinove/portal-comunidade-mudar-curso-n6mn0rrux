@@ -16,6 +16,10 @@ export interface GoogleAdsLabelsConfig {
   company_partner?: string // cadastro de empresa
   user_signup?: string // cadastro de conta
   certificate_issued?: string // emissão/conclusão de certificado de curso
+  course_enrollment?: string // nova matrícula em curso
+  lesson_completed?: string // conclusão de aula individual
+  course_completed?: string // conclusão total de um curso
+  track_challenge_claimed?: string // resgate de desafio ou marco de trilha
 }
 
 export interface GoogleAdsConfig {
@@ -31,6 +35,10 @@ export const DEFAULT_GOOGLE_ADS_LABELS: Record<keyof GoogleAdsLabelsConfig, stri
   company_partner: 'MC_COMPANY_B2B',
   user_signup: 'MC_SIGNUP_ACCOUNT',
   certificate_issued: 'MC_CERTIFICATE_ISSUED',
+  course_enrollment: 'MC_COURSE_ENROLLMENT',
+  lesson_completed: 'MC_LESSON_COMPLETED',
+  course_completed: 'MC_COURSE_COMPLETED',
+  track_challenge_claimed: 'MC_CHALLENGE_CLAIMED',
 }
 
 const SCRIPT_TAG_ID = 'google-ads-gtag-script'
@@ -71,6 +79,16 @@ class GoogleAdsService {
         certificate_issued:
           adsConfig.labels?.certificate_issued?.trim() ||
           DEFAULT_GOOGLE_ADS_LABELS.certificate_issued,
+        course_enrollment:
+          adsConfig.labels?.course_enrollment?.trim() ||
+          DEFAULT_GOOGLE_ADS_LABELS.course_enrollment,
+        lesson_completed:
+          adsConfig.labels?.lesson_completed?.trim() || DEFAULT_GOOGLE_ADS_LABELS.lesson_completed,
+        course_completed:
+          adsConfig.labels?.course_completed?.trim() || DEFAULT_GOOGLE_ADS_LABELS.course_completed,
+        track_challenge_claimed:
+          adsConfig.labels?.track_challenge_claimed?.trim() ||
+          DEFAULT_GOOGLE_ADS_LABELS.track_challenge_claimed,
       }
 
       this.injectScript(normalizedId)
@@ -298,6 +316,22 @@ class GoogleAdsService {
           ads?.labels?.certificate_issued?.trim() ||
           this.labels?.certificate_issued ||
           DEFAULT_GOOGLE_ADS_LABELS.certificate_issued,
+        course_enrollment:
+          ads?.labels?.course_enrollment?.trim() ||
+          this.labels?.course_enrollment ||
+          DEFAULT_GOOGLE_ADS_LABELS.course_enrollment,
+        lesson_completed:
+          ads?.labels?.lesson_completed?.trim() ||
+          this.labels?.lesson_completed ||
+          DEFAULT_GOOGLE_ADS_LABELS.lesson_completed,
+        course_completed:
+          ads?.labels?.course_completed?.trim() ||
+          this.labels?.course_completed ||
+          DEFAULT_GOOGLE_ADS_LABELS.course_completed,
+        track_challenge_claimed:
+          ads?.labels?.track_challenge_claimed?.trim() ||
+          this.labels?.track_challenge_claimed ||
+          DEFAULT_GOOGLE_ADS_LABELS.track_challenge_claimed,
       }
 
       return {
@@ -323,6 +357,15 @@ class GoogleAdsService {
           user_signup: this.labels?.user_signup || DEFAULT_GOOGLE_ADS_LABELS.user_signup,
           certificate_issued:
             this.labels?.certificate_issued || DEFAULT_GOOGLE_ADS_LABELS.certificate_issued,
+          course_enrollment:
+            this.labels?.course_enrollment || DEFAULT_GOOGLE_ADS_LABELS.course_enrollment,
+          lesson_completed:
+            this.labels?.lesson_completed || DEFAULT_GOOGLE_ADS_LABELS.lesson_completed,
+          course_completed:
+            this.labels?.course_completed || DEFAULT_GOOGLE_ADS_LABELS.course_completed,
+          track_challenge_claimed:
+            this.labels?.track_challenge_claimed ||
+            DEFAULT_GOOGLE_ADS_LABELS.track_challenge_claimed,
         },
       }
     }
@@ -372,6 +415,64 @@ class GoogleAdsService {
       course_title: params.courseTitle || undefined,
       certificate_code: params.certificateCode || undefined,
       duration_hours: params.durationHours || undefined,
+    })
+  }
+
+  /**
+   * 6. Nova Matrícula em Curso
+   */
+  public trackCourseEnrollmentConversion(params: {
+    courseId?: string
+    courseTitle?: string
+    price?: number
+  }): void {
+    this.sendConversion('course_enrollment', {
+      course_id: params.courseId || undefined,
+      course_title: params.courseTitle || undefined,
+      value: params.price || 0,
+      currency: 'BRL',
+    })
+  }
+
+  /**
+   * 7. Conclusão de Aula Individual
+   */
+  public trackLessonCompletedConversion(params: {
+    lessonId?: string
+    lessonTitle?: string
+    courseId?: string
+  }): void {
+    this.sendConversion('lesson_completed', {
+      lesson_id: params.lessonId || undefined,
+      lesson_title: params.lessonTitle || undefined,
+      course_id: params.courseId || undefined,
+    })
+  }
+
+  /**
+   * 8. Conclusão Completa de Curso
+   */
+  public trackCourseCompletedConversion(params: { courseId?: string; courseTitle?: string }): void {
+    this.sendConversion('course_completed', {
+      course_id: params.courseId || undefined,
+      course_title: params.courseTitle || undefined,
+    })
+  }
+
+  /**
+   * 9. Resgate de Desafio ou Marco de Trilha
+   */
+  public trackChallengeClaimedConversion(params: {
+    challengeId?: string
+    challengeTitle?: string
+    xp?: number
+    trackId?: string
+  }): void {
+    this.sendConversion('track_challenge_claimed', {
+      challenge_id: params.challengeId || undefined,
+      challenge_title: params.challengeTitle || undefined,
+      xp: params.xp || 0,
+      track_id: params.trackId || undefined,
     })
   }
 }

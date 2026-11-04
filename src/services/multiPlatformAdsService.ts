@@ -699,6 +699,232 @@ class MultiPlatformAdsService {
   }
 
   /**
+   * Dispara evento de Matrícula em Curso em todas as plataformas
+   */
+  public async trackCourseEnrollment(params: {
+    courseId: string
+    courseTitle: string
+    price?: number
+  }): Promise<{ dispatched: string[] }> {
+    const dispatched: string[] = []
+    const win = typeof window !== 'undefined' ? (window as any) : null
+
+    try {
+      googleAdsService.trackCourseEnrollmentConversion({
+        courseId: params.courseId,
+        courseTitle: params.courseTitle,
+        price: params.price,
+      })
+      dispatched.push('Google Ads')
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (win && typeof win.fbq === 'function') {
+        win.fbq('track', 'CompleteRegistration', {
+          content_name: params.courseTitle,
+          content_ids: [params.courseId],
+          value: params.price || 0,
+          currency: 'BRL',
+        })
+        dispatched.push('Facebook Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (win?.ttq && typeof win.ttq.track === 'function') {
+        win.ttq.track('CompleteRegistration', {
+          content_name: params.courseTitle,
+          value: params.price || 0,
+          currency: 'BRL',
+        })
+        dispatched.push('TikTok Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    return { dispatched }
+  }
+
+  /**
+   * Dispara evento de Conclusão de Aula em todas as plataformas
+   */
+  public async trackLessonCompleted(params: {
+    lessonId: string
+    lessonTitle?: string
+    courseId?: string
+  }): Promise<{ dispatched: string[] }> {
+    const dispatched: string[] = []
+    const win = typeof window !== 'undefined' ? (window as any) : null
+
+    try {
+      googleAdsService.trackLessonCompletedConversion({
+        lessonId: params.lessonId,
+        lessonTitle: params.lessonTitle,
+        courseId: params.courseId,
+      })
+      dispatched.push('Google Ads')
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (win && typeof win.fbq === 'function') {
+        win.fbq('trackCustom', 'LessonCompleted', {
+          content_name: params.lessonTitle || params.lessonId,
+          content_category: 'Lesson',
+        })
+        dispatched.push('Facebook Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    return { dispatched }
+  }
+
+  /**
+   * Dispara evento de Conclusão de Curso em todas as plataformas
+   */
+  public async trackCourseCompleted(params: {
+    courseId: string
+    courseTitle?: string
+  }): Promise<{ dispatched: string[] }> {
+    const dispatched: string[] = []
+    const win = typeof window !== 'undefined' ? (window as any) : null
+
+    try {
+      googleAdsService.trackCourseCompletedConversion({
+        courseId: params.courseId,
+        courseTitle: params.courseTitle,
+      })
+      dispatched.push('Google Ads')
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (win && typeof win.fbq === 'function') {
+        win.fbq('trackCustom', 'CourseCompleted', {
+          content_name: params.courseTitle || params.courseId,
+        })
+        dispatched.push('Facebook Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    return { dispatched }
+  }
+
+  /**
+   * Dispara evento de Resgate de Desafio de Trilha em todas as plataformas
+   */
+  public async trackChallengeClaimed(params: {
+    challengeId: string
+    challengeTitle?: string
+    xp?: number
+    trackId?: string
+  }): Promise<{ dispatched: string[] }> {
+    const dispatched: string[] = []
+    const win = typeof window !== 'undefined' ? (window as any) : null
+
+    try {
+      googleAdsService.trackChallengeClaimedConversion({
+        challengeId: params.challengeId,
+        challengeTitle: params.challengeTitle,
+        xp: params.xp,
+        trackId: params.trackId,
+      })
+      dispatched.push('Google Ads')
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (win && typeof win.fbq === 'function') {
+        win.fbq('trackCustom', 'ChallengeClaimed', {
+          content_name: params.challengeTitle || params.challengeId,
+          value: params.xp || 0,
+        })
+        dispatched.push('Facebook Ads')
+      }
+    } catch {
+      /* ignore */
+    }
+
+    return { dispatched }
+  }
+
+  /**
+   * Função única de tracking para qualquer ação do portal
+   */
+  public async trackPortalAction(
+    action:
+      | 'purchase'
+      | 'lead'
+      | 'certificate_issued'
+      | 'course_enrollment'
+      | 'lesson_completed'
+      | 'course_completed'
+      | 'track_challenge_claimed',
+    payload: Record<string, any> = {},
+  ): Promise<{ dispatched: string[] }> {
+    switch (action) {
+      case 'purchase':
+        return this.trackPurchase({
+          transactionId: payload.transactionId || 'tx_' + Date.now(),
+          value: payload.value || 0,
+          currency: payload.currency || 'BRL',
+          items: payload.items || [],
+        })
+      case 'lead':
+        await this.trackLead({
+          source: payload.source || 'portal',
+          title: payload.title,
+          value: payload.value,
+        })
+        return { dispatched: ['Google Ads', 'Facebook Ads'] }
+      case 'certificate_issued':
+        return this.trackCertificateIssued({
+          courseTitle: payload.courseTitle || 'Curso',
+          certificateCode: payload.certificateCode || 'CERT',
+          studentName: payload.studentName,
+        })
+      case 'course_enrollment':
+        return this.trackCourseEnrollment({
+          courseId: payload.courseId || '',
+          courseTitle: payload.courseTitle || 'Curso',
+          price: payload.price,
+        })
+      case 'lesson_completed':
+        return this.trackLessonCompleted({
+          lessonId: payload.lessonId || '',
+          lessonTitle: payload.lessonTitle,
+          courseId: payload.courseId,
+        })
+      case 'course_completed':
+        return this.trackCourseCompleted({
+          courseId: payload.courseId || '',
+          courseTitle: payload.courseTitle,
+        })
+      case 'track_challenge_claimed':
+        return this.trackChallengeClaimed({
+          challengeId: payload.challengeId || '',
+          challengeTitle: payload.challengeTitle,
+          xp: payload.xp,
+          trackId: payload.trackId,
+        })
+      default:
+        return { dispatched: [] }
+    }
+  }
+
+  /**
    * Dispara Lead gerado
    */
   public async trackLead(params: {

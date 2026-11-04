@@ -211,14 +211,10 @@ export function GoogleAdsSettingsCard({ value, onChange }: GoogleAdsSettingsCard
             </p>
           </div>
 
-          <div className="space-y-1.5 p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 md:col-span-2">
-            <Label className="text-xs font-bold flex items-center justify-between text-amber-700 dark:text-amber-300">
-              <span className="flex items-center gap-1.5">
-                🎓 Conclusão de Curso / Emissão de Certificado
-              </span>
-              <span className="text-[10px] font-extrabold text-amber-600 dark:text-amber-400">
-                certificate_issued
-              </span>
+          <div className="space-y-1.5 p-3 rounded-xl border bg-muted/20">
+            <Label className="text-xs font-bold flex items-center justify-between">
+              <span>🎓 Emissão de Certificado</span>
+              <span className="text-[10px] text-amber-600 font-extrabold">certificate_issued</span>
             </Label>
             <Input
               value={current.labels?.certificate_issued || ''}
@@ -227,9 +223,75 @@ export function GoogleAdsSettingsCard({ value, onChange }: GoogleAdsSettingsCard
               className="font-mono text-xs h-8 rounded-lg bg-background"
             />
             <p className="text-[10px] text-muted-foreground">
-              Disparado no Google Ads (gtag conversion) e Meta Pixel
-              (CustomEvent/CompleteRegistration) quando um aluno emite ou visualiza seu certificado
-              oficial de conclusão.
+              Disparado quando um aluno emite ou visualiza seu certificado oficial de conclusão.
+            </p>
+          </div>
+
+          <div className="space-y-1.5 p-3 rounded-xl border bg-muted/20">
+            <Label className="text-xs font-bold flex items-center justify-between">
+              <span>📝 Matrícula em Curso</span>
+              <span className="text-[10px] text-blue-600 font-extrabold">course_enrollment</span>
+            </Label>
+            <Input
+              value={current.labels?.course_enrollment || ''}
+              onChange={(e) => handleLabelChange('course_enrollment', e.target.value)}
+              placeholder="Ex: Enr0llM3ntLaB3l"
+              className="font-mono text-xs h-8 rounded-lg bg-background"
+            />
+            <p className="text-[10px] text-muted-foreground">
+              Disparado quando o aluno se matricula em uma nova formação ou curso.
+            </p>
+          </div>
+
+          <div className="space-y-1.5 p-3 rounded-xl border bg-muted/20">
+            <Label className="text-xs font-bold flex items-center justify-between">
+              <span>▶️ Conclusão de Aula</span>
+              <span className="text-[10px] text-teal-600 font-extrabold">lesson_completed</span>
+            </Label>
+            <Input
+              value={current.labels?.lesson_completed || ''}
+              onChange={(e) => handleLabelChange('lesson_completed', e.target.value)}
+              placeholder="Ex: L3ss0nC0mpl3t3"
+              className="font-mono text-xs h-8 rounded-lg bg-background"
+            />
+            <p className="text-[10px] text-muted-foreground">
+              Disparado no progresso pedagógico ao marcar uma aula como finalizada.
+            </p>
+          </div>
+
+          <div className="space-y-1.5 p-3 rounded-xl border bg-muted/20">
+            <Label className="text-xs font-bold flex items-center justify-between">
+              <span>🏆 Conclusão de Curso</span>
+              <span className="text-[10px] text-emerald-600 font-extrabold">course_completed</span>
+            </Label>
+            <Input
+              value={current.labels?.course_completed || ''}
+              onChange={(e) => handleLabelChange('course_completed', e.target.value)}
+              placeholder="Ex: C0urs3D0n3LaB"
+              className="font-mono text-xs h-8 rounded-lg bg-background"
+            />
+            <p className="text-[10px] text-muted-foreground">
+              Disparado ao completar 100% das aulas de um curso.
+            </p>
+          </div>
+
+          <div className="space-y-1.5 p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 md:col-span-2">
+            <Label className="text-xs font-bold flex items-center justify-between text-amber-700 dark:text-amber-300">
+              <span className="flex items-center gap-1.5">
+                ⚡ Resgate de Desafio / Marco da Trilha
+              </span>
+              <span className="text-[10px] font-extrabold text-amber-600 dark:text-amber-400">
+                track_challenge_claimed
+              </span>
+            </Label>
+            <Input
+              value={current.labels?.track_challenge_claimed || ''}
+              onChange={(e) => handleLabelChange('track_challenge_claimed', e.target.value)}
+              placeholder="Ex: Ch4ll3ng3Cl41m"
+              className="font-mono text-xs h-8 rounded-lg bg-background"
+            />
+            <p className="text-[10px] text-muted-foreground">
+              Disparado ao resgatar XP e insígnias em desafios de trilhas de aprendizado.
             </p>
           </div>
         </div>

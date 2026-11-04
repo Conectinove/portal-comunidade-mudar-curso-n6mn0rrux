@@ -9,7 +9,9 @@ import {
   Target,
   Award,
   BookOpen,
-  ArrowRight,
+  MessageSquare,
+  GraduationCap,
+  Timer,
   Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -24,7 +26,16 @@ export interface TrackChallengeItem {
   id: string
   title: string
   description: string
-  type: 'lessons_count' | 'track_percent' | 'quiz_score' | 'typing_speed' | 'general'
+  type:
+    | 'lessons_count'
+    | 'track_percent'
+    | 'quiz_score'
+    | 'typing_speed'
+    | 'course_completion'
+    | 'feed_posts'
+    | 'streak_days'
+    | 'study_hours'
+    | 'general'
   target_value: number
   xp_reward: number
   badge_label?: string
@@ -41,6 +52,10 @@ interface TrackChallengesSectionProps {
   completedLessonsCount?: number
   quizBestScore?: number
   typingBestWpm?: number
+  completedCoursesCount?: number
+  feedPostsCount?: number
+  currentStreak?: number
+  studyHours?: number
   onRewardClaimed?: (xp: number) => void
 }
 
@@ -51,6 +66,10 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
   completedLessonsCount = 0,
   quizBestScore = 80,
   typingBestWpm = 45,
+  completedCoursesCount = 0,
+  feedPostsCount,
+  currentStreak,
+  studyHours,
   onRewardClaimed,
 }) => {
   const { toast } = useToast()
@@ -58,6 +77,51 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
   const [loading, setLoading] = useState(true)
   const [claimingId, setClaimingId] = useState<string | null>(null)
   const [claimedMap, setClaimedMap] = useState<Record<string, boolean>>({})
+
+  // Métricas dinâmicas adicionais buscadas do usuário caso não passadas por prop
+  const [userStreak, setUserStreak] = useState(currentStreak ?? 0)
+  const [userPosts, setUserPosts] = useState(feedPostsCount ?? 0)
+  const [userHours, setUserHours] = useState(studyHours ?? 0)
+
+  useEffect(() => {
+    let isMounted = true
+    const currentUserId = pb.authStore.record?.id
+    if (!currentUserId) return
+
+    async function fetchUserExtras() {
+      try {
+        // Ofensiva do usuário
+        if (currentStreak === undefined) {
+          const u = await pb
+            .collection('users')
+            .getOne(currentUserId)
+            .catch(() => null)
+          if (isMounted && u) setUserStreak(Number(u.streak || 0))
+        }
+        // Posts no feed
+        if (feedPostsCount === undefined) {
+          const p = await pb
+            .collection('posts')
+            .getList(1, 1, {
+              filter: `author = "${currentUserId}"`,
+            })
+            .catch(() => ({ totalItems: 0 }))
+          if (isMounted) setUserPosts(p.totalItems || 0)
+        }
+        // Horas estimadas
+        if (studyHours === undefined) {
+          const estimatedHours = Math.max(1, Math.round((completedLessonsCount * 45) / 60))
+          if (isMounted) setUserHours(estimatedHours)
+        }
+      } catch {
+        /* fallback silencioso */
+      }
+    }
+    fetchUserExtras()
+    return () => {
+      isMounted = false
+    }
+  }, [currentStreak, feedPostsCount, studyHours, completedLessonsCount])
 
   // Carrega desafios do banco e estado de resgate local
   useEffect(() => {
@@ -169,6 +233,18 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
       case 'typing_speed':
         current = typingBestWpm
         break
+      case 'course_completion':
+        current = completedCoursesCount
+        break
+      case 'feed_posts':
+        current = feedPostsCount !== undefined ? feedPostsCount : userPosts
+        break
+      case 'streak_days':
+        current = currentStreak !== undefined ? currentStreak : userStreak
+        break
+      case 'study_hours':
+        current = studyHours !== undefined ? studyHours : userHours
+        break
       default:
         current = completedLessonsCount
     }
@@ -213,6 +289,19 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
         title: `+${xp} XP Resgatados! 🎉`,
         description: `Parabéns por concluir o desafio "${ch.title}"! Insígnia "${ch.badge_label || 'Conquistador'}" liberada.`,
       })
+
+      // Disparo de rastreamento de anúncios (Google Ads, Meta Pixel, etc.)
+      try {
+        const { multiPlatformAdsService } = await import('@/services/multiPlatformAdsService')
+        await multiPlatformAdsService.trackChallengeClaimed({
+          challengeId: ch.id,
+          challengeTitle: ch.title,
+          xp,
+          trackId,
+        })
+      } catch {
+        /* ignore ads tracking errors */
+      }
 
       onRewardClaimed?.(xp)
     } finally {
@@ -278,6 +367,14 @@ export const TrackChallengesSection: React.FC<TrackChallengesSectionProps> = ({
                         {ch.type === 'track_percent' && <Target className="w-3.5 h-3.5" />}
                         {ch.type === 'quiz_score' && <Award className="w-3.5 h-3.5" />}
                         {ch.type === 'typing_speed' && <Sparkles className="w-3.5 h-3.5" />}
+                        {ch.type === 'course_completion' && (
+                          <GraduationCap className="w-3.5 h-3.5" />
+                        )}
+                        {ch.type === 'feed_posts' && <MessageSquare className="w-3.5 h-3.5" />}
+                        {ch.type === 'streak_days' && (
+                          <Flame className="w-3.5 h-3.5 text-orange-500" />
+                        )}
+                        {ch.type === 'study_hours' && <Timer className="w-3.5 h-3.5" />}
                         {ch.type === 'general' && <Trophy className="w-3.5 h-3.5" />}
                       </span>
                       <h4 className="text-xs font-black text-foreground leading-snug">

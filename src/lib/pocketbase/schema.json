@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T05:44:48.543Z",
+  "generatedAt": "2026-11-04T05:56:32.433Z",
   "collections": [
     {
       "name": "users",
@@ -17133,6 +17133,10 @@
             "track_percent",
             "quiz_score",
             "typing_speed",
+            "course_completion",
+            "feed_posts",
+            "streak_days",
+            "study_hours",
             "general"
           ]
         },

@@ -261,6 +261,10 @@ export default function TrilhasAprendizado() {
                       trackTitle={selectedTrack.title}
                       trackProgressPercent={selectedTrack.progressPercent}
                       completedLessonsCount={selectedTrack.completedLessons}
+                      completedCoursesCount={
+                        (selectedTrack.courses || []).filter((c) => c.progress_percent === 100)
+                          .length
+                      }
                       quizBestScore={82}
                       typingBestWpm={45}
                       onRewardClaimed={() => {

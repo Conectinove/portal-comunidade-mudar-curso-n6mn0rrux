@@ -17,11 +17,24 @@ import {
   Sparkles,
   MessageSquare,
   Flame,
+  Activity,
+  Vote,
+  Video,
+  Layers,
+  Keyboard,
+  CalendarCheck,
+  Smile,
 } from 'lucide-react'
 
 interface MemberWeeklyPoint {
   weekLabel: string
   count: number
+  startDate: string
+}
+
+interface EngagementWeeklyPoint {
+  weekLabel: string
+  totalEvents: number
   startDate: string
 }
 
@@ -38,6 +51,20 @@ interface GeneralMetricsState {
   revenueTotal: number
   revenuePaidCount: number
   avgTicket: number
+  dau: number
+  wau: number
+  feedParticipationRate: number
+  totalFeedActions: number
+  pollVotesCount: number
+  videoFeedbacksCount: number
+  flashcardsCount: number
+  typingLabCount: number
+  attendancesCount: number
+  moodCheckinsCount: number
+  lessonProgressCount: number
+  certificatesIssuedCount: number
+  materialsDownloadCount: number
+  weeklyEngagementTrend: EngagementWeeklyPoint[]
   loading: boolean
 }
 
@@ -55,6 +82,20 @@ export const AdminMetricasGeraisCard: React.FC = () => {
     revenueTotal: 0,
     revenuePaidCount: 0,
     avgTicket: 0,
+    dau: 0,
+    wau: 0,
+    feedParticipationRate: 0,
+    totalFeedActions: 0,
+    pollVotesCount: 0,
+    videoFeedbacksCount: 0,
+    flashcardsCount: 0,
+    typingLabCount: 0,
+    attendancesCount: 0,
+    moodCheckinsCount: 0,
+    lessonProgressCount: 0,
+    certificatesIssuedCount: 0,
+    materialsDownloadCount: 0,
+    weeklyEngagementTrend: [],
     loading: true,
   })
 
@@ -63,21 +104,44 @@ export const AdminMetricasGeraisCard: React.FC = () => {
       setData((prev) => ({ ...prev, loading: true }))
       const now = new Date()
       const nowMs = now.getTime()
+      const oneDayAgoMs = nowMs - 24 * 60 * 60 * 1000
       const sevenDaysAgoMs = nowMs - 7 * 24 * 60 * 60 * 1000
       const fourteenDaysAgoMs = nowMs - 14 * 24 * 60 * 60 * 1000
 
-      // Buscar entidades principais em paralelo
-      const [usersRes, postsRes, commentsRes, paymentsRes, matriculasRes, eventsRes] =
-        await Promise.allSettled([
-          pb.collection('users').getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('posts').getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('post_comments').getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('course_payments').getFullList({ sort: '-created', requestKey: null }),
-          pb
-            .collection('matriculas_presenciais')
-            .getFullList({ sort: '-created', requestKey: null }),
-          pb.collection('engagement_events').getFullList({ sort: '-created', requestKey: null }),
-        ])
+      // Buscar entidades principais e 10 fontes de engajamento em paralelo
+      const [
+        usersRes,
+        postsRes,
+        commentsRes,
+        paymentsRes,
+        matriculasRes,
+        eventsRes,
+        pollVotesRes,
+        videoFbRes,
+        flashcardsRes,
+        typingRes,
+        attendanceRes,
+        moodRes,
+        lessonProgRes,
+        certsRes,
+        downloadsRes,
+      ] = await Promise.allSettled([
+        pb.collection('users').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('posts').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('post_comments').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('course_payments').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('matriculas_presenciais').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('engagement_events').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('poll_votes').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('video_feedbacks').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('user_flashcards').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('typing_records').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('chamada_presenca').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('user_mood_checkins').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('lesson_progress').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('certificates').getFullList({ sort: '-created', requestKey: null }),
+        pb.collection('material_downloads').getFullList({ sort: '-created', requestKey: null }),
+      ])
 
       const users = usersRes.status === 'fulfilled' ? usersRes.value : []
       const posts = postsRes.status === 'fulfilled' ? postsRes.value : []
@@ -86,39 +150,60 @@ export const AdminMetricasGeraisCard: React.FC = () => {
       const matriculas = matriculasRes.status === 'fulfilled' ? matriculasRes.value : []
       const events = eventsRes.status === 'fulfilled' ? eventsRes.value : []
 
-      // 1. Membros Ativos vs Inativos nos últimos 7 dias
-      // Ativo = post, comentário, engagement_event ou login (last_seen_at) >= 7 dias
-      const activeUserIds = new Set<string>()
+      const pollVotes = pollVotesRes.status === 'fulfilled' ? pollVotesRes.value : []
+      const videoFeedbacks = videoFbRes.status === 'fulfilled' ? videoFbRes.value : []
+      const flashcards = flashcardsRes.status === 'fulfilled' ? flashcardsRes.value : []
+      const typingRecords = typingRes.status === 'fulfilled' ? typingRes.value : []
+      const attendances = attendanceRes.status === 'fulfilled' ? attendanceRes.value : []
+      const moodCheckins = moodRes.status === 'fulfilled' ? moodRes.value : []
+      const lessonProgress = lessonProgRes.status === 'fulfilled' ? lessonProgRes.value : []
+      const certificates = certsRes.status === 'fulfilled' ? certsRes.value : []
+      const materialDownloads = downloadsRes.status === 'fulfilled' ? downloadsRes.value : []
 
-      events.forEach((ev: any) => {
-        const t = new Date(ev.created).getTime()
-        if (t >= sevenDaysAgoMs && ev.user) activeUserIds.add(ev.user)
-      })
+      // 1. Membros Ativos DAU (24h) e WAU (7d)
+      const dauUserIds = new Set<string>()
+      const wauUserIds = new Set<string>()
 
-      posts.forEach((p: any) => {
-        const t = new Date(p.created).getTime()
-        const uid = p.user || p.author
-        if (t >= sevenDaysAgoMs && uid) activeUserIds.add(uid)
-      })
+      const registerUserAction = (uid: string, timeMs: number) => {
+        if (!uid) return
+        if (timeMs >= oneDayAgoMs) dauUserIds.add(uid)
+        if (timeMs >= sevenDaysAgoMs) wauUserIds.add(uid)
+      }
 
-      comments.forEach((c: any) => {
-        const t = new Date(c.created).getTime()
-        const uid = c.user || c.author
-        if (t >= sevenDaysAgoMs && uid) activeUserIds.add(uid)
-      })
+      events.forEach((ev: any) => registerUserAction(ev.user, new Date(ev.created).getTime()))
+      posts.forEach((p: any) =>
+        registerUserAction(p.user || p.author, new Date(p.created).getTime()),
+      )
+      comments.forEach((c: any) =>
+        registerUserAction(c.user || c.author, new Date(c.created).getTime()),
+      )
+      pollVotes.forEach((pv: any) => registerUserAction(pv.user, new Date(pv.created).getTime()))
+      videoFeedbacks.forEach((vf: any) =>
+        registerUserAction(vf.user, new Date(vf.created).getTime()),
+      )
+      flashcards.forEach((fc: any) => registerUserAction(fc.user, new Date(fc.created).getTime()))
+      typingRecords.forEach((tr: any) =>
+        registerUserAction(tr.user, new Date(tr.created).getTime()),
+      )
+      attendances.forEach((at: any) => registerUserAction(at.user, new Date(at.created).getTime()))
+      moodCheckins.forEach((mc: any) => registerUserAction(mc.user, new Date(mc.created).getTime()))
+      lessonProgress.forEach((lp: any) =>
+        registerUserAction(lp.user, new Date(lp.created).getTime()),
+      )
 
       users.forEach((u: any) => {
         if (u.last_seen_at) {
-          const t = new Date(u.last_seen_at).getTime()
-          if (t >= sevenDaysAgoMs) activeUserIds.add(u.id)
+          registerUserAction(u.id, new Date(u.last_seen_at).getTime())
         }
       })
 
       const totalMembers = users.length
-      const activeMembers7d = activeUserIds.size
+      const activeMembers7d = wauUserIds.size
       const inactiveMembers7d = Math.max(0, totalMembers - activeMembers7d)
       const activeRate =
         totalMembers > 0 ? Math.round((activeMembers7d / totalMembers) * 1000) / 10 : 0
+      const dau = dauUserIds.size
+      const wau = wauUserIds.size
 
       // 2. Taxa de Retenção Semanal (usuários criados há >= 14 dias que estiveram ativos nos últimos 7 dias)
       const olderUsers = users.filter(
@@ -208,6 +293,39 @@ export const AdminMetricasGeraisCard: React.FC = () => {
 
       const avgTicket = revenuePaidCount > 0 ? Math.round(revenueTotal / revenuePaidCount) : 0
 
+      // Taxa de participação no feed (posts + comentários criados / usuários ativos)
+      const totalFeedActions = posts.length + comments.length
+      const feedParticipationRate =
+        activeMembers7d > 0
+          ? Math.round(((postsThisWeek + commentsThisWeek) / activeMembers7d) * 100) / 10
+          : 0
+
+      // Tendência de engajamento semanal (últimas 6 semanas: posts + comentários + aulas + labs)
+      const allActivityTimestamps: number[] = [
+        ...posts.map((p: any) => new Date(p.created).getTime()),
+        ...comments.map((c: any) => new Date(c.created).getTime()),
+        ...lessonProgress.map((lp: any) => new Date(lp.created).getTime()),
+        ...typingRecords.map((tr: any) => new Date(tr.created).getTime()),
+        ...pollVotes.map((pv: any) => new Date(pv.created).getTime()),
+        ...flashcards.map((fc: any) => new Date(fc.created).getTime()),
+      ]
+
+      const weeklyEngagementTrend: EngagementWeeklyPoint[] = []
+      for (let i = 5; i >= 0; i--) {
+        const startMs = nowMs - (i + 1) * 7 * 24 * 60 * 60 * 1000
+        const endMs = nowMs - i * 7 * 24 * 60 * 60 * 1000
+        const count = allActivityTimestamps.filter((t) => t >= startMs && t < endMs).length
+        const startDate = new Date(startMs).toLocaleDateString('pt-BR', {
+          day: '2-digit',
+          month: '2-digit',
+        })
+        weeklyEngagementTrend.push({
+          weekLabel: i === 0 ? 'Atual' : `S-${i}`,
+          totalEvents: count,
+          startDate,
+        })
+      }
+
       setData({
         totalMembers,
         activeMembers7d,
@@ -221,6 +339,20 @@ export const AdminMetricasGeraisCard: React.FC = () => {
         revenueTotal,
         revenuePaidCount,
         avgTicket,
+        dau,
+        wau,
+        feedParticipationRate,
+        totalFeedActions,
+        pollVotesCount: pollVotes.length,
+        videoFeedbacksCount: videoFeedbacks.length,
+        flashcardsCount: flashcards.length,
+        typingLabCount: typingRecords.length,
+        attendancesCount: attendances.length,
+        moodCheckinsCount: moodCheckins.length,
+        lessonProgressCount: lessonProgress.length,
+        certificatesIssuedCount: certificates.length,
+        materialsDownloadCount: materialDownloads.length,
+        weeklyEngagementTrend,
         loading: false,
       })
     } catch (err) {
@@ -364,6 +496,173 @@ export const AdminMetricasGeraisCard: React.FC = () => {
           </div>
           <div className="text-[11px] text-muted-foreground truncate">
             {data.revenuePaidCount} vendas • Méd: {formatBRL(data.avgTicket)}
+          </div>
+        </div>
+      </div>
+
+      {/* BLOCO NOVO: Métricas Avançadas de Engajamento em Tempo Real (10 fontes reais do banco) */}
+      <div className="space-y-4 p-4 sm:p-5 rounded-2xl border border-violet-300/70 dark:border-violet-900/50 bg-linear-to-br from-violet-50/40 via-card to-purple-50/30 dark:from-violet-950/20 dark:via-card dark:to-purple-950/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border/60">
+          <div className="flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-violet-600 text-white">
+              <Activity className="h-4 w-4" />
+            </span>
+            <div>
+              <h4 className="text-sm font-black text-foreground flex items-center gap-2">
+                Engajamento do Portal (DAU, WAU & 10 Fontes Reais)
+                <Badge
+                  variant="outline"
+                  className="text-[10px] border-violet-400 text-violet-700 dark:text-violet-300"
+                >
+                  Calculado via Banco
+                </Badge>
+              </h4>
+              <p className="text-[11px] text-muted-foreground">
+                Consolidação ao vivo de interações pedagógicas, labs práticos, feed e atividades
+                sociais.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/20">
+              DAU: <strong className="font-black text-emerald-600">{data.dau}</strong>
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-violet-500/10 text-violet-700 dark:text-violet-300 font-bold border border-violet-500/20">
+              WAU: <strong className="font-black text-violet-600">{data.wau}</strong>
+            </span>
+          </div>
+        </div>
+
+        {/* Grid das 10 fontes reais de engajamento */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Feed & Comentários</span>
+              <FileText className="h-3.5 w-3.5 text-indigo-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.totalFeedActions}</div>
+            <div className="text-[10px] text-muted-foreground">
+              {data.feedParticipationRate} ações/aluno ativo
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Enquetes Votadas</span>
+              <Vote className="h-3.5 w-3.5 text-pink-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.pollVotesCount}</div>
+            <div className="text-[10px] text-muted-foreground">Votos registrados</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Vídeo Feedbacks</span>
+              <Video className="h-3.5 w-3.5 text-violet-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.videoFeedbacksCount}</div>
+            <div className="text-[10px] text-muted-foreground">Envios de reação</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Flashcards Estudados</span>
+              <Layers className="h-3.5 w-3.5 text-amber-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.flashcardsCount}</div>
+            <div className="text-[10px] text-muted-foreground">Cartões praticados</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Sessões Typing Lab</span>
+              <Keyboard className="h-3.5 w-3.5 text-cyan-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.typingLabCount}</div>
+            <div className="text-[10px] text-muted-foreground">Treinos de digitação</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Presenças em Aula</span>
+              <CalendarCheck className="h-3.5 w-3.5 text-emerald-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.attendancesCount}</div>
+            <div className="text-[10px] text-muted-foreground">Chamadas confirmadas</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Check-ins de Humor</span>
+              <Smile className="h-3.5 w-3.5 text-yellow-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.moodCheckinsCount}</div>
+            <div className="text-[10px] text-muted-foreground">Respostas socioemocionais</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Aulas Concluídas</span>
+              <Sparkles className="h-3.5 w-3.5 text-teal-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.lessonProgressCount}</div>
+            <div className="text-[10px] text-muted-foreground">Registros de lição</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Certificados Emitidos</span>
+              <Award className="h-3.5 w-3.5 text-purple-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.certificatesIssuedCount}</div>
+            <div className="text-[10px] text-muted-foreground">Conclusões oficiais</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-background border border-border/70 space-y-1">
+            <div className="flex items-center justify-between text-muted-foreground text-[10px] font-bold">
+              <span>Materiais Baixados</span>
+              <DollarSign className="h-3.5 w-3.5 text-blue-500" />
+            </div>
+            <div className="text-lg font-black text-foreground">{data.materialsDownloadCount}</div>
+            <div className="text-[10px] text-muted-foreground">Apostilas & PDFs</div>
+          </div>
+        </div>
+
+        {/* Gráfico de tendência de engajamento (últimas 6 semanas) */}
+        <div className="p-3 rounded-xl bg-background/80 border border-border/60 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-foreground flex items-center gap-1.5">
+              <TrendingUp className="h-3.5 w-3.5 text-violet-600" />
+              Tendência de Ações Totais por Semana
+            </span>
+            <span className="text-[10px] text-muted-foreground">
+              Aulas + Feed + Digitação + Flashcards + Enquetes
+            </span>
+          </div>
+
+          <div className="grid grid-cols-6 gap-2 items-end pt-2 min-h-[90px]">
+            {data.weeklyEngagementTrend.map((point) => {
+              const maxEvents = Math.max(1, ...data.weeklyEngagementTrend.map((p) => p.totalEvents))
+              const heightPct = Math.max(15, Math.round((point.totalEvents / maxEvents) * 100))
+
+              return (
+                <div key={point.weekLabel} className="flex flex-col items-center gap-1">
+                  <span className="text-[10px] font-black text-foreground">
+                    {point.totalEvents}
+                  </span>
+                  <div className="w-full max-w-[28px] bg-muted/60 rounded-t-md h-16 flex items-end overflow-hidden p-0.5">
+                    <div
+                      style={{ height: `${heightPct}%` }}
+                      className="w-full rounded-t-sm bg-linear-to-t from-violet-600 to-teal-400"
+                    />
+                  </div>
+                  <span className="text-[9px] font-bold text-muted-foreground">
+                    {point.weekLabel}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         </div>
       </div>

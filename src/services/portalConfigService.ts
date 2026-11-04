@@ -41,6 +41,10 @@ export interface GoogleAdsPortalConfig {
     company_partner?: string
     user_signup?: string
     certificate_issued?: string
+    course_enrollment?: string
+    lesson_completed?: string
+    course_completed?: string
+    track_challenge_claimed?: string
   }
 }
 
