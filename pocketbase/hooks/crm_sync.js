@@ -144,6 +144,10 @@ routerAdd('POST', '/backend/v1/crm/dispatch', (c) => {
       post_titulo: rawData.post_titulo || undefined,
       matricula_id: rawData.matricula_id || undefined,
       certificate_code: rawData.certificate_code || rawData.code || undefined,
+      // Dimensão de segmentação de público
+      segmento_id: rawData.segmento_id || rawData.segment_id || undefined,
+      segmento_nome: rawData.segmento_nome || rawData.segment_name || undefined,
+      segmento_tipo: rawData.segmento_tipo || rawData.segment_type || undefined,
     }
 
     // Aplicar mapeamento de campos se configurado

@@ -108,6 +108,7 @@ export function CrmIntegrationCard() {
   const [logFilterEvent, setLogFilterEvent] = useState<string>('all')
   const [logFilterIntegration, setLogFilterIntegration] = useState<string>('all')
   const [logFilterPeriod, setLogFilterPeriod] = useState<'all' | 'today' | '7d' | '30d'>('all')
+  const [logFilterSegment, setLogFilterSegment] = useState<string>('all')
   const [testingEndpointId, setTestingEndpointId] = useState<string | null>(null)
   const [resendingLogId, setResendingLogId] = useState<string | null>(null)
 
@@ -489,6 +490,15 @@ export function CrmIntegrationCard() {
     if (logFilterIntegration !== 'all') {
       const matched = integrations.find((i) => i.id === logFilterIntegration)
       if (matched && matched.endpoint_url && log.endpoint_url !== matched.endpoint_url) {
+        return false
+      }
+    }
+    if (logFilterSegment !== 'all') {
+      const payloadStr =
+        typeof log.payload_sent === 'string'
+          ? log.payload_sent
+          : JSON.stringify(log.payload_sent || {})
+      if (!payloadStr.toLowerCase().includes(logFilterSegment.toLowerCase())) {
         return false
       }
     }
@@ -1279,6 +1289,25 @@ export function CrmIntegrationCard() {
                     <SelectItem value="30d">Últimos 30 dias</SelectItem>
                   </SelectContent>
                 </Select>
+
+                <Select value={logFilterSegment} onValueChange={setLogFilterSegment}>
+                  <SelectTrigger className="w-[150px] h-8 text-xs">
+                    <SelectValue placeholder="Segmento" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os Segmentos</SelectItem>
+                    <SelectItem value="marketing">Marketing</SelectItem>
+                    <SelectItem value="informatica">Informática</SelectItem>
+                    <SelectItem value="redacao">Redação</SelectItem>
+                    <SelectItem value="concursos">Concursos</SelectItem>
+                    <SelectItem value="ativo">Membros Ativos</SelectItem>
+                    <SelectItem value="inativo">Inativos</SelectItem>
+                    <SelectItem value="visitante">Visitantes</SelectItem>
+                    <SelectItem value="lead">Leads</SelectItem>
+                    <SelectItem value="aluno">Alunos Ativos</SelectItem>
+                    <SelectItem value="concluinte">Concluintes</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1301,6 +1330,36 @@ export function CrmIntegrationCard() {
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   Exportar CSV
                 </Button>
+              </div>
+            </div>
+
+            {/* Contadores e Métricas de Envios por Segmento e Evento */}
+            <div className="p-3.5 rounded-xl border border-violet-100 bg-violet-50/40 dark:border-violet-900/40 dark:bg-violet-950/20 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-violet-900 dark:text-violet-200">
+                  Envios Recentes por Evento & Segmento ({filteredLogs.length} logs)
+                </span>
+                <span className="text-[10px] text-zinc-500">
+                  {filteredLogs.filter((l) => l.status === 'success').length} sucesso /{' '}
+                  {filteredLogs.filter((l) => l.status === 'error').length} falhas
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(
+                  filteredLogs.reduce<Record<string, number>>((acc, l) => {
+                    const evt = l.event_type || 'outro'
+                    acc[evt] = (acc[evt] || 0) + 1
+                    return acc
+                  }, {}),
+                ).map(([evt, count]) => (
+                  <Badge
+                    key={evt}
+                    variant="outline"
+                    className="text-[10px] bg-white dark:bg-zinc-900 border-violet-200 text-violet-800 dark:text-violet-300 font-semibold"
+                  >
+                    {evt}: {count}
+                  </Badge>
+                ))}
               </div>
             </div>
 

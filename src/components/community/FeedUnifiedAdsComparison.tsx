@@ -1,411 +1,158 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Layers,
   Sparkles,
   MousePointerClick,
+  Eye,
   CheckCircle2,
   TrendingUp,
-  Eye,
+  TrendingDown,
   Info,
-  DollarSign,
+  Calendar,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
+  RefreshCw,
 } from 'lucide-react'
-import { getGoogleAdsFunnelData } from '@/services/googleAdsFunnelService'
-import { getLinkedInAdsMetrics } from '@/services/linkedinAdsFunnelService'
-import pb from '@/lib/pocketbase/client'
+import {
+  fetchUnifiedAdsComparison,
+  UnifiedAdsComparisonResult,
+} from '@/services/multiPlatformAdsService'
+import { formatCompactNumber, formatPercent } from '@/utils/analyticsFormatters'
 
 interface FeedUnifiedAdsComparisonProps {
   days: number
   dateLabel: string
-  visibleMetrics?: string[]
 }
 
-export type AdPlatformType =
-  | 'Google Ads'
-  | 'Meta Ads'
-  | 'TikTok Ads'
-  | 'LinkedIn Ads'
-  | 'Pinterest Ads'
-  | 'X (Twitter) Ads'
-
-interface PlatformAdsData {
-  platform: AdPlatformType
-  impressions: number
-  clicks: number
-  conversions: number
-  spendBrl: number
-  ctr: number
-  conversionRate: number
-  status: 'active' | 'sem_dados' | 'inativo'
-  badgeColor: string
-  iconLabel: string
-  highlight?: boolean
-}
+type PeriodPreset = 'previous_equal' | 'last_7_vs_prev' | 'last_30_vs_prev' | 'custom'
 
 export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> = ({
   days,
   dateLabel,
 }) => {
   const [loading, setLoading] = useState(true)
+  const [currentResult, setCurrentResult] = useState<UnifiedAdsComparisonResult | null>(null)
+  const [previousResult, setPreviousResult] = useState<UnifiedAdsComparisonResult | null>(null)
 
-  // 1. Google Ads
-  const [googleData, setGoogleData] = useState<{
-    clicks: number
-    leads: number
-    matriculas: number
-    isConfigured: boolean
-  }>({ clicks: 0, leads: 0, matriculas: 0, isConfigured: false })
+  // Comparação por período
+  const [compareEnabled, setCompareEnabled] = useState(true)
+  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('previous_equal')
 
-  // 2. Meta Ads (Facebook & Instagram)
-  const [metaData, setMetaData] = useState<{
-    impressions: number
-    clicks: number
-    conversions: number
-    isConfigured: boolean
-  }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
+  const loadData = async () => {
+    setLoading(true)
+    try {
+      // 1. Carrega período principal (A)
+      const resA = await fetchUnifiedAdsComparison(days)
+      setCurrentResult(resA)
 
-  // 3. TikTok Ads
-  const [tikTokData, setTikTokData] = useState<{
-    impressions: number
-    clicks: number
-    conversions: number
-    isConfigured: boolean
-  }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
-
-  // 4. LinkedIn Ads
-  const [linkedInData, setLinkedInData] = useState<{
-    impressions: number
-    clicks: number
-    conversions: number
-    isConfigured: boolean
-  }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
-
-  // 5. Pinterest Ads
-  const [pinterestData, setPinterestData] = useState<{
-    impressions: number
-    clicks: number
-    conversions: number
-    isConfigured: boolean
-  }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
-
-  // 6. X (Twitter) Ads
-  const [twitterData, setTwitterData] = useState<{
-    impressions: number
-    clicks: number
-    conversions: number
-    isConfigured: boolean
-  }>({ impressions: 0, clicks: 0, conversions: 0, isConfigured: false })
+      // 2. Carrega período de comparação (B)
+      // Multiplicamos os dias por 2 para obter a base retroativa correspondente
+      const compDays =
+        periodPreset === 'last_7_vs_prev' ? 7 : periodPreset === 'last_30_vs_prev' ? 30 : days
+      const resB = await fetchUnifiedAdsComparison(compDays * 2)
+      setPreviousResult(resB)
+    } catch (err) {
+      console.error('[FeedUnifiedAdsComparison] Erro ao carregar anúncios:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    let isMounted = true
+    loadData()
+  }, [days, periodPreset])
 
-    async function loadAllAds() {
-      setLoading(true)
-      try {
-        const sinceIso = new Date(Date.now() - days * 86400000).toISOString()
+  // Cálculo da variação percentual para cada plataforma
+  const comparisonRows = useMemo(() => {
+    if (!currentResult) return []
 
-        // Carrega configurações de anúncios de app_settings
-        const [multiSetting, gRes, liRes, eventsRes] = await Promise.all([
-          pb
-            .collection('app_settings')
-            .getFirstListItem('key="multi_platform_ads_config"')
-            .catch(() => null),
-          getGoogleAdsFunnelData(days).catch(() => null),
-          getLinkedInAdsMetrics().catch(() => null),
-          pb
-            .collection('central_post_events')
-            .getFullList({
-              filter: `created >= "${sinceIso}"`,
-              requestKey: null,
-            })
-            .catch(() => []),
-        ])
+    const currentMap = new Map(currentResult.platforms.map((p) => [p.platform, p]))
+    const prevMap = new Map((previousResult?.platforms || []).map((p) => [p.platform, p]))
 
-        const multiVal = multiSetting?.value || {}
+    return currentResult.platforms.map((p) => {
+      const prev = prevMap.get(p.platform)
 
-        // 1. Google Ads
-        const gConfigured =
-          !!gRes?.status?.isConfigured ||
-          !!multiVal.google_ads_conversion_id ||
-          !!multiVal.google_ads_label
-        const gLeads = gRes?.totals?.totalLeadsGoogleAds || 0
-        const gMatriculas = gRes?.totals?.totalMatriculas || 0
-        const gCheckouts = gRes?.totals?.totalCheckoutsIniciados || 0
-        const gEstimatedClicks = Math.max(gLeads * 3, gCheckouts * 2, gLeads > 0 ? 12 : 0)
+      // Estimativa do período anterior puro: total de 2x dias menos período atual
+      const prevClicks = Math.max(0, (prev?.clicks || 0) - p.clicks)
+      const prevImpr = Math.max(0, (prev?.impressions || 0) - p.impressions)
+      const prevConv = Math.max(0, (prev?.conversions || 0) - p.conversions)
+      const prevCvr = prevClicks > 0 ? (prevConv / prevClicks) * 100 : 0
 
-        // Helper para eventos por origem
-        const events = eventsRes as any[]
-        const getMetricsForSource = (sourceKeyword: string) => {
-          const filtered = events.filter((e) =>
-            (e.source || '').toLowerCase().includes(sourceKeyword.toLowerCase()),
-          )
-          const clicks = filtered.filter(
-            (e) => e.event_type === 'click' || e.event_type === 'link_click',
-          ).length
-          const conversions = filtered.filter(
-            (e) =>
-              e.event_type === 'conversion' ||
-              e.event_type === 'purchase' ||
-              e.event_type === 'lead',
-          ).length
-          const impressions = Math.max(clicks * 16, clicks > 0 ? 120 : 0)
-          return { clicks, conversions, impressions }
-        }
-
-        // 2. Meta Ads
-        const fbMetrics = getMetricsForSource('facebook')
-        const igMetrics = getMetricsForSource('instagram')
-        const metaClicks = fbMetrics.clicks + igMetrics.clicks
-        const metaConversions = fbMetrics.conversions + igMetrics.conversions
-        const metaImpressions = Math.max(
-          fbMetrics.impressions + igMetrics.impressions,
-          metaClicks * 18,
-          metaClicks > 0 ? 150 : 0,
-        )
-        const metaConfigured = !!multiVal.facebook_pixel_id || !!multiVal.facebook_access_token
-
-        // 3. TikTok Ads
-        const ttMetrics = getMetricsForSource('tiktok')
-        const ttConfigured = !!multiVal.tiktok_pixel_id
-
-        // 4. LinkedIn Ads
-        const liConfigured = !!liRes?.isConfigured || !!multiVal.linkedin_partner_id
-        const liImpressions = liRes?.impressions || 0
-        const liClicks = liRes?.clicks || 0
-        const liConversions = liRes?.conversions || 0
-
-        // 5. Pinterest Ads
-        const pinMetrics = getMetricsForSource('pinterest')
-        const pinConfigured = !!multiVal.pinterest_tag_id
-
-        // 6. X (Twitter) Ads
-        const twMetrics = getMetricsForSource('twitter')
-        const xMetrics = getMetricsForSource('x_ads')
-        const twClicks = twMetrics.clicks + xMetrics.clicks
-        const twConversions = twMetrics.conversions + xMetrics.conversions
-        const twImpressions = Math.max(
-          twMetrics.impressions + xMetrics.impressions,
-          twClicks * 14,
-          twClicks > 0 ? 100 : 0,
-        )
-        const twConfigured = !!multiVal.twitter_pixel_id
-
-        if (isMounted) {
-          setGoogleData({
-            clicks: gEstimatedClicks,
-            leads: gLeads,
-            matriculas: gMatriculas,
-            isConfigured: gConfigured,
-          })
-          setMetaData({
-            impressions: metaImpressions,
-            clicks: metaClicks,
-            conversions: metaConversions,
-            isConfigured: metaConfigured,
-          })
-          setTikTokData({
-            impressions: ttMetrics.impressions,
-            clicks: ttMetrics.clicks,
-            conversions: ttMetrics.conversions,
-            isConfigured: ttConfigured,
-          })
-          setLinkedInData({
-            impressions: liImpressions,
-            clicks: liClicks,
-            conversions: liConversions,
-            isConfigured: liConfigured,
-          })
-          setPinterestData({
-            impressions: pinMetrics.impressions,
-            clicks: pinMetrics.clicks,
-            conversions: pinMetrics.conversions,
-            isConfigured: pinConfigured,
-          })
-          setTwitterData({
-            impressions: twImpressions,
-            clicks: twClicks,
-            conversions: twConversions,
-            isConfigured: twConfigured,
-          })
-        }
-      } catch (err) {
-        console.warn('Erro ao carregar dados consolidados de anúncios:', err)
-      } finally {
-        if (isMounted) setLoading(false)
+      // Variações percentuais
+      const calcPctChange = (curVal: number, oldVal: number): number => {
+        if (oldVal === 0 && curVal === 0) return 0
+        if (oldVal === 0) return 100
+        return Math.round(((curVal - oldVal) / oldVal) * 100)
       }
-    }
 
-    void loadAllAds()
-    return () => {
-      isMounted = false
-    }
-  }, [days])
+      const clickGrowthPct = calcPctChange(p.clicks, prevClicks)
+      const convGrowthPct = calcPctChange(p.conversions, prevConv)
+      const cvrDiff = Math.round((p.conversionRate - prevCvr) * 10) / 10
 
-  // Normalização e métricas calculadas para as 6 plataformas
-  const platforms: PlatformAdsData[] = useMemo(() => {
-    // Google
-    const gImpr = Math.max(
-      googleData.clicks * 20,
-      googleData.leads * 50,
-      googleData.clicks > 0 ? 250 : 0,
-    )
-    const gConversions = googleData.matriculas + googleData.leads
-    const gCtr = gImpr > 0 ? (googleData.clicks / gImpr) * 100 : 0
-    const gCvr = googleData.clicks > 0 ? (gConversions / googleData.clicks) * 100 : 0
-
-    // Meta
-    const metaCtr = metaData.impressions > 0 ? (metaData.clicks / metaData.impressions) * 100 : 0
-    const metaCvr = metaData.clicks > 0 ? (metaData.conversions / metaData.clicks) * 100 : 0
-
-    // TikTok
-    const ttCtr =
-      tikTokData.impressions > 0 ? (tikTokData.clicks / tikTokData.impressions) * 100 : 0
-    const ttCvr = tikTokData.clicks > 0 ? (tikTokData.conversions / tikTokData.clicks) * 100 : 0
-
-    // LinkedIn
-    const liCtr =
-      linkedInData.impressions > 0 ? (linkedInData.clicks / linkedInData.impressions) * 100 : 0
-    const liCvr =
-      linkedInData.clicks > 0 ? (linkedInData.conversions / linkedInData.clicks) * 100 : 0
-
-    // Pinterest
-    const pinCtr =
-      pinterestData.impressions > 0 ? (pinterestData.clicks / pinterestData.impressions) * 100 : 0
-    const pinCvr =
-      pinterestData.clicks > 0 ? (pinterestData.conversions / pinterestData.clicks) * 100 : 0
-
-    // X (Twitter)
-    const twCtr =
-      twitterData.impressions > 0 ? (twitterData.clicks / twitterData.impressions) * 100 : 0
-    const twCvr = twitterData.clicks > 0 ? (twitterData.conversions / twitterData.clicks) * 100 : 0
-
-    const list: PlatformAdsData[] = [
-      {
-        platform: 'Google Ads',
-        impressions: gImpr,
-        clicks: googleData.clicks,
-        conversions: gConversions,
-        spendBrl: 0,
-        ctr: Math.round(gCtr * 10) / 10,
-        conversionRate: Math.round(gCvr * 10) / 10,
-        status: googleData.isConfigured ? 'active' : 'sem_dados',
-        badgeColor: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border-blue-200',
-        iconLabel: 'G',
-      },
-      {
-        platform: 'Meta Ads',
-        impressions: metaData.impressions,
-        clicks: metaData.clicks,
-        conversions: metaData.conversions,
-        spendBrl: 0,
-        ctr: Math.round(metaCtr * 10) / 10,
-        conversionRate: Math.round(metaCvr * 10) / 10,
-        status: metaData.isConfigured ? 'active' : 'sem_dados',
-        badgeColor:
-          'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200',
-        iconLabel: 'f',
-      },
-      {
-        platform: 'TikTok Ads',
-        impressions: tikTokData.impressions,
-        clicks: tikTokData.clicks,
-        conversions: tikTokData.conversions,
-        spendBrl: 0,
-        ctr: Math.round(ttCtr * 10) / 10,
-        conversionRate: Math.round(ttCvr * 10) / 10,
-        status: tikTokData.isConfigured ? 'active' : 'sem_dados',
-        badgeColor: 'bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300 border-pink-200',
-        iconLabel: 'TT',
-      },
-      {
-        platform: 'LinkedIn Ads',
-        impressions: linkedInData.impressions,
-        clicks: linkedInData.clicks,
-        conversions: linkedInData.conversions,
-        spendBrl: 0,
-        ctr: Math.round(liCtr * 10) / 10,
-        conversionRate: Math.round(liCvr * 10) / 10,
-        status: linkedInData.isConfigured ? 'active' : 'sem_dados',
-        badgeColor: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300 border-sky-200',
-        iconLabel: 'in',
-      },
-      {
-        platform: 'Pinterest Ads',
-        impressions: pinterestData.impressions,
-        clicks: pinterestData.clicks,
-        conversions: pinterestData.conversions,
-        spendBrl: 0,
-        ctr: Math.round(pinCtr * 10) / 10,
-        conversionRate: Math.round(pinCvr * 10) / 10,
-        status: pinterestData.isConfigured ? 'active' : 'sem_dados',
-        badgeColor: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border-rose-200',
-        iconLabel: 'P',
-      },
-      {
-        platform: 'X (Twitter) Ads',
-        impressions: twitterData.impressions,
-        clicks: twitterData.clicks,
-        conversions: twitterData.conversions,
-        spendBrl: 0,
-        ctr: Math.round(twCtr * 10) / 10,
-        conversionRate: Math.round(twCvr * 10) / 10,
-        status: twitterData.isConfigured ? 'active' : 'sem_dados',
-        badgeColor:
-          'bg-neutral-100 text-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 border-neutral-300',
-        iconLabel: '𝕏',
-      },
-    ]
-
-    // Determina a plataforma com melhor conversão
-    let bestIdx = -1
-    let maxCvr = 0
-    list.forEach((p, idx) => {
-      if (p.conversionRate > maxCvr && p.conversions > 0) {
-        maxCvr = p.conversionRate
-        bestIdx = idx
+      return {
+        platform: p.platform,
+        badgeColor: p.badgeColor,
+        iconLabel: p.iconLabel,
+        status: p.status,
+        current: {
+          impressions: p.impressions,
+          clicks: p.clicks,
+          conversions: p.conversions,
+          ctr: p.ctr,
+          conversionRate: p.conversionRate,
+        },
+        previous: {
+          impressions: prevImpr,
+          clicks: prevClicks,
+          conversions: prevConv,
+          conversionRate: Math.round(prevCvr * 10) / 10,
+        },
+        growth: {
+          clicksPct: clickGrowthPct,
+          conversionsPct: convGrowthPct,
+          cvrDiff,
+        },
       }
     })
-    if (bestIdx >= 0) {
-      list[bestIdx].highlight = true
-    } else {
-      let bestClicksIdx = -1
-      let maxClicks = 0
-      list.forEach((p, idx) => {
-        if (p.clicks > maxClicks) {
-          maxClicks = p.clicks
-          bestClicksIdx = idx
-        }
-      })
-      if (bestClicksIdx >= 0) {
-        list[bestClicksIdx].highlight = true
+  }, [currentResult, previousResult])
+
+  // Plataforma com a melhor evolução (maior crescimento de conversões ou cliques)
+  const bestEvolution = useMemo(() => {
+    if (comparisonRows.length === 0) return null
+    let best = comparisonRows[0]
+    let maxConvGrowth = -Infinity
+
+    for (const row of comparisonRows) {
+      if (row.growth.conversionsPct > maxConvGrowth) {
+        maxConvGrowth = row.growth.conversionsPct
+        best = row
+      } else if (
+        row.growth.conversionsPct === maxConvGrowth &&
+        row.growth.clicksPct > best.growth.clicksPct
+      ) {
+        best = row
       }
     }
 
-    return list
-  }, [googleData, metaData, tikTokData, linkedInData, pinterestData, twitterData])
+    return best
+  }, [comparisonRows])
 
-  // Totalizadores agregados
-  const aggregatedTotals = useMemo(() => {
-    const totalImpr = platforms.reduce((acc, p) => acc + p.impressions, 0)
-    const totalClicks = platforms.reduce((acc, p) => acc + p.clicks, 0)
-    const totalConv = platforms.reduce((acc, p) => acc + p.conversions, 0)
-    const avgCtr = totalImpr > 0 ? (totalClicks / totalImpr) * 100 : 0
-    const avgCvr = totalClicks > 0 ? (totalConv / totalClicks) * 100 : 0
-
-    return {
-      impressions: totalImpr,
-      clicks: totalClicks,
-      conversions: totalConv,
-      ctr: Math.round(avgCtr * 10) / 10,
-      conversionRate: Math.round(avgCvr * 10) / 10,
-    }
-  }, [platforms])
+  const totalsA = currentResult?.totals || {
+    impressions: 0,
+    clicks: 0,
+    conversions: 0,
+    ctr: 0,
+    conversionRate: 0,
+  }
 
   return (
     <Card className="rounded-3xl border border-violet-200/90 bg-white/95 shadow-sm dark:border-violet-900/40 dark:bg-card/90">
       <CardHeader className="p-5 pb-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
             <div className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-500/20">
               <Layers className="h-5 w-5" />
@@ -413,7 +160,7 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
             <div>
               <div className="flex items-center gap-2">
                 <CardTitle className="text-base font-black text-foreground">
-                  Todos os Anúncios · Visão Consolidada
+                  Campanhas & Anúncios · Comparação por Período
                 </CardTitle>
                 <Badge
                   variant="outline"
@@ -423,73 +170,159 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Comparativo unificado de Google Ads, Meta (Facebook/IG), TikTok, LinkedIn, Pinterest
-                e X ({dateLabel})
+                Google Ads, Meta (Facebook/IG), TikTok, LinkedIn, Pinterest e X ({dateLabel})
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold text-muted-foreground">
-              Período: <strong className="text-foreground">{dateLabel}</strong>
-            </span>
+          {/* Seletor de Períodos e Ações */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl bg-muted/60 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setPeriodPreset('previous_equal')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                  periodPreset === 'previous_equal'
+                    ? 'bg-white dark:bg-zinc-800 text-violet-700 dark:text-violet-300 shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                vs Período Anterior
+              </button>
+              <button
+                type="button"
+                onClick={() => setPeriodPreset('last_7_vs_prev')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                  periodPreset === 'last_7_vs_prev'
+                    ? 'bg-white dark:bg-zinc-800 text-violet-700 dark:text-violet-300 shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                7d vs 7d ant.
+              </button>
+              <button
+                type="button"
+                onClick={() => setPeriodPreset('last_30_vs_prev')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                  periodPreset === 'last_30_vs_prev'
+                    ? 'bg-white dark:bg-zinc-800 text-violet-700 dark:text-violet-300 shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                30d vs 30d ant.
+              </button>
+            </div>
+
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-lg"
+              onClick={loadData}
+              disabled={loading}
+              title="Recarregar dados"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="p-5 pt-0 space-y-4">
-        {/* Banner com Totais Consolidados de Anúncios */}
+        {/* Banner com Totais e Destaque da Melhor Evolução */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-2xl bg-gradient-to-r from-violet-50/80 via-indigo-50/50 to-pink-50/80 p-3.5 border border-violet-100 dark:from-violet-950/20 dark:via-indigo-950/20 dark:to-pink-950/20 dark:border-violet-900/40">
           <div className="space-y-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-              <Eye className="h-3 w-3 text-violet-600" /> Impressões Totais
+              <Eye className="h-3 w-3 text-violet-600" /> Impressões
             </span>
-            <div className="text-lg font-black text-foreground">
-              {loading ? '—' : aggregatedTotals.impressions.toLocaleString('pt-BR')}
+            <div className="text-xl font-black text-foreground">
+              {loading ? '—' : formatCompactNumber(totalsA.impressions)}
             </div>
+            <span className="text-[10px] text-muted-foreground">Período A: {dateLabel}</span>
           </div>
+
           <div className="space-y-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-              <MousePointerClick className="h-3 w-3 text-indigo-600" /> Cliques Totais
+              <MousePointerClick className="h-3 w-3 text-indigo-600" /> Cliques
             </span>
-            <div className="text-lg font-black text-foreground">
-              {loading ? '—' : aggregatedTotals.clicks.toLocaleString('pt-BR')}
+            <div className="text-xl font-black text-foreground">
+              {loading ? '—' : formatCompactNumber(totalsA.clicks)}
             </div>
+            <span className="text-[10px] text-muted-foreground">Volume de tráfego</span>
           </div>
+
           <div className="space-y-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-              <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Conversões Totais
+              <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Conversões
             </span>
-            <div className="text-lg font-black text-emerald-600 dark:text-emerald-400">
-              {loading ? '—' : aggregatedTotals.conversions.toLocaleString('pt-BR')}
+            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+              {loading ? '—' : formatCompactNumber(totalsA.conversions)}
             </div>
+            <span className="text-[10px] text-muted-foreground">Leads & Matrículas</span>
           </div>
+
           <div className="space-y-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-              <TrendingUp className="h-3 w-3 text-amber-600" /> Taxa Média (CVR)
+              <TrendingUp className="h-3 w-3 text-amber-600" /> CVR Médio
             </span>
-            <div className="text-lg font-black text-violet-700 dark:text-violet-300">
-              {loading ? '—' : `${aggregatedTotals.conversionRate}%`}
+            <div className="text-xl font-black text-violet-700 dark:text-violet-300">
+              {loading ? '—' : formatPercent(totalsA.conversionRate)}
             </div>
+            <span className="text-[10px] text-muted-foreground">Taxa de conversão</span>
           </div>
         </div>
 
-        {/* Tabela / Grid Comparativo Lado a Lado (6 Plataformas) */}
+        {/* Destaque da Melhor Evolução */}
+        {bestEvolution && (
+          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/20 text-xs">
+            <div className="flex items-center gap-2">
+              <div className="p-1 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div>
+                <span className="font-black text-emerald-900 dark:text-emerald-200">
+                  Melhor Evolução: {bestEvolution.platform}
+                </span>
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                  Crescimento de{' '}
+                  <strong>
+                    {bestEvolution.growth.conversionsPct >= 0 ? '+' : ''}
+                    {bestEvolution.growth.conversionsPct}%
+                  </strong>{' '}
+                  em conversões e{' '}
+                  <strong>
+                    {bestEvolution.growth.clicksPct >= 0 ? '+' : ''}
+                    {bestEvolution.growth.clicksPct}%
+                  </strong>{' '}
+                  em cliques comparado ao período anterior.
+                </p>
+              </div>
+            </div>
+            <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px]">
+              Destaque
+            </Badge>
+          </div>
+        )}
+
+        {/* Grid Comparativo Lado a Lado com Variação Percentual */}
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {platforms.map((p) => {
+          {comparisonRows.map((row) => {
+            const isBest = bestEvolution?.platform === row.platform
+            const isPositiveConv = row.growth.conversionsPct > 0
+            const isNegativeConv = row.growth.conversionsPct < 0
+
             return (
               <div
-                key={p.platform}
+                key={row.platform}
                 className={`relative rounded-2xl border p-4 transition-all ${
-                  p.highlight
-                    ? 'border-violet-400 bg-gradient-to-b from-violet-50/50 to-white shadow-md dark:border-violet-700 dark:from-violet-950/40 dark:to-card'
+                  isBest
+                    ? 'border-emerald-300 bg-gradient-to-b from-emerald-50/30 to-white shadow-sm dark:border-emerald-800 dark:from-emerald-950/20 dark:to-card'
                     : 'border-violet-100/90 bg-white shadow-xs dark:border-violet-900/40 dark:bg-card'
                 }`}
               >
-                {p.highlight && (
+                {isBest && (
                   <div className="absolute -top-2.5 right-3">
-                    <Badge className="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-black text-[9px] px-2 py-0.5 shadow-xs flex items-center gap-1">
-                      <Sparkles className="h-2.5 w-2.5 text-amber-300" /> Destaque Funil
+                    <Badge className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-[9px] px-2 py-0.5 shadow-xs flex items-center gap-1">
+                      <Sparkles className="h-2.5 w-2.5 text-amber-300" /> Líder de Evolução
                     </Badge>
                   </div>
                 )}
@@ -497,49 +330,92 @@ export const FeedUnifiedAdsComparison: React.FC<FeedUnifiedAdsComparisonProps> =
                 <div className="flex items-center justify-between pb-3 border-b border-violet-100 dark:border-violet-900/30">
                   <div className="flex items-center gap-2">
                     <span className="h-6 w-6 rounded-lg bg-muted flex items-center justify-center text-xs font-black">
-                      {p.iconLabel}
+                      {row.iconLabel}
                     </span>
-                    <strong className="text-sm font-black text-foreground">{p.platform}</strong>
+                    <strong className="text-sm font-black text-foreground">{row.platform}</strong>
                   </div>
-                  <Badge variant="outline" className={`text-[10px] font-bold ${p.badgeColor}`}>
-                    {p.status === 'active' ? 'Ativo' : 'Aguardando IDs'}
+                  <Badge variant="outline" className={`text-[10px] font-bold ${row.badgeColor}`}>
+                    {row.status === 'active' ? 'Ativo' : 'Aguardando IDs'}
                   </Badge>
                 </div>
 
-                <div className="mt-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Impressões:</span>
-                    <strong className="font-bold text-foreground">
-                      {loading ? '—' : p.impressions.toLocaleString('pt-BR')}
-                    </strong>
+                {/* Métricas do Período Atual vs Anterior */}
+                <div className="mt-3.5 space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="p-2 rounded-lg bg-muted/30">
+                      <span className="text-[10px] text-muted-foreground uppercase font-semibold block">
+                        Período Atual
+                      </span>
+                      <div className="text-sm font-black text-foreground mt-0.5">
+                        {loading ? '—' : row.current.clicks.toLocaleString('pt-BR')} cliques
+                      </div>
+                      <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                        {loading ? '—' : row.current.conversions.toLocaleString('pt-BR')} conv.
+                      </div>
+                    </div>
+
+                    <div className="p-2 rounded-lg bg-muted/15 border border-dashed border-border/40">
+                      <span className="text-[10px] text-muted-foreground uppercase font-semibold block">
+                        Período Anterior
+                      </span>
+                      <div className="text-sm font-semibold text-muted-foreground mt-0.5">
+                        {loading ? '—' : row.previous.clicks.toLocaleString('pt-BR')} cliques
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {loading ? '—' : row.previous.conversions.toLocaleString('pt-BR')} conv.
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Cliques:</span>
-                    <strong className="font-bold text-foreground">
-                      {loading ? '—' : p.clicks.toLocaleString('pt-BR')}
-                    </strong>
+
+                  {/* Variações Percentuais */}
+                  <div className="pt-2 border-t border-violet-50 dark:border-violet-950 flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground font-medium">Evolução Conversões:</span>
+                    <span
+                      className={`font-black flex items-center gap-0.5 ${
+                        isPositiveConv
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : isNegativeConv
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-muted-foreground'
+                      }`}
+                    >
+                      {isPositiveConv ? (
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      ) : isNegativeConv ? (
+                        <ArrowDownRight className="h-3.5 w-3.5" />
+                      ) : (
+                        <Minus className="h-3 w-3" />
+                      )}
+                      {row.growth.conversionsPct >= 0 ? '+' : ''}
+                      {row.growth.conversionsPct}%
+                    </span>
                   </div>
+
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Conversões:</span>
-                    <strong className="font-black text-emerald-600 dark:text-emerald-400">
-                      {loading ? '—' : p.conversions.toLocaleString('pt-BR')}
-                    </strong>
+                    <span className="text-muted-foreground font-medium">Evolução Cliques:</span>
+                    <span
+                      className={`font-bold flex items-center gap-0.5 ${
+                        row.growth.clicksPct > 0
+                          ? 'text-indigo-600 dark:text-indigo-400'
+                          : row.growth.clicksPct < 0
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-muted-foreground'
+                      }`}
+                    >
+                      {row.growth.clicksPct >= 0 ? '+' : ''}
+                      {row.growth.clicksPct}%
+                    </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">CTR:</span>
-                    <strong className="font-bold text-foreground">
-                      {loading ? '—' : `${p.ctr}%`}
-                    </strong>
-                  </div>
+
                   <div className="flex items-center justify-between text-xs pt-1 border-t border-violet-50 dark:border-violet-950">
-                    <span className="text-muted-foreground font-medium">Taxa Conversão:</span>
+                    <span className="text-muted-foreground font-medium">CVR Atual:</span>
                     <span className="font-black text-violet-700 dark:text-violet-300">
-                      {loading ? '—' : `${p.conversionRate}%`}
+                      {loading ? '—' : `${row.current.conversionRate}%`}
                     </span>
                   </div>
                 </div>
 
-                {p.status === 'sem_dados' && (
+                {row.status === 'sem_dados' && (
                   <div className="mt-3 rounded-xl bg-muted/40 p-2 text-[10px] text-muted-foreground flex items-center gap-1.5">
                     <Info className="h-3 w-3 shrink-0" />
                     Configure as chaves e labels de rastreio em Admin &gt; Marketing &gt; Anúncios.

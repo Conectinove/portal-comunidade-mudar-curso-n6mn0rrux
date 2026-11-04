@@ -134,6 +134,11 @@ export const CRM_DEFAULT_EVENTS = [
     label: 'Post Compartilhado',
     desc: 'Ao compartilhar publicação nos canais sociais',
   },
+  {
+    key: 'segmento_publico_atualizado',
+    label: 'Segmentação de Público / Audiência',
+    desc: 'Disparado ao classificar ou atualizar o segmento de público do aluno/lead',
+  },
 ]
 
 export interface CrmContactStatusRecord {
@@ -638,6 +643,7 @@ export const crmIntegrationService = {
   listCrmLogs,
   resendCrmLog,
   dispatchEvent: dispatchCrmEvent,
+  dispatchCrmEvent,
   listCrmContactStatuses,
   syncBatchContactsToCrm,
 }

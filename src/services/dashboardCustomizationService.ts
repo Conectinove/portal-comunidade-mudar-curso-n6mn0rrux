@@ -15,35 +15,41 @@ export const DEFAULT_DASHBOARD_BLOCKS: DashboardBlockConfig[] = [
     order: 1,
   },
   {
+    id: 'audience_segmentation',
+    label: 'Segmentação de Público & Audiência Real',
+    visible: true,
+    order: 2,
+  },
+  {
     id: 'visual_sales_funnel',
     label: 'Funil de Vendas Visual & Conversões',
     visible: true,
-    order: 2,
+    order: 3,
   },
   {
     id: 'sales_report',
     label: 'Relatório Financeiro & Métodos de Pagamento',
     visible: true,
-    order: 3,
+    order: 4,
   },
   {
     id: 'advanced_engagement',
     label: 'Métricas Avançadas de Engajamento & Retenção',
     visible: true,
-    order: 4,
+    order: 5,
   },
   {
     id: 'community_reports',
     label: 'Relatórios da Comunidade (Gráficos & CSV)',
     visible: true,
-    order: 5,
+    order: 6,
   },
-  { id: 'google_analytics', label: 'Google Analytics 4 & Tráfego Web', visible: true, order: 6 },
+  { id: 'google_analytics', label: 'Google Analytics 4 & Tráfego Web', visible: true, order: 7 },
   {
     id: 'ads_channels',
     label: 'Tráfego Pago & Redes de Anúncios (Google/TikTok/LinkedIn)',
     visible: true,
-    order: 7,
+    order: 8,
   },
 ]
 

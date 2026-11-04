@@ -234,8 +234,8 @@ export function VisualSalesFunnelBlock({
               <span className="text-[10px] text-muted-foreground uppercase font-bold block">
                 Faturamento Rastreado
               </span>
-              <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
-                R$ {totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              <span className="text-base font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+                {totalRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
               </span>
             </div>
             <Button

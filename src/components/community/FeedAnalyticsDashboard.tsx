@@ -43,6 +43,8 @@ import { FeedGoogleAdsSection } from './FeedGoogleAdsSection'
 import { FeedTikTokAdsSection } from './FeedTikTokAdsSection'
 import { FeedLinkedInAdsSection } from './FeedLinkedInAdsSection'
 import { FeedUnifiedAdsComparison } from './FeedUnifiedAdsComparison'
+import { AudienceSegmentationBlock } from './AudienceSegmentationBlock'
+import type { SegmentItem } from '@/services/audienceSegmentationService'
 import {
   FeedMetricFilterSelector,
   DEFAULT_VISIBLE_METRICS,
@@ -84,6 +86,7 @@ export function FeedAnalyticsDashboard() {
   const [loadingEngagement, setLoadingEngagement] = useState(false)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [selectedAudienceSegment, setSelectedAudienceSegment] = useState<SegmentItem | null>(null)
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(() => {
     const d = new Date()
     d.setDate(d.getDate() - 30)
@@ -626,6 +629,16 @@ export function FeedAnalyticsDashboard() {
                 />
               )
 
+            case 'audience_segmentation':
+              return (
+                <AudienceSegmentationBlock
+                  key={block.id}
+                  days={dateFilter.daysCount || 30}
+                  selectedSegmentId={selectedAudienceSegment?.id || null}
+                  onSelectSegment={(seg) => setSelectedAudienceSegment(seg)}
+                />
+              )
+
             case 'visual_sales_funnel':
               return (
                 <VisualSalesFunnelBlock
@@ -748,13 +761,14 @@ export function FeedAnalyticsDashboard() {
                   key={day.date}
                   className="group relative flex flex-1 flex-col items-center h-full justify-end"
                 >
-                  {/* Tooltip Hover */}
-                  <div className="pointer-events-none absolute -top-10 z-20 hidden rounded-lg bg-gray-900 px-2 py-1 text-[10px] font-bold text-white shadow-md group-hover:flex flex-col items-center whitespace-nowrap">
-                    <span>
-                      {day.label}: {day.value} {chartMetric}
+                  {/* Tooltip Hover Aprimorado */}
+                  <div className="pointer-events-none absolute -top-12 z-20 hidden rounded-xl bg-zinc-950/95 border border-zinc-800 px-2.5 py-1.5 text-[10px] font-bold text-white shadow-xl group-hover:flex flex-col items-center whitespace-nowrap backdrop-blur-md">
+                    <span className="text-violet-300 font-extrabold">
+                      {day.label}: {day.value.toLocaleString('pt-BR')} {chartMetric}
                     </span>
-                    <span className="text-[9px] text-gray-300">
-                      ({day.posts}p, {day.views}v, {day.likes}c)
+                    <span className="text-[9px] text-zinc-400 font-medium">
+                      {day.posts} posts · {day.views.toLocaleString('pt-BR')} views · {day.likes}{' '}
+                      curtidas
                     </span>
                   </div>
 
