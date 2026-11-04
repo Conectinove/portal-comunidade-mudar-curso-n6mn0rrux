@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { ExternalLink, RefreshCw, AlertCircle, Play, Film } from 'lucide-react'
+import React, { useState, useMemo } from 'react'
+import { ExternalLink, RefreshCw, AlertCircle, Subtitles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface DedicatedVideoPlayerProps {
@@ -8,6 +8,8 @@ interface DedicatedVideoPlayerProps {
   rawUrl?: string
   provider?: 'youtube' | 'vimeo' | 'external'
   className?: string
+  captionUrl?: string
+  hasCaptionsConfigured?: boolean
 }
 
 /**
@@ -21,16 +23,43 @@ export const DedicatedVideoPlayer: React.FC<DedicatedVideoPlayerProps> = ({
   rawUrl,
   provider = 'external',
   className = '',
+  captionUrl,
+  hasCaptionsConfigured = false,
 }) => {
   const [hasError, setHasError] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(false)
 
   const handleReload = () => {
     setHasError(false)
     setIsLoading(true)
     setReloadKey((prev) => prev + 1)
   }
+
+  // Se houver captionUrl explícita ou for YouTube e o usuário tiver ativado ou configurado
+  const showCaptionsToggle = Boolean(captionUrl || hasCaptionsConfigured || provider === 'youtube')
+
+  // URL final enriquecida com parâmetros de legenda (cc_load_policy=1 para YouTube)
+  const finalEmbedUrl = useMemo(() => {
+    if (!embedUrl) return embedUrl
+    if (provider === 'youtube') {
+      try {
+        const urlObj = new URL(embedUrl)
+        if (subtitlesEnabled) {
+          urlObj.searchParams.set('cc_load_policy', '1')
+          urlObj.searchParams.set('cc_lang_pref', 'pt')
+        } else {
+          urlObj.searchParams.delete('cc_load_policy')
+          urlObj.searchParams.delete('cc_lang_pref')
+        }
+        return urlObj.toString()
+      } catch {
+        return embedUrl
+      }
+    }
+    return embedUrl
+  }, [embedUrl, provider, subtitlesEnabled])
 
   const providerLabel =
     provider === 'youtube' ? 'YouTube' : provider === 'vimeo' ? 'Vimeo' : 'Vídeo Externo'
@@ -58,6 +87,30 @@ export const DedicatedVideoPlayer: React.FC<DedicatedVideoPlayerProps> = ({
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5">
+          {showCaptionsToggle && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setSubtitlesEnabled((prev) => !prev)
+                setIsLoading(true)
+                setReloadKey((k) => k + 1)
+              }}
+              title={
+                subtitlesEnabled ? 'Desativar legendas (CC)' : 'Ativar legendas em português (CC)'
+              }
+              className={`h-7 px-2 rounded-full backdrop-blur-md text-[11px] font-bold border transition ${
+                subtitlesEnabled
+                  ? 'bg-violet-600 text-white border-violet-400'
+                  : 'bg-black/75 text-white hover:bg-black/90 border-white/10'
+              }`}
+            >
+              <Subtitles className="h-3 w-3 mr-1" />
+              <span>CC {subtitlesEnabled ? 'ON' : 'OFF'}</span>
+            </Button>
+          )}
+
           <Button
             type="button"
             size="sm"
@@ -136,7 +189,7 @@ export const DedicatedVideoPlayer: React.FC<DedicatedVideoPlayerProps> = ({
       ) : (
         <iframe
           key={reloadKey}
-          src={embedUrl}
+          src={finalEmbedUrl}
           title={title}
           className="h-full w-full border-0"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"

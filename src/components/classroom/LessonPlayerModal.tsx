@@ -75,6 +75,7 @@ import {
   Eye,
   Download,
   BookOpen,
+  Subtitles,
 } from 'lucide-react'
 
 interface LessonPlayerModalProps {
@@ -168,6 +169,10 @@ export function LessonPlayerModal({
   // Estado local para flashcards interativos (flip + paginação)
   const [currentCardIndex, setCurrentCardIndex] = useState(0)
   const [isCardFlipped, setIsCardFlipped] = useState(false)
+
+  // Estado local para legendas (CC) no vídeo anexado
+  const [showCaptions, setShowCaptions] = useState(true)
+  const videoRef = React.useRef<HTMLVideoElement | null>(null)
 
   // Estado local para cópia de código
   const [copiedCode, setCopiedCode] = useState(false)
@@ -423,6 +428,13 @@ export function LessonPlayerModal({
   const directPdfUrl = lesson.pdf_file ? fileUrl(lesson, lesson.pdf_file) : null
   const rawEmbeds: LessonEmbedItem[] = Array.isArray(lesson.embeds) ? lesson.embeds : []
 
+  // URL da legenda da aula (se configurada)
+  const lessonCaptionUrl =
+    lesson.caption_url ||
+    (lesson.premium_features as any)?.caption_url ||
+    rawEmbeds.find((e) => e.caption_url)?.caption_url ||
+    null
+
   // Áudio da aula: arquivo em campo dedicado, em embeds ou em URL de mídia
   const audioEmbed = rawEmbeds.find((em) => em.type === 'audio')
   const directAudioUrl = (lesson as any).audio_file
@@ -638,15 +650,90 @@ export function LessonPlayerModal({
               <div className="space-y-6 animate-in fade-in-50">
                 {/* 1. Mídia Principal (Upload de Arquivo ou URL direta) */}
                 {directVideoUrl ? (
-                  <div className="overflow-hidden rounded-2xl bg-black shadow-lg">
+                  <div className="overflow-hidden rounded-2xl bg-black shadow-lg relative group">
                     <video
+                      ref={videoRef}
                       controls
                       controlsList="nodownload"
                       className="w-full max-h-[420px] aspect-video object-contain bg-black"
                       src={directVideoUrl}
                     >
+                      {lessonCaptionUrl && showCaptions && (
+                        <track
+                          src={lessonCaptionUrl}
+                          kind="subtitles"
+                          srcLang="pt"
+                          label="Português"
+                          default
+                        />
+                      )}
                       Seu navegador não suporta a tag de vídeo.
                     </video>
+
+                    {/* Barra de utilitários da mídia anexada: CC (se houver legenda) e Download */}
+                    <div className="bg-neutral-900/90 border-t border-white/10 px-4 py-2 flex items-center justify-between gap-3 text-white text-xs">
+                      <div className="flex items-center gap-2 truncate">
+                        <span className="font-semibold text-neutral-300 truncate">
+                          {lesson.title}
+                        </span>
+                        {lessonCaptionUrl && (
+                          <span className="text-[10px] bg-violet-500/20 text-violet-300 border border-violet-400/30 px-1.5 py-0.5 rounded font-mono">
+                            CC ativo
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {lessonCaptionUrl && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setShowCaptions(!showCaptions)
+                              if (videoRef.current && videoRef.current.textTracks) {
+                                for (let i = 0; i < videoRef.current.textTracks.length; i++) {
+                                  videoRef.current.textTracks[i].mode = !showCaptions
+                                    ? 'showing'
+                                    : 'disabled'
+                                }
+                              }
+                              toast.success(
+                                !showCaptions ? 'Legendas ativadas' : 'Legendas desativadas',
+                              )
+                            }}
+                            className={`h-7 px-2.5 rounded-lg text-xs font-bold gap-1 transition ${
+                              showCaptions
+                                ? 'bg-violet-600 text-white hover:bg-violet-700'
+                                : 'bg-white/10 text-neutral-300 hover:bg-white/20'
+                            }`}
+                            title={
+                              showCaptions ? 'Desativar legendas (CC)' : 'Ativar legendas (CC)'
+                            }
+                          >
+                            <Subtitles className="w-3.5 h-3.5" />
+                            <span>CC</span>
+                          </Button>
+                        )}
+
+                        <a
+                          href={directVideoUrl}
+                          download={`aula-${lesson.order || 1}-${lesson.title
+                            .replace(/[^a-zA-Z0-9-]/g, '_')
+                            .toLowerCase()}.mp4`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() => {
+                            toast.success('Download do vídeo iniciado!')
+                          }}
+                          className="inline-flex items-center gap-1.5 h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs"
+                          title="Baixar arquivo de vídeo da aula"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Baixar Vídeo</span>
+                        </a>
+                      </div>
+                    </div>
                   </div>
                 ) : mainVideoEmbedUrl ? (
                   <DedicatedVideoPlayer
@@ -660,6 +747,7 @@ export function LessonPlayerModal({
                           ? 'youtube'
                           : 'external'
                     }
+                    captionUrl={lessonCaptionUrl || undefined}
                   />
                 ) : lesson.video_url ? (
                   <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-5 text-center space-y-2">
@@ -730,6 +818,7 @@ export function LessonPlayerModal({
                                 title={emb.title || 'YouTube Media'}
                                 rawUrl={emb.url}
                                 provider="youtube"
+                                captionUrl={emb.caption_url || lessonCaptionUrl || undefined}
                               />
                             ) : emb.type === 'vimeo' && vimUrl ? (
                               <DedicatedVideoPlayer
@@ -737,6 +826,7 @@ export function LessonPlayerModal({
                                 title={emb.title || 'Vimeo Media'}
                                 rawUrl={emb.url}
                                 provider="vimeo"
+                                captionUrl={emb.caption_url || lessonCaptionUrl || undefined}
                               />
                             ) : emb.type === 'audio' ? (
                               <EnhancedAudioPlayer
@@ -1106,6 +1196,25 @@ export function LessonPlayerModal({
                                           activeCard.question || 'Sem pergunta definida',
                                         )}
                                   </p>
+
+                                  {/* Áudio do card (toca a pronúncia/áudio no verso ou frente) */}
+                                  {activeCard.audio_url && (
+                                    <div
+                                      className="pt-2 max-w-sm mx-auto"
+                                      onClick={(e) => e.stopPropagation()}
+                                      onKeyDown={(e) => e.stopPropagation()}
+                                    >
+                                      <EnhancedAudioPlayer
+                                        src={activeCard.audio_url}
+                                        title={
+                                          isCardFlipped
+                                            ? 'Áudio da Explicação / Resposta'
+                                            : 'Áudio da Pergunta / Pronúncia'
+                                        }
+                                        compact
+                                      />
+                                    </div>
+                                  )}
                                 </div>
 
                                 <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[10px] text-neutral-400">

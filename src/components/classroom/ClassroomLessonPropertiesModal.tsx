@@ -32,6 +32,8 @@ import {
   Paperclip,
   Image as ImageIcon,
   Upload,
+  Subtitles,
+  Volume2,
 } from 'lucide-react'
 import {
   updateClassroomLesson,
@@ -76,16 +78,20 @@ export function ClassroomLessonPropertiesModal({
     'video' | 'video_anexo' | 'audio' | 'texto' | 'quiz' | 'enquete' | 'flashcards' | 'codigo'
   >('video')
   const [videoUrl, setVideoUrl] = useState('')
+  const [captionUrl, setCaptionUrl] = useState('')
   const [materialUrl, setMaterialUrl] = useState('')
   const [audioUrl, setAudioUrl] = useState('')
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptionsText, setPollOptionsText] = useState('')
   const [flashcardsList, setFlashcardsList] = useState<
-    Array<{ id: string; question: string; answer: string; image_url?: string }>
-  >([{ id: '1', question: '', answer: '', image_url: '' }])
+    Array<{ id: string; question: string; answer: string; image_url?: string; audio_url?: string }>
+  >([{ id: '1', question: '', answer: '', image_url: '', audio_url: '' }])
   const fileInputFlashcardRef = React.useRef<HTMLInputElement | null>(null)
+  const fileInputFlashcardAudioRef = React.useRef<HTMLInputElement | null>(null)
   const activeCardIndexForUpload = React.useRef<number | null>(null)
+  const activeCardIndexForAudioUpload = React.useRef<number | null>(null)
   const [uploadingCardImage, setUploadingCardImage] = useState<number | null>(null)
+  const [uploadingCardAudio, setUploadingCardAudio] = useState<number | null>(null)
   const [codeSnippet, setCodeSnippet] = useState('')
   const [codeLanguage, setCodeLanguage] = useState('javascript')
 
@@ -104,6 +110,7 @@ export function ClassroomLessonPropertiesModal({
       setOrder(typeof lesson.order === 'number' ? lesson.order : 1)
       setPublished(lesson.published ?? true)
       setVideoUrl(lesson.video_url || '')
+      setCaptionUrl((lesson as any).caption_url || '')
       setMaterialUrl(lesson.material_url || '')
 
       // Carrega dados específicos dos novos tipos
@@ -120,10 +127,11 @@ export function ClassroomLessonPropertiesModal({
             question: c.question,
             answer: c.answer,
             image_url: c.image_url || '',
+            audio_url: c.audio_url || '',
           })),
         )
       } else {
-        setFlashcardsList([{ id: '1', question: '', answer: '', image_url: '' }])
+        setFlashcardsList([{ id: '1', question: '', answer: '', image_url: '', audio_url: '' }])
       }
 
       setCodeSnippet(pf.code_block?.code || pf.html_css?.code || '')
@@ -207,12 +215,16 @@ export function ClassroomLessonPropertiesModal({
       if (lessonType === 'flashcards') {
         activeFeaturesSet.add('flashcards')
         const validCards = flashcardsList
-          .filter((c) => c.question.trim() || c.answer.trim() || c.image_url?.trim())
+          .filter(
+            (c) =>
+              c.question.trim() || c.answer.trim() || c.image_url?.trim() || c.audio_url?.trim(),
+          )
           .map((c, idx) => ({
             id: c.id || String(idx + 1),
             question: c.question.trim() || `Pergunta ${idx + 1}`,
             answer: c.answer.trim() || 'Resposta',
             image_url: c.image_url?.trim() || undefined,
+            audio_url: c.audio_url?.trim() || undefined,
           }))
         updatedFlashcards = {
           title: cleanTitle,
@@ -256,6 +268,7 @@ export function ClassroomLessonPropertiesModal({
         order: Number(order) || lesson.order,
         published,
         video_url: videoUrl.trim() || undefined,
+        caption_url: captionUrl.trim() || undefined,
         material_url: materialUrl.trim() || undefined,
         embeds: updatedEmbeds,
         premium_features: {
@@ -370,6 +383,44 @@ export function ClassroomLessonPropertiesModal({
     }
   }
 
+  const handleUploadFlashcardAudio = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    const cardIdx = activeCardIndexForAudioUpload.current
+    if (!file || cardIdx === null || cardIdx === undefined) return
+
+    setUploadingCardAudio(cardIdx)
+    try {
+      let uploadedUrl = ''
+      try {
+        const formData = new FormData()
+        formData.append('title', `flashcard-audio-${Date.now()}`)
+        formData.append('audio_file', file)
+        const record = await (pb.collection('classroom_lessons') as any).create(formData)
+        if (record?.audio_file) {
+          uploadedUrl = pb.files.getUrl(record, record.audio_file)
+        }
+      } catch (errUpload) {
+        console.warn('Fallback para URL de objeto de áudio:', errUpload)
+      }
+
+      if (!uploadedUrl) {
+        uploadedUrl = URL.createObjectURL(file)
+      }
+
+      setFlashcardsList((prev) =>
+        prev.map((c, i) => (i === cardIdx ? { ...c, audio_url: uploadedUrl } : c)),
+      )
+      toast.success('Áudio anexado ao flashcard com sucesso!')
+    } catch {
+      toast.error('Erro ao anexar áudio do flashcard')
+    } finally {
+      setUploadingCardAudio(null)
+      if (fileInputFlashcardAudioRef.current) {
+        fileInputFlashcardAudioRef.current.value = ''
+      }
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <input
@@ -378,6 +429,13 @@ export function ClassroomLessonPropertiesModal({
         accept="image/*"
         className="hidden"
         onChange={(e) => void handleUploadFlashcardImage(e)}
+      />
+      <input
+        ref={fileInputFlashcardAudioRef}
+        type="file"
+        accept="audio/*"
+        className="hidden"
+        onChange={(e) => void handleUploadFlashcardAudio(e)}
       />
       <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-violet-100 dark:border-violet-900/50 p-6 sm:p-7 shadow-2xl">
         <DialogHeader className="space-y-1.5 pb-2 border-b border-border">
@@ -877,6 +935,53 @@ export function ClassroomLessonPropertiesModal({
                         </div>
                       )}
                     </div>
+
+                    {/* Campo de Áudio do Card (URL ou Anexar Áudio) */}
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <div className="relative flex-1">
+                        <Input
+                          value={card.audio_url || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setFlashcardsList((prev) =>
+                              prev.map((c, i) => (i === idx ? { ...c, audio_url: val } : c)),
+                            )
+                          }}
+                          placeholder="URL do áudio / pronúncia (opcional)..."
+                          className="rounded-lg h-7 text-[11px] pr-8"
+                        />
+                        {card.audio_url && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFlashcardsList((prev) =>
+                                prev.map((c, i) => (i === idx ? { ...c, audio_url: '' } : c)),
+                              )
+                            }
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-rose-500 text-xs"
+                            title="Remover áudio"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={uploadingCardAudio === idx}
+                        onClick={() => {
+                          activeCardIndexForAudioUpload.current = idx
+                          fileInputFlashcardAudioRef.current?.click()
+                        }}
+                        className="h-7 px-2 text-[10px] font-bold rounded-lg shrink-0 gap-1 border-emerald-200 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/60"
+                        title="Anexar arquivo de áudio (MP3/WAV/OGG)"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                        <span>{uploadingCardAudio === idx ? 'Enviando...' : 'Áudio'}</span>
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -918,7 +1023,7 @@ export function ClassroomLessonPropertiesModal({
             </div>
           )}
 
-          {/* URLs de Vídeo e Material (sempre disponíveis) */}
+          {/* URLs de Vídeo, Legenda e Material (sempre disponíveis) */}
           <div className="space-y-3 pt-1">
             {lessonType !== 'video_anexo' && (
               <div className="space-y-1.5">
@@ -934,6 +1039,23 @@ export function ClassroomLessonPropertiesModal({
                 />
               </div>
             )}
+
+            {/* URL de Legenda (VTT) para Vídeo Externo ou Anexado */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <Subtitles className="h-3.5 w-3.5 text-violet-600" />
+                <span>URL da Legenda (WebVTT .vtt ou link de legendas)</span>
+              </Label>
+              <Input
+                value={captionUrl}
+                onChange={(e) => setCaptionUrl(e.target.value)}
+                placeholder="https://exemplo.com/legendas-aula.vtt"
+                className="rounded-xl h-10 text-xs border-violet-100 dark:border-violet-900 font-mono"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Habilita o botão de legendas (CC) no player de vídeo e no vídeo anexado inline.
+              </p>
+            </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">

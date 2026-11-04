@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
-import { Play, Pause, Volume2, RotateCcw, RotateCw, Gauge } from 'lucide-react'
+import { Play, Pause, Volume2, RotateCcw, RotateCw, Gauge, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface EnhancedAudioPlayerProps {
@@ -7,6 +7,9 @@ interface EnhancedAudioPlayerProps {
   title?: string
   subtitle?: string
   className?: string
+  compact?: boolean
+  allowDownload?: boolean
+  downloadFileName?: string
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2] as const
@@ -35,6 +38,9 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
   title = 'Áudio da Aula / Podcast Narrado',
   subtitle = 'Ouça a explicação ou narração complementar',
   className = '',
+  compact = false,
+  allowDownload = true,
+  downloadFileName,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const progressBarRef = useRef<HTMLDivElement | null>(null)
@@ -153,9 +159,92 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
 
   const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
 
+  // Modo Compacto (ideal para Flashcards e itens inline pequenos)
+  if (compact) {
+    return (
+      <div
+        className={`rounded-xl border border-violet-200/90 bg-white/95 p-2 shadow-xs flex items-center gap-2 ${className}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <audio
+          ref={audioRef}
+          src={src}
+          preload="metadata"
+          onTimeUpdate={handleTimeUpdate}
+          onLoadedMetadata={handleLoadedMetadata}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onEnded={() => {
+            setIsPlaying(false)
+            setCurrentTime(0)
+          }}
+          className="hidden"
+        />
+
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => void togglePlay()}
+          className="h-7 w-7 p-0 rounded-lg bg-[#8031dc] hover:bg-[#6c24be] text-white shrink-0 shadow-2xs"
+          title={isPlaying ? 'Pausar áudio' : 'Ouvir pronúncia / áudio'}
+        >
+          {isPlaying ? (
+            <Pause className="w-3.5 h-3.5 fill-current" />
+          ) : (
+            <Play className="w-3.5 h-3.5 fill-current" />
+          )}
+        </Button>
+
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
+            <span className="truncate text-violet-950 font-medium">
+              {title || 'Áudio do Flashcard'}
+            </span>
+            <span className="font-mono text-neutral-500 shrink-0">
+              {formatAudioTime(currentTime)} / {duration > 0 ? formatAudioTime(duration) : '--:--'}
+            </span>
+          </div>
+
+          <div
+            ref={progressBarRef}
+            role="slider"
+            aria-valuemin={0}
+            aria-valuemax={duration || 100}
+            aria-valuenow={currentTime}
+            tabIndex={0}
+            onMouseDown={handleSeekStart}
+            onTouchStart={handleTouchSeek}
+            onTouchMove={handleTouchSeek}
+            className="group relative h-1.5 w-full bg-violet-100 rounded-full cursor-pointer select-none"
+          >
+            <div
+              className="absolute inset-y-0 left-0 bg-[#8031dc] rounded-full"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+
+        {allowDownload && src && (
+          <a
+            href={src}
+            download={downloadFileName || 'audio-flashcard.mp3'}
+            target="_blank"
+            rel="noreferrer"
+            className="h-7 w-7 rounded-lg text-neutral-500 hover:text-violet-700 hover:bg-violet-100/60 inline-flex items-center justify-center shrink-0 transition"
+            title="Baixar áudio"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Download className="w-3.5 h-3.5" />
+          </a>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div
       className={`rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/90 via-white to-purple-50/70 p-4 sm:p-5 shadow-sm space-y-3.5 ${className}`}
+      onClick={(e) => e.stopPropagation()}
     >
       <audio
         ref={audioRef}
@@ -186,7 +275,7 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
           </div>
         </div>
 
-        {/* Controles de reprodução: Play/Pause, Saltos e Velocidade */}
+        {/* Controles de reprodução: Play/Pause, Saltos, Velocidade e Download */}
         <div className="flex items-center gap-1.5 shrink-0">
           <Button
             type="button"
@@ -240,6 +329,20 @@ export const EnhancedAudioPlayer: React.FC<EnhancedAudioPlayerProps> = ({
             <Gauge className="w-3 h-3 text-violet-600" />
             <span>{speed}x</span>
           </Button>
+
+          {allowDownload && src && (
+            <a
+              href={src}
+              download={downloadFileName || 'audio-aula.mp3'}
+              target="_blank"
+              rel="noreferrer"
+              className="h-8 px-2.5 rounded-xl border border-violet-200 bg-white hover:bg-violet-50 text-violet-800 text-[11px] font-bold shadow-2xs inline-flex items-center gap-1 transition"
+              title="Baixar arquivo de áudio"
+            >
+              <Download className="w-3.5 h-3.5 text-violet-600" />
+              <span className="hidden sm:inline">Baixar</span>
+            </a>
+          )}
         </div>
       </div>
 

@@ -702,6 +702,7 @@ export interface LessonEmbedItem {
   start_time?: string
   end_time?: string
   notes?: string
+  caption_url?: string
 }
 
 export interface LessonLabTask {
@@ -845,6 +846,7 @@ export type ClassroomLessonRecord = RecordModel & {
   video_url?: string
   video_file?: string
   pdf_file?: string
+  caption_url?: string
   published: boolean
   content?: string
   course_id?: string
@@ -916,6 +918,7 @@ export interface LessonFlashcardItem {
   question: string
   answer: string
   image_url?: string
+  audio_url?: string
 }
 
 export interface LessonCodeSnippetConfig {
