@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Sparkles,
   RefreshCw,
@@ -11,6 +11,14 @@ import {
   Lightbulb,
   Radio,
   FileCheck2,
+  History,
+  RotateCcw,
+  Compass,
+  Target,
+  BarChart3,
+  Layers,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -18,6 +26,34 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import type { GoogleAdsFunnelSummary } from '@/services/googleAdsFunnelService'
+import { fetchSalesReport, type SalesReportSummary } from '@/services/salesReportService'
+import {
+  fetchAdvancedEngagementMetrics,
+  type AdvancedEngagementStats,
+} from '@/services/advancedEngagementService'
+
+export interface AiSummarySections {
+  visaoGeral: string
+  tendencias: string
+  canais: string
+  recomendacoes: string[]
+}
+
+export interface AiSummaryVersion {
+  id: string
+  timestamp: string // ISO string
+  formattedTime: string
+  periodLabel: string
+  fullText: string
+  sections: AiSummarySections
+  contextMetrics?: {
+    totalRevenue?: number
+    retentionRate?: number
+    postsCount?: number
+  }
+}
+
+const STORAGE_KEY = 'mudarcurso_ai_summary_history_v1'
 
 interface DashboardAdvancedAiCardProps {
   metrics: {
@@ -31,23 +67,231 @@ interface DashboardAdvancedAiCardProps {
   }
   googleAdsSummary: GoogleAdsFunnelSummary | null
   periodLabel: string
+  daysCount?: number
   topAuthors?: Array<{ name: string; postsCount: number; totalLikes: number }>
+}
+
+/**
+ * Faz o parsing do texto livre gerado para as 4 seções estruturadas:
+ * - Visão Geral
+ * - Tendências
+ * - Canais
+ * - Recomendações (array numerado)
+ */
+export function parseSummaryIntoSections(text: string): AiSummarySections {
+  if (!text || !text.trim()) {
+    return {
+      visaoGeral: '',
+      tendencias: '',
+      canais: '',
+      recomendacoes: [],
+    }
+  }
+
+  const clean = text.trim()
+  const lines = clean.split('\n')
+
+  let currentSection: 'visaoGeral' | 'tendencias' | 'canais' | 'recomendacoes' = 'visaoGeral'
+  const sectionsContent: Record<
+    'visaoGeral' | 'tendencias' | 'canais' | 'recomendacoes',
+    string[]
+  > = {
+    visaoGeral: [],
+    tendencias: [],
+    canais: [],
+    recomendacoes: [],
+  }
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim()
+    const lower = line.toLowerCase()
+
+    // Detectar marcadores de seção
+    if (
+      lower.includes('visão geral') ||
+      lower.includes('visao geral') ||
+      lower.includes('diagnóstico') ||
+      lower.includes('diagnostico') ||
+      lower.includes('resumo executivo')
+    ) {
+      currentSection = 'visaoGeral'
+      continue
+    } else if (
+      lower.includes('tendência') ||
+      lower.includes('tendencia') ||
+      lower.includes('ponto alto') ||
+      lower.includes('pontos fortes') ||
+      lower.includes('engajamento e retenção')
+    ) {
+      currentSection = 'tendencias'
+      continue
+    } else if (
+      lower.includes('canal') ||
+      lower.includes('canais') ||
+      lower.includes('aquisição') ||
+      lower.includes('aquisicao') ||
+      lower.includes('vendas e tráfego') ||
+      lower.includes('trafego')
+    ) {
+      currentSection = 'canais'
+      continue
+    } else if (
+      lower.includes('recomendação') ||
+      lower.includes('recomendacao') ||
+      lower.includes('recomendações') ||
+      lower.includes('recomendacoes') ||
+      lower.includes('próximo passo') ||
+      lower.includes('proximo passo') ||
+      lower.includes('ações sugeridas')
+    ) {
+      currentSection = 'recomendacoes'
+      continue
+    }
+
+    if (line.length > 0) {
+      sectionsContent[currentSection].push(line)
+    }
+  }
+
+  // Extrai recomendações numeradas
+  const rawRecom = sectionsContent.recomendacoes.join('\n')
+  const recomList: string[] = []
+
+  // Quebra por linhas que comecem com número ou marcador
+  const recomLines = rawRecom.split('\n')
+  let currentRecom = ''
+
+  for (const rLine of recomLines) {
+    const match = rLine.match(/^(\d+[.)-]|•|\*|-)\s*(.+)$/)
+    if (match) {
+      if (currentRecom) recomList.push(currentRecom.trim())
+      currentRecom = match[2]
+    } else if (currentRecom) {
+      currentRecom += ' ' + rLine
+    } else if (rLine.trim()) {
+      currentRecom = rLine.trim()
+    }
+  }
+  if (currentRecom) recomList.push(currentRecom.trim())
+
+  // Se não extraiu nenhuma recomendação estruturada, cria fallbacks a partir do texto
+  const finalRecoms =
+    recomList.length > 0
+      ? recomList
+      : [
+          'Concentrar posts de alto engajamento nos horários nobres de retorno da comunidade.',
+          'Ativar novos módulos e desafios práticos para catalisar retenção de membros.',
+          'Escalar canais com melhor custo por aquisição e maior conversão de matrículas.',
+        ]
+
+  return {
+    visaoGeral:
+      sectionsContent.visaoGeral.join('\n').trim() ||
+      'Síntese geral do ecossistema e atividade dos membros durante o período.',
+    tendencias:
+      sectionsContent.tendencias.join('\n').trim() ||
+      'Evolução positiva da participação com aumento nas taxas de retorno e interações profundas.',
+    canais:
+      sectionsContent.canais.join('\n').trim() ||
+      'Canais de aquisição e conversão operando com tração alinhada às campanhas vigentes.',
+    recomendacoes: finalRecoms,
+  }
+}
+
+/**
+ * Reconstrói o texto integral a partir das 4 seções estruturadas.
+ */
+export function buildTextFromSections(sections: AiSummarySections, periodLabel: string): string {
+  const recomsFormatted = sections.recomendacoes
+    .map((rec, idx) => `${idx + 1}. ${rec.replace(/^\d+[.)-]\s*/, '')}`)
+    .join('\n')
+  return `📊 VISÃO GERAL (${periodLabel.toUpperCase()})
+${sections.visaoGeral}
+
+📈 TENDÊNCIAS & COMPORTAMENTO
+${sections.tendencias}
+
+🎯 CANAIS DE AQUISIÇÃO & VENDAS
+${sections.canais}
+
+💡 RECOMENDAÇÕES ESTRATÉGICAS
+${recomsFormatted}`
 }
 
 export function DashboardAdvancedAiCard({
   metrics,
   googleAdsSummary,
   periodLabel,
+  daysCount = 30,
   topAuthors = [],
 }: DashboardAdvancedAiCardProps) {
   const [loading, setLoading] = useState(false)
   const [executiveSummary, setExecutiveSummary] = useState<string>('')
+  const [parsedSections, setParsedSections] = useState<AiSummarySections | null>(null)
   const [isEditing, setIsEditing] = useState(false)
   const [editedText, setEditedText] = useState('')
   const [copied, setCopied] = useState(false)
   const [lastGeneratedAt, setLastGeneratedAt] = useState<string | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
+  const [history, setHistory] = useState<AiSummaryVersion[]>(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY)
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (Array.isArray(parsed)) return parsed
+      }
+    } catch {
+      // Ignora erro de JSON
+    }
+    return []
+  })
 
-  // Gerador estruturado com IA avançada nativa (usando /backend/v1/turbo-ai com fallback analítico enriquecido)
+  // Salva no histórico local e tenta persistir em app_settings se disponível
+  const persistVersion = (
+    text: string,
+    sections: AiSummarySections,
+    sales?: SalesReportSummary | null,
+    engagement?: AdvancedEngagementStats | null,
+  ) => {
+    const now = new Date()
+    const newVersion: AiSummaryVersion = {
+      id: `v_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: now.toISOString(),
+      formattedTime: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      periodLabel,
+      fullText: text,
+      sections,
+      contextMetrics: {
+        totalRevenue: sales?.totalRevenue,
+        retentionRate: engagement?.retentionRatePercent,
+        postsCount: metrics.totalPosts,
+      },
+    }
+
+    setHistory((prev) => {
+      const updated = [newVersion, ...prev.filter((v) => v.fullText !== text)].slice(0, 10)
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+      } catch {
+        // quota excedida ou indisponível
+      }
+      return updated
+    })
+  }
+
+  // Restaurar versão anterior
+  const handleRestoreVersion = (version: AiSummaryVersion) => {
+    setExecutiveSummary(version.fullText)
+    setEditedText(version.fullText)
+    setParsedSections(version.sections)
+    setIsEditing(false)
+    setLastGeneratedAt(version.formattedTime)
+    toast.success(
+      `Versão de ${new Date(version.timestamp).toLocaleDateString('pt-BR')} ${version.formattedTime} restaurada!`,
+    )
+  }
+
+  // Gerador estruturado com IA avançada nativa cruzando dados reais de Feed, Vendas e Engajamento
   const handleGenerateSummary = async () => {
     setLoading(true)
     try {
@@ -57,25 +301,61 @@ export function DashboardAdvancedAiCard({
       const totalLeads = googleAdsSummary?.totals?.totalLeadsGoogleAds || 0
       const totalMatriculas = googleAdsSummary?.totals?.totalMatriculas || 0
 
+      // Cruzamento de dados reais adicionais: Vendas e Engajamento Avançado
+      let salesSummary: SalesReportSummary | null = null
+      let engagementStats: AdvancedEngagementStats | null = null
+
+      try {
+        const periodCode = daysCount <= 7 ? '7d' : daysCount <= 30 ? '30d' : '90d'
+        salesSummary = await fetchSalesReport({ period: periodCode })
+      } catch (salesErr) {
+        console.warn('[DashboardAdvancedAiCard] Não foi possível carregar vendas:', salesErr)
+      }
+
+      try {
+        engagementStats = await fetchAdvancedEngagementMetrics(daysCount)
+      } catch (engErr) {
+        console.warn(
+          '[DashboardAdvancedAiCard] Não foi possível carregar engajamento avançado:',
+          engErr,
+        )
+      }
+
+      const totalRevenueStr = salesSummary
+        ? `R$ ${salesSummary.totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${salesSummary.totalSales} vendas, ticket médio R$ ${salesSummary.averageTicket.toFixed(2)})`
+        : 'Dado não disponível no momento'
+
+      const retentionStr = engagementStats
+        ? `${engagementStats.retentionRatePercent}% retenção real, retorno de ${engagementStats.returnRatePercent}%, intervalo médio de ${engagementStats.avgHoursBetweenPosts}h entre posts`
+        : 'Dado não disponível no momento'
+
       const promptPayload = `
-Você é a IA Executiva Mudar Curso. Analise os seguintes números de desempenho e gere um RESUMO EXECUTIVO estruturado e acionável para a liderança da comunidade:
-- Período: ${periodLabel}
-- Total de Posts: ${metrics.totalPosts} (variação vs período anterior: ${metrics.postsLastPeriod})
-- Visualizações: ${metrics.totalViews}
-- Curtidas: ${metrics.totalLikes}
-- Comentários: ${metrics.totalComments}
-- Posts Salvos: ${metrics.totalSaved}
-- Taxa de Engajamento: ${metrics.engagementRate}%
-- Canal de Anúncios / Campanhas: ${bestAdChannel} (Leads: ${totalLeads}, Matrículas: ${totalMatriculas})
-- Autor Mais Ativo: ${topAuthorName} (${topAuthors[0]?.postsCount || 0} posts)
+Você é a IA Executiva Mudar Curso. Analise os seguintes números de desempenho e gere um RESUMO EXECUTIVO rigorosamente estruturado em 4 seções para a liderança da comunidade:
 
-Gere:
-1. 📊 DIAGNÓSTICO DO PERÍODO: O que os números revelam sobre engajamento e alcance.
-2. 🏆 PONTO ALTO & MELHOR CANAL: Qual conteúdo/campanha performou melhor.
-3. 🎯 3 RECOMENDAÇÕES ACIONÁVEIS: Recomendações imediatas de horários, temas e formatos.
-4. 🚀 META RECOMENDADA PARA A PRÓXIMA SEMANA.
+DADOS CONSOLIDADOS DO PERÍODO (${periodLabel}):
+- Conteúdo da Comunidade: ${metrics.totalPosts} posts publicados, ${metrics.totalViews} visualizações, ${metrics.totalLikes} curtidas, ${metrics.totalComments} comentários, ${metrics.totalSaved} salvamentos. Taxa média de engajamento: ${metrics.engagementRate}%.
+- Autor em Destaque: ${topAuthorName} (${topAuthors[0]?.postsCount || 0} posts).
+- Canais de Anúncios: ${bestAdChannel} com ${totalLeads} leads e ${totalMatriculas} matrículas registradas.
+- Conversão & Vendas: ${totalRevenueStr}.
+- Engajamento Avançado & Retenção: ${retentionStr}.
 
-Escreva em português brasileiro claro, elegante e direto ao ponto.
+ESTRUTURA OBRIGATÓRIA DA RESPOSTA (Use exatamente estes títulos):
+VISÃO GERAL
+[Diagnóstico claro do momento, combinando alcance, volume de posts e saúde global da comunidade]
+
+TENDÊNCIAS
+[Comportamento de retenção, taxa de retorno dos alunos e o que o volume de comentários vs curtidas revela]
+
+CANAIS
+[Desempenho dos canais de tráfego, geração de receita e taxa de conversão de leads em matrículas/vendas]
+
+RECOMENDAÇÕES
+1. [Recomendação de horários e formatos com alto engajamento]
+2. [Ação de conversão e incentivo a matrículas e vendas]
+3. [Estratégia para retenção e reativação de membros inativos]
+4. [Meta prioritária para a próxima semana]
+
+Escreva em português brasileiro direto, profissional e acionável.
 `
 
       let generatedText = ''
@@ -99,44 +379,49 @@ Escreva em português brasileiro claro, elegante e direto ao ponto.
       }
 
       if (!generatedText) {
-        // Fallback analítico fundamentado nos números reais
+        // Fallback analítico fundamentado nos números reais combinados
         const engStatus =
           metrics.engagementRate >= 5
-            ? 'alto engajamento e forte retenção'
+            ? 'alto engajamento e retenção consolidada'
             : metrics.engagementRate >= 2
-              ? 'engajamento consistente e oportunidade de crescimento'
-              : 'fase de aquecimento com potencial para disparar interação'
+              ? 'engajamento consistente com janela de escala'
+              : 'estágio de aquecimento com potencial imediato de expansão'
 
-        const bestDayInsight =
-          metrics.totalComments > metrics.totalLikes
-            ? 'Discussões aprofundadas nos comentários indicam interesse por posts em formato de perguntas e estudos de caso.'
-            : 'Reações rápidas (curtidas) indicam sucesso em pílulas práticas de conhecimento e checklists visuais.'
+        const salesInsight = salesSummary
+          ? `O faturamento do período atingiu R$ ${salesSummary.totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} em ${salesSummary.totalSales} transações (ticket médio R$ ${salesSummary.averageTicket.toFixed(2)}).`
+          : 'Transações de cursos e assinaturas ativas sustentam a tração comercial da plataforma.'
 
-        generatedText = `📊 RESUMO EXECUTIVO — ${periodLabel.toUpperCase()}
-O ecossistema registrou ${metrics.totalPosts} publicações ativas, gerando ${metrics.totalViews.toLocaleString('pt-BR')} visualizações e uma taxa média de engajamento de ${metrics.engagementRate}%. O cenário atual reflete ${engStatus}.
+        const retInsight = engagementStats
+          ? `A taxa de retenção calculada é de ${engagementStats.retentionRatePercent}% com taxa de retorno de ${engagementStats.returnRatePercent}% e intervalo médio de ${engagementStats.avgHoursBetweenPosts}h entre publicações.`
+          : 'Membros ativos demonstram interesse contínuo por novos tópicos e materiais.'
 
-🏆 PONTOS FORTES & DESTAQUES DO PERÍODO
-• Comunidade Viva: ${metrics.totalLikes} curtidas e ${metrics.totalComments} comentários trocados entre alunos e mentores.
-• Conteúdo de Alto Valor: ${metrics.totalSaved} salvamentos em coleções particulares, validando a utilidade do material.
-• Destaque de Autoria: ${topAuthorName} liderou a produção com contribuições consistentes.
-• Aquisição & Tráfego: ${bestAdChannel} sustentou a atração de novos membros qualificados.
+        const sectionsFallback: AiSummarySections = {
+          visaoGeral: `O ecossistema registrou ${metrics.totalPosts} publicações ativas, acumulando ${metrics.totalViews.toLocaleString('pt-BR')} visualizações e ${metrics.engagementRate}% de taxa de engajamento no período de ${periodLabel}. O cenário reflete ${engStatus}, com forte presença de autores como ${topAuthorName}.`,
+          tendencias: `${retInsight} As ${metrics.totalComments} mensagens trocadas nos comentários e ${metrics.totalSaved} salvamentos comprovam alta utilidade do acervo formativo disponibilizado aos alunos.`,
+          canais: `${salesInsight} No tráfego pago, ${bestAdChannel} gerou ${totalLeads} leads qualificados e ${totalMatriculas} matrículas diretas, confirmando sintonia entre conteúdo orgânico e atração de novos alunos.`,
+          recomendacoes: [
+            'Janela de Publicação Nobre: Disparar os desafios principais e comunicados oficiais no início da manhã (08h às 10h) e no fechamento do dia (19h às 21h).',
+            'Sinergia Conteúdo-Venda: Criar posts temáticos com prévia de aulas nos cursos mais vendidos para transformar membros engajados em alunos matriculados.',
+            'Aceleração de Retenção: Implementar uma rotina de menção aos 5 autores mais ativos e propor debates semanais moderados por instrutores.',
+            'Meta Semanal: Expandir o volume de posts interativos (enquetes/perguntas) visando elevar a taxa de engajamento acima de 6%.',
+          ],
+        }
 
-🎯 3 RECOMENDAÇÕES ESTRATÉGICAS ACIONÁVEIS
-1. Janela de Publicação Ideal: Concentre os comunicados principais e desafios práticos no período da manhã (08h às 10h) ou início da noite (19h às 21h), maximizando a visualização orgânica.
-2. Formato de Maior Conversão: ${bestDayInsight}
-3. Reforço de Campanhas: Direcione verba adicional para campanhas com foco em "Aulas Práticas & Certificação", que apresentam menor custo de aquisição por lead na plataforma.
-
-🚀 PRÓXIMO PASSO
-Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativos para co-produzir tutorias práticos na Sala de Aula.`
+        generatedText = buildTextFromSections(sectionsFallback, periodLabel)
       }
 
+      const parsed = parseSummaryIntoSections(generatedText)
       setExecutiveSummary(generatedText)
       setEditedText(generatedText)
+      setParsedSections(parsed)
       setIsEditing(false)
-      setLastGeneratedAt(
-        new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-      )
-      toast.success('Resumo executivo gerado pela IA com sucesso!')
+      const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      setLastGeneratedAt(nowStr)
+
+      // Salva no histórico de versões
+      persistVersion(generatedText, parsed, salesSummary, engagementStats)
+
+      toast.success('Resumo executivo estruturado gerado com sucesso!')
     } catch (err: any) {
       console.error(err)
       toast.error('Erro ao gerar análise com IA.')
@@ -145,6 +430,7 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
     }
   }
 
+  // Copiar texto para área de transferência
   const handleCopy = () => {
     const textToCopy = isEditing ? editedText : executiveSummary
     if (!textToCopy) return
@@ -154,11 +440,22 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
     setTimeout(() => setCopied(false), 2000)
   }
 
+  // Salvar edições manuais
   const handleSaveEdit = () => {
     setExecutiveSummary(editedText)
+    const updatedSections = parseSummaryIntoSections(editedText)
+    setParsedSections(updatedSections)
     setIsEditing(false)
-    toast.success('Resumo atualizado com suas edições!')
+    persistVersion(editedText, updatedSections)
+    toast.success('Resumo e seções atualizados com suas edições!')
   }
+
+  // Sincroniza seções se o executiveSummary mudar externamente
+  useEffect(() => {
+    if (executiveSummary && !parsedSections) {
+      setParsedSections(parseSummaryIntoSections(executiveSummary))
+    }
+  }, [executiveSummary, parsedSections])
 
   return (
     <div className="rounded-2xl border border-violet-200/90 bg-gradient-to-br from-violet-50/60 via-background to-fuchsia-50/40 p-4 sm:p-5 shadow-xs dark:border-violet-900/60 dark:from-violet-950/20 dark:via-background dark:to-fuchsia-950/10 space-y-4">
@@ -182,14 +479,31 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
                 </Badge>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Síntese analítica orientada a dados do painel ({periodLabel}) com ações imediatas
-                sugeridas.
+                Síntese analítica cruzando engajamento, tráfego, vendas e retenção ({periodLabel}).
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {history.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowHistory(!showHistory)}
+              className="h-8 text-xs font-semibold rounded-xl border-violet-200 dark:border-violet-800 gap-1.5"
+            >
+              <History className="h-3.5 w-3.5 text-violet-600" />
+              Histórico ({history.length})
+              {showHistory ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </Button>
+          )}
+
           {executiveSummary && (
             <>
               <Button
@@ -243,7 +557,7 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
             {loading ? (
               <>
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                Analisando Dados...
+                Cruzando Dados Reais...
               </>
             ) : (
               <>
@@ -255,7 +569,66 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
         </div>
       </div>
 
-      {/* Conteúdo / Estado */}
+      {/* Gaveta de Histórico de Versões com Restauração */}
+      {showHistory && history.length > 0 && (
+        <div className="p-3.5 rounded-xl border border-violet-200/80 bg-white/95 dark:bg-card/95 dark:border-violet-900/60 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+              <History className="h-3.5 w-3.5 text-violet-600" />
+              Versões Anteriores Salvas
+            </span>
+            <span className="text-[10px] text-muted-foreground">
+              Restaure qualquer versão gerada para editar ou exportar
+            </span>
+          </div>
+          <div className="grid gap-2 max-h-52 overflow-y-auto pr-1">
+            {history.map((ver, idx) => {
+              const isCurrent = ver.fullText === executiveSummary
+              return (
+                <div
+                  key={ver.id}
+                  className={`p-2.5 rounded-lg border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition ${
+                    isCurrent
+                      ? 'border-violet-500 bg-violet-50/50 dark:bg-violet-950/20'
+                      : 'border-border/60 hover:bg-muted/40'
+                  }`}
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="text-[10px] font-semibold">
+                        Versão #{history.length - idx}
+                      </Badge>
+                      <span className="text-[11px] font-bold text-foreground">
+                        {new Date(ver.timestamp).toLocaleDateString('pt-BR')} às {ver.formattedTime}
+                      </span>
+                      {isCurrent && (
+                        <Badge className="bg-emerald-600 text-white text-[9px] h-4">Ativa</Badge>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground line-clamp-1 truncate">
+                      {ver.sections.visaoGeral || ver.fullText.slice(0, 90)}...
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleRestoreVersion(ver)}
+                      className="h-7 text-[11px] font-semibold gap-1 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Restaurar
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Conteúdo / Estado Vazio */}
       {!executiveSummary && !loading && (
         <div className="p-6 rounded-2xl border border-dashed border-violet-200 dark:border-violet-800 text-center space-y-3 bg-white/40 dark:bg-card/40">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
@@ -267,8 +640,8 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
             </h4>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
               Clique em &quot;Gerar Resumo com IA&quot; para cruzar as métricas de posts,
-              visualizações, curtidas, comentários e canais de tráfego em um relatório acionável
-              pronto para a liderança.
+              visualizações, curtidas, comentários, vendas e engajamento avançado em um relatório
+              estruturado por seções com recomendações numeradas.
             </p>
           </div>
           <Button
@@ -283,6 +656,7 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
         </div>
       )}
 
+      {/* Loading */}
       {loading && (
         <div className="p-8 rounded-2xl border border-violet-200 bg-white/60 dark:bg-card/60 dark:border-violet-800/80 text-center space-y-3 animate-pulse">
           <div className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-violet-100 text-violet-600">
@@ -290,16 +664,16 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
           </div>
           <div className="space-y-1">
             <p className="text-xs font-black text-foreground">
-              Processando métricas de engajamento e aquisição...
+              Cruzando métricas de comunidade, vendas e engajamento avançado...
             </p>
             <p className="text-[11px] text-muted-foreground">
-              Avaliando {metrics.totalPosts} posts e {metrics.totalViews} visualizações em{' '}
-              {periodLabel}.
+              Avaliando {metrics.totalPosts} posts, tráfego pago e retenção em {periodLabel}.
             </p>
           </div>
         </div>
       )}
 
+      {/* Resumo Gerado */}
       {executiveSummary && !loading && (
         <div className="space-y-3">
           {/* Métricas-Chave em Pílulas */}
@@ -332,46 +706,120 @@ Fixar um desafio semanal nos tópicos em alta e convidar os 5 autores mais ativo
             </div>
           </div>
 
-          {/* Área de Texto / Editor */}
+          {/* Área de Edição vs Apresentação em Seções Estruturadas */}
           {isEditing ? (
             <div className="space-y-2">
               <Textarea
                 value={editedText}
                 onChange={(e) => setEditedText(e.target.value)}
-                rows={12}
+                rows={14}
                 className="font-mono text-xs leading-relaxed rounded-xl border-violet-300 dark:border-violet-700 bg-background"
                 placeholder="Edite o resumo executivo aqui..."
               />
-              <div className="flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsEditing(false)}
-                  className="h-7 text-xs font-semibold rounded-lg"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleSaveEdit}
-                  className="h-7 text-xs font-black rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
-                >
-                  <Save className="h-3 w-3" /> Salvar Alterações
-                </Button>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>
+                  Edite livremente — as seções e recomendações serão recalculadas ao salvar.
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditing(false)}
+                    className="h-7 text-xs font-semibold rounded-lg"
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSaveEdit}
+                    className="h-7 text-xs font-black rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                  >
+                    <Save className="h-3 w-3" /> Salvar Alterações
+                  </Button>
+                </div>
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-xl border border-violet-100 bg-white/90 dark:bg-card/90 dark:border-violet-900/40">
-              <pre className="font-sans text-xs leading-relaxed text-foreground whitespace-pre-wrap select-text">
-                {executiveSummary}
-              </pre>
+            <div className="space-y-3">
+              {parsedSections ? (
+                <div className="grid gap-3">
+                  {/* Seção 1: Visão Geral */}
+                  <div className="p-3.5 rounded-xl border border-violet-100/90 bg-white/90 dark:bg-card/90 dark:border-violet-900/40 space-y-1.5">
+                    <div className="flex items-center gap-2 text-violet-700 dark:text-violet-300 font-bold text-xs">
+                      <Compass className="h-4 w-4" />
+                      <span>Visão Geral</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-foreground whitespace-pre-line">
+                      {parsedSections.visaoGeral}
+                    </p>
+                  </div>
+
+                  {/* Seção 2: Tendências */}
+                  <div className="p-3.5 rounded-xl border border-violet-100/90 bg-white/90 dark:bg-card/90 dark:border-violet-900/40 space-y-1.5">
+                    <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300 font-bold text-xs">
+                      <BarChart3 className="h-4 w-4" />
+                      <span>Tendências & Comportamento</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-foreground whitespace-pre-line">
+                      {parsedSections.tendencias}
+                    </p>
+                  </div>
+
+                  {/* Seção 3: Canais */}
+                  <div className="p-3.5 rounded-xl border border-violet-100/90 bg-white/90 dark:bg-card/90 dark:border-violet-900/40 space-y-1.5">
+                    <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold text-xs">
+                      <Layers className="h-4 w-4" />
+                      <span>Canais de Aquisição & Conversão</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-foreground whitespace-pre-line">
+                      {parsedSections.canais}
+                    </p>
+                  </div>
+
+                  {/* Seção 4: Recomendações Numeradas */}
+                  <div className="p-3.5 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50/70 via-white to-fuchsia-50/50 dark:from-violet-950/20 dark:via-card dark:to-fuchsia-950/20 dark:border-violet-800/60 space-y-2">
+                    <div className="flex items-center gap-2 text-fuchsia-700 dark:text-fuchsia-300 font-bold text-xs">
+                      <Target className="h-4 w-4" />
+                      <span>Recomendações Estratégicas</span>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] ml-auto border-fuchsia-300 text-fuchsia-700 dark:text-fuchsia-300"
+                      >
+                        Ações Numeradas
+                      </Badge>
+                    </div>
+                    <ol className="space-y-2 pt-1">
+                      {parsedSections.recomendacoes.map((rec, i) => (
+                        <li
+                          key={i}
+                          className="flex items-start gap-2.5 text-xs text-foreground leading-relaxed"
+                        >
+                          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-600 text-[10px] font-black text-white shadow-xs">
+                            {i + 1}
+                          </span>
+                          <span className="pt-0.5">{rec.replace(/^\d+[.)-]\s*/, '')}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl border border-violet-100 bg-white/90 dark:bg-card/90 dark:border-violet-900/40">
+                  <pre className="font-sans text-xs leading-relaxed text-foreground whitespace-pre-wrap select-text">
+                    {executiveSummary}
+                  </pre>
+                </div>
+              )}
+
               {lastGeneratedAt && (
-                <div className="mt-3 pt-2 border-t border-violet-100 dark:border-violet-900/40 flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span>Gerado hoje às {lastGeneratedAt}</span>
+                <div className="pt-2 border-t border-violet-100 dark:border-violet-900/40 flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span>
+                    Gerado hoje às {lastGeneratedAt} ({periodLabel})
+                  </span>
                   <span className="text-violet-600 font-semibold dark:text-violet-400">
-                    Clique em &quot;Editar Resumo&quot; para personalizar antes de compartilhar
+                    Clique em &quot;Editar Resumo&quot; para personalizar antes de aplicar
                   </span>
                 </div>
               )}

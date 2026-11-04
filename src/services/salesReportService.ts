@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export interface SalesReportFilter {
   period: '7d' | '30d' | '90d' | 'custom'

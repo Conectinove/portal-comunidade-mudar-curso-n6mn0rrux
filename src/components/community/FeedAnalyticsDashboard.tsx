@@ -18,9 +18,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import pb from '@/lib/pocketbase/client'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
 import { CustomDashboardReportsSection } from './CustomDashboardReportsSection'
 import { DashboardAdvancedAiCard } from './DashboardAdvancedAiCard'
 import { CommunityDashboardReportBlock } from './CommunityDashboardReportBlock'
+import { SalesReportDashboardBlock } from './SalesReportDashboardBlock'
+import { AdvancedEngagementSection } from './AdvancedEngagementSection'
+import {
+  fetchAdvancedEngagementMetrics,
+  type AdvancedEngagementStats,
+} from '@/services/advancedEngagementService'
 import { FeedDateFilter, type DateFilterValue } from './FeedDateFilter'
 import { FeedGoogleAdsSection } from './FeedGoogleAdsSection'
 import { FeedTikTokAdsSection } from './FeedTikTokAdsSection'
@@ -58,6 +66,13 @@ export interface AuthorStat {
 const METRICS_STORAGE_KEY = 'mudarcurso_feed_visible_metrics_v1'
 
 export function FeedAnalyticsDashboard() {
+  const { user } = useAuth()
+  const perms = getUserPermissions(user)
+  const isAdminMaster = perms.isAdminMaster
+
+  const [advancedEngagementStats, setAdvancedEngagementStats] =
+    useState<AdvancedEngagementStats | null>(null)
+  const [loadingEngagement, setLoadingEngagement] = useState(false)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(() => {
@@ -192,6 +207,26 @@ export function FeedAnalyticsDashboard() {
       setRefreshing(false)
     }
   }, [dateFilter.daysCount])
+
+  // Carregar métricas avançadas de engajamento para admin_master
+  useEffect(() => {
+    if (!isAdminMaster) return
+    let isCancelled = false
+    setLoadingEngagement(true)
+    fetchAdvancedEngagementMetrics(dateFilter.daysCount || 30)
+      .then((res) => {
+        if (!isCancelled) setAdvancedEngagementStats(res)
+      })
+      .catch((err) => {
+        console.warn('Erro ao carregar métricas de engajamento avançado:', err)
+      })
+      .finally(() => {
+        if (!isCancelled) setLoadingEngagement(false)
+      })
+    return () => {
+      isCancelled = true
+    }
+  }, [isAdminMaster, dateFilter.daysCount])
 
   useEffect(() => {
     void loadFeedAnalytics()
@@ -534,11 +569,24 @@ export function FeedAnalyticsDashboard() {
         }}
         googleAdsSummary={googleAdsSummary}
         periodLabel={dateFilter.label}
+        daysCount={dateFilter.daysCount || 30}
         topAuthors={filteredMetricsData.topAuthors}
       />
 
       {/* Bloco Novo: Relatório Agregado da Comunidade com Exportação */}
       <CommunityDashboardReportBlock initialDays={dateFilter.daysCount || 30} />
+
+      {/* Blocos Exclusivos Admin Master: Vendas e Engajamento Avançado */}
+      {isAdminMaster && (
+        <>
+          <SalesReportDashboardBlock isAdminMaster={isAdminMaster} />
+          <AdvancedEngagementSection
+            stats={advancedEngagementStats}
+            loading={loadingEngagement}
+            periodLabel={dateFilter.label}
+          />
+        </>
+      )}
 
       {/* Bloco 1: Google Ads Integrado, TikTok Ads e LinkedIn Ads */}
       <div className="grid gap-4 lg:grid-cols-3">
