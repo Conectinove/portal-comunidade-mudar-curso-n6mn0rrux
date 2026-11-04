@@ -70,6 +70,11 @@ import {
   type StudentLessonReminder,
   type StudentWidgetVisibility,
 } from '@/services/studentPortal'
+import {
+  getStudentPortalConfig,
+  saveStudentPortalConfig,
+  type StudentPortalConfig,
+} from '@/services/studentPortalConfigService'
 import StudentJourneyTab from '@/components/student/StudentJourneyTab'
 import { StudentPerformanceDashboard } from '@/components/student/StudentPerformanceDashboard'
 import { StudentGeneralProgressSection } from '@/components/student/StudentGeneralProgressSection'
@@ -78,6 +83,10 @@ import {
   renderShortcutIcon,
 } from '@/components/student/GerenciarAtalhosModal'
 import { StudentPortalEmbeddedSection } from '@/components/student/StudentPortalEmbeddedSection'
+import { EditableInlineText } from '@/components/student/EditableInlineText'
+import { StudentAiPersonalizationPanel } from '@/components/student/StudentAiPersonalizationPanel'
+import { StudentAiRecommendationsSection } from '@/components/student/StudentAiRecommendationsSection'
+import { EdicaoAvancadaAlunoModal } from '@/components/student/EdicaoAvancadaAlunoModal'
 
 // Itens da barra lateral e menus com os rótulos VERBATIM exigidos:
 // "Sala do aluno", "Progresso Geral", "Minha Jornada", "Playbook", "Trilhas",
@@ -173,7 +182,12 @@ export default function StudentPortal() {
   const [studentTracks, setStudentTracks] = useState<StudentTrackProgress[]>([])
   const [advancedEditMode, setAdvancedEditMode] = useState(false)
   const [shortcutsConfig, setShortcutsConfig] = useState<StudentShortcutsConfig | null>(null)
+  const [portalConfig, setPortalConfig] = useState<StudentPortalConfig | null>(null)
   const [reminders, setReminders] = useState<StudentLessonReminder[]>([])
+
+  // Modais de IA e Configuração Master
+  const [aiPanelOpen, setAiPanelOpen] = useState(false)
+  const [advancedModalOpen, setAdvancedModalOpen] = useState(false)
 
   // Modal Novo Lembrete
   const [reminderModalOpen, setReminderModalOpen] = useState(false)
@@ -212,13 +226,15 @@ export default function StudentPortal() {
 
     async function loadData() {
       try {
-        const [sc, rem] = await Promise.all([
+        const [sc, rem, pConf] = await Promise.all([
           getStudentShortcuts(user!.id),
           listStudentReminders(user!.id),
+          getStudentPortalConfig(),
         ])
         if (isMounted) {
           setShortcutsConfig(sc)
           setReminders(rem)
+          setPortalConfig(pConf)
         }
 
         // Buscar contagem real de certificados se houver
@@ -482,6 +498,26 @@ export default function StudentPortal() {
     await saveMasterShortcuts(masterList)
   }
 
+  // Atualização de campos de texto do portalConfig via EditableInlineText
+  const handleUpdateText = async (keyPath: string, newValue: string) => {
+    if (!portalConfig) return
+    const keys = keyPath.split('.')
+    const updated = JSON.parse(JSON.stringify(portalConfig))
+    let current: any = updated
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (!current[keys[i]]) current[keys[i]] = {}
+      current = current[keys[i]]
+    }
+    current[keys[keys.length - 1]] = newValue
+    setPortalConfig(updated)
+    try {
+      await saveStudentPortalConfig(updated, user?.id)
+      toast({ title: 'Texto atualizado e salvo!' })
+    } catch {
+      toast({ title: 'Erro ao salvar texto', variant: 'destructive' })
+    }
+  }
+
   // Lembretes
   const handleCreateReminder = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -642,21 +678,33 @@ export default function StudentPortal() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Modo de Edição Avançada restrito ao Admin Master */}
+            {/* Modo de Edição Avançada e Painel IA restritos ao Admin Master */}
             {canEditAdvanced && (
-              <Button
-                variant={advancedEditMode ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setAdvancedEditMode(!advancedEditMode)}
-                className={`h-9 text-xs font-bold border-violet-300 dark:border-zinc-700 ${
-                  advancedEditMode
-                    ? 'bg-violet-600 text-white hover:bg-violet-700'
-                    : 'text-zinc-700 hover:bg-violet-50 dark:text-zinc-200 dark:hover:bg-zinc-800'
-                }`}
-              >
-                <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                {advancedEditMode ? 'Concluir Edição' : 'Edição avançada'}
-              </Button>
+              <>
+                <Button
+                  variant={advancedEditMode ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setAdvancedEditMode(!advancedEditMode)}
+                  className={`h-9 text-xs font-bold border-violet-300 dark:border-zinc-700 ${
+                    advancedEditMode
+                      ? 'bg-violet-600 text-white hover:bg-violet-700 shadow-sm shadow-violet-500/20'
+                      : 'text-zinc-700 hover:bg-violet-50 dark:text-zinc-200 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  {advancedEditMode ? 'Concluir Edição' : 'Edição Avançada'}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAiPanelOpen(true)}
+                  className="h-9 text-xs font-bold border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                >
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5 text-amber-600 fill-amber-500/20" />
+                  IA Master
+                </Button>
+              </>
             )}
 
             <button
@@ -701,6 +749,23 @@ export default function StudentPortal() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => setAiPanelOpen(true)}
+                  className="bg-amber-500 text-white hover:bg-amber-600 text-xs font-bold h-9 shadow-xs"
+                >
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                  Personalização IA
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setAdvancedModalOpen(true)}
+                  className="border-violet-300 text-violet-700 hover:bg-violet-100 text-xs font-bold h-9"
+                >
+                  <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+                  Configurações do Portal
+                </Button>
                 <Button
                   size="sm"
                   onClick={() => setManageShortcutsModalOpen(true)}
@@ -856,6 +921,50 @@ export default function StudentPortal() {
              SALA DO ALUNO (VISÃO PADRÃO) COM ORDENAÇÃO DINÂMICA
              ======================================================= */
           <div className="space-y-8 mt-8">
+            {/* Seção Recomendações IA Publicadas (visível quando configurada e publicada) */}
+            {portalConfig?.aiRecommendations && (
+              <section className="animate-in fade-in duration-300">
+                <StudentAiRecommendationsSection
+                  config={portalConfig.aiRecommendations}
+                  isEditMode={canEditAdvanced && advancedEditMode}
+                  isAdminMaster={isAdminMaster}
+                  onUpdateTitle={(val) => handleUpdateText('aiRecommendations.title', val)}
+                  onUpdateSubtitle={(val) => handleUpdateText('aiRecommendations.subtitle', val)}
+                />
+              </section>
+            )}
+
+            {/* Banner Hero Personalizável "Sala de Aula Planner 360" */}
+            <section className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-linear-to-br from-violet-600 via-indigo-600 to-violet-800 p-6 sm:p-8 text-white shadow-md dark:border-zinc-800">
+              <div className="relative z-10 max-w-2xl space-y-2">
+                <Badge className="bg-white/20 text-white font-extrabold text-[11px] hover:bg-white/30 backdrop-blur-xs">
+                  {portalConfig?.heroBadge || 'Sala de Aula Planner 360'}
+                </Badge>
+                <div className="text-xl sm:text-2xl font-black tracking-tight">
+                  <EditableInlineText
+                    value={portalConfig?.plannerTitle || 'Sala de Aula Planner 360'}
+                    onSave={(val) => handleUpdateText('plannerTitle', val)}
+                    isEditMode={canEditAdvanced && advancedEditMode}
+                    tag="h2"
+                    className="font-display inline-block"
+                  />
+                </div>
+                <div>
+                  <EditableInlineText
+                    value={
+                      portalConfig?.plannerSubtitle ||
+                      'Organize seus estudos, acompanhe seu progresso e conquiste seus certificados com suporte inteligente.'
+                    }
+                    onSave={(val) => handleUpdateText('plannerSubtitle', val)}
+                    isEditMode={canEditAdvanced && advancedEditMode}
+                    tag="p"
+                    className="text-xs sm:text-sm text-violet-100 font-medium leading-relaxed"
+                  />
+                </div>
+              </div>
+              <div className="absolute -right-8 -bottom-8 w-48 h-48 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+            </section>
+
             {/* Card "Continuar de Onde Parou" NO TOPO DA ABA PRINCIPAL */}
             <section className="animate-in fade-in duration-300">
               <ContinueLearningCard />
@@ -875,9 +984,13 @@ export default function StudentPortal() {
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-2">
                           <span className="text-violet-600 font-bold">📌</span>
-                          <h3 className="font-display font-black text-base text-zinc-900 dark:text-white">
-                            Meus atalhos
-                          </h3>
+                          <EditableInlineText
+                            value={portalConfig?.atalhosTitle || 'Meus atalhos'}
+                            onSave={(val) => handleUpdateText('atalhosTitle', val)}
+                            isEditMode={canEditAdvanced && advancedEditMode}
+                            tag="h3"
+                            className="font-display font-black text-base text-zinc-900 dark:text-white"
+                          />
                           <Badge className="bg-violet-600 text-white font-black text-xs hover:bg-violet-700">
                             {visibleShortcuts.length}
                           </Badge>
@@ -1037,14 +1150,26 @@ export default function StudentPortal() {
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="text-violet-600">⏰</span>
-                            <h3 className="font-display font-black text-base text-zinc-900 dark:text-white">
-                              Lembretes das próximas aulas
-                            </h3>
+                            <EditableInlineText
+                              value={portalConfig?.lembretesTitle || 'Lembretes das próximas aulas'}
+                              onSave={(val) => handleUpdateText('lembretesTitle', val)}
+                              isEditMode={canEditAdvanced && advancedEditMode}
+                              tag="h3"
+                              className="font-display font-black text-base text-zinc-900 dark:text-white"
+                            />
                           </div>
-                          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            Receba avisos por push ou e-mail e confirme presença para não perder o
-                            início.
-                          </p>
+                          <div>
+                            <EditableInlineText
+                              value={
+                                portalConfig?.lembretesSubtitle ||
+                                'Receba avisos por push ou e-mail e confirme presença para não perder o início.'
+                              }
+                              onSave={(val) => handleUpdateText('lembretesSubtitle', val)}
+                              isEditMode={canEditAdvanced && advancedEditMode}
+                              tag="p"
+                              className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-0.5"
+                            />
+                          </div>
                         </div>
                         <Button
                           onClick={() => setReminderModalOpen(true)}
@@ -1228,12 +1353,24 @@ export default function StudentPortal() {
                             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-100 text-violet-600 text-xs">
                               ▶
                             </span>
-                            Próximas aulas
+                            <EditableInlineText
+                              value={portalConfig?.proximasAulasTitle || 'Próximas aulas'}
+                              onSave={(val) => handleUpdateText('proximasAulasTitle', val)}
+                              isEditMode={canEditAdvanced && advancedEditMode}
+                              tag="span"
+                              className="font-bold text-zinc-700 dark:text-zinc-300"
+                            />
                           </div>
 
-                          <p className="mt-4 text-xs font-semibold text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                            {upcomingLessonsText}
-                          </p>
+                          <div className="mt-4">
+                            <EditableInlineText
+                              value={portalConfig?.emptyAulasText || upcomingLessonsText}
+                              onSave={(val) => handleUpdateText('emptyAulasText', val)}
+                              isEditMode={canEditAdvanced && advancedEditMode}
+                              tag="p"
+                              className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 leading-relaxed"
+                            />
+                          </div>
                         </div>
 
                         <Button
@@ -1304,13 +1441,20 @@ export default function StudentPortal() {
                   <section key="atividades_recentes" className="grid gap-6 lg:grid-cols-3">
                     {/* Atividade / Maneiras de começar */}
                     <div className="lg:col-span-2 rounded-2xl border border-violet-200/80 bg-white p-6 sm:p-8 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col items-center justify-center text-center">
-                      <h3 className="font-display text-base sm:text-lg font-black text-zinc-900 dark:text-white">
-                        Você não tem nenhuma atividade para exibir.
-                      </h3>
-                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        Aqui estão algumas maneiras de começar
-                      </p>
-
+                      <EditableInlineText
+                        value="Você não tem nenhuma atividade para exibir."
+                        onSave={() => {}}
+                        isEditMode={canEditAdvanced && advancedEditMode}
+                        tag="h3"
+                        className="font-display text-base sm:text-lg font-black text-zinc-900 dark:text-white"
+                      />
+                      <EditableInlineText
+                        value="Comece explorando os cursos recomendados ou realize um simulado rápido para testar seus conhecimentos."
+                        onSave={() => {}}
+                        isEditMode={canEditAdvanced && advancedEditMode}
+                        tag="p"
+                        className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mt-1 max-w-md"
+                      />
                       <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-xl">
                         <button
                           type="button"
@@ -1539,6 +1683,44 @@ export default function StudentPortal() {
         onSaveShortcuts={handleSaveShortcutsFromModal}
         onSaveMasterShortcuts={handleSaveMasterShortcutsFromModal}
       />
+
+      {/* MODAL / PAINEL DE PERSONALIZAÇÃO IA AVANÇADA MASTER */}
+      <Dialog open={aiPanelOpen} onOpenChange={setAiPanelOpen}>
+        <DialogContent className="max-w-4xl p-0 overflow-hidden bg-white dark:bg-zinc-900 border-violet-200 dark:border-zinc-800 max-h-[90vh] overflow-y-auto">
+          {portalConfig && (
+            <div className="p-2">
+              <StudentAiPersonalizationPanel
+                config={portalConfig}
+                onConfigChange={(newConfig) => {
+                  setPortalConfig(newConfig)
+                }}
+                studentRealStats={{
+                  xp: 1450,
+                  frequency: 92,
+                  simulationsAverage: 88,
+                  typingWpm: 46,
+                  typingAccuracy: 98,
+                  streak: 5,
+                  studentName,
+                }}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL EDIÇÃO AVANÇADA DO PORTAL DO ALUNO MASTER */}
+      {advancedModalOpen && portalConfig && (
+        <EdicaoAvancadaAlunoModal
+          open={advancedModalOpen}
+          onOpenChange={setAdvancedModalOpen}
+          config={portalConfig}
+          onConfigSaved={(newConfig) => {
+            setPortalConfig(newConfig)
+          }}
+          userId={user?.id}
+        />
+      )}
     </div>
   )
 }
