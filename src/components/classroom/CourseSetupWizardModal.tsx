@@ -24,7 +24,10 @@ import {
   Palette,
   AlignLeft,
   Info,
+  Wand2,
+  Edit3,
 } from 'lucide-react'
+import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -253,6 +256,10 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
   // Blocos MagicAuthor opcionais na landing
   const [magicBlocks, setMagicBlocks] = useState<MagicAuthorBlock[]>([])
+
+  // Modal IA Master e Edição Avançada
+  const [isIaMasterOpen, setIsIaMasterOpen] = useState(false)
+  const [advancedEditActive, setAdvancedEditActive] = useState(true)
 
   // Carregar dados existentes
   useEffect(() => {
@@ -1058,13 +1065,55 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 </div>
               </div>
 
+              {/* Barra de Edição Avançada & IA Master */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/20">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-white/20 backdrop-blur-sm">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-black">
+                        Edição Avançada da Página de Vendas
+                      </span>
+                      <Badge className="bg-white/20 text-white border-white/30 text-[10px] font-bold">
+                        Admin Master
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-violet-100">
+                      Gere copies de alta conversão por IA, edite inline e personalize cada seção do
+                      curso.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    onClick={() => setIsIaMasterOpen(true)}
+                    className="bg-white text-violet-700 hover:bg-violet-50 font-black text-xs h-9 px-3.5 rounded-xl shadow-md gap-1.5"
+                  >
+                    <Wand2 className="w-3.5 h-3.5" />
+                    Gerar Copy com IA Master
+                  </Button>
+                </div>
+              </div>
+
               {/* Seção Hero */}
               <div className="p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/60 space-y-4">
-                <div className="flex items-center gap-2">
-                  <Globe className="w-5 h-5 text-violet-600" />
-                  <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
-                    Cabeçalho da Landing (Hero & Apelo de Inscrição)
-                  </h3>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-5 h-5 text-violet-600" />
+                    <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
+                      Cabeçalho da Landing (Hero & Apelo de Inscrição)
+                    </h3>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] text-violet-600 border-violet-200"
+                  >
+                    <Edit3 className="w-3 h-3 mr-1" /> Edição Avançada Ativa
+                  </Badge>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1540,6 +1589,50 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Modal IA Master com Preview Editável */}
+      <IaMasterAssistantModal
+        open={isIaMasterOpen}
+        onOpenChange={setIsIaMasterOpen}
+        contextType="landing_copy"
+        initialContext={title || 'Curso Prático'}
+        currentContent={`Título: ${landingHeroTitle}\nSubtítulo: ${landingHeroSubtitle}\nPreço: ${landingPriceDisplay}\nDestaques:\n${landingHighlights.map((h) => `- ${h}`).join('\n')}`}
+        title="IA Master · Gerador de Página de Vendas"
+        description="Gere uma copy irresistível para a landing page do curso. Você pode editar o texto antes de aplicar."
+        onApply={(refined) => {
+          // Extrair possíveis partes ou aplicar no subtítulo / destaques
+          const lines = refined.split('\n').filter((l) => l.trim().length > 0)
+          const firstLine = lines[0] ? lines[0].replace(/^[#*🚀👉✨]+\s*/, '').trim() : ''
+          if (firstLine && firstLine.length < 80) {
+            setLandingHeroTitle(firstLine)
+          }
+
+          // Procurar destaques com bullets
+          const bulletHighlights = lines
+            .filter((l) => /^[-•*]/.test(l.trim()))
+            .map((l) => l.replace(/^[-•*]\s*/, '').trim())
+            .filter((l) => l.length > 5)
+
+          if (bulletHighlights.length > 0) {
+            setLandingHighlights(bulletHighlights.slice(0, 6))
+          }
+
+          // Restante para subtítulo explicativo
+          const restText = lines
+            .filter((l) => !/^[-•*]/.test(l.trim()) && l !== lines[0])
+            .join(' ')
+            .trim()
+
+          if (restText) {
+            setLandingHeroSubtitle(restText.slice(0, 320))
+          }
+
+          toast({
+            title: 'Copy aplicada na Landing Page!',
+            description: 'Título, subtítulo e destaques foram atualizados com a versão editada.',
+          })
+        }}
+      />
     </div>
   )
 }

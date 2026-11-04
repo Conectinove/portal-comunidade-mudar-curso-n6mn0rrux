@@ -61,6 +61,12 @@ import {
   issueCourseCertificate,
   getStudentCourseCertificate,
 } from '@/services/courseCertificatesService'
+import { saveCourseCustomization } from '@/services/community'
+import { useAuth } from '@/contexts/AuthContext'
+import { canAccessAdvancedEdition } from '@/lib/roles'
+import { EditableInlineText } from '@/components/student/EditableInlineText'
+import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
+import { Edit3, Wand2, Save } from 'lucide-react'
 import type { CourseCertificateRecord } from '@/types/community'
 
 export const CoursePublicLandingView: React.FC = () => {
@@ -84,6 +90,13 @@ export const CoursePublicLandingView: React.FC = () => {
   const [isCertificateModalOpen, setIsCertificateModalOpen] = useState(false)
   const [isIssuingCertificate, setIsIssuingCertificate] = useState(false)
   const [completedLessonsCount, setCompletedLessonsCount] = useState(0)
+
+  // Autenticação & Permissão de Edição Avançada (somente admin_master)
+  const { user } = useAuth()
+  const canEditAdvanced = canAccessAdvancedEdition(user)
+  const [isAdvancedEditMode, setIsAdvancedEditMode] = useState(false)
+  const [isSavingCustomization, setIsSavingCustomization] = useState(false)
+  const [isIaMasterOpen, setIsIaMasterOpen] = useState(false)
 
   // Formulário de Inscrição State
   const [formData, setFormData] = useState<Record<string, string>>({
@@ -667,6 +680,47 @@ export const CoursePublicLandingView: React.FC = () => {
       className="min-h-screen bg-[#0F0B1F] text-neutral-100 flex flex-col selection:bg-indigo-500 selection:text-white"
       style={{ fontFamily }}
     >
+      {/* Barra Flutuante de Edição Avançada da Página de Vendas (Visível apenas para Admin Master) */}
+      {canEditAdvanced && (
+        <div className="sticky top-0 z-50 bg-gradient-to-r from-violet-900/95 via-purple-900/95 to-fuchsia-900/95 backdrop-blur-md border-b border-violet-500/40 px-4 py-2 text-white shadow-xl flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Badge className="bg-fuchsia-500 text-white font-black text-[10px] uppercase tracking-wider">
+              Admin Master
+            </Badge>
+            <span className="text-xs font-bold text-white flex items-center gap-1.5">
+              <Edit3 className="w-3.5 h-3.5 text-violet-300" />
+              Edição Avançada da Página de Vendas
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={isAdvancedEditMode ? 'default' : 'outline'}
+              onClick={() => setIsAdvancedEditMode((prev) => !prev)}
+              className={
+                isAdvancedEditMode
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-7 px-3'
+                  : 'bg-white/10 hover:bg-white/20 text-white border-white/20 font-bold text-xs h-7 px-3'
+              }
+            >
+              {isAdvancedEditMode ? '✓ Modo Edição Ativo' : 'Ativar Edição Inline'}
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsIaMasterOpen(true)}
+              className="bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:from-violet-600 hover:to-fuchsia-600 text-white font-bold text-xs h-7 px-3 gap-1 shadow-sm"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              IA Master
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Banner de status Privado quando despublicado */}
       {course && course.is_published === false && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 py-3 px-4 text-center text-xs font-bold text-amber-300 flex items-center justify-center gap-2">
@@ -731,13 +785,80 @@ export const CoursePublicLandingView: React.FC = () => {
             <span>Formação Completa com 40 Aulas · Professor IA Treinado</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-white tracking-tight max-w-4xl leading-[1.15]">
-            {heroTitle}
-          </h1>
+          <div className="max-w-4xl w-full">
+            {isAdvancedEditMode ? (
+              <EditableInlineText
+                value={heroTitle}
+                canEdit={true}
+                onSave={async (val) => {
+                  try {
+                    setIsSavingCustomization(true)
+                    const updatedLp = {
+                      ...(customization?.landing_page_config || {}),
+                      hero_title: val,
+                    }
+                    const updated = await saveCourseCustomization(effectiveSlug, {
+                      landing_page_config: updatedLp,
+                    })
+                    setCustomization(updated)
+                    toast({ title: 'Título da Landing atualizado com sucesso!' })
+                  } catch (err: any) {
+                    toast({
+                      title: 'Erro ao salvar título',
+                      description: err?.message,
+                      variant: 'destructive',
+                    })
+                  } finally {
+                    setIsSavingCustomization(false)
+                  }
+                }}
+                className="text-3xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-[1.15]"
+                label="Título Principal da Landing"
+              />
+            ) : (
+              <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-[1.15]">
+                {heroTitle}
+              </h1>
+            )}
+          </div>
 
-          <p className="text-base sm:text-lg text-neutral-300 max-w-2xl leading-relaxed">
-            {heroSubtitle}
-          </p>
+          <div className="max-w-2xl w-full">
+            {isAdvancedEditMode ? (
+              <EditableInlineText
+                value={heroSubtitle}
+                canEdit={true}
+                isTextarea={true}
+                onSave={async (val) => {
+                  try {
+                    setIsSavingCustomization(true)
+                    const updatedLp = {
+                      ...(customization?.landing_page_config || {}),
+                      hero_subtitle: val,
+                    }
+                    const updated = await saveCourseCustomization(effectiveSlug, {
+                      landing_page_config: updatedLp,
+                    })
+                    setCustomization(updated)
+                    toast({ title: 'Subtítulo da Landing atualizado!' })
+                  } catch (err: any) {
+                    toast({
+                      title: 'Erro ao salvar subtítulo',
+                      description: err?.message,
+                      variant: 'destructive',
+                    })
+                  } finally {
+                    setIsSavingCustomization(false)
+                  }
+                }}
+                className="text-base sm:text-lg text-neutral-300 leading-relaxed"
+                label="Subtítulo Explicativo"
+              />
+            ) : (
+              <p className="text-base sm:text-lg text-neutral-300 leading-relaxed">
+                {heroSubtitle}
+              </p>
+            )}
+          </div>
 
           {/* Bloco de Preço Promocional e Link de Afiliado */}
           <div className="p-4 sm:p-5 rounded-2xl bg-[#1E1B4B]/60 border border-indigo-900/80 shadow-2xl max-w-xl w-full flex flex-col sm:flex-row items-center justify-between gap-4 backdrop-blur-md">
@@ -1436,6 +1557,59 @@ export const CoursePublicLandingView: React.FC = () => {
       {/* Faixa de Newsletter e Popup de Saída */}
       <NewsletterBand />
       <ExitIntentPopup />
+
+      {/* Modal IA Master com Preview Editável na Landing Pública */}
+      {canEditAdvanced && (
+        <IaMasterAssistantModal
+          open={isIaMasterOpen}
+          onOpenChange={setIsIaMasterOpen}
+          contextType="landing_copy"
+          initialContext={course?.title || heroTitle}
+          currentContent={`Título: ${heroTitle}\nSubtítulo: ${heroSubtitle}\nPreço: ${priceDisplay}\nDestaques:\n${highlights.map((h) => `- ${h}`).join('\n')}`}
+          title="IA Master · Otimizar Página de Vendas"
+          description="Aprimore os textos da página pública deste curso. Edite livremente antes de aplicar no banco de dados."
+          onApply={async (refined) => {
+            try {
+              setIsSavingCustomization(true)
+              const lines = refined.split('\n').filter((l) => l.trim().length > 0)
+              const firstLine = lines[0] ? lines[0].replace(/^[#*🚀👉✨]+\s*/, '').trim() : ''
+              const bulletHighlights = lines
+                .filter((l) => /^[-•*]/.test(l.trim()))
+                .map((l) => l.replace(/^[-•*]\s*/, '').trim())
+                .filter((l) => l.length > 5)
+
+              const restText = lines
+                .filter((l) => !/^[-•*]/.test(l.trim()) && l !== lines[0])
+                .join(' ')
+                .trim()
+
+              const updatedLp: CourseLandingPageConfig = {
+                ...(customization?.landing_page_config || {}),
+                hero_title: firstLine && firstLine.length < 90 ? firstLine : heroTitle,
+                hero_subtitle: restText ? restText.slice(0, 320) : heroSubtitle,
+                highlights: bulletHighlights.length > 0 ? bulletHighlights.slice(0, 6) : highlights,
+              }
+
+              const updated = await saveCourseCustomization(effectiveSlug, {
+                landing_page_config: updatedLp,
+              })
+              setCustomization(updated)
+              toast({
+                title: 'Landing Page personalizada e salva!',
+                description: 'Os textos foram sincronizados com o banco de dados.',
+              })
+            } catch (err: any) {
+              toast({
+                title: 'Erro ao salvar customização da landing',
+                description: err?.message,
+                variant: 'destructive',
+              })
+            } finally {
+              setIsSavingCustomization(false)
+            }
+          }}
+        />
+      )}
 
       {/* Rodapé da Landing */}
       <footer className="py-8 px-4 sm:px-8 text-center text-xs text-neutral-500 border-t border-indigo-950 space-y-2">
