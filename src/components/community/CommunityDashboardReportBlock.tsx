@@ -12,6 +12,8 @@ import {
   Award,
   Sparkles,
   Calendar,
+  BarChart3,
+  Percent,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -163,7 +165,7 @@ export function CommunityDashboardReportBlock({
       {data && (
         <div className="space-y-4">
           {/* Grid de KPIs principais */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
             <div className="p-3 rounded-xl border border-violet-100 bg-violet-50/40 dark:border-violet-900/40 dark:bg-card">
               <span className="text-[10px] text-muted-foreground font-bold flex items-center gap-1">
                 <MessageSquare className="h-3 w-3 text-violet-600" /> Posts
@@ -212,6 +214,102 @@ export function CommunityDashboardReportBlock({
                 {data.totalViews.toLocaleString('pt-BR')}
               </p>
               <span className="text-[9px] text-muted-foreground">alcance estimado</span>
+            </div>
+
+            <div className="p-3 rounded-xl border border-teal-200 bg-teal-50/60 dark:border-teal-900/50 dark:bg-card col-span-2 sm:col-span-1">
+              <span className="text-[10px] text-teal-800 dark:text-teal-300 font-bold flex items-center gap-1">
+                <Percent className="h-3 w-3 text-teal-600" /> Taxa Engajamento
+              </span>
+              <p className="text-lg font-black text-teal-700 dark:text-teal-400 mt-0.5">
+                {data.engagementRate}%
+              </p>
+              <span className="text-[9px] text-muted-foreground">(likes+coment.)/views</span>
+            </div>
+          </div>
+
+          {/* Gráfico de Evolução Diária */}
+          <div className="rounded-xl border border-border/80 bg-background/60 p-3.5 space-y-3">
+            <div className="flex items-center justify-between border-b border-border/60 pb-2">
+              <div className="flex items-center gap-1.5">
+                <BarChart3 className="h-4 w-4 text-violet-600" />
+                <h4 className="text-xs font-black text-foreground">
+                  Evolução Diária da Comunidade (Posts, Curtidas e Comentários)
+                </h4>
+              </div>
+              <div className="flex items-center gap-3 text-[10px] font-bold">
+                <span className="flex items-center gap-1 text-violet-600">
+                  <span className="w-2 h-2 rounded-full bg-violet-600 inline-block" /> Posts
+                </span>
+                <span className="flex items-center gap-1 text-rose-500">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" /> Curtidas
+                </span>
+                <span className="flex items-center gap-1 text-indigo-500">
+                  <span className="w-2 h-2 rounded-full bg-indigo-500 inline-block" /> Comentários
+                </span>
+              </div>
+            </div>
+
+            {/* Barras/Colunas de evolução diária */}
+            <div className="pt-2">
+              {data.dailyEvolution.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-4">
+                  Sem dados diários no período.
+                </p>
+              ) : (
+                (() => {
+                  const maxVal = Math.max(
+                    1,
+                    ...data.dailyEvolution.map((d) => Math.max(d.posts, d.likes, d.comments)),
+                  )
+                  return (
+                    <div className="flex items-end gap-1.5 sm:gap-2 h-36 overflow-x-auto pb-1 pt-4 px-1">
+                      {data.dailyEvolution.map((day) => {
+                        const postsH = Math.max(4, Math.round((day.posts / maxVal) * 100))
+                        const likesH = Math.max(4, Math.round((day.likes / maxVal) * 100))
+                        const commentsH = Math.max(4, Math.round((day.comments / maxVal) * 100))
+
+                        return (
+                          <div
+                            key={day.date}
+                            className="flex-1 min-w-[28px] max-w-[48px] flex flex-col items-center gap-1 group relative"
+                          >
+                            {/* Tooltip hover */}
+                            <div className="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none absolute -top-12 z-20 bg-popover text-popover-foreground border shadow-md text-[10px] rounded px-1.5 py-0.5 whitespace-nowrap">
+                              <p className="font-bold">{day.label}</p>
+                              <p>
+                                {day.posts}p | {day.likes}c | {day.comments}cm
+                              </p>
+                            </div>
+
+                            {/* Barrinhas lado a lado */}
+                            <div className="w-full flex items-end justify-center gap-0.5 h-24 bg-muted/20 rounded-md p-0.5">
+                              <div
+                                style={{ height: `${day.posts > 0 ? postsH : 3}%` }}
+                                className="w-1.5 sm:w-2 bg-violet-600 rounded-t transition-all"
+                                title={`Posts: ${day.posts}`}
+                              />
+                              <div
+                                style={{ height: `${day.likes > 0 ? likesH : 3}%` }}
+                                className="w-1.5 sm:w-2 bg-rose-500 rounded-t transition-all"
+                                title={`Curtidas: ${day.likes}`}
+                              />
+                              <div
+                                style={{ height: `${day.comments > 0 ? commentsH : 3}%` }}
+                                className="w-1.5 sm:w-2 bg-indigo-500 rounded-t transition-all"
+                                title={`Comentários: ${day.comments}`}
+                              />
+                            </div>
+
+                            <span className="text-[9px] font-bold text-muted-foreground truncate w-full text-center">
+                              {day.label}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )
+                })()
+              )}
             </div>
           </div>
 

@@ -1,5 +1,25 @@
 import pb from '@/lib/pocketbase/client'
 
+export interface CommunityDailyEvolution {
+  date: string
+  label: string
+  posts: number
+  likes: number
+  comments: number
+}
+
+export interface EnrichedPostItem {
+  id: string
+  title: string
+  authorName: string
+  community: string
+  likes: number
+  comments: number
+  views: number
+  engagementRate: number // ((likes + comments) / max(1, views)) * 100
+  created: string
+}
+
 export interface CommunityAggregatedMetrics {
   periodDays: number
   totalPosts: number
@@ -9,6 +29,9 @@ export interface CommunityAggregatedMetrics {
   totalViews: number
   newMembersCount: number
   activeMembersCount: number
+  engagementRate: number // ((totalLikes + totalComments) / max(1, totalViews)) * 100
+  dailyEvolution: CommunityDailyEvolution[]
+  enrichedPosts: EnrichedPostItem[]
   topPosts: Array<{
     id: string
     title: string
@@ -236,6 +259,86 @@ export async function getCommunityReportData(
     .sort((a, b) => b.postsCount - a.postsCount)
     .slice(0, 5)
 
+  // Mapa de evolução diária (últimos N dias)
+  const dailyMap: Record<string, { posts: number; likes: number; comments: number }> = {}
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date()
+    d.setDate(d.getDate() - i)
+    const key = d.toISOString().slice(0, 10)
+    dailyMap[key] = { posts: 0, likes: 0, comments: 0 }
+  }
+
+  postsList.forEach((p) => {
+    const k = p.created?.slice(0, 10)
+    if (k && dailyMap[k]) {
+      dailyMap[k].posts += 1
+      dailyMap[k].likes += Number(p.likes_count || p.likes || 0)
+      dailyMap[k].comments += Number(p.comments_count || p.comments || 0)
+    }
+  })
+
+  likesList.forEach((l) => {
+    const k = l.created?.slice(0, 10)
+    if (k && dailyMap[k]) {
+      dailyMap[k].likes += 1
+    }
+  })
+
+  commentsList.forEach((c) => {
+    const k = c.created?.slice(0, 10)
+    if (k && dailyMap[k]) {
+      dailyMap[k].comments += 1
+    }
+  })
+
+  const dailyEvolution: CommunityDailyEvolution[] = Object.entries(dailyMap).map(([date, vals]) => {
+    const [_, m, d] = date.split('-')
+    return {
+      date,
+      label: `${d}/${m}`,
+      posts: vals.posts,
+      likes: vals.likes,
+      comments: vals.comments,
+    }
+  })
+
+  // Lista enriquecida de posts com taxa de engajamento, autor e comunidade
+  const enrichedPosts: EnrichedPostItem[] = postsList.map((p) => {
+    const pLikes = Number(p.likes_count || p.likes || 0)
+    const pComments = Number(p.comments_count || p.comments || 0)
+    const pViews = Number(p.views_count || p.views || 0)
+    const commName = p.expand?.community?.name || p.community_name || p.category || 'Geral'
+    const authorName =
+      p.expand?.user?.name ||
+      p.expand?.author?.name ||
+      p.author_name ||
+      p.authorName ||
+      'Membro da Comunidade'
+    const rate =
+      pViews > 0
+        ? Math.round(((pLikes + pComments) / pViews) * 1000) / 10
+        : (pLikes + pComments) * 10
+
+    return {
+      id: p.id,
+      title: p.title || p.content?.slice(0, 80) || 'Post sem título',
+      authorName,
+      community: commName,
+      likes: pLikes,
+      comments: pComments,
+      views: pViews,
+      engagementRate: rate,
+      created: p.created || new Date().toISOString(),
+    }
+  })
+
+  const overallEngagementRate =
+    sumViews > 0
+      ? Math.round(((sumLikes + sumComments) / sumViews) * 1000) / 10
+      : postsList.length > 0
+        ? Math.round(((sumLikes + sumComments) / (postsList.length * 10)) * 100) / 10
+        : 0
+
   return {
     periodDays: days,
     totalPosts: postsList.length,
@@ -245,6 +348,9 @@ export async function getCommunityReportData(
     totalViews: sumViews,
     newMembersCount: usersList.length,
     activeMembersCount: Math.max(activeUserSet.size, postsList.length > 0 ? 1 : 0),
+    engagementRate: overallEngagementRate,
+    dailyEvolution,
+    enrichedPosts,
     topPosts: sortedPosts,
     topAuthors: sortedAuthors,
     topCommunities: sortedCommunities,
@@ -271,11 +377,21 @@ export function exportCommunityReportCsv(data: CommunityAggregatedMetrics): void
   lines.push(`"Novos Membros Cadastrados","${data.newMembersCount}"`)
   lines.push(`"Membros Ativos no Período","${data.activeMembersCount}"`)
   lines.push('')
-  lines.push(`"TOP POSTS NO PERÍODO"`)
-  lines.push(`"Título","Autor","Curtidas","Comentários","Visualizações","Data"`)
-  data.topPosts.forEach((tp) => {
+  lines.push(`"Taxa de Engajamento Geral ((Likes+Comentários)/Views)","${data.engagementRate}%"`)
+  lines.push('')
+  lines.push(`"EVOLUÇÃO DIÁRIA NO PERÍODO"`)
+  lines.push(`"Data","Posts Publicados","Curtidas","Comentários"`)
+  data.dailyEvolution.forEach((de) => {
+    lines.push(`"${de.date} (${de.label})","${de.posts}","${de.likes}","${de.comments}"`)
+  })
+  lines.push('')
+  lines.push(`"POSTS ENRIQUECIDOS DA COMUNIDADE (ENRICHED CSV)"`)
+  lines.push(
+    `"Título","Autor","Comunidade / Categoria","Curtidas","Comentários","Visualizações","Engajamento por Post (%)","Data"`,
+  )
+  data.enrichedPosts.forEach((ep) => {
     lines.push(
-      `"${tp.title.replace(/"/g, '""')}","${tp.authorName.replace(/"/g, '""')}","${tp.likes}","${tp.comments}","${tp.views}","${new Date(tp.created).toLocaleDateString('pt-BR')}"`,
+      `"${ep.title.replace(/"/g, '""')}","${ep.authorName.replace(/"/g, '""')}","${ep.community.replace(/"/g, '""')}","${ep.likes}","${ep.comments}","${ep.views}","${ep.engagementRate}%","${new Date(ep.created).toLocaleDateString('pt-BR')}"`,
     )
   })
   lines.push('')

@@ -1,4 +1,5 @@
 import pb from '@/lib/pocketbase/client'
+import { multiPlatformAdsService } from './multiPlatformAdsService'
 
 export interface CrmCustomHeader {
   name: string
@@ -559,6 +560,60 @@ export async function dispatchCrmEvent(
   eventType: string,
   payload: Record<string, any>,
 ): Promise<CrmDispatchResult> {
+  // Sincroniza eventos de conversão de CRM com os pixels de marketing configurados
+  try {
+    if (
+      eventType === 'matricula' ||
+      eventType === 'matricula_paga' ||
+      eventType === 'matricula_curso'
+    ) {
+      void multiPlatformAdsService.trackCourseEnrollment({
+        courseId: String(payload.curso_id || payload.courseId || ''),
+        courseTitle: String(payload.curso_nome || payload.courseTitle || 'Matrícula MudarCurso'),
+        price: Number(payload.valor || payload.price || payload.amount || 0),
+      })
+    } else if (
+      eventType === 'compra_aprovada' ||
+      eventType === 'venda' ||
+      eventType === 'pedido_pago'
+    ) {
+      void multiPlatformAdsService.trackPurchase({
+        transactionId: String(
+          payload.transacao_id || payload.order_id || payload.id || `tx_${Date.now()}`,
+        ),
+        value: Number(payload.valor || payload.value || payload.amount || 0),
+        currency: 'BRL',
+        productTitle: String(
+          payload.produto_nome || payload.productTitle || payload.curso_nome || 'Curso / Produto',
+        ),
+        paymentMethod: payload.forma_pagamento || payload.paymentMethod,
+      })
+    } else if (
+      eventType === 'lead_novo' ||
+      eventType === 'lead_qualificado' ||
+      eventType === 'lead'
+    ) {
+      void multiPlatformAdsService.trackLead({
+        source: String(payload.origem || payload.channel || 'crm_lead'),
+        title: String(payload.nome || payload.name || 'Novo Lead'),
+        value: Number(payload.valor || payload.score || 0),
+      })
+    } else if (eventType === 'certificado_emitido' || eventType === 'certificado') {
+      void multiPlatformAdsService.trackCertificateIssued({
+        courseTitle: String(payload.curso_nome || payload.courseTitle || 'Curso'),
+        certificateCode: String(payload.codigo_certificado || payload.certificateCode || 'CERT'),
+        studentName: String(payload.aluno_nome || payload.studentName || ''),
+      })
+    } else if (eventType === 'curso_concluido') {
+      void multiPlatformAdsService.trackCourseCompleted({
+        courseId: String(payload.curso_id || payload.courseId || ''),
+        courseTitle: String(payload.curso_nome || payload.courseTitle || ''),
+      })
+    }
+  } catch (pixelErr) {
+    console.warn('[CRM Marketing Sync] Erro não-bloqueante ao sincronizar pixels de ads:', pixelErr)
+  }
+
   const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
   const response = await fetch(`${baseUrl}/backend/v1/crm/dispatch`, {
     method: 'POST',

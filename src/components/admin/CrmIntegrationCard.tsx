@@ -106,6 +106,9 @@ export function CrmIntegrationCard() {
   const [loadingLogs, setLoadingLogs] = useState(false)
   const [logFilterStatus, setLogFilterStatus] = useState<'all' | 'success' | 'error'>('all')
   const [logFilterEvent, setLogFilterEvent] = useState<string>('all')
+  const [logFilterIntegration, setLogFilterIntegration] = useState<string>('all')
+  const [logFilterPeriod, setLogFilterPeriod] = useState<'all' | 'today' | '7d' | '30d'>('all')
+  const [testingEndpointId, setTestingEndpointId] = useState<string | null>(null)
   const [resendingLogId, setResendingLogId] = useState<string | null>(null)
 
   const loadData = async () => {
@@ -410,10 +413,97 @@ export function CrmIntegrationCard() {
 
   const currentItem = integrations.find((i) => i.id === selectedId)
 
+  const handleTestSpecificEndpoint = async (item: CrmIntegration) => {
+    if (!item.endpoint_url || !item.endpoint_url.startsWith('http')) {
+      toast({
+        title: 'Endpoint sem URL válida',
+        description: 'Configure uma URL HTTP/HTTPS para este endpoint.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setTestingEndpointId(item.id)
+    try {
+      const res = await pingCrmWebhook({
+        endpoint_url: item.endpoint_url,
+        http_method: item.http_method || 'POST',
+        auth_header_name: item.auth_header_name,
+        auth_header_prefix: item.auth_header_prefix,
+        api_key: item.api_key_hint,
+        custom_headers: item.custom_headers,
+      })
+      if (res.success) {
+        toast({
+          title: `Teste OK: ${item.name}`,
+          description: `HTTP ${res.status_code} em ${res.response_time_ms}ms`,
+        })
+      } else {
+        toast({
+          title: `Falha no teste: ${item.name}`,
+          description: res.friendly_message,
+          variant: 'destructive',
+        })
+      }
+      loadData()
+      if (activeTab === 'logs') loadLogsData()
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao testar endpoint',
+        description: err.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setTestingEndpointId(null)
+    }
+  }
+
+  const handleToggleIntegrationActive = async (item: CrmIntegration, e: React.MouseEvent) => {
+    e.stopPropagation()
+    try {
+      const nextActive = !item.active
+      await saveCrmIntegration({
+        ...item,
+        active: nextActive,
+      })
+      toast({
+        title: nextActive ? 'Integração ativada' : 'Integração pausada',
+        description: `${item.name} agora está ${nextActive ? 'ativa' : 'inativa'}.`,
+      })
+      loadData()
+      if (selectedId === item.id) {
+        setActive(nextActive)
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao alternar status',
+        description: err.message,
+        variant: 'destructive',
+      })
+    }
+  }
+
   // Filtragem dos logs
   const filteredLogs = logs.filter((log) => {
     if (logFilterStatus !== 'all' && log.status !== logFilterStatus) return false
     if (logFilterEvent !== 'all' && log.event_type !== logFilterEvent) return false
+    if (logFilterIntegration !== 'all') {
+      const matched = integrations.find((i) => i.id === logFilterIntegration)
+      if (matched && matched.endpoint_url && log.endpoint_url !== matched.endpoint_url) {
+        return false
+      }
+    }
+    if (logFilterPeriod !== 'all') {
+      const logTime = new Date(log.created).getTime()
+      const now = Date.now()
+      if (logFilterPeriod === 'today') {
+        const startOfDay = new Date().setHours(0, 0, 0, 0)
+        if (logTime < startOfDay) return false
+      } else if (logFilterPeriod === '7d') {
+        if (now - logTime > 7 * 86400 * 1000) return false
+      } else if (logFilterPeriod === '30d') {
+        if (now - logTime > 30 * 86400 * 1000) return false
+      }
+    }
     return true
   })
 
@@ -477,12 +567,133 @@ export function CrmIntegrationCard() {
       </CardHeader>
 
       <CardContent className="pt-4 space-y-4">
-        {/* Status bar */}
+        {/* LISTA DE INTEGRAÇÕES CADASTRADAS (MULTI-ENDPOINT COM TOGGLES E TESTE INDIVIDUAL) */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <span>Endpoints & Integrações Ativas</span>
+              <Badge variant="secondary" className="text-[10px]">
+                {integrations.length} configurada{integrations.length === 1 ? '' : 's'}
+              </Badge>
+            </h4>
+            <span className="text-[11px] text-zinc-500">
+              Selecione para editar ou execute testes em tempo real por endpoint
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {integrations.map((item) => {
+              const isSelected = item.id === selectedId
+              const isTesting = testingEndpointId === item.id
+              const eventsCount = item.events_enabled?.length || 0
+
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => applyIntegrationToForm(item)}
+                  className={`p-3 rounded-lg border text-xs transition-all cursor-pointer relative flex flex-col justify-between gap-2.5 ${
+                    isSelected
+                      ? 'border-violet-500 bg-violet-50/40 dark:bg-violet-950/20 shadow-sm ring-1 ring-violet-400'
+                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 hover:border-zinc-300'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-bold text-zinc-900 dark:text-zinc-100 truncate flex-1">
+                        {item.name || 'Webhook sem nome'}
+                      </span>
+                      <div
+                        className="flex items-center gap-1.5 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Switch
+                          checked={item.active !== false}
+                          onCheckedChange={() => handleToggleIntegrationActive(item, {} as any)}
+                          className="scale-75 origin-right"
+                          title={item.active !== false ? 'Desativar endpoint' : 'Ativar endpoint'}
+                        />
+                        <Badge
+                          variant={item.active !== false ? 'default' : 'secondary'}
+                          className={`text-[9px] py-0 px-1.5 h-4 ${
+                            item.active !== false
+                              ? 'bg-emerald-600 hover:bg-emerald-700'
+                              : 'bg-zinc-300 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300'
+                          }`}
+                        >
+                          {item.active !== false ? 'Ativo' : 'Inativo'}
+                        </Badge>
+                      </div>
+                    </div>
+
+                    <p
+                      className="font-mono text-[10px] text-zinc-500 truncate"
+                      title={item.endpoint_url}
+                    >
+                      {item.endpoint_url || 'Sem URL configurada'}
+                    </p>
+
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] py-0 h-4 border-violet-200 text-violet-700 dark:text-violet-300"
+                      >
+                        {eventsCount} evento{eventsCount === 1 ? '' : 's'}
+                      </Badge>
+                      {item.last_sync_status === 'success' ? (
+                        <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-200 dark:text-emerald-300 text-[10px] py-0 h-4 gap-0.5">
+                          <CheckCircle2 className="w-2.5 h-2.5" /> OK
+                        </Badge>
+                      ) : item.last_sync_status === 'error' ? (
+                        <Badge variant="destructive" className="text-[10px] py-0 h-4 gap-0.5">
+                          <AlertCircle className="w-2.5 h-2.5" /> Erro
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div
+                    className="pt-2 border-t flex items-center justify-between gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className="text-[10px] text-zinc-400">
+                      {item.last_sync_at
+                        ? new Date(item.last_sync_at).toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : 'Nunca testado'}
+                    </span>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isTesting}
+                      onClick={() => handleTestSpecificEndpoint(item)}
+                      className="h-6 text-[10px] px-2 gap-1 border-violet-300 text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                    >
+                      {isTesting ? (
+                        <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                      ) : (
+                        <Play className="w-2.5 h-2.5" />
+                      )}
+                      Testar Endpoint
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Status bar da integração selecionada */}
         {currentItem && (
           <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-zinc-50 dark:bg-zinc-900/60 rounded-lg border text-xs">
             <div className="flex items-center gap-3">
               <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-                Status da Conexão:
+                Editando:{' '}
+                <span className="text-violet-600 dark:text-violet-400 font-bold">
+                  {currentItem.name}
+                </span>
               </span>
               {currentItem.last_sync_status === 'success' ? (
                 <Badge className="bg-emerald-600 hover:bg-emerald-700 gap-1 text-[11px]">
@@ -1011,12 +1222,26 @@ export function CrmIntegrationCard() {
           {/* ABA 4: HISTÓRICO DE LOGS E AUDITORIA */}
           <TabsContent value="logs" className="space-y-3 pt-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={logFilterIntegration} onValueChange={setLogFilterIntegration}>
+                  <SelectTrigger className="w-[160px] h-8 text-xs">
+                    <SelectValue placeholder="Integração" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todas as Integrações</SelectItem>
+                    {integrations.map((i) => (
+                      <SelectItem key={i.id} value={i.id}>
+                        {i.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
                 <Select
                   value={logFilterStatus}
                   onValueChange={(v: 'all' | 'success' | 'error') => setLogFilterStatus(v)}
                 >
-                  <SelectTrigger className="w-[130px] h-8 text-xs">
+                  <SelectTrigger className="w-[120px] h-8 text-xs">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1027,7 +1252,7 @@ export function CrmIntegrationCard() {
                 </Select>
 
                 <Select value={logFilterEvent} onValueChange={setLogFilterEvent}>
-                  <SelectTrigger className="w-[150px] h-8 text-xs">
+                  <SelectTrigger className="w-[140px] h-8 text-xs">
                     <SelectValue placeholder="Evento" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1037,6 +1262,21 @@ export function CrmIntegrationCard() {
                         {e.label}
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={logFilterPeriod}
+                  onValueChange={(v: 'all' | 'today' | '7d' | '30d') => setLogFilterPeriod(v)}
+                >
+                  <SelectTrigger className="w-[120px] h-8 text-xs">
+                    <SelectValue placeholder="Período" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todo o Período</SelectItem>
+                    <SelectItem value="today">Hoje</SelectItem>
+                    <SelectItem value="7d">Últimos 7 dias</SelectItem>
+                    <SelectItem value="30d">Últimos 30 dias</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
