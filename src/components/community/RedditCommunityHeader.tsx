@@ -1,8 +1,20 @@
 import React from 'react'
-import { Bell, Check, MoreHorizontal, Plus, Shield, Sparkles, Users, Compass } from 'lucide-react'
+import {
+  Bell,
+  Check,
+  MoreHorizontal,
+  Plus,
+  Shield,
+  Sparkles,
+  Users,
+  Compass,
+  Settings2,
+  Camera,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BRAND_ASSETS } from '@/components/common/BrandLogo'
 import type { CommunityRecord } from '@/types/community'
+import { getCommunityAvatarUrl, getCommunityBannerUrl } from '@/services/community'
 
 export interface RedditCommunityHeaderProps {
   isAdmin: boolean
@@ -19,6 +31,7 @@ export interface RedditCommunityHeaderProps {
   ) => void
   onOpenCreateCommunity?: () => void
   onExploreCommunities?: () => void
+  onOpenEditCommunity?: () => void
 }
 
 export function RedditCommunityHeader({
@@ -33,6 +46,7 @@ export function RedditCommunityHeader({
   onActionAttempt,
   onOpenCreateCommunity,
   onExploreCommunities,
+  onOpenEditCommunity,
 }: RedditCommunityHeaderProps) {
   const communityName =
     community?.display_name || (community?.slug ? `r/${community.slug}` : 'r/mudarcurso')
@@ -41,10 +55,15 @@ export function RedditCommunityHeader({
     community?.description ||
     'Subreddit oficial para discutir Metodologia Planner 360, IA, redação e aceleração profissional. Junte-se a nós!'
 
-  // Banner teal vibrante estilo captura r/ChatGPT do Reddit
-  const bannerBg =
-    community?.cover_url ||
-    'linear-gradient(110deg, #14b8a6 0%, #0d9488 40%, #2dd4bf 70%, #0f766e 100%)'
+  const avatarUrl = getCommunityAvatarUrl(community)
+  const resolvedBanner = getCommunityBannerUrl(community)
+
+  // Banner teal vibrante estilo captura r/ChatGPT do Reddit ou imagem/gradiente configurado
+  const bannerBg = resolvedBanner
+    ? resolvedBanner.startsWith('http') || resolvedBanner.startsWith('blob:')
+      ? `url(${resolvedBanner}) center/cover no-repeat`
+      : resolvedBanner
+    : 'linear-gradient(110deg, #14b8a6 0%, #0d9488 40%, #2dd4bf 70%, #0f766e 100%)'
 
   return (
     <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xs transition-all">
@@ -87,9 +106,9 @@ export function RedditCommunityHeader({
                   backgroundColor: community?.theme_color || '#0d9488',
                 }}
               >
-                {community?.icon_url ? (
+                {avatarUrl ? (
                   <img
-                    src={community.icon_url}
+                    src={avatarUrl}
                     alt={communityName}
                     className="h-full w-full object-cover rounded-full"
                   />
@@ -101,6 +120,21 @@ export function RedditCommunityHeader({
                       className="h-full w-full object-contain p-1 rounded-full"
                     />
                   </div>
+                )}
+
+                {/* Atalho rápido para trocar avatar se for admin */}
+                {isAdmin && onOpenEditCommunity && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onOpenEditCommunity()
+                    }}
+                    title="Personalizar avatar e capa da comunidade"
+                    className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center rounded-full text-white text-xs font-bold"
+                  >
+                    <Camera className="w-5 h-5 drop-shadow-md" />
+                  </button>
                 )}
               </div>
               <span
@@ -197,6 +231,20 @@ export function RedditCommunityHeader({
                 ) : (
                   'Unir-se'
                 )}
+              </Button>
+            )}
+
+            {/* Apenas Admin / Professor: Botão Personalizar Comunidade (Avatar, Banner, Regras) */}
+            {isAdmin && onOpenEditCommunity && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onOpenEditCommunity}
+                className="rounded-full border-teal-500/30 text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/30 text-xs font-bold px-3.5 h-9 gap-1.5 shadow-2xs"
+                title="Personalizar avatar, banner e regras da comunidade"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+                Personalizar
               </Button>
             )}
 

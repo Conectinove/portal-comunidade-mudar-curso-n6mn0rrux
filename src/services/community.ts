@@ -609,6 +609,18 @@ export async function listPosts(
   return { ...result, items: await enrichPosts(result.items) }
 }
 
+export async function searchPosts(query: string, limit = 8): Promise<PostRecord[]> {
+  const clean = query.trim().replace(/["'\\]/g, '')
+  if (!clean) return []
+  const filter = `status = 'publicado' && (title ~ "${clean}" || content ~ "${clean}" || keywords ~ "${clean}")`
+  const result = await pb.collection<PostRecord>('posts').getList(1, limit, {
+    filter,
+    sort: '-created',
+    expand: 'author,certificate,duel_friend,community',
+  })
+  return enrichPosts(result.items)
+}
+
 export async function listPendingPosts(): Promise<PostRecord[]> {
   const items = await pb.collection<PostRecord>('posts').getFullList({
     filter: "status = 'pendente'",
@@ -1652,8 +1664,11 @@ export async function createCommunity(data: {
   description?: string
   theme_color?: string
   icon?: string
+  icon_url?: string
+  cover_url?: string
   bannerFile?: File
   avatarFile?: File
+  rules?: CommunityRuleItem[]
 }): Promise<CommunityRecord> {
   const userId = pb.authStore.record?.id
   const form = new FormData()
@@ -1663,6 +1678,9 @@ export async function createCommunity(data: {
   if (data.description) form.append('description', data.description)
   if (data.theme_color) form.append('theme_color', data.theme_color)
   if (data.icon) form.append('icon', data.icon)
+  if (data.icon_url) form.append('icon_url', data.icon_url)
+  if (data.cover_url) form.append('cover_url', data.cover_url)
+  if (data.rules) form.append('rules', JSON.stringify(data.rules))
   if (userId) form.append('creator', userId)
   form.append('members_count', '1')
   form.append('is_official', 'false')
@@ -1688,6 +1706,58 @@ export async function createCommunity(data: {
   }
 
   return created
+}
+
+export function getCommunityAvatarUrl(community?: CommunityRecord | null): string {
+  if (!community) return ''
+  if (community.avatar) {
+    return pb.files.getURL(community, community.avatar)
+  }
+  if (community.icon_url) {
+    return community.icon_url
+  }
+  return ''
+}
+
+export function getCommunityBannerUrl(community?: CommunityRecord | null): string {
+  if (!community) return ''
+  if (community.banner) {
+    return pb.files.getURL(community, community.banner)
+  }
+  if (community.cover_url) {
+    return community.cover_url
+  }
+  return ''
+}
+
+export async function updateCommunity(
+  id: string,
+  data: {
+    display_name?: string
+    description?: string
+    theme_color?: string
+    icon?: string
+    icon_url?: string
+    cover_url?: string
+    rules?: CommunityRuleItem[]
+    avatarFile?: File | null
+    bannerFile?: File | null
+  },
+): Promise<CommunityRecord> {
+  const form = new FormData()
+  if (data.display_name !== undefined) form.append('display_name', data.display_name)
+  if (data.description !== undefined) form.append('description', data.description)
+  if (data.theme_color !== undefined) form.append('theme_color', data.theme_color)
+  if (data.icon !== undefined) form.append('icon', data.icon)
+  if (data.icon_url !== undefined) form.append('icon_url', data.icon_url)
+  if (data.cover_url !== undefined) form.append('cover_url', data.cover_url)
+  if (data.rules !== undefined) form.append('rules', JSON.stringify(data.rules))
+  if (data.avatarFile) form.append('avatar', data.avatarFile)
+  if (data.bannerFile) form.append('banner', data.bannerFile)
+
+  return await pb.collection<CommunityRecord>('communities').update(id, form, {
+    expand: 'creator',
+  })
 }
 
 export async function isCommunityMember(communityId: string, userId?: string): Promise<boolean> {

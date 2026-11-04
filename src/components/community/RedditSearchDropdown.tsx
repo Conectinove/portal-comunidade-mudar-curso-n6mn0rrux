@@ -9,10 +9,13 @@ import {
   Check,
   Send,
   Loader2,
+  FileText,
+  Clock,
+  User,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { listCommunities, toggleJoinCommunity } from '@/services/community'
-import type { CommunityRecord } from '@/types/community'
+import { listCommunities, toggleJoinCommunity, searchPosts } from '@/services/community'
+import type { CommunityRecord, PostRecord } from '@/types/community'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 
@@ -23,6 +26,7 @@ interface RedditSearchDropdownProps {
   placeholder?: string
   onSearchSubmit?: (query: string) => void
   onAskAi?: (query: string) => void
+  onSelectPost?: (post: PostRecord) => void
   className?: string
 }
 
@@ -31,6 +35,7 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
   placeholder,
   onSearchSubmit,
   onAskAi,
+  onSelectPost,
   className = '',
 }) => {
   const navigate = useNavigate()
@@ -45,6 +50,10 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
   const [joinedMap, setJoinedMap] = useState<Record<string, boolean>>({})
   const [loadingJoin, setLoadingJoin] = useState<string | null>(null)
 
+  // Posts encontrados via busca em tempo real com debounce
+  const [postResults, setPostResults] = useState<PostRecord[]>([])
+  const [searchingPosts, setSearchingPosts] = useState(false)
+
   // Carregar buscas recentes do localStorage
   useEffect(() => {
     try {
@@ -55,7 +64,6 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
           setRecentSearches(parsed.slice(0, 8))
         }
       } else {
-        // Defaults realistas inspirados na captura
         const defaults = [
           'Inteligência Artificial na Educação',
           'Técnicas de Redação Nota 1000',
@@ -74,6 +82,33 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
       setTrendingCommunities(list.slice(0, 5))
     })
   }, [])
+
+  // Debounce de 300ms para busca de posts reais
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (!trimmed || trimmed.length < 2) {
+      setPostResults([])
+      setSearchingPosts(false)
+      return
+    }
+
+    setSearchingPosts(true)
+    const timer = setTimeout(() => {
+      searchPosts(trimmed, 6)
+        .then((items) => {
+          setPostResults(items)
+        })
+        .catch((err) => {
+          console.warn('Erro ao buscar posts:', err)
+          setPostResults([])
+        })
+        .finally(() => {
+          setSearchingPosts(false)
+        })
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [query])
 
   // Fechar ao clicar fora
   useEffect(() => {
@@ -120,6 +155,17 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
       onSearchSubmit(text)
     } else {
       navigate(`/comunidade/feed?busca=${encodeURIComponent(text)}`)
+    }
+  }
+
+  const handleSelectPostItem = (post: PostRecord) => {
+    saveSearch(post.title || post.content.slice(0, 40))
+    setIsOpen(false)
+    if (onSelectPost) {
+      onSelectPost(post)
+    } else {
+      // Filtrar feed pelo título do post ou rolar até ele
+      navigate(`/comunidade/feed?post=${post.id}&busca=${encodeURIComponent(post.title || '')}`)
     }
   }
 
@@ -180,7 +226,7 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
     }
   }
 
-  // Tópicos em alta inspirados na captura do Reddit (tendências e notícias de estudo/IA/carreira)
+  // Tópicos em alta inspirados na captura do Reddit
   const trendingTopics = [
     { title: 'ChatGPT e Agentes IA nos Estudos', views: '2,4 mil buscas' },
     { title: 'Redação Concursos: Temas mais cotados 2026', views: '1,8 mil buscas' },
@@ -191,6 +237,8 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
 
   const displayPlaceholder =
     placeholder || (currentSubreddit ? `Buscar em ${currentSubreddit}` : 'Buscar na Comunidade')
+
+  const hasTypedQuery = query.trim().length >= 2
 
   return (
     <div ref={containerRef} className={`relative flex-1 max-w-2xl ${className}`}>
@@ -210,7 +258,6 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
             <button
               type="button"
               onClick={() => {
-                // Ao clicar no X do chip, limpa o filtro e busca em todo o portal
                 navigate('/comunidade/feed')
               }}
               className="text-muted-foreground hover:text-foreground"
@@ -232,10 +279,16 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
           className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden"
         />
 
+        {searchingPosts && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+
         {query && (
           <button
             type="button"
-            onClick={() => setQuery('')}
+            onClick={() => {
+              setQuery('')
+              setPostResults([])
+              if (onSearchSubmit) onSearchSubmit('')
+            }}
             className="p-1 rounded-full text-muted-foreground hover:text-foreground"
             title="Limpar busca"
           >
@@ -244,7 +297,7 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
         )}
       </div>
 
-      {/* Dropdown com Recentes, Em alta e Comunidades em alta */}
+      {/* Dropdown com Resultados de Posts, Recentes, Em alta e Comunidades em alta */}
       {isOpen && (
         <div className="absolute top-full left-0 right-0 mt-1.5 z-50 bg-popover text-popover-foreground border border-border rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] overflow-y-auto animate-in fade-in-50 slide-in-from-top-2 duration-150">
           {/* Botão Perguntar (Assistente IA do Reddit / MudarCurso) */}
@@ -270,6 +323,82 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
               <Send className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
             </button>
           </div>
+
+          {/* ================= SEÇÃO: RESULTADOS DE POSTS DO FEED (quando há busca ativa) ================= */}
+          {hasTypedQuery && (
+            <div className="py-2 bg-background border-b border-border/40">
+              <div className="px-4 py-1.5 flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase tracking-wider text-primary flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5" />
+                  Publicações correspondentes
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectSearch(query)}
+                  className="text-[11px] text-muted-foreground hover:text-primary font-bold"
+                >
+                  Filtrar feed por &quot;{query}&quot;
+                </button>
+              </div>
+
+              {searchingPosts && postResults.length === 0 ? (
+                <div className="px-4 py-3 flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                  <span>Buscando publicações no feed...</span>
+                </div>
+              ) : postResults.length > 0 ? (
+                <div className="divide-y divide-border/20">
+                  {postResults.map((post) => {
+                    const authorName =
+                      post.expand?.author?.name ||
+                      post.expand?.author?.username ||
+                      'Colega de estudo'
+                    return (
+                      <div
+                        key={post.id}
+                        onClick={() => handleSelectPostItem(post)}
+                        className="px-4 py-2.5 hover:bg-muted/60 cursor-pointer text-sm transition-colors group flex items-start gap-2.5"
+                      >
+                        <div className="p-1.5 rounded-lg bg-primary/10 text-primary mt-0.5 shrink-0">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-foreground text-xs line-clamp-1 group-hover:text-primary transition-colors">
+                            {post.title || post.content.slice(0, 70)}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
+                            {post.content}
+                          </p>
+                          <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground font-medium">
+                            <span className="flex items-center gap-1">
+                              <User className="w-2.5 h-2.5" />
+                              {authorName}
+                            </span>
+                            <span>•</span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-2.5 h-2.5" />
+                              {new Date(post.created).toLocaleDateString('pt-BR')}
+                            </span>
+                            {post.likes_count > 0 && (
+                              <>
+                                <span>•</span>
+                                <span>{post.likes_count} curtidas</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="px-4 py-4 text-center text-xs text-muted-foreground">
+                  Nenhuma publicação encontrada para &quot;{query}&quot;. Pressione Enter para
+                  buscar no feed.
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Seção: Recentes (se houver) */}
           {recentSearches.length > 0 && (
@@ -359,10 +488,22 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
                   >
                     <div className="flex items-center gap-3 min-w-0 pr-2">
                       <div
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-xs"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-xs overflow-hidden"
                         style={{ backgroundColor: comm.theme_color || '#8b5cf6' }}
                       >
-                        {comm.icon || 'MC'}
+                        {comm.icon_url || comm.icon ? (
+                          <img
+                            src={comm.icon_url || comm.icon}
+                            alt=""
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              // fallback para texto
+                              ;(e.target as HTMLElement).style.display = 'none'
+                            }}
+                          />
+                        ) : (
+                          'MC'
+                        )}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">

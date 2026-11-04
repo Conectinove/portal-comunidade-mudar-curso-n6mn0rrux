@@ -47,6 +47,7 @@ export interface RedditCommunitySidebarProps {
   isGuest?: boolean
   onOpenModeration?: () => void
   onOpenCreateCommunity?: () => void
+  onOpenEditCommunity?: () => void
   onToggleJoin?: () => void
   isJoined?: boolean
 }
@@ -59,6 +60,7 @@ export function RedditCommunitySidebar({
   isGuest = false,
   onOpenModeration,
   onOpenCreateCommunity,
+  onOpenEditCommunity,
   onToggleJoin,
   isJoined = false,
 }: RedditCommunitySidebarProps) {
@@ -73,6 +75,18 @@ export function RedditCommunitySidebar({
 
   const displayMembers = community?.members_count || memberCount
   const displayPosts = community?.posts_count || postsCount
+
+  // Regras reais da comunidade ou fallback padrão do Reddit
+  const resolvedRules = React.useMemo(() => {
+    if (Array.isArray(community?.rules) && community.rules.length > 0) {
+      return community.rules.map((r, i) => ({
+        num: i + 1,
+        title: r.title,
+        desc: r.description,
+      }))
+    }
+    return DEFAULT_RULES
+  }, [community?.rules])
 
   return (
     <aside className="space-y-4">
@@ -188,16 +202,28 @@ export function RedditCommunitySidebar({
       {/* Regras da Comunidade */}
       <div className="rounded-3xl border border-border bg-card p-4 sm:p-5 shadow-xs">
         <div className="flex items-center justify-between border-b border-border/60 pb-3">
-          <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
-            REGRAS DO {commHandle.toUpperCase()}
-          </h4>
+          <div className="flex items-center gap-2">
+            <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+              REGRAS DO {commHandle.toUpperCase()}
+            </h4>
+            {isAdmin && onOpenEditCommunity && (
+              <button
+                type="button"
+                onClick={onOpenEditCommunity}
+                className="text-[10px] font-bold text-teal-600 dark:text-teal-400 hover:underline"
+                title="Adicionar ou editar regras da comunidade"
+              >
+                (Gerenciar)
+              </button>
+            )}
+          </div>
           <span className="text-[10px] font-bold text-muted-foreground">
-            {DEFAULT_RULES.length} regras
+            {resolvedRules.length} regras
           </span>
         </div>
 
         <div className="mt-3 divide-y divide-border/40">
-          {DEFAULT_RULES.map((rule) => {
+          {resolvedRules.map((rule) => {
             const isOpen = openRule === rule.num
             return (
               <div key={rule.num} className="py-2.5">
@@ -207,8 +233,10 @@ export function RedditCommunitySidebar({
                   className="flex w-full items-center justify-between text-left text-xs font-bold text-foreground hover:text-primary transition"
                 >
                   <span className="flex items-center gap-2">
-                    <span className="text-muted-foreground font-semibold">{rule.num}</span>
-                    <span>{rule.title}</span>
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-black shrink-0">
+                      {rule.num}
+                    </span>
+                    <span className="line-clamp-1">{rule.title}</span>
                   </span>
                   {isOpen ? (
                     <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -217,7 +245,7 @@ export function RedditCommunitySidebar({
                   )}
                 </button>
                 {isOpen && (
-                  <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed pl-5">
+                  <p className="mt-2 text-[11px] text-muted-foreground leading-relaxed pl-6 bg-muted/20 p-2 rounded-xl">
                     {rule.desc}
                   </p>
                 )}
@@ -225,6 +253,20 @@ export function RedditCommunitySidebar({
             )
           })}
         </div>
+
+        {isAdmin && onOpenEditCommunity && (
+          <div className="pt-3 border-t border-border/50 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onOpenEditCommunity}
+              className="w-full rounded-full text-xs font-bold text-teal-600 dark:text-teal-400 border-teal-500/20 hover:bg-teal-50 dark:hover:bg-teal-950/30 h-8"
+            >
+              + Adicionar / Editar Regras
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Moderadores */}

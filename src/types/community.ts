@@ -295,6 +295,12 @@ export interface PostBroadcastStatus {
   dispatched_at?: string
 }
 
+export interface CommunityRuleItem {
+  id?: string
+  title: string
+  description: string
+}
+
 export type CommunityRecord = RecordModel & {
   name: string
   display_name?: string
@@ -304,6 +310,9 @@ export type CommunityRecord = RecordModel & {
   icon?: string
   banner?: string
   avatar?: string
+  icon_url?: string
+  cover_url?: string
+  rules?: CommunityRuleItem[]
   creator?: string
   members_count?: number
   is_official?: boolean
