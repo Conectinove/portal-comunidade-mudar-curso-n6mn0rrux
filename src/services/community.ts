@@ -4573,8 +4573,44 @@ export async function recordFeedShareEvent(data: {
   }
 }
 
+// Armazenamento em memória / sessionStorage de posts já visualizados na sessão atual para deduplicação
+const viewedPostsInSession = new Set<string>()
+
+export async function incrementPostViews(postId: string): Promise<number | null> {
+  if (!postId) return null
+  if (viewedPostsInSession.has(postId)) return null
+
+  // Tentar deduplicar via sessionStorage também para resistir a re-renders
+  try {
+    const sessionKey = `mudarcurso_viewed_post_${postId}`
+    if (sessionStorage.getItem(sessionKey)) {
+      viewedPostsInSession.add(postId)
+      return null
+    }
+    sessionStorage.setItem(sessionKey, '1')
+  } catch {
+    /* intentionally ignored */
+  }
+
+  viewedPostsInSession.add(postId)
+
+  try {
+    const res = await pb.send<{ success: boolean; views_count: number }>(
+      `/backend/v1/posts/${encodeURIComponent(postId)}/view`,
+      { method: 'POST', requestKey: null },
+    )
+    return typeof res?.views_count === 'number' ? res.views_count : null
+  } catch (err) {
+    console.warn('Falha ao incrementar visualizações do post:', err)
+    return null
+  }
+}
+
 export async function recordPostVisitHistory(postId: string): Promise<void> {
   const currentUserId = pb.authStore.record?.id
+  if (postId) {
+    void incrementPostViews(postId)
+  }
   if (!currentUserId || !postId) return
   try {
     // Verifica se já visitou recentemente para evitar duplicatas em massa

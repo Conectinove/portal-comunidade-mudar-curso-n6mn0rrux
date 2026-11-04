@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T07:06:12.995Z",
+  "generatedAt": "2026-11-04T07:30:32.536Z",
   "collections": [
     {
       "name": "users",
@@ -509,6 +509,12 @@
         {
           "name": "scheduled_at",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "views_count",
+          "type": "number",
           "required": false,
           "system": false
         }

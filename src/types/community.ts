@@ -405,6 +405,7 @@ export type PostRecord = RecordModel & {
   community?: string
   likes_count: number
   shares_count?: number
+  views_count?: number
   status?: PostStatus
   post_type?: 'regular' | 'certificate' | 'duel' | 'playbook'
   playbook_summary?: {

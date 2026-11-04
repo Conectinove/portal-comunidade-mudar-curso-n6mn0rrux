@@ -609,8 +609,28 @@ export function RedditPostCard({
     ? `/comunidade/central/posts/${centralPostId}/editor`
     : null
 
-  // Métricas agregadas da Central de Notícias (views_count, shares_count)
+  // Métricas agregadas de visualização do post (central_posts ou posts.views_count)
+  const [localViews, setLocalViews] = useState<number>(post.views_count || 0)
   const [centralViews, setCentralViews] = useState<number | null>(null)
+
+  // Incrementar visualizações ao renderizar/observar o post (com deduplicação em sessão)
+  useEffect(() => {
+    if (!post?.id) return
+    import('@/services/community').then((mod) => {
+      mod.incrementPostViews(post.id).then((updatedViews) => {
+        if (typeof updatedViews === 'number') {
+          setLocalViews(updatedViews)
+        }
+      })
+    })
+  }, [post?.id])
+
+  useEffect(() => {
+    if (typeof post.views_count === 'number' && post.views_count > localViews) {
+      setLocalViews(post.views_count)
+    }
+  }, [post.views_count])
+
   useEffect(() => {
     if (isCentralMirror && centralPostId) {
       import('@/lib/pocketbase/client').then((mod) => {
@@ -1218,14 +1238,29 @@ export function RedditPostCard({
             </button>
           </div>
 
-          {/* Visualizações reais do post original se for Central Mirror */}
-          {isCentralMirror && centralViews !== null && (
+          {/* Visualizações do post (Central Mirror ou Feed regular) formatadas em pt-BR */}
+          {(isCentralMirror ? centralViews !== null : localViews >= 0) && (
             <div
-              className="flex items-center gap-1 rounded-full px-2.5 py-1 text-muted-foreground font-bold"
-              title="Visualizações da publicação oficial"
+              className="flex items-center gap-1 rounded-full px-2 py-1 text-muted-foreground font-semibold text-xs hover:text-foreground transition-colors"
+              title={
+                isCentralMirror
+                  ? 'Visualizações da publicação oficial'
+                  : `${localViews.toLocaleString('pt-BR')} visualizações neste post`
+              }
             >
-              <Eye className="h-3.5 w-3.5" />
-              <span>{centralViews}</span>
+              <Eye className="h-3.5 w-3.5 text-muted-foreground/80" />
+              <span>
+                {(() => {
+                  const count = isCentralMirror && centralViews !== null ? centralViews : localViews
+                  if (count >= 1_000_000) {
+                    return `${(count / 1_000_000).toFixed(1).replace('.', ',')} mi`
+                  }
+                  if (count >= 1_000) {
+                    return `${(count / 1_000).toFixed(1).replace('.', ',')} mil`
+                  }
+                  return count.toLocaleString('pt-BR')
+                })()}
+              </span>
               <span className="hidden xs:inline">views</span>
             </div>
           )}
