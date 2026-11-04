@@ -9,6 +9,7 @@ import {
   Heart,
   MessageSquare,
   RefreshCw,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
   Users,
@@ -25,6 +26,14 @@ import { DashboardAdvancedAiCard } from './DashboardAdvancedAiCard'
 import { CommunityDashboardReportBlock } from './CommunityDashboardReportBlock'
 import { SalesReportDashboardBlock } from './SalesReportDashboardBlock'
 import { AdvancedEngagementSection } from './AdvancedEngagementSection'
+import { VisualSalesFunnelBlock } from './VisualSalesFunnelBlock'
+import { FeedGoogleAnalyticsSection } from './FeedGoogleAnalyticsSection'
+import { DashboardCustomizerModal } from './DashboardCustomizerModal'
+import {
+  getDashboardLayout,
+  DEFAULT_DASHBOARD_BLOCKS,
+  type DashboardBlockConfig,
+} from '@/services/dashboardCustomizationService'
 import {
   fetchAdvancedEngagementMetrics,
   type AdvancedEngagementStats,
@@ -132,6 +141,28 @@ export function FeedAnalyticsDashboard() {
 
   const [googleAdsSummary, setGoogleAdsSummary] = useState<GoogleAdsFunnelSummary | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+
+  // Layout customizável dos blocos do dashboard
+  const [dashboardBlocks, setDashboardBlocks] =
+    useState<DashboardBlockConfig[]>(DEFAULT_DASHBOARD_BLOCKS)
+  const [isCustomizerOpen, setIsCustomizerOpen] = useState(false)
+
+  // Carrega layout personalizado do usuário / app_settings / localStorage
+  useEffect(() => {
+    let isMounted = true
+    getDashboardLayout(user?.id)
+      .then((layout) => {
+        if (isMounted && layout && layout.length > 0) {
+          setDashboardBlocks(layout)
+        }
+      })
+      .catch(() => {
+        // mantém DEFAULT_DASHBOARD_BLOCKS
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [user?.id])
 
   const loadFeedAnalytics = useCallback(async () => {
     try {
@@ -426,6 +457,18 @@ export function FeedAnalyticsDashboard() {
             onReset={handleResetVisibleMetrics}
           />
 
+          {/* Botão de Personalização do Layout do Dashboard */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsCustomizerOpen(true)}
+            className="h-8 rounded-xl border-violet-200 text-xs font-bold text-violet-700 hover:bg-violet-100/50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/50"
+            title="Personalizar layout e ordem dos blocos"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 mr-1.5" />
+            Personalizar
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -556,44 +599,87 @@ export function FeedAnalyticsDashboard() {
         visibleMetrics={visibleMetrics}
       />
 
-      {/* Bloco Novo: IA Avançada Executiva do Painel (Exclusivo Master) */}
-      <DashboardAdvancedAiCard
-        metrics={{
-          totalPosts: filteredMetricsData.metrics.totalPosts,
-          postsLastPeriod: filteredMetricsData.metrics.postsLastPeriod,
-          totalViews: filteredMetricsData.metrics.totalViews,
-          totalLikes: filteredMetricsData.metrics.totalLikes,
-          totalComments: filteredMetricsData.metrics.totalComments,
-          totalSaved: filteredMetricsData.metrics.totalSaved,
-          engagementRate: filteredMetricsData.metrics.engagementRate,
-        }}
-        googleAdsSummary={googleAdsSummary}
-        periodLabel={dateFilter.label}
-        daysCount={dateFilter.daysCount || 30}
-        topAuthors={filteredMetricsData.topAuthors}
-      />
+      {/* Renderização Dinâmica e Ordenada dos Blocos Customizáveis do Dashboard */}
+      {[...dashboardBlocks]
+        .sort((a, b) => a.order - b.order)
+        .map((block) => {
+          if (!block.visible) return null
 
-      {/* Bloco Novo: Relatório Agregado da Comunidade com Exportação */}
-      <CommunityDashboardReportBlock initialDays={dateFilter.daysCount || 30} />
+          switch (block.id) {
+            case 'ai_executive_summary':
+              return (
+                <DashboardAdvancedAiCard
+                  key={block.id}
+                  metrics={{
+                    totalPosts: filteredMetricsData.metrics.totalPosts,
+                    postsLastPeriod: filteredMetricsData.metrics.postsLastPeriod,
+                    totalViews: filteredMetricsData.metrics.totalViews,
+                    totalLikes: filteredMetricsData.metrics.totalLikes,
+                    totalComments: filteredMetricsData.metrics.totalComments,
+                    totalSaved: filteredMetricsData.metrics.totalSaved,
+                    engagementRate: filteredMetricsData.metrics.engagementRate,
+                  }}
+                  googleAdsSummary={googleAdsSummary}
+                  periodLabel={dateFilter.label}
+                  daysCount={dateFilter.daysCount || 30}
+                  topAuthors={filteredMetricsData.topAuthors}
+                />
+              )
 
-      {/* Blocos Exclusivos Admin Master: Vendas e Engajamento Avançado */}
-      {isAdminMaster && (
-        <>
-          <SalesReportDashboardBlock isAdminMaster={isAdminMaster} />
-          <AdvancedEngagementSection
-            stats={advancedEngagementStats}
-            loading={loadingEngagement}
-            periodLabel={dateFilter.label}
-          />
-        </>
-      )}
+            case 'visual_sales_funnel':
+              return (
+                <VisualSalesFunnelBlock
+                  key={block.id}
+                  daysCount={dateFilter.daysCount || 30}
+                  periodLabel={dateFilter.label}
+                />
+              )
 
-      {/* Bloco 1: Google Ads Integrado, TikTok Ads e LinkedIn Ads */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <FeedGoogleAdsSection days={dateFilter.daysCount} />
-        <FeedTikTokAdsSection days={dateFilter.daysCount} />
-        <FeedLinkedInAdsSection />
-      </div>
+            case 'sales_report':
+              return isAdminMaster ? (
+                <SalesReportDashboardBlock key={block.id} isAdminMaster={isAdminMaster} />
+              ) : null
+
+            case 'advanced_engagement':
+              return isAdminMaster ? (
+                <AdvancedEngagementSection
+                  key={block.id}
+                  stats={advancedEngagementStats}
+                  loading={loadingEngagement}
+                  periodLabel={dateFilter.label}
+                />
+              ) : null
+
+            case 'community_reports':
+              return (
+                <CommunityDashboardReportBlock
+                  key={block.id}
+                  initialDays={dateFilter.daysCount || 30}
+                />
+              )
+
+            case 'google_analytics':
+              return (
+                <FeedGoogleAnalyticsSection
+                  key={block.id}
+                  days={dateFilter.daysCount}
+                  dateLabel={dateFilter.label}
+                />
+              )
+
+            case 'ads_channels':
+              return (
+                <div key={block.id} className="grid gap-4 lg:grid-cols-3">
+                  <FeedGoogleAdsSection days={dateFilter.daysCount} />
+                  <FeedTikTokAdsSection days={dateFilter.daysCount} />
+                  <FeedLinkedInAdsSection />
+                </div>
+              )
+
+            default:
+              return null
+          }
+        })}
 
       {/* Gráfico de Evolução no Período - SVG/CSS puro */}
       <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-4 shadow-xs dark:border-violet-900/40 dark:bg-card/90 space-y-3">
@@ -839,6 +925,14 @@ export function FeedAnalyticsDashboard() {
         periodLabel={dateFilter.label}
         daysCount={dateFilter.daysCount}
         topAuthors={filteredMetricsData.topAuthors}
+      />
+
+      {/* Modal de Personalização da Ordem e Visibilidade dos Blocos */}
+      <DashboardCustomizerModal
+        open={isCustomizerOpen}
+        onOpenChange={setIsCustomizerOpen}
+        blocks={dashboardBlocks}
+        onSave={(updated) => setDashboardBlocks(updated)}
       />
     </section>
   )

@@ -15,7 +15,7 @@ import {
   RefreshCw,
   Award,
 } from 'lucide-react'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export interface VisualSalesFunnelBlockProps {
   daysCount?: number
