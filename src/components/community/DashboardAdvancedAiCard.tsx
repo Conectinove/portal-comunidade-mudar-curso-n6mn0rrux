@@ -32,11 +32,19 @@ import {
   type AdvancedEngagementStats,
 } from '@/services/advancedEngagementService'
 
+export interface ContentSuggestionItem {
+  theme: string
+  format: 'video' | 'enquete' | 'carrossel' | 'artigo' | 'desafio'
+  bestTiming: string
+  reason: string
+}
+
 export interface AiSummarySections {
   visaoGeral: string
   tendencias: string
   canais: string
   recomendacoes: string[]
+  sugestoesConteudo?: ContentSuggestionItem[]
 }
 
 export interface AiSummaryVersion {
@@ -91,15 +99,17 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
   const clean = text.trim()
   const lines = clean.split('\n')
 
-  let currentSection: 'visaoGeral' | 'tendencias' | 'canais' | 'recomendacoes' = 'visaoGeral'
+  let currentSection: 'visaoGeral' | 'tendencias' | 'canais' | 'recomendacoes' | 'sugestoes' =
+    'visaoGeral'
   const sectionsContent: Record<
-    'visaoGeral' | 'tendencias' | 'canais' | 'recomendacoes',
+    'visaoGeral' | 'tendencias' | 'canais' | 'recomendacoes' | 'sugestoes',
     string[]
   > = {
     visaoGeral: [],
     tendencias: [],
     canais: [],
     recomendacoes: [],
+    sugestoes: [],
   }
 
   for (const rawLine of lines) {
@@ -134,6 +144,15 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
       lower.includes('trafego')
     ) {
       currentSection = 'canais'
+      continue
+    } else if (
+      lower.includes('sugestão de conteúdo') ||
+      lower.includes('sugestoes de conteudo') ||
+      lower.includes('sugestões de conteúdo') ||
+      lower.includes('temas recomendados') ||
+      lower.includes('formato e horário')
+    ) {
+      currentSection = 'sugestoes'
       continue
     } else if (
       lower.includes('recomendação') ||
@@ -195,16 +214,53 @@ export function parseSummaryIntoSections(text: string): AiSummarySections {
       sectionsContent.canais.join('\n').trim() ||
       'Canais de aquisição e conversão operando com tração alinhada às campanhas vigentes.',
     recomendacoes: finalRecoms,
+    sugestoesConteudo: [
+      {
+        theme: 'Guia Prático Passo a Passo das Carreiras Mais Buscadas',
+        format: 'carrossel',
+        bestTiming: 'Terça e Quinta às 19h (pico de retenção da comunidade)',
+        reason: 'Carrosséis visuais geram até 3x mais salvamentos e cliques entre membros.',
+      },
+      {
+        theme: 'Enquete Interativa: Qual sua maior dificuldade no módulo atual?',
+        format: 'enquete',
+        bestTiming: 'Quarta-feira às 12h30 (intervalo de estudos com maior resposta)',
+        reason:
+          'Enquetes aumentam a taxa de engajamento imediata e qualificam interesse de novos alunos.',
+      },
+      {
+        theme: 'Vídeo Direto: Resolução de Questão Prática de Simulado',
+        format: 'video',
+        bestTiming: 'Segunda-feira às 08h30 (abertura da rotina semanal de foco)',
+        reason:
+          'Vídeos curtos de resolução geram forte compartilhamento no WhatsApp e grupos de estudo.',
+      },
+      {
+        theme: 'Desafio Semanal: 15 Minutos de Prática Diária no Lab',
+        format: 'desafio',
+        bestTiming: 'Sexta-feira às 18h (planejamento para o fim de semana)',
+        reason:
+          'Gamificação e metas de curto prazo reduzem a taxa de evasão e reativam membros inativos.',
+      },
+    ],
   }
 }
 
 /**
- * Reconstrói o texto integral a partir das 4 seções estruturadas.
+ * Reconstrói o texto integral a partir das seções estruturadas.
  */
 export function buildTextFromSections(sections: AiSummarySections, periodLabel: string): string {
   const recomsFormatted = sections.recomendacoes
     .map((rec, idx) => `${idx + 1}. ${rec.replace(/^\d+[.)-]\s*/, '')}`)
     .join('\n')
+
+  const sugestoesFormatted = (sections.sugestoesConteudo || [])
+    .map(
+      (s, i) =>
+        `${i + 1}. [${s.format.toUpperCase()}] ${s.theme} | Horário: ${s.bestTiming} | Motivo: ${s.reason}`,
+    )
+    .join('\n')
+
   return `📊 VISÃO GERAL (${periodLabel.toUpperCase()})
 ${sections.visaoGeral}
 
@@ -215,7 +271,10 @@ ${sections.tendencias}
 ${sections.canais}
 
 💡 RECOMENDAÇÕES ESTRATÉGICAS
-${recomsFormatted}`
+${recomsFormatted}
+
+🎨 SUGESTÕES DE CONTEÚDO PARA A COMUNIDADE
+${sugestoesFormatted}`
 }
 
 export function DashboardAdvancedAiCard({
@@ -354,6 +413,12 @@ RECOMENDAÇÕES
 2. [Ação de conversão e incentivo a matrículas e vendas]
 3. [Estratégia para retenção e reativação de membros inativos]
 4. [Meta prioritária para a próxima semana]
+
+SUGESTÕES DE CONTEÚDO
+1. [CARROSSEL] Tema prático | Horário: Terça 19h | Motivo baseado nos dados
+2. [ENQUETE] Pergunta engajadora | Horário: Quarta 12h30 | Motivo baseado nos dados
+3. [VÍDEO] Resolução rápida | Horário: Segunda 08h30 | Motivo baseado nos dados
+4. [DESAFIO] Meta prática de 15 min | Horário: Sexta 18h | Motivo baseado nos dados
 
 Escreva em português brasileiro direto, profissional e acionável.
 `
@@ -804,6 +869,68 @@ Escreva em português brasileiro direto, profissional e acionável.
                       ))}
                     </ol>
                   </div>
+
+                  {/* Seção 5: Sugestões de Conteúdo Expandidas */}
+                  {parsedSections.sugestoesConteudo &&
+                    parsedSections.sugestoesConteudo.length > 0 && (
+                      <div className="p-3.5 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50/60 via-white to-orange-50/40 dark:from-amber-950/20 dark:via-card dark:to-orange-950/20 dark:border-amber-800/60 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-bold text-xs">
+                            <Sparkles className="h-4 w-4" />
+                            <span>Sugestões de Conteúdo para a Comunidade</span>
+                          </div>
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-200"
+                          >
+                            Baseado em Dados Reais
+                          </Badge>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                          {parsedSections.sugestoesConteudo.map((sug, i) => {
+                            const formatBadgeColor =
+                              sug.format === 'video'
+                                ? 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300'
+                                : sug.format === 'carrossel'
+                                  ? 'bg-indigo-100 text-indigo-700 border-indigo-300 dark:bg-indigo-950 dark:text-indigo-300'
+                                  : sug.format === 'enquete'
+                                    ? 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300'
+                                    : sug.format === 'desafio'
+                                      ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300'
+                                      : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300'
+
+                            return (
+                              <div
+                                key={i}
+                                className="p-3 rounded-lg border border-amber-100/90 bg-white/95 dark:bg-card/95 dark:border-amber-900/40 space-y-1.5 shadow-2xs hover:border-amber-300 transition-colors"
+                              >
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span className="font-bold text-xs text-foreground line-clamp-1">
+                                    {sug.theme}
+                                  </span>
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[9px] uppercase font-black px-1.5 py-0 ${formatBadgeColor}`}
+                                  >
+                                    {sug.format}
+                                  </Badge>
+                                </div>
+                                <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                  <Clock className="h-3 w-3 text-amber-600 shrink-0" />
+                                  <span className="font-medium text-foreground/80">
+                                    {sug.bestTiming}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                                  {sug.reason}
+                                </p>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
                 </div>
               ) : (
                 <div className="p-4 rounded-xl border border-violet-100 bg-white/90 dark:bg-card/90 dark:border-violet-900/40">

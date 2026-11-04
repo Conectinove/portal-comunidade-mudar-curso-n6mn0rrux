@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T14:53:47.024Z",
+  "generatedAt": "2026-11-04T15:24:01.059Z",
   "collections": [
     {
       "name": "users",
@@ -1399,6 +1399,12 @@
         {
           "name": "font_size",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dashboard_layout",
+          "type": "json",
           "required": false,
           "system": false
         }
