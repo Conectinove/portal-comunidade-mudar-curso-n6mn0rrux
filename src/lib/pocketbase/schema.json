@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T16:21:44.156Z",
+  "generatedAt": "2026-11-04T19:13:08.096Z",
   "collections": [
     {
       "name": "users",
@@ -3108,6 +3108,18 @@
         {
           "name": "rating",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installments_text",
+          "type": "text",
           "required": false,
           "system": false
         }
