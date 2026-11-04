@@ -68,10 +68,10 @@ export function RedditCommunitySidebar({
   const [openRule, setOpenRule] = useState<number | null>(null)
 
   const commName = community?.display_name || 'Comunidade MudarCurso'
-  const commHandle = community?.slug ? `r/${community.slug}` : 'r/mudarcurso'
+  const commHandle = community?.slug ? `@${community.slug}` : '@mudarcurso'
   const commDesc =
     community?.description ||
-    'Subreddit pra discutir cursos, IA, simulados e aceleração profissional. Metodologia Planner 360.'
+    'Comunidade oficial para discutir cursos, IA, simulados e aceleração profissional. Metodologia Planner 360.'
 
   const displayMembers = community?.members_count || memberCount
   const displayPosts = community?.posts_count || postsCount

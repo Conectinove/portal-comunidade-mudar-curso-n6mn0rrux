@@ -1,46 +1,50 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Search,
   X,
   TrendingUp,
+  Clock,
   Sparkles,
-  ArrowRight,
   Flame,
-  Check,
+  ArrowRight,
   Send,
   Loader2,
   FileText,
-  Clock,
   User,
+  Hash,
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useToast } from '@/hooks/use-toast'
+import pb from '@/lib/pocketbase/client'
 import {
   listCommunities,
   toggleJoinCommunity,
-  searchPosts,
   getCommunityAvatarUrl,
+  searchPosts,
 } from '@/services/community'
 import type { CommunityRecord, PostRecord } from '@/types/community'
-import { useToast } from '@/hooks/use-toast'
-import pb from '@/lib/pocketbase/client'
-
-const STORAGE_KEY_RECENT_SEARCHES = 'mudarcurso_comunidade_recent_searches'
 
 interface RedditSearchDropdownProps {
   currentSubreddit?: string
   placeholder?: string
+  value?: string
   onSearchSubmit?: (query: string) => void
-  onAskAi?: (query: string) => void
+  onAskAi?: (prompt: string) => void
   onSelectPost?: (post: PostRecord) => void
+  availablePosts?: PostRecord[]
   className?: string
 }
+
+const STORAGE_KEY_RECENT_SEARCHES = 'mc_recent_searches_v2'
 
 export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
   currentSubreddit,
   placeholder,
+  value,
   onSearchSubmit,
   onAskAi,
   onSelectPost,
+  availablePosts = [],
   className = '',
 }) => {
   const navigate = useNavigate()
@@ -48,7 +52,7 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(value || '')
   const [isOpen, setIsOpen] = useState(false)
   const [recentSearches, setRecentSearches] = useState<string[]>([])
   const [trendingCommunities, setTrendingCommunities] = useState<CommunityRecord[]>([])
@@ -58,6 +62,59 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
   // Posts encontrados via busca em tempo real com debounce
   const [postResults, setPostResults] = useState<PostRecord[]>([])
   const [searchingPosts, setSearchingPosts] = useState(false)
+
+  // Navegação por teclado entre sugestões de temas
+  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState<number>(-1)
+
+  // Sincroniza query se prop externa mudar
+  useEffect(() => {
+    if (value !== undefined && value !== query) {
+      setQuery(value)
+    }
+  }, [value])
+
+  // Derivar sugestões de temas a partir dos títulos e trilhas dos posts reais (mínimo 2 letras, até 6)
+  const topicSuggestions = useMemo(() => {
+    const trimmed = query.trim().toLowerCase()
+    if (!trimmed || trimmed.length < 2) return []
+
+    const candidates = new Set<string>()
+
+    availablePosts.forEach((p) => {
+      if (p.certificate_track?.trim()) {
+        const track = p.certificate_track.trim()
+        if (track.toLowerCase().includes(trimmed)) {
+          candidates.add(track)
+        }
+      }
+
+      if (p.title?.trim()) {
+        const title = p.title.trim()
+        if (title.toLowerCase().includes(trimmed)) {
+          candidates.add(title)
+        }
+      }
+
+      // Procura hashtags no texto
+      const text = `${p.title || ''} ${p.content || ''}`
+      const hashMatches = text.match(/#([\wÀ-ÿ_-]{2,25})/g)
+      if (hashMatches) {
+        hashMatches.forEach((h) => {
+          const clean = h.replace('#', '')
+          if (clean.toLowerCase().includes(trimmed)) {
+            candidates.add(clean)
+          }
+        })
+      }
+    })
+
+    return Array.from(candidates).slice(0, 6)
+  }, [query, availablePosts])
+
+  // Reset do índice ao mudar sugestões
+  useEffect(() => {
+    setSelectedSuggestionIndex(-1)
+  }, [topicSuggestions])
 
   // Carregar buscas recentes do localStorage
   useEffect(() => {
@@ -169,15 +226,29 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
     if (onSelectPost) {
       onSelectPost(post)
     } else {
-      // Filtrar feed pelo título do post ou rolar até ele
       navigate(`/comunidade/feed?post=${post.id}&busca=${encodeURIComponent(post.title || '')}`)
     }
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (topicSuggestions.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setSelectedSuggestionIndex((prev) => (prev < topicSuggestions.length - 1 ? prev + 1 : 0))
+        return
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setSelectedSuggestionIndex((prev) => (prev > 0 ? prev - 1 : topicSuggestions.length - 1))
+        return
+      }
+    }
+
     if (e.key === 'Enter') {
       e.preventDefault()
-      if (query.trim()) {
+      if (selectedSuggestionIndex >= 0 && topicSuggestions[selectedSuggestionIndex]) {
+        handleSelectSearch(topicSuggestions[selectedSuggestionIndex])
+      } else if (query.trim()) {
         handleSelectSearch(query)
       }
     } else if (e.key === 'Escape') {
@@ -196,55 +267,15 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
     }
   }
 
-  const handleToggleJoin = async (e: React.MouseEvent, comm: CommunityRecord) => {
-    e.stopPropagation()
-    if (!pb.authStore.isValid) {
-      toast({
-        title: 'Faça login',
-        description: 'Você precisa estar logado para se unir a uma comunidade.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    const currentlyJoined = Boolean(joinedMap[comm.id])
-    setLoadingJoin(comm.id)
-    try {
-      const res = await toggleJoinCommunity(comm.id, !currentlyJoined)
-      setJoinedMap((prev) => ({ ...prev, [comm.id]: res.joined }))
-      toast({
-        title: res.joined
-          ? `Bem-vindo a ${comm.display_name || comm.name}!`
-          : 'Você saiu da comunidade',
-        description: res.joined
-          ? 'Agora você verá publicações e destaques deste grupo.'
-          : 'Você não receberá mais notificações deste grupo.',
-      })
-    } catch (err: any) {
-      toast({
-        title: 'Não foi possível alterar membro',
-        description: err?.message || 'Tente novamente.',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoadingJoin(null)
-    }
-  }
-
-  // Tópicos populares mais buscados
-  const trendingTopics = [
-    { title: 'Inteligência Artificial e Produtividade', views: '2,4 mil buscas' },
-    { title: 'Redação Concursos: Temas mais cotados 2026', views: '1,8 mil buscas' },
-    { title: 'Produtividade com Pacote Office & Excel', views: '1,2 mil buscas' },
-    { title: 'Técnicas de Foco e Rotina Pomodoro', views: '950 buscas' },
-    { title: 'Transição de Carreira para Tecnologia', views: '820 buscas' },
-  ]
-
-  const cleanSubredditLabel = currentSubreddit ? currentSubreddit.replace(/^r\//, '') : null
+  const cleanSubredditLabel = currentSubreddit
+    ? currentSubreddit
+        .replace(/^[r@]\//, '')
+        .replace(/^r\//, '')
+        .replace(/^@/, '')
+    : null
   const displayPlaceholder =
     placeholder ||
-    (cleanSubredditLabel ? `Buscar em ${cleanSubredditLabel}` : 'Buscar na comunidade')
-
+    (cleanSubredditLabel ? `Buscar em ${cleanSubredditLabel}` : 'Buscar na comunidade...')
   const hasTypedQuery = query.trim().length >= 2
 
   return (
@@ -304,7 +335,7 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
         )}
       </div>
 
-      {/* Dropdown com Resultados de Posts, Recentes, Em alta e Comunidades em alta */}
+      {/* Dropdown com Sugestões de Temas, Posts, Recentes e Em Alta */}
       {isOpen && (
         <div className="absolute top-full left-0 right-0 mt-1.5 z-50 bg-popover text-popover-foreground border border-border rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] overflow-y-auto animate-in fade-in-50 slide-in-from-top-2 duration-150">
           {/* Botão Perguntar à Assistente IA */}
@@ -331,7 +362,45 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
             </button>
           </div>
 
-          {/* ================= SEÇÃO: RESULTADOS DE POSTS DO FEED (quando há busca ativa) ================= */}
+          {/* ================= FRENTE 1(c): SUGESTÕES DE TEMAS AO DIGITAR (2+ letras, até 6) ================= */}
+          {hasTypedQuery && topicSuggestions.length > 0 && (
+            <div className="py-2 bg-violet-50/50 dark:bg-violet-950/20 border-b border-border/40">
+              <div className="px-4 py-1 text-[11px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                <Hash className="w-3.5 h-3.5" />
+                <span>Sugestões de temas (use ↑ ↓ e Enter)</span>
+              </div>
+              <div className="divide-y divide-border/10 mt-1">
+                {topicSuggestions.map((suggestion, idx) => {
+                  const isHighlighted = idx === selectedSuggestionIndex
+                  return (
+                    <div
+                      key={suggestion}
+                      onClick={() => handleSelectSearch(suggestion)}
+                      className={`flex items-center justify-between px-4 py-2 cursor-pointer text-xs font-bold transition-colors ${
+                        isHighlighted
+                          ? 'bg-violet-600 text-white'
+                          : 'text-foreground hover:bg-violet-100/70 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <Hash
+                          className={`w-3.5 h-3.5 ${isHighlighted ? 'text-white' : 'text-violet-600 dark:text-violet-400'}`}
+                        />
+                        <span className="truncate">{suggestion}</span>
+                      </div>
+                      <span
+                        className={`text-[10px] uppercase font-black ${isHighlighted ? 'text-violet-200' : 'text-muted-foreground'}`}
+                      >
+                        Filtrar tema
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ================= RESULTADOS DE POSTS DO FEED (quando há busca ativa) ================= */}
           {hasTypedQuery && (
             <div className="py-2 bg-background border-b border-border/40">
               <div className="px-4 py-1.5 flex items-center justify-between">
@@ -445,7 +514,12 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
               <span>Em alta</span>
             </div>
             <div className="divide-y divide-border/20">
-              {trendingTopics.map((item) => (
+              {[
+                { title: 'Inteligência Artificial e Produtividade', views: '2,4 mil buscas' },
+                { title: 'Redação Concursos: Temas mais cotados 2026', views: '1,8 mil buscas' },
+                { title: 'Produtividade com Pacote Office & Excel', views: '1,2 mil buscas' },
+                { title: 'Técnicas de Foco e Rotina Pomodoro', views: '950 buscas' },
+              ].map((item) => (
                 <div
                   key={item.title}
                   onClick={() => handleSelectSearch(item.title)}
@@ -462,103 +536,9 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
               ))}
             </div>
           </div>
-
-          {/* Seção: Comunidades em alta */}
-          <div className="py-2 border-t border-border/40 bg-muted/10">
-            <div className="px-4 py-1 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Comunidades em alta
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false)
-                  navigate('/comunidade/explorar')
-                }}
-                className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5"
-              >
-                Ver todas <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="divide-y divide-border/20 mt-1">
-              {trendingCommunities.map((comm) => {
-                const isJoined = Boolean(joinedMap[comm.id])
-                return (
-                  <div
-                    key={comm.id}
-                    onClick={() => {
-                      setIsOpen(false)
-                      navigate(`/comunidade/feed?comunidade=${comm.slug}`)
-                    }}
-                    className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/60 cursor-pointer text-sm transition-colors group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 pr-2">
-                      <div
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-xs overflow-hidden"
-                        style={{ backgroundColor: comm.theme_color || '#8b5cf6' }}
-                      >
-                        {(() => {
-                          const avatar = getCommunityAvatarUrl(comm)
-                          return avatar ? (
-                            <img
-                              src={avatar}
-                              alt=""
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                ;(e.target as HTMLElement).style.display = 'none'
-                              }}
-                            />
-                          ) : (
-                            comm.icon || 'MC'
-                          )
-                        })()}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-foreground truncate">
-                            {comm.display_name || comm.name || comm.slug}
-                          </span>
-                          {comm.is_official && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400 font-medium shrink-0">
-                              Oficial
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {comm.description ||
-                            `${comm.members_count || 1} membros ativos nesta semana`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={loadingJoin === comm.id}
-                      onClick={(e) => handleToggleJoin(e, comm)}
-                      className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition-colors ${
-                        isJoined
-                          ? 'bg-muted text-foreground border border-border hover:bg-destructive/10 hover:text-destructive'
-                          : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                      }`}
-                    >
-                      {loadingJoin === comm.id ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : isJoined ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Check className="w-3 h-3" /> Membro
-                        </span>
-                      ) : (
-                        'Unir-se'
-                      )}
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
         </div>
       )}
     </div>
   )
 }
+export default RedditSearchDropdown

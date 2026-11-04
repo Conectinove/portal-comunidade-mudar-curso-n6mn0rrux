@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
+  X,
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -125,7 +126,7 @@ export default function Feed() {
     ],
   })
 
-  // Comunidade atual (r/mudarcurso oficial ou selecionada)
+  // Comunidade atual (canal oficial ou selecionada)
   const [currentCommunity, setCurrentCommunity] = useState<CommunityRecord | null>(null)
 
   // Modais
@@ -247,7 +248,7 @@ export default function Feed() {
       if (isAdmin) {
         setCreateModalOpen(true)
       } else {
-        toast.info('Apenas administradores podem publicar no canal oficial r/mudarcurso.')
+        toast.info('Apenas administradores podem publicar no canal oficial MudarCurso.')
       }
     }
   }, [searchParams, isAdmin])
@@ -619,9 +620,11 @@ export default function Feed() {
         {/* 2. Conteúdo Central: Header da Comunidade + Feed de Posts */}
         <main className="flex-1 min-w-0 space-y-4">
           {/* Barra de Busca estilo Reddit com Dropdown de Recentes & Em Alta */}
-          <div className="pb-1">
+          <div className="pb-1 space-y-2">
             <RedditSearchDropdown
               placeholder="Buscar na comunidade..."
+              value={searchFilters.query}
+              availablePosts={posts}
               onSearchSubmit={(query) => {
                 setSearchFilters((prev) => ({ ...prev, query }))
                 if (query.trim()) {
@@ -637,6 +640,29 @@ export default function Feed() {
                 }
               }}
             />
+
+            {/* Chip ativo visível de busca quando o usuário seleciona um tema ou digita */}
+            {searchFilters.query?.trim() && (
+              <div className="flex items-center gap-2 pt-0.5">
+                <span className="text-xs text-muted-foreground font-semibold">
+                  Tema / busca ativa:
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300 border border-violet-200 dark:border-violet-800 text-xs font-bold shadow-2xs">
+                  <span>#{searchFilters.query}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchFilters((prev) => ({ ...prev, query: '' }))
+                      toast.info('Filtro de busca limpo')
+                    }}
+                    className="p-0.5 rounded-full hover:bg-violet-200 dark:hover:bg-violet-900 transition-colors"
+                    title="Limpar filtro"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Navegação Horizontal em Chips no Tablet / Mobile (< 1024px) */}
@@ -798,24 +824,39 @@ export default function Feed() {
             <div className="space-y-3">
               <RedditTrendingTopics
                 posts={posts}
-                maxItems={5}
-                onSelectPost={(targetPost) => {
-                  const queryTerm =
-                    targetPost.certificate_track ||
-                    targetPost.title ||
-                    targetPost.content.slice(0, 30)
+                maxItems={6}
+                activeTopic={searchFilters.query}
+                onSelectTopic={(topic) => {
+                  const topicName =
+                    typeof topic === 'string'
+                      ? topic
+                      : (topic as { name?: string; title?: string }).name ||
+                        (topic as { name?: string; title?: string }).title ||
+                        ''
                   setSearchFilters((prev) => ({
                     ...prev,
-                    query: queryTerm,
+                    query: topicName,
                     sort: 'top_voted',
                   }))
-                  toast.success(`Filtrando feed pelo tema: "${queryTerm}"`)
-                  const el = document.getElementById(`post-${targetPost.id}`)
-                  if (el) {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                    el.classList.add('ring-2', 'ring-[#7C3AED]')
-                    setTimeout(() => el.classList.remove('ring-2', 'ring-[#7C3AED]'), 2500)
+                  toast.success(`Filtrando feed pelo tema: "${topicName}"`)
+                  const samplePost =
+                    typeof topic === 'object' && topic !== null
+                      ? (topic as { samplePost?: { id?: string }; post?: { id?: string } })
+                          .samplePost ||
+                        (topic as { samplePost?: { id?: string }; post?: { id?: string } }).post
+                      : null
+                  if (samplePost?.id) {
+                    const el = document.getElementById(`post-${samplePost.id}`)
+                    if (el) {
+                      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                      el.classList.add('ring-2', 'ring-[#7C3AED]')
+                      setTimeout(() => el.classList.remove('ring-2', 'ring-[#7C3AED]'), 2500)
+                    }
                   }
+                }}
+                onClearTopic={() => {
+                  setSearchFilters((prev) => ({ ...prev, query: '' }))
+                  toast.info('Filtro de tema limpo')
                 }}
               />
             </div>
@@ -846,7 +887,7 @@ export default function Feed() {
             />
           ) : (
             <>
-              {/* Cabeçalho da Comunidade r/mudarcurso */}
+              {/* Cabeçalho da Comunidade MudarCurso */}
               <RedditCommunityHeader
                 isAdmin={isAdmin}
                 community={currentCommunity}
@@ -1216,27 +1257,50 @@ export default function Feed() {
                   </div>
                 </div>
               ) : sortedPosts.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/30 p-10 text-center dark:border-violet-900/40 dark:bg-[#1E1B4B]/30">
+                <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/30 p-10 text-center dark:border-violet-900/40 dark:bg-[#1E1B4B]/30 space-y-3">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
                     <MessageSquareText className="h-7 w-7" />
                   </div>
-                  <h3 className="mt-4 text-base font-black text-foreground">
-                    Ainda não há publicações no feed
+                  <h3 className="text-base font-black text-foreground">
+                    {hasActiveFilters
+                      ? 'Nenhum resultado encontrado para esta busca'
+                      : 'Ainda não há publicações no feed'}
                   </h3>
-                  <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground leading-relaxed">
-                    {isAdmin
-                      ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
-                      : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'}
+                  <p className="mx-auto max-w-sm text-xs text-muted-foreground leading-relaxed">
+                    {hasActiveFilters
+                      ? 'Tente ajustar os termos pesquisados, limpar filtros de período ou selecionar outra categoria temática.'
+                      : isAdmin
+                        ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
+                        : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'}
                   </p>
-                  {isAdmin && (
+                  {hasActiveFilters ? (
                     <Button
                       type="button"
-                      onClick={() => setCreateModalOpen(true)}
-                      className="mt-4 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-5 text-xs font-black text-white shadow-md hover:opacity-95 gap-1.5"
+                      onClick={() => {
+                        setSearchQuery('')
+                        setSearchFilters({
+                          query: '',
+                          period: 'all',
+                          sort: 'recent',
+                          mediaOnly: false,
+                        })
+                      }}
+                      variant="outline"
+                      className="rounded-full text-xs font-bold gap-1.5 border-violet-300 dark:border-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950/40"
                     >
-                      <Plus className="h-4 w-4" />
-                      Criar Primeiro Post
+                      Limpar Filtros de Busca
                     </Button>
+                  ) : (
+                    isAdmin && (
+                      <Button
+                        type="button"
+                        onClick={() => setCreateModalOpen(true)}
+                        className="rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-5 text-xs font-black text-white shadow-md hover:opacity-95 gap-1.5"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Criar Primeiro Post
+                      </Button>
+                    )
                   )}
                 </div>
               ) : (
@@ -1290,7 +1354,7 @@ export default function Feed() {
                 {loadingMore && <LoaderCircle className="h-5 w-5 animate-spin text-[#7C3AED]" />}
                 {!loadingMore && page >= totalPages && posts.length > 0 && (
                   <span className="text-xs font-bold text-muted-foreground">
-                    Você chegou ao início das conversas do r/mudarcurso ✨
+                    Você chegou ao início das conversas da Comunidade MudarCurso ✨
                   </span>
                 )}
               </div>

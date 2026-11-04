@@ -11,6 +11,7 @@ import { AuthProvider } from '@/contexts/AuthContext'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazyWithRetry'
+import { RouteLoadingSkeleton } from '@/components/common/RouteLoadingSkeleton'
 const Login = lazy(() => import('@/pages/Login'))
 const Index = lazy(() => import('@/pages/Index'))
 import NotFound from '@/pages/NotFound'
@@ -241,8 +242,8 @@ export default function App() {
             <Sonner position="bottom-right" richColors closeButton />
             <Suspense
               fallback={
-                <div className="flex min-h-screen items-center justify-center bg-background text-sm font-bold text-muted-foreground">
-                  Carregando...
+                <div className="min-h-screen bg-background py-8">
+                  <RouteLoadingSkeleton message="Carregando portal MudarCurso..." />
                 </div>
               }
             >

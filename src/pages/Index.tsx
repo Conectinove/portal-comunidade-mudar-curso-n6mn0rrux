@@ -104,20 +104,65 @@ import { NpsSurveyWidget } from '@/components/community/NpsSurveyWidget'
 import { GamificationPanel } from '@/components/classroom/GamificationPanel'
 import { cn } from '@/lib/utils'
 
-const exploreTiles = [
+type ExploreCategory = 'aprendizado' | 'comunidade' | 'progresso' | 'ferramentas'
+
+interface ExploreCategoryMeta {
+  id: ExploreCategory
+  label: string
+  description: string
+  badgeClass: string
+}
+
+const EXPLORE_CATEGORIES: ExploreCategoryMeta[] = [
   {
-    title: 'Gestão de Turmas',
-    caption: 'Grade, turmas, Asaas & ao vivo',
-    icon: Sparkles,
-    path: '/gestao',
-    color: 'pink',
+    id: 'aprendizado',
+    label: 'Aprendizado & Cursos',
+    description: 'Salas de aula, simulados, resumos e metodologia',
+    badgeClass:
+      'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 border-violet-200 dark:border-violet-800',
   },
+  {
+    id: 'comunidade',
+    label: 'Comunidade & Interação',
+    description: 'Feed de discussões, eventos, grupos e conexões',
+    badgeClass:
+      'bg-pink-100 text-pink-800 dark:bg-pink-950/60 dark:text-pink-300 border-pink-200 dark:border-pink-800',
+  },
+  {
+    id: 'progresso',
+    label: 'Progresso & Gamificação',
+    description: 'Metas, certificados, ranking, duelos e conquistas',
+    badgeClass:
+      'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+  },
+  {
+    id: 'ferramentas',
+    label: 'Ferramentas & Gestão',
+    description: 'Donna IA, integrações, rotinas e configurações',
+    badgeClass:
+      'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+  },
+]
+
+interface ExploreTileItem {
+  title: string
+  caption: string
+  icon: typeof Sparkles
+  path: string
+  color: string
+  category: ExploreCategory
+  adminOnly?: boolean
+}
+
+const exploreTiles: ExploreTileItem[] = [
+  // 1. Aprendizado
   {
     title: 'Sala de Aula',
     caption: 'Aulas e trilhas de estudo',
     icon: GraduationCap,
     path: '/comunidade/sala-de-aula',
     color: 'violet',
+    category: 'aprendizado',
   },
   {
     title: 'Simulado & Quiz',
@@ -125,6 +170,7 @@ const exploreTiles = [
     icon: Zap,
     path: '/comunidade/simulado',
     color: 'pink',
+    category: 'aprendizado',
   },
   {
     title: 'Materiais & PDFs',
@@ -132,6 +178,7 @@ const exploreTiles = [
     icon: FileDown,
     path: '/comunidade/materiais',
     color: 'violet',
+    category: 'aprendizado',
   },
   {
     title: 'Calendário 360',
@@ -139,34 +186,17 @@ const exploreTiles = [
     icon: CalendarDays,
     path: '/comunidade/calendario',
     color: 'pink',
+    category: 'aprendizado',
   },
+
+  // 2. Comunidade
   {
-    title: 'Indique Amigos',
-    caption: 'Ganhe +30 XP por amigo',
-    icon: UserPlus,
-    path: '/comunidade/indicacoes',
-    color: 'amber',
-  },
-  {
-    title: 'Certificados',
-    caption: 'Histórico e validação',
-    icon: Award,
-    path: '/comunidade/certificados',
-    color: 'emerald',
-  },
-  {
-    title: 'Metas Mensais',
-    caption: 'Mapa de metas Planner 360',
-    icon: Target,
-    path: '/comunidade/metas',
-    color: 'pink',
-  },
-  {
-    title: 'Feed',
+    title: 'Feed Oficial',
     caption: 'Destaques e conversas',
     icon: MessageSquareText,
     path: '/comunidade/feed',
     color: 'pink',
+    category: 'comunidade',
   },
   {
     title: 'Grupos de Estudo',
@@ -174,6 +204,7 @@ const exploreTiles = [
     icon: UsersRound,
     path: '/comunidade/grupos',
     color: 'orange',
+    category: 'comunidade',
   },
   {
     title: 'Eventos',
@@ -181,6 +212,25 @@ const exploreTiles = [
     icon: CalendarDays,
     path: '/comunidade/eventos',
     color: 'orange',
+    category: 'comunidade',
+  },
+  {
+    title: 'Indique Amigos',
+    caption: 'Ganhe +30 XP por amigo',
+    icon: UserPlus,
+    path: '/comunidade/indicacoes',
+    color: 'amber',
+    category: 'comunidade',
+  },
+
+  // 3. Progresso
+  {
+    title: 'Metas Mensais',
+    caption: 'Mapa de metas Planner 360',
+    icon: Target,
+    path: '/comunidade/metas',
+    color: 'pink',
+    category: 'progresso',
   },
   {
     title: 'Ranking & Recordes',
@@ -188,27 +238,23 @@ const exploreTiles = [
     icon: Trophy,
     path: '/comunidade/ranking',
     color: 'amber',
+    category: 'progresso',
   },
   {
-    title: 'Duelo de XP',
-    caption: 'Disputa semanal com amigos',
-    icon: Swords,
-    path: '/comunidade/membros?aba=duelos',
-    color: 'pink',
-  },
-  {
-    title: 'Recompensas',
-    caption: 'Resgate com XP',
-    icon: Gift,
-    path: '/comunidade/recompensas',
-    color: 'pink',
+    title: 'Certificados',
+    caption: 'Histórico e validação',
+    icon: Award,
+    path: '/comunidade/certificados',
+    color: 'emerald',
+    category: 'progresso',
   },
   {
     title: 'Conquistas',
-    caption: 'Seus marcos',
+    caption: 'Seus marcos e medalhas',
     icon: Award,
     path: '/comunidade/conquistas',
     color: 'violet',
+    category: 'progresso',
   },
   {
     title: 'Crachás',
@@ -216,62 +262,81 @@ const exploreTiles = [
     icon: Medal,
     path: '/comunidade/conquistas?aba=crachas',
     color: 'indigo',
+    category: 'progresso',
   },
   {
-    title: 'Humor',
-    caption: 'Como você se sente',
-    icon: HeartHandshake,
-    path: '/comunidade/humor',
-    color: 'emerald',
+    title: 'Duelo de XP',
+    caption: 'Disputa semanal com amigos',
+    icon: Swords,
+    path: '/comunidade/membros?aba=duelos',
+    color: 'pink',
+    category: 'progresso',
   },
+  {
+    title: 'Recompensas',
+    caption: 'Resgate com XP',
+    icon: Gift,
+    path: '/comunidade/recompensas',
+    color: 'pink',
+    category: 'progresso',
+  },
+
+  // 4. Ferramentas
   {
     title: 'Donna Simpática',
-    caption: 'Orientação de carreira',
+    caption: 'Orientação de carreira com IA',
     icon: Bot,
     path: '/comunidade/assistente',
     color: 'violet',
+    category: 'ferramentas',
   },
   {
-    title: 'Recomendações',
-    caption: 'Sugestões para você',
-    icon: Compass,
-    path: '/comunidade/configuracoes#recomendacoes',
-    color: 'sky',
+    title: 'Humor & Bem-estar',
+    caption: 'Como você se sente hoje',
+    icon: HeartHandshake,
+    path: '/comunidade/humor',
+    color: 'emerald',
+    category: 'ferramentas',
   },
   {
-    title: 'Compartilhar',
-    caption: 'Compartilhe sua jornada',
-    icon: Share2,
-    path: '/comunidade/configuracoes#compartilhar',
+    title: 'Gestão de Turmas',
+    caption: 'Grade, turmas, Asaas & ao vivo',
+    icon: Sparkles,
+    path: '/gestao',
     color: 'pink',
-  },
-  {
-    title: 'Personalização',
-    caption: 'Sua experiência',
-    icon: Palette,
-    path: '/comunidade/configuracoes#personalizacao',
-    color: 'orange',
+    category: 'ferramentas',
   },
   {
     title: 'Integrações',
-    caption: 'Apps externos',
+    caption: 'Apps externos e webhooks',
     icon: Link2,
     path: '/comunidade/configuracoes#integracoes',
     color: 'emerald',
+    category: 'ferramentas',
+  },
+  {
+    title: 'Personalização',
+    caption: 'Sua experiência e tema',
+    icon: Palette,
+    path: '/comunidade/configuracoes#personalizacao',
+    color: 'orange',
+    category: 'ferramentas',
   },
   {
     title: 'Preferências',
-    caption: 'Notificações',
+    caption: 'Notificações e alertas',
     icon: SlidersHorizontal,
     path: '/comunidade/configuracoes#preferencias',
     color: 'indigo',
+    category: 'ferramentas',
   },
   {
     title: 'Painel Admin',
-    caption: 'Gestão exclusiva',
+    caption: 'Gestão exclusiva do portal',
     icon: ShieldCheck,
     path: '/comunidade/admin',
     color: 'violet',
+    category: 'ferramentas',
     adminOnly: true,
   },
 ]
@@ -1206,29 +1271,59 @@ export default function Index() {
                         </span>
                       )}
                     </h2>
-                    <div className="explore-grid">
-                      {exploreTiles
-                        .filter((tile) => !tile.adminOnly || user?.role === 'admin')
-                        .map((tile, index) => (
-                          <Link
-                            to={tile.path}
-                            key={tile.title}
-                            className={cn(
-                              'explore-tile card-lift icon-wiggle',
-                              `tile-${tile.color}`,
-                            )}
-                            style={{ animationDelay: `${index * 45}ms` }}
-                          >
-                            <span className="tile-icon">
-                              <tile.icon />
-                            </span>
-                            <span>
-                              <strong>{tile.title}</strong>
-                              <small>{tile.caption}</small>
-                            </span>
-                            <ChevronRight />
-                          </Link>
-                        ))}
+                    <div className="space-y-6">
+                      {EXPLORE_CATEGORIES.map((cat) => {
+                        const tilesInCat = exploreTiles.filter(
+                          (t) => t.category === cat.id && (!t.adminOnly || user?.role === 'admin'),
+                        )
+                        if (tilesInCat.length === 0) return null
+
+                        return (
+                          <div key={cat.id} className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black border',
+                                    cat.badgeClass,
+                                  )}
+                                >
+                                  {cat.label}
+                                </span>
+                                <span className="text-xs text-muted-foreground hidden sm:inline">
+                                  {cat.description}
+                                </span>
+                              </div>
+                              <span className="text-[11px] font-bold text-muted-foreground">
+                                {tilesInCat.length} recursos
+                              </span>
+                            </div>
+
+                            <div className="explore-grid">
+                              {tilesInCat.map((tile, index) => (
+                                <Link
+                                  to={tile.path}
+                                  key={tile.title}
+                                  className={cn(
+                                    'explore-tile card-lift icon-wiggle',
+                                    `tile-${tile.color}`,
+                                  )}
+                                  style={{ animationDelay: `${index * 40}ms` }}
+                                >
+                                  <span className="tile-icon">
+                                    <tile.icon />
+                                  </span>
+                                  <span>
+                                    <strong>{tile.title}</strong>
+                                    <small>{tile.caption}</small>
+                                  </span>
+                                  <ChevronRight />
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+                        )
+                      })}
                     </div>
                   </section>
                 )
