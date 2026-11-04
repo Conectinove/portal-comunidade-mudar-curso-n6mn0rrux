@@ -159,13 +159,17 @@ export const CoursePublicLandingView: React.FC = () => {
               },
             )
         } catch {
-          // Fallback se não encontrar por slug exato
-          const allCourses = await pb.collection('courses').getList<CourseRecord>(1, 10, {
-            filter: `slug ~ "${effectiveSlug}" || title ~ "Word"`,
-            requestKey: null,
-          })
-          if (allCourses.items.length > 0) {
-            courseRec = allCourses.items[0]
+          // Fallback se não encontrar por slug exato (busca parcial por slug ou id)
+          try {
+            const allCourses = await pb.collection('courses').getList<CourseRecord>(1, 1, {
+              filter: `slug ~ "${effectiveSlug}" || id = "${effectiveSlug}"`,
+              requestKey: null,
+            })
+            if (allCourses.items.length > 0) {
+              courseRec = allCourses.items[0]
+            }
+          } catch {
+            /* ignore */
           }
         }
 
@@ -574,6 +578,88 @@ export const CoursePublicLandingView: React.FC = () => {
     } finally {
       setIsVoting(false)
     }
+  }
+
+  // Estado de Carregamento
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#0F0B1F] text-neutral-100 flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-indigo-950/80 border border-indigo-800/60 flex items-center justify-center text-indigo-400 animate-spin">
+          <Clock className="w-6 h-6" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-white">Carregando curso...</p>
+          <p className="text-xs text-neutral-400">
+            Buscando dados oficiais na Comunidade MudarCurso
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // Estado de Curso Não Encontrado (slug inexistente ou removido)
+  if (!course) {
+    return (
+      <div className="min-h-screen bg-[#0F0B1F] text-neutral-100 flex flex-col selection:bg-indigo-500 selection:text-white">
+        <header className="sticky top-0 z-40 bg-[#0F0B1F]/90 backdrop-blur-md border-b border-indigo-950/80 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+          <Link to="/comunidade/sala-de-aula" className="flex items-center gap-2 group">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-black text-sm bg-indigo-600 shadow-md">
+              MC
+            </div>
+            <div className="flex flex-col">
+              <span className="text-xs font-black tracking-wider text-white group-hover:text-indigo-300 transition">
+                COMUNIDADE MUDARCURSO
+              </span>
+              <span className="text-[10px] text-neutral-400 font-medium">Catálogo Oficial</span>
+            </div>
+          </Link>
+          <Link
+            to="/catalogo"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-indigo-900 bg-indigo-950/40 text-indigo-300 text-xs font-bold hover:bg-indigo-900/60 transition"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Ver Cursos Disponíveis</span>
+          </Link>
+        </header>
+
+        <main className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-5 max-w-md mx-auto">
+          <div className="w-16 h-16 rounded-3xl bg-indigo-950/60 border border-indigo-800/60 text-indigo-400 flex items-center justify-center mx-auto shadow-xl">
+            <AlertCircle className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <Badge className="bg-amber-950/80 text-amber-300 border border-amber-800 text-[10px] font-bold">
+              Curso Não Encontrado
+            </Badge>
+            <h1 className="text-2xl font-black text-white">Este curso não está disponível</h1>
+            <p className="text-xs text-neutral-400 leading-relaxed">
+              O curso solicitado com o endereço{' '}
+              <span className="font-mono text-indigo-300">"{effectiveSlug}"</span> não foi
+              encontrado, foi removido ou ainda não foi publicado.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center gap-2 w-full pt-2">
+            <Link
+              to="/catalogo"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg transition"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Explorar Catálogo de Cursos</span>
+            </Link>
+            <Link
+              to="/comunidade/sala-de-aula"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-indigo-900 bg-indigo-950/40 text-neutral-300 hover:bg-indigo-900/60 text-xs font-bold transition"
+            >
+              <GraduationCap className="w-4 h-4" />
+              <span>Ir para a Sala de Aula</span>
+            </Link>
+          </div>
+        </main>
+
+        <footer className="py-6 px-4 text-center text-xs text-neutral-500 border-t border-indigo-950">
+          Comunidade MudarCurso · Todos os direitos reservados.
+        </footer>
+      </div>
+    )
   }
 
   return (
@@ -1145,7 +1231,7 @@ export const CoursePublicLandingView: React.FC = () => {
               </p>
               <div className="pt-2">
                 <Link
-                  to={`/checkout/${course.slug || course.id}`}
+                  to={`/checkout/${course?.slug || course?.id || effectiveSlug}`}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white font-black text-xs sm:text-sm shadow-xl transition-all"
                 >
                   <Lock className="w-4 h-4" />
