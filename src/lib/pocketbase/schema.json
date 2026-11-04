@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T08:52:43.622Z",
+  "generatedAt": "2026-11-04T09:22:22.473Z",
   "collections": [
     {
       "name": "users",
@@ -17252,6 +17252,67 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_saved_posts_user_post ON saved_posts (user, post)",
         "CREATE INDEX idx_saved_posts_user ON saved_posts (user)"
+      ]
+    },
+    {
+      "name": "custom_dashboard_reports",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "period",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "metrics",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_custom_reports_created ON custom_dashboard_reports (created DESC)"
       ]
     }
   ]

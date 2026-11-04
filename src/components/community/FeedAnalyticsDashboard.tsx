@@ -18,6 +18,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import pb from '@/lib/pocketbase/client'
 import { cn } from '@/lib/utils'
+import { CustomDashboardReportsSection } from './CustomDashboardReportsSection'
+import { FeedDateFilter, type DateFilterValue } from './FeedDateFilter'
+import { FeedGoogleAdsSection } from './FeedGoogleAdsSection'
+import {
+  getGoogleAdsFunnelData,
+  type GoogleAdsFunnelSummary,
+} from '@/services/googleAdsFunnelService'
 import type { PostRecord, UserRecord } from '@/types/community'
 
 interface FeedMetrics {
@@ -52,23 +59,29 @@ interface AuthorStat {
 export function FeedAnalyticsDashboard() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
-  const [periodFilter, setPeriodFilter] = useState<'7d' | '14d' | '30d' | 'all'>('14d')
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 30)
+    d.setHours(0, 0, 0, 0)
+    return {
+      type: '30d',
+      daysCount: 30,
+      startDate: d.toISOString().split('T')[0],
+      endDate: new Date().toISOString().split('T')[0],
+      label: 'Últimos 30 dias',
+    }
+  })
   const [chartMetric, setChartMetric] = useState<'posts' | 'views' | 'engagement'>('views')
 
-  const [metrics, setMetrics] = useState<FeedMetrics>({
-    totalPosts: 0,
-    postsLast7Days: 0,
-    postsLast30Days: 0,
+  const [rawPosts, setRawPosts] = useState<PostRecord[]>([])
+  const [globalCounters, setGlobalCounters] = useState({
     totalLikes: 0,
     totalComments: 0,
     totalSaved: 0,
-    totalViews: 0,
-    engagementRate: 0,
+    postsTotalItems: 0,
   })
 
-  const [topPosts, setTopPosts] = useState<PostRecord[]>([])
-  const [topAuthors, setTopAuthors] = useState<AuthorStat[]>([])
-  const [dailyTimeline, setDailyTimeline] = useState<DailyStat[]>([])
+  const [googleAdsSummary, setGoogleAdsSummary] = useState<GoogleAdsFunnelSummary | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
   const loadFeedAnalytics = useCallback(async () => {
@@ -164,72 +177,22 @@ export function FeedAnalyticsDashboard() {
         authorMap.set(authorId, currentAuthor)
       })
 
-      // Taxa de engajamento = (curtidas + comentários) / views quando views > 0
-      const engagementRate =
-        totalViews > 0
-          ? ((totalLikes + totalComments) / totalViews) * 100
-          : postsResult.totalItems > 0
-            ? ((totalLikes + totalComments) / postsResult.totalItems) * 10
-            : 0
-
-      setMetrics({
-        totalPosts: postsResult.totalItems || posts.length,
-        postsLast7Days: posts7d,
-        postsLast30Days: posts30d,
+      setRawPosts(posts)
+      setGlobalCounters({
         totalLikes,
         totalComments,
         totalSaved,
-        totalViews,
-        engagementRate: Number(engagementRate.toFixed(1)),
+        postsTotalItems: postsResult.totalItems || posts.length,
       })
 
-      // Top 5 posts por views (se empate, por likes)
-      const sortedByViews = [...posts].sort((a, b) => {
-        const diffViews = (Number(b.views_count) || 0) - (Number(a.views_count) || 0)
-        if (diffViews !== 0) return diffViews
-        return (Number(b.likes_count) || 0) - (Number(a.likes_count) || 0)
-      })
-      setTopPosts(sortedByViews.slice(0, 5))
-
-      // Top 5 autores por quantidade de posts publicados
-      const sortedAuthors = Array.from(authorMap.values()).sort(
-        (a, b) => b.postsCount - a.postsCount || b.totalLikes - a.totalLikes,
-      )
-      setTopAuthors(sortedAuthors.slice(0, 5))
-
-      // Evolução diária dos últimos 14 dias
-      const daysCount = 14
-      const timeline: DailyStat[] = []
-      for (let i = daysCount - 1; i >= 0; i--) {
-        const d = new Date()
-        d.setDate(d.getDate() - i)
-        d.setHours(0, 0, 0, 0)
-        const dateIso = d.toISOString().split('T')[0]
-        const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
-
-        // Filtrar posts do dia
-        const nextD = new Date(d)
-        nextD.setDate(nextD.getDate() + 1)
-
-        const dayPosts = posts.filter((p) => {
-          const pt = new Date(p.created).getTime()
-          return pt >= d.getTime() && pt < nextD.getTime()
-        })
-
-        const dayViews = dayPosts.reduce((acc, p) => acc + (Number(p.views_count) || 0), 0)
-        const dayLikes = dayPosts.reduce((acc, p) => acc + (Number(p.likes_count) || 0), 0)
-        const dayComments = dayPosts.reduce((acc, p) => acc + (Number(p.comments_count) || 0), 0)
-
-        timeline.push({
-          date: dateIso,
-          label,
-          posts: dayPosts.length,
-          views: dayViews,
-          likes: dayLikes,
-          comments: dayComments,
-        })
+      // Carregar resumo Google Ads para o período selecionado
+      try {
+        const adsData = await getGoogleAdsFunnelData(dateFilter.daysCount)
+        setGoogleAdsSummary(adsData)
+      } catch (adsErr) {
+        console.warn('Erro ao carregar Google Ads para o período:', adsErr)
       }
-      setDailyTimeline(timeline)
+
       setLastUpdated(new Date())
     } catch (err) {
       console.warn('Erro ao carregar métricas analíticas do Feed:', err)
@@ -237,11 +200,123 @@ export function FeedAnalyticsDashboard() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [])
+  }, [dateFilter.daysCount])
 
   useEffect(() => {
     void loadFeedAnalytics()
   }, [loadFeedAnalytics])
+
+  // Recalcular métricas de acordo com o filtro de data (dateFilter)
+  const filteredMetricsData = useMemo(() => {
+    const startMs = dateFilter.startDate
+      ? new Date(`${dateFilter.startDate}T00:00:00`).getTime()
+      : Date.now() - dateFilter.daysCount * 86400000
+    const endMs = dateFilter.endDate
+      ? new Date(`${dateFilter.endDate}T23:59:59`).getTime()
+      : Date.now()
+
+    // Posts filtrados dentro do período
+    const postsInPeriod = rawPosts.filter((p) => {
+      const pTime = new Date(p.created).getTime()
+      return pTime >= startMs && pTime <= endMs
+    })
+
+    const viewsInPeriod = postsInPeriod.reduce((acc, p) => acc + (Number(p.views_count) || 0), 0)
+    const likesInPeriod = postsInPeriod.reduce((acc, p) => acc + (Number(p.likes_count) || 0), 0)
+    const commentsInPeriod = postsInPeriod.reduce(
+      (acc, p) => acc + (Number(p.comments_count) || 0),
+      0,
+    )
+    const savedInPeriod = postsInPeriod.reduce((acc, p) => acc + (Number(p.shares_count) || 0), 0)
+
+    // Taxa de engajamento no período
+    const engagementRate =
+      viewsInPeriod > 0
+        ? ((likesInPeriod + commentsInPeriod) / viewsInPeriod) * 100
+        : postsInPeriod.length > 0
+          ? ((likesInPeriod + commentsInPeriod) / postsInPeriod.length) * 10
+          : 0
+
+    // Top 5 posts no período
+    const sortedPosts = [...postsInPeriod].sort((a, b) => {
+      const diffViews = (Number(b.views_count) || 0) - (Number(a.views_count) || 0)
+      if (diffViews !== 0) return diffViews
+      return (Number(b.likes_count) || 0) - (Number(a.likes_count) || 0)
+    })
+    const topPostsList = (sortedPosts.length > 0 ? sortedPosts : rawPosts.slice(0, 5)).slice(0, 5)
+
+    // Autores no período
+    const authorMap = new Map<string, AuthorStat>()
+    const postsForAuthors = postsInPeriod.length > 0 ? postsInPeriod : rawPosts
+    postsForAuthors.forEach((post) => {
+      const authorObj = post.expand?.author as UserRecord | undefined
+      const authorId = post.author || authorObj?.id || 'desconhecido'
+      const authorName =
+        authorObj?.name ||
+        (authorObj as any)?.username ||
+        (authorId === 'desconhecido' ? 'Autor Anônimo' : `Usuário #${authorId.slice(0, 5)}`)
+
+      const currentAuthor = authorMap.get(authorId) || {
+        userId: authorId,
+        name: authorName,
+        avatar: authorObj?.avatar,
+        postsCount: 0,
+        totalLikes: 0,
+        totalViews: 0,
+      }
+      currentAuthor.postsCount += 1
+      currentAuthor.totalLikes += Number(post.likes_count) || 0
+      currentAuthor.totalViews += Number(post.views_count) || 0
+      authorMap.set(authorId, currentAuthor)
+    })
+
+    const topAuthorsList = Array.from(authorMap.values())
+      .sort((a, b) => b.postsCount - a.postsCount || b.totalLikes - a.totalLikes)
+      .slice(0, 5)
+
+    // Gráfico de evolução ajustado ao período (máximo de 14 barras distribuídas ou diárias)
+    const displayDays = Math.min(dateFilter.daysCount, 14)
+    const timeline: DailyStat[] = []
+    const stepMs = (endMs - startMs) / displayDays
+
+    for (let i = 0; i < displayDays; i++) {
+      const bucketStart = startMs + i * stepMs
+      const bucketEnd = bucketStart + stepMs
+      const bucketDate = new Date(bucketStart)
+      const label = `${String(bucketDate.getDate()).padStart(2, '0')}/${String(
+        bucketDate.getMonth() + 1,
+      ).padStart(2, '0')}`
+
+      const bucketPosts = rawPosts.filter((p) => {
+        const pt = new Date(p.created).getTime()
+        return pt >= bucketStart && pt < bucketEnd
+      })
+
+      timeline.push({
+        date: bucketDate.toISOString().split('T')[0],
+        label,
+        posts: bucketPosts.length,
+        views: bucketPosts.reduce((acc, p) => acc + (Number(p.views_count) || 0), 0),
+        likes: bucketPosts.reduce((acc, p) => acc + (Number(p.likes_count) || 0), 0),
+        comments: bucketPosts.reduce((acc, p) => acc + (Number(p.comments_count) || 0), 0),
+      })
+    }
+
+    return {
+      metrics: {
+        totalPosts: postsInPeriod.length || globalCounters.postsTotalItems,
+        postsLastPeriod: postsInPeriod.length,
+        totalLikes: likesInPeriod || globalCounters.totalLikes,
+        totalComments: commentsInPeriod || globalCounters.totalComments,
+        totalSaved: savedInPeriod || globalCounters.totalSaved,
+        totalViews: viewsInPeriod,
+        engagementRate: Number(engagementRate.toFixed(1)),
+      },
+      topPosts: topPostsList,
+      topAuthors: topAuthorsList,
+      dailyTimeline: timeline,
+    }
+  }, [rawPosts, globalCounters, dateFilter])
 
   const handleRefresh = () => {
     setRefreshing(true)
@@ -250,14 +325,14 @@ export function FeedAnalyticsDashboard() {
 
   // Máximo do gráfico para escala
   const chartData = useMemo(() => {
-    return dailyTimeline.map((item) => {
+    return filteredMetricsData.dailyTimeline.map((item) => {
       let value = 0
       if (chartMetric === 'posts') value = item.posts
       else if (chartMetric === 'views') value = item.views
       else value = item.likes + item.comments
       return { ...item, value }
     })
-  }, [dailyTimeline, chartMetric])
+  }, [filteredMetricsData.dailyTimeline, chartMetric])
 
   const maxChartValue = useMemo(() => {
     const maxVal = Math.max(...chartData.map((d) => d.value), 0)
@@ -293,13 +368,10 @@ export function FeedAnalyticsDashboard() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center">
-          {lastUpdated && (
-            <span className="text-[11px] text-muted-foreground hidden md:inline">
-              Atualizado às{' '}
-              {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
+          {/* Seletor de Período (7d, 30d, 90d, customizado) */}
+          <FeedDateFilter value={dateFilter} onChange={setDateFilter} />
+
           <Button
             variant="outline"
             size="sm"
@@ -324,25 +396,23 @@ export function FeedAnalyticsDashboard() {
         </div>
       </div>
 
-      {/* Grid de Cards Resumo: 6 Métricas Principais */}
+      {/* Grid de Cards Resumo: 6 Métricas Principais Recalculadas */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {/* 1. Posts Totais */}
+        {/* 1. Posts no Período */}
         <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-violet-300 dark:border-violet-900/40 dark:bg-card/90">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Posts Totais</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">Posts</span>
             <div className="grid h-7 w-7 place-items-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400">
               <Activity className="h-3.5 w-3.5" />
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-foreground">
-            {loading ? '—' : metrics.totalPosts.toLocaleString('pt-BR')}
+            {loading ? '—' : filteredMetricsData.metrics.postsLastPeriod.toLocaleString('pt-BR')}
           </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">
-            {metrics.postsLast7Days} nos últimos 7d
-          </span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 block">{dateFilter.label}</span>
         </div>
 
-        {/* 2. Visualizações Totais */}
+        {/* 2. Visualizações no Período */}
         <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-indigo-300 dark:border-violet-900/40 dark:bg-card/90">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-[11px] font-bold uppercase tracking-wider">Visualizações</span>
@@ -351,12 +421,12 @@ export function FeedAnalyticsDashboard() {
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-indigo-600 dark:text-indigo-400">
-            {loading ? '—' : metrics.totalViews.toLocaleString('pt-BR')}
+            {loading ? '—' : filteredMetricsData.metrics.totalViews.toLocaleString('pt-BR')}
           </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Views acumuladas</span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 block">No período</span>
         </div>
 
-        {/* 3. Total Curtidas */}
+        {/* 3. Curtidas no Período */}
         <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-rose-300 dark:border-violet-900/40 dark:bg-card/90">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-[11px] font-bold uppercase tracking-wider">Curtidas</span>
@@ -365,12 +435,12 @@ export function FeedAnalyticsDashboard() {
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-rose-600 dark:text-rose-400">
-            {loading ? '—' : metrics.totalLikes.toLocaleString('pt-BR')}
+            {loading ? '—' : filteredMetricsData.metrics.totalLikes.toLocaleString('pt-BR')}
           </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Reações da rede</span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 block">Reações</span>
         </div>
 
-        {/* 4. Total Comentários */}
+        {/* 4. Comentários no Período */}
         <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-sky-300 dark:border-violet-900/40 dark:bg-card/90">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-[11px] font-bold uppercase tracking-wider">Comentários</span>
@@ -379,12 +449,12 @@ export function FeedAnalyticsDashboard() {
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-sky-600 dark:text-sky-400">
-            {loading ? '—' : metrics.totalComments.toLocaleString('pt-BR')}
+            {loading ? '—' : filteredMetricsData.metrics.totalComments.toLocaleString('pt-BR')}
           </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Respostas & fórum</span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 block">Respostas</span>
         </div>
 
-        {/* 5. Total Salvos */}
+        {/* 5. Salvos no Período */}
         <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-3.5 shadow-xs transition hover:border-amber-300 dark:border-violet-900/40 dark:bg-card/90">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-[11px] font-bold uppercase tracking-wider">Salvos</span>
@@ -393,9 +463,9 @@ export function FeedAnalyticsDashboard() {
             </div>
           </div>
           <div className="mt-2 text-xl font-black text-amber-600 dark:text-amber-400">
-            {loading ? '—' : metrics.totalSaved.toLocaleString('pt-BR')}
+            {loading ? '—' : filteredMetricsData.metrics.totalSaved.toLocaleString('pt-BR')}
           </div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Guardados p/ ler</span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 block">Guardados</span>
         </div>
 
         {/* 6. Taxa de Engajamento */}
@@ -405,19 +475,22 @@ export function FeedAnalyticsDashboard() {
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
           </div>
           <div className="mt-2 text-xl font-black text-white">
-            {loading ? '—' : `${metrics.engagementRate}%`}
+            {loading ? '—' : `${filteredMetricsData.metrics.engagementRate}%`}
           </div>
           <span className="text-[10px] text-white/80 mt-0.5 block">(Likes+Comms)/Views</span>
         </div>
       </div>
 
-      {/* Gráfico Simples de Evolução Diária (Últimos 14 dias - SVG/CSS puro) */}
+      {/* Bloco 1: Google Ads Integrado */}
+      <FeedGoogleAdsSection days={dateFilter.daysCount} />
+
+      {/* Gráfico de Evolução no Período - SVG/CSS puro */}
       <div className="rounded-2xl border border-violet-100/90 bg-white/95 p-4 shadow-xs dark:border-violet-900/40 dark:bg-card/90 space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-violet-600 dark:text-violet-400" />
             <strong className="text-xs font-black uppercase tracking-wider text-foreground">
-              Evolução Diária (Últimos 14 Dias)
+              Evolução no Período ({dateFilter.label})
             </strong>
           </div>
           <div className="flex items-center gap-1 rounded-xl bg-violet-50/70 p-1 dark:bg-violet-950/40">
@@ -517,7 +590,7 @@ export function FeedAnalyticsDashboard() {
           </div>
 
           <div className="space-y-2">
-            {topPosts.map((post, idx) => {
+            {filteredMetricsData.topPosts.map((post, idx) => {
               const authorObj = post.expand?.author as UserRecord | undefined
               const authorName =
                 authorObj?.name || (post.author ? `Usuário #${post.author.slice(0, 5)}` : 'Anônimo')
@@ -563,9 +636,9 @@ export function FeedAnalyticsDashboard() {
               )
             })}
 
-            {topPosts.length === 0 && !loading && (
+            {filteredMetricsData.topPosts.length === 0 && !loading && (
               <p className="text-center py-4 text-xs text-muted-foreground">
-                Nenhum post registrado ainda.
+                Nenhum post registrado no período selecionado.
               </p>
             )}
           </div>
@@ -584,7 +657,7 @@ export function FeedAnalyticsDashboard() {
           </div>
 
           <div className="space-y-2">
-            {topAuthors.map((author, idx) => (
+            {filteredMetricsData.topAuthors.map((author, idx) => (
               <div
                 key={author.userId}
                 className="flex items-center justify-between gap-3 rounded-xl border border-violet-100/80 bg-violet-50/20 p-2.5 dark:border-violet-900/40 dark:bg-background/40"
@@ -623,14 +696,30 @@ export function FeedAnalyticsDashboard() {
               </div>
             ))}
 
-            {topAuthors.length === 0 && !loading && (
+            {filteredMetricsData.topAuthors.length === 0 && !loading && (
               <p className="text-center py-4 text-xs text-muted-foreground">
-                Nenhum autor registrado ainda.
+                Nenhum autor registrado no período selecionado.
               </p>
             )}
           </div>
         </div>
       </div>
+
+      {/* Bloco 3: Relatórios Customizados */}
+      <CustomDashboardReportsSection
+        currentMetrics={{
+          totalPosts: filteredMetricsData.metrics.totalPosts,
+          postsLastPeriod: filteredMetricsData.metrics.postsLastPeriod,
+          totalViews: filteredMetricsData.metrics.totalViews,
+          totalLikes: filteredMetricsData.metrics.totalLikes,
+          totalComments: filteredMetricsData.metrics.totalComments,
+          totalSaved: filteredMetricsData.metrics.totalSaved,
+          engagementRate: filteredMetricsData.metrics.engagementRate,
+        }}
+        googleAdsSummary={googleAdsSummary}
+        periodLabel={dateFilter.label}
+        daysCount={dateFilter.daysCount}
+      />
     </section>
   )
 }
