@@ -14,7 +14,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { listCommunities, toggleJoinCommunity } from '@/services/community'
+import { listCommunities, toggleJoinCommunity, getCommunityAvatarUrl } from '@/services/community'
 import type { CommunityRecord } from '@/types/community'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
@@ -323,12 +323,25 @@ export const ExploreCommunitiesPage: React.FC = () => {
                           {/* Cabeçalho do Card com Avatar e Botão Unir-se */}
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div
-                                className="w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0 shadow-xs ring-1 ring-border"
-                                style={{ backgroundColor: comm.theme_color || '#8b5cf6' }}
-                              >
-                                {comm.icon || 'MC'}
-                              </div>
+                              {(() => {
+                                const avatar = getCommunityAvatarUrl(comm)
+                                return (
+                                  <div
+                                    className="w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0 shadow-xs ring-1 ring-border overflow-hidden"
+                                    style={{ backgroundColor: comm.theme_color || '#8b5cf6' }}
+                                  >
+                                    {avatar ? (
+                                      <img
+                                        src={avatar}
+                                        alt={comm.display_name || comm.name}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      comm.icon || 'MC'
+                                    )}
+                                  </div>
+                                )
+                              })()}
                               <div className="min-w-0">
                                 <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
                                   {comm.display_name || comm.name}
@@ -413,12 +426,25 @@ export const ExploreCommunitiesPage: React.FC = () => {
                           <div>
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div
-                                  className="w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0 shadow-xs ring-1 ring-border"
-                                  style={{ backgroundColor: comm.theme_color || '#8b5cf6' }}
-                                >
-                                  {comm.icon || 'MC'}
-                                </div>
+                                {(() => {
+                                  const avatar = getCommunityAvatarUrl(comm)
+                                  return (
+                                    <div
+                                      className="w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-black shrink-0 shadow-xs ring-1 ring-border overflow-hidden"
+                                      style={{ backgroundColor: comm.theme_color || '#8b5cf6' }}
+                                    >
+                                      {avatar ? (
+                                        <img
+                                          src={avatar}
+                                          alt={comm.display_name || comm.name}
+                                          className="w-full h-full object-cover"
+                                        />
+                                      ) : (
+                                        comm.icon || 'MC'
+                                      )}
+                                    </div>
+                                  )
+                                })()}
                                 <div className="min-w-0">
                                   <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
                                     {comm.display_name || comm.name}

@@ -14,7 +14,12 @@ import {
   User,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { listCommunities, toggleJoinCommunity, searchPosts } from '@/services/community'
+import {
+  listCommunities,
+  toggleJoinCommunity,
+  searchPosts,
+  getCommunityAvatarUrl,
+} from '@/services/community'
 import type { CommunityRecord, PostRecord } from '@/types/community'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
@@ -491,19 +496,21 @@ export const RedditSearchDropdown: React.FC<RedditSearchDropdownProps> = ({
                         className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-xs overflow-hidden"
                         style={{ backgroundColor: comm.theme_color || '#8b5cf6' }}
                       >
-                        {comm.icon_url || comm.icon ? (
-                          <img
-                            src={comm.icon_url || comm.icon}
-                            alt=""
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              // fallback para texto
-                              ;(e.target as HTMLElement).style.display = 'none'
-                            }}
-                          />
-                        ) : (
-                          'MC'
-                        )}
+                        {(() => {
+                          const avatar = getCommunityAvatarUrl(comm)
+                          return avatar ? (
+                            <img
+                              src={avatar}
+                              alt=""
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                ;(e.target as HTMLElement).style.display = 'none'
+                              }}
+                            />
+                          ) : (
+                            comm.icon || 'MC'
+                          )
+                        })()}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">

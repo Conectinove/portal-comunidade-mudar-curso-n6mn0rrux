@@ -46,6 +46,7 @@ import {
   AppSettingRecord,
   CommunityRecord,
   CommunityMemberRecord,
+  CommunityRuleItem,
   type PostStatus,
 } from '@/types/community'
 export type { PortalLogoConfig }
