@@ -42,7 +42,6 @@ import {
   submitPublicCheckout,
   recordCheckoutLead,
   getCheckoutSettings,
-  getCourse,
   validateCoupon,
   backendUrl,
 } from '@/services/community'
@@ -166,23 +165,19 @@ export default function CheckoutSerpro() {
         let foundCourse: CourseRecord | null = null
         if (effectiveSlug && effectiveSlug !== 'serpro') {
           try {
-            foundCourse = await getCourse(effectiveSlug)
+            foundCourse = await pb
+              .collection('courses')
+              .getFirstListItem<CourseRecord>(
+                `id = "${effectiveSlug}" || slug = "${effectiveSlug}"`,
+              )
           } catch {
             try {
-              foundCourse = await pb
-                .collection('courses')
-                .getFirstListItem<CourseRecord>(
-                  `slug = "${effectiveSlug}" || id = "${effectiveSlug}"`,
-                )
+              const list = await pb.collection('courses').getList<CourseRecord>(1, 1, {
+                filter: `title ~ "${effectiveSlug}" || slug ~ "${effectiveSlug}"`,
+              })
+              if (list.items.length > 0) foundCourse = list.items[0]
             } catch {
-              try {
-                const list = await pb.collection('courses').getList<CourseRecord>(1, 1, {
-                  filter: `title ~ "${effectiveSlug}" || slug ~ "${effectiveSlug}"`,
-                })
-                if (list.items.length > 0) foundCourse = list.items[0]
-              } catch {
-                /* fallback */
-              }
+              /* fallback */
             }
           }
         }
@@ -201,6 +196,9 @@ export default function CheckoutSerpro() {
           } else if (foundCourse) {
             // Se tem curso mas não tem checkout_settings específico, personalizar título e imagem
             const coursePrice = Number(foundCourse.price) > 0 ? Number(foundCourse.price) : 497
+            const coverUrl = foundCourse.course_cover
+              ? pb.files.getUrl(foundCourse, foundCourse.course_cover)
+              : ''
             setConfig((prev) => ({
               ...prev,
               ...DEFAULT_CHECKOUT_CONFIG,
@@ -210,7 +208,7 @@ export default function CheckoutSerpro() {
               product_description:
                 foundCourse?.description ||
                 `Acesso completo ao curso ${foundCourse?.title}, materiais, suporte com Donna e certificado oficial.`,
-              product_image_url: foundCourse?.course_cover || prev.product_image_url,
+              product_image_url: coverUrl || prev.product_image_url,
               promo_price: coursePrice,
               original_price: Math.max(coursePrice * 2, 597),
             }))
@@ -1260,9 +1258,63 @@ export default function CheckoutSerpro() {
 
                   {/* Título e Descrição */}
                   <div className="space-y-2">
-                    <h2 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
-                      {config.product_title || 'Atendente de Farmácia - SERPRÓ'}
-                    </h2>
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
+                        {config.product_title || 'Atendente de Farmácia - SERPRÓ'}
+                      </h2>
+                    </div>
+
+                    {availableCourses.length > 1 && (
+                      <div className="pt-1">
+                        <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+                          Ou escolha outro curso do catálogo:
+                        </label>
+                        <select
+                          value={selectedCourse?.id || ''}
+                          onChange={(e) => {
+                            const found = availableCourses.find((c) => c.id === e.target.value)
+                            if (found) {
+                              const search = `?curso=${encodeURIComponent(found.slug || found.id)}`
+                              window.history.replaceState(
+                                null,
+                                '',
+                                `${window.location.pathname}${search}`,
+                              )
+                              setSelectedCourse(found)
+                              const coursePrice =
+                                Number(found.price) > 0 ? Number(found.price) : 497
+                              const coverUrl = found.course_cover
+                                ? pb.files.getUrl(found, found.course_cover)
+                                : ''
+                              setConfig((prev) => ({
+                                ...prev,
+                                slug: found.slug || found.id,
+                                course_slug: found.slug || found.id,
+                                product_title: found.title || prev.product_title,
+                                product_description:
+                                  found.description ||
+                                  `Acesso completo ao curso ${found.title}, materiais, suporte com Donna e certificado oficial.`,
+                                product_image_url: coverUrl || prev.product_image_url,
+                                promo_price: coursePrice,
+                                original_price: Math.max(coursePrice * 2, 597),
+                              }))
+                            }
+                          }}
+                          className="w-full text-xs font-bold rounded-xl border border-input bg-background px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        >
+                          <option value="">Selecione um curso...</option>
+                          {availableCourses.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.title} — R${' '}
+                              {Number(c.price || 497)
+                                .toFixed(2)
+                                .replace('.', ',')}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
                     <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed whitespace-pre-wrap">
                       {config.product_description}
                     </p>
