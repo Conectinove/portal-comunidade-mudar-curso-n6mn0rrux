@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/contexts/AuthContext'
+import { TrackMilestonesProgressBar } from '@/components/classroom/TrackMilestonesProgressBar'
 import {
   getLearningTracksWithProgress,
   type LearningTrackWithCourses as LearningTrackWithProgress,
@@ -231,7 +232,7 @@ export default function TrilhasAprendizado() {
                     )}
 
                     {/* Barra de Progresso Geral da Trilha */}
-                    <div className="rounded-2xl bg-white/70 dark:bg-white/5 border border-border/60 p-4 space-y-2">
+                    <div className="rounded-2xl bg-white/70 dark:bg-white/5 border border-border/60 p-4 space-y-3">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-bold text-foreground flex items-center gap-1.5">
                           <TrendingUp className="h-4 w-4 text-violet-600" />
@@ -241,13 +242,21 @@ export default function TrilhasAprendizado() {
                           {selectedTrack.progressPercent}% Concluído
                         </span>
                       </div>
-                      <Progress
-                        value={selectedTrack.progressPercent}
-                        className="h-2.5 rounded-full"
+
+                      <TrackMilestonesProgressBar
+                        progressPercent={selectedTrack.progressPercent}
+                        milestones={selectedTrack.milestones}
+                        trackTitle={selectedTrack.track.title}
+                        trackId={selectedTrack.track.id}
+                        onRewardClaimed={() => {
+                          void loadTracks()
+                        }}
                       />
-                      <p className="text-[11px] text-muted-foreground">
+
+                      <p className="text-[11px] text-muted-foreground pt-1">
                         O progresso é calculado ponderando a conclusão das aulas de cada curso
-                        integrante.
+                        integrante. Conquiste os marcos em 25%, 50%, 75% e 100% para liberar XP e
+                        insígnias!
                       </p>
                     </div>
 

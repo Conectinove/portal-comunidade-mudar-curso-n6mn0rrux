@@ -42,6 +42,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { TrackMilestonesProgressBar } from '@/components/classroom/TrackMilestonesProgressBar'
 import {
   createLearningTrack,
   deleteLearningTrack,
@@ -1160,6 +1161,38 @@ export function LearningTracksView({ onSelectCourse }: LearningTracksViewProps =
                     Categoria: {previewTrack.category}
                   </Badge>
                 )}
+              </div>
+
+              {/* Barra de Progresso com Marcos de Gamificação */}
+              <div className="p-4 rounded-2xl bg-violet-50/40 dark:bg-violet-950/20 border border-violet-200/60 dark:border-violet-900/60 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-foreground flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+                    Marcos de Conquista & Gamificação
+                  </span>
+                  <span className="font-black text-violet-600 text-sm">
+                    {Math.round(
+                      ((previewTrack.courses || []).filter((c) =>
+                        Boolean(c.confirmed || previewTrack.choices_confirmed),
+                      ).length /
+                        Math.max(1, (previewTrack.courses || []).length)) *
+                        100,
+                    )}
+                    %
+                  </span>
+                </div>
+
+                <TrackMilestonesProgressBar
+                  progressPercent={
+                    ((previewTrack.courses || []).filter((c) =>
+                      Boolean(c.confirmed || previewTrack.choices_confirmed),
+                    ).length /
+                      Math.max(1, (previewTrack.courses || []).length)) *
+                    100
+                  }
+                  trackTitle={previewTrack.title}
+                  trackId={previewTrack.id}
+                />
               </div>
 
               {/* Painel de Status das Escolhas e Sequência */}
