@@ -64,18 +64,19 @@ import { getUserPermissions } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import {
   addComment,
-  deleteCommentRecord,
-  deletePostAdmin,
-  fileUrl,
+  deleteComment,
+  deletePost,
+  getCommunityAvatarUrl,
   listComments,
   moderateComment,
   pinPost,
+  savePost,
   setHiddenPost,
   togglePostLike,
   toggleUserPostState,
+  unsavePost,
   updatePostRecord,
-} from '@/services/community'
-import {
+} from '@/services/community'import {
   notifyPostLiked,
   notifyPostCommented,
   notifyCommentReplied,
@@ -106,6 +107,7 @@ export interface RedditPostCardProps {
   onDelete?: (postId: string) => void
   onEdit?: (post: PostRecord) => void
   onHideStateChange?: (postId: string, hidden: boolean) => void
+  onSaveStateChange?: (postId: string, saved: boolean) => void
   onActionAttempt?: (
     actionText: string,
     feature?: 'curtir' | 'comentar' | 'publicar' | 'comunidade' | 'geral',
@@ -124,6 +126,7 @@ export function RedditPostCard({
   onDelete,
   onEdit,
   onHideStateChange,
+  onSaveStateChange,
   onActionAttempt,
   isJoined = false,
   onToggleJoin,
@@ -148,6 +151,18 @@ export function RedditPostCard({
   const [isSaved, setIsSaved] = useState(initialSaved)
   const [isHiddenByUser, setIsHiddenByUser] = useState(initialHidden)
   const [isFollowing, setIsFollowing] = useState(initialFollowing)
+
+  useEffect(() => {
+    setIsSaved(initialSaved)
+  }, [initialSaved])
+
+  useEffect(() => {
+    setIsHiddenByUser(initialHidden)
+  }, [initialHidden])
+
+  useEffect(() => {
+    setIsFollowing(initialFollowing)
+  }, [initialFollowing])
   const [savingState, setSavingState] = useState(false)
   const [reportModalOpen, setReportModalOpen] = useState(false)
   const [reportReason, setReportReason] = useState('')
@@ -477,13 +492,19 @@ export function RedditPostCard({
     }
     const nextVal = !isSaved
     setIsSaved(nextVal)
+    onSaveStateChange?.(post.id, nextVal)
     try {
-      await toggleUserPostState(post.id, 'saved', nextVal)
+      if (nextVal) {
+        await savePost(post.id)
+      } else {
+        await unsavePost(post.id)
+      }
       toast.success(
         nextVal ? 'Post salvo na sua lista de favoritos! 🔖' : 'Post removido dos seus salvos.',
       )
     } catch {
       setIsSaved(!nextVal)
+      onSaveStateChange?.(post.id, !nextVal)
       toast.error('Não foi possível salvar o post.')
     }
   }

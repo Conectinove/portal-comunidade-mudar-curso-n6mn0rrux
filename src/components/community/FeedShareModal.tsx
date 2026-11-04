@@ -116,7 +116,10 @@ export function FeedShareModal({ open, onOpenChange, post, onShared }: Props) {
         // Instagram não tem Web Share URL direta para feed/stories.
         // Estratégia recomendada: copia o link + texto na área de transferência e abre o Instagram.
         await copyToClipboard(`${shareText}\n\n${shareUrl}`, 'instagram')
-        toast.success('Link do post copiado! Abrindo o Instagram para você colar e compartilhar.')
+        toast({
+          title: 'Link copiado!',
+          description: 'Link do post copiado! Abrindo o Instagram para você colar e compartilhar.',
+        })
         openExternal('https://www.instagram.com/')
         break
       }

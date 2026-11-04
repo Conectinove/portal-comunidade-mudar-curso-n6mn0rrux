@@ -81,8 +81,12 @@ export function RedditNavSidebar({
   const currentTab = searchParams.get('tab')
 
   const isMainFeedActive =
-    location.pathname === '/comunidade/feed' && !currentCommunitySlug && currentTab !== 'noticias'
+    location.pathname === '/comunidade/feed' &&
+    !currentCommunitySlug &&
+    currentTab !== 'noticias' &&
+    currentTab !== 'salvos'
   const isNewsActive = location.pathname === '/comunidade/feed' && currentTab === 'noticias'
+  const isSavedActive = location.pathname === '/comunidade/feed' && currentTab === 'salvos'
   const isExploreActive = location.pathname === '/comunidade/explorar'
 
   // Carregar lista de comunidades para a seção de comunidades seguidas
@@ -101,6 +105,12 @@ export function RedditNavSidebar({
       path: '/comunidade/feed',
       icon: Home,
       active: isMainFeedActive,
+    },
+    {
+      label: 'Salvos',
+      path: '/comunidade/feed?tab=salvos',
+      icon: Bookmark,
+      active: isSavedActive,
     },
     {
       label: 'Popular',

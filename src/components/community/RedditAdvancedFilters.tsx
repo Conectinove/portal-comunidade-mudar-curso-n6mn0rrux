@@ -1,0 +1,424 @@
+import React, { useState, useEffect } from 'react'
+import {
+  SlidersHorizontal,
+  X,
+  Filter,
+  Calendar,
+  User,
+  ArrowUpDown,
+  Image as ImageIcon,
+  RotateCcw,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import type { PostSearchFilters } from '@/types/community'
+
+export interface RedditAdvancedFiltersProps {
+  filters: PostSearchFilters
+  onChange: (next: PostSearchFilters) => void
+  onReset: () => void
+  availableAuthors?: Array<{ id: string; name: string }>
+  className?: string
+}
+
+export function RedditAdvancedFilters({
+  filters,
+  onChange,
+  onReset,
+  availableAuthors = [],
+  className = '',
+}: RedditAdvancedFiltersProps) {
+  const [authorInput, setAuthorInput] = useState(filters.authorId || '')
+
+  useEffect(() => {
+    setAuthorInput(filters.authorId || '')
+  }, [filters.authorId])
+
+  const hasActiveFilters = Boolean(
+    (filters.period && filters.period !== 'all') ||
+    filters.authorId ||
+    (filters.sort && filters.sort !== 'recent') ||
+    filters.mediaOnly,
+  )
+
+  const activeChips: Array<{ key: string; label: string; onRemove: () => void }> = []
+
+  if (filters.period && filters.period !== 'all') {
+    const periodLabels: Record<string, string> = {
+      '24h': 'Últimas 24h',
+      '7d': 'Últimos 7 dias',
+      '30d': 'Últimos 30 dias',
+    }
+    activeChips.push({
+      key: 'period',
+      label: `Período: ${periodLabels[filters.period] || filters.period}`,
+      onRemove: () => onChange({ ...filters, period: 'all' }),
+    })
+  }
+
+  if (filters.authorId) {
+    const matched = availableAuthors.find((a) => a.id === filters.authorId)
+    const authorName = matched ? matched.name : filters.authorId
+    activeChips.push({
+      key: 'authorId',
+      label: `Autor: ${authorName}`,
+      onRemove: () => {
+        setAuthorInput('')
+        const next = { ...filters }
+        delete next.authorId
+        onChange(next)
+      },
+    })
+  }
+
+  if (filters.sort && filters.sort !== 'recent') {
+    const sortLabels: Record<string, string> = {
+      relevant: 'Mais relevantes',
+      top_voted: 'Mais votados',
+      top_viewed: 'Mais visualizados',
+    }
+    activeChips.push({
+      key: 'sort',
+      label: `Ordem: ${sortLabels[filters.sort] || filters.sort}`,
+      onRemove: () => onChange({ ...filters, sort: 'recent' }),
+    })
+  }
+
+  if (filters.mediaOnly) {
+    activeChips.push({
+      key: 'mediaOnly',
+      label: 'Apenas com mídia',
+      onRemove: () => onChange({ ...filters, mediaOnly: false }),
+    })
+  }
+
+  return (
+    <div className={`space-y-2 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Dropdown Geral de Filtros */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant={hasActiveFilters ? 'default' : 'outline'}
+                size="sm"
+                className={`h-8 rounded-full text-xs font-black gap-1.5 transition ${
+                  hasActiveFilters
+                    ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-xs'
+                    : 'border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5'
+                }`}
+              >
+                <Filter className="h-3.5 w-3.5" />
+                <span>Filtros</span>
+                {hasActiveFilters && (
+                  <span className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-black text-violet-700">
+                    {activeChips.length}
+                  </span>
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56 rounded-2xl p-1.5 shadow-xl">
+              <DropdownMenuLabel className="text-[11px] font-black uppercase text-muted-foreground px-2 py-1">
+                Período
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, period: 'all' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Qualquer data
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, period: '24h' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Últimas 24 horas
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, period: '7d' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Últimos 7 dias
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, period: '30d' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Últimos 30 dias
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuLabel className="text-[11px] font-black uppercase text-muted-foreground px-2 py-1">
+                Ordenação
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, sort: 'recent' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Mais recentes
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, sort: 'relevant' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Mais relevantes
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, sort: 'top_voted' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Mais votados (Upvotes)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, sort: 'top_viewed' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Mais visualizados (Views)
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, mediaOnly: !filters.mediaOnly })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer flex items-center justify-between"
+              >
+                <span>Apenas com mídia</span>
+                {filters.mediaOnly && (
+                  <span className="text-[10px] font-black text-violet-600">ATIVO</span>
+                )}
+              </DropdownMenuItem>
+
+              {hasActiveFilters && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={onReset}
+                    className="text-xs font-bold py-1.5 rounded-xl cursor-pointer text-destructive focus:text-destructive"
+                  >
+                    <RotateCcw className="h-3 w-3 mr-1.5" />
+                    Limpar todos os filtros
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Atalho Período */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={`h-8 rounded-full text-xs font-bold gap-1 px-2.5 ${
+                  filters.period && filters.period !== 'all'
+                    ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'
+                    : 'text-muted-foreground hover:bg-muted/60'
+                }`}
+              >
+                <Calendar className="h-3 w-3 text-violet-500" />
+                <span>
+                  {filters.period === '24h'
+                    ? '24h'
+                    : filters.period === '7d'
+                      ? '7 dias'
+                      : filters.period === '30d'
+                        ? '30 dias'
+                        : 'Período'}
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="rounded-2xl p-1.5 shadow-lg">
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, period: 'all' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Qualquer data
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, period: '24h' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Últimas 24h
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, period: '7d' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Últimos 7 dias
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, period: '30d' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Últimos 30 dias
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Atalho Ordenação */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={`h-8 rounded-full text-xs font-bold gap-1 px-2.5 ${
+                  filters.sort && filters.sort !== 'recent'
+                    ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'
+                    : 'text-muted-foreground hover:bg-muted/60'
+                }`}
+              >
+                <ArrowUpDown className="h-3 w-3 text-violet-500" />
+                <span>
+                  {filters.sort === 'relevant'
+                    ? 'Relevantes'
+                    : filters.sort === 'top_voted'
+                      ? 'Mais votados'
+                      : filters.sort === 'top_viewed'
+                        ? 'Mais vistos'
+                        : 'Recentes'}
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="rounded-2xl p-1.5 shadow-lg">
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, sort: 'recent' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Recentes
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, sort: 'relevant' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Mais relevantes
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, sort: 'top_voted' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Mais votados
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => onChange({ ...filters, sort: 'top_viewed' })}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Mais visualizados
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Toggle Mídia Rápido */}
+          <button
+            type="button"
+            onClick={() => onChange({ ...filters, mediaOnly: !filters.mediaOnly })}
+            className={`inline-flex items-center gap-1 h-8 rounded-full px-2.5 text-xs font-bold transition border ${
+              filters.mediaOnly
+                ? 'bg-violet-100 border-violet-300 text-violet-900 dark:bg-violet-950 dark:border-violet-700 dark:text-violet-200'
+                : 'border-border/60 text-muted-foreground hover:bg-muted/60'
+            }`}
+          >
+            <ImageIcon className="h-3 w-3 text-violet-500" />
+            <span>Com mídia</span>
+          </button>
+
+          {/* Filtro por Autor */}
+          {availableAuthors.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={`h-8 rounded-full text-xs font-bold gap-1 px-2.5 ${
+                    filters.authorId
+                      ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'
+                      : 'text-muted-foreground hover:bg-muted/60'
+                  }`}
+                >
+                  <User className="h-3 w-3 text-violet-500" />
+                  <span>
+                    {filters.authorId
+                      ? availableAuthors.find((a) => a.id === filters.authorId)?.name || 'Autor'
+                      : 'Autor'}
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="max-h-60 overflow-y-auto rounded-2xl p-1.5 shadow-lg w-52"
+              >
+                <DropdownMenuItem
+                  onClick={() => {
+                    const next = { ...filters }
+                    delete next.authorId
+                    onChange(next)
+                  }}
+                  className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+                >
+                  Todos os autores
+                </DropdownMenuItem>
+                {availableAuthors.map((author) => (
+                  <DropdownMenuItem
+                    key={author.id}
+                    onClick={() => onChange({ ...filters, authorId: author.id })}
+                    className="text-xs font-bold py-1.5 rounded-xl cursor-pointer truncate"
+                  >
+                    {author.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={onReset}
+            className="text-[11px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1 transition"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Limpar filtros
+          </button>
+        )}
+      </div>
+
+      {/* CHIPS REMOVÍVEIS */}
+      {activeChips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground mr-1">
+            Ativos:
+          </span>
+          {activeChips.map((chip) => (
+            <Badge
+              key={chip.key}
+              variant="secondary"
+              className="rounded-full bg-violet-100 text-violet-900 hover:bg-violet-200 dark:bg-violet-950 dark:text-violet-200 px-2.5 py-0.5 text-xs font-bold flex items-center gap-1 transition"
+            >
+              <span>{chip.label}</span>
+              <button
+                type="button"
+                onClick={chip.onRemove}
+                className="rounded-full p-0.5 hover:bg-violet-300 dark:hover:bg-violet-800 text-violet-700 dark:text-violet-300"
+                aria-label={`Remover filtro ${chip.label}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

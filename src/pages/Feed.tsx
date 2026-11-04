@@ -54,11 +54,17 @@ import {
   listPendingComments,
   listPendingPosts,
   listPosts,
+  listSavedPosts,
   listUserPostStates,
   listWeeklyHighlights,
+  savePost,
+  searchPosts,
+  unsavePost,
 } from '@/services/community'
+import { RedditAdvancedFilters } from '@/components/community/RedditAdvancedFilters'
+import { SavedPostsView } from '@/components/community/SavedPostsView'
 import { getPortfolioByUserId, type PortfolioRecord } from '@/services/portfolio'
-import type { CommunityRecord, PostRecord } from '@/types/community'
+import type { CommunityRecord, PostRecord, PostSearchFilters } from '@/types/community'
 
 type SortOption = 'melhores' | 'recentes' | 'mais_votados'
 type ViewMode = 'card' | 'compact'
@@ -74,8 +80,20 @@ export default function Feed() {
   const [searchParams, setSearchParams] = useSearchParams()
   const currentTab = searchParams.get('tab')
   const isNewsTab = currentTab === 'noticias'
+  const isSavedTab = currentTab === 'salvos'
 
   const [posts, setPosts] = useState<PostRecord[]>([])
+  const [savedPosts, setSavedPosts] = useState<PostRecord[]>([])
+  const [loadingSaved, setLoadingSaved] = useState(false)
+
+  // Filtros de busca avançados
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchFilters, setSearchFilters] = useState<PostSearchFilters>({
+    period: 'all',
+    sort: 'recent',
+    mediaOnly: false,
+  })
+  const [isSearching, setIsSearching] = useState(false)
   const [highlights, setHighlights] = useState<PostRecord[]>([])
   const [pendingCount, setPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -172,8 +190,26 @@ export default function Feed() {
       listUserPostStates(user.id)
         .then((states) => setUserPostStates(states))
         .catch(() => {})
+
+      // Carregar posts salvos do usuário
+      setLoadingSaved(true)
+      listSavedPosts(user.id)
+        .then((saved) => setSavedPosts(saved))
+        .catch(() => {})
+        .finally(() => setLoadingSaved(false))
     }
   }, [isAdmin, user?.id])
+
+  // Recarregar posts salvos quando a aba Salvos for selecionada
+  useEffect(() => {
+    if (isSavedTab && user?.id) {
+      setLoadingSaved(true)
+      listSavedPosts(user.id)
+        .then((saved) => setSavedPosts(saved))
+        .catch(() => {})
+        .finally(() => setLoadingSaved(false))
+    }
+  }, [isSavedTab, user?.id])
 
   // Abrir modal de criação se URL vier com ?criar=1 e for admin
   useEffect(() => {
