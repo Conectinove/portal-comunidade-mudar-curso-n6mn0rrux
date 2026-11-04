@@ -75,6 +75,7 @@ const LandingAfiliados = lazy(() => import('@/pages/LandingAfiliados'))
 const LandingLancamento = lazy(() => import('@/pages/LandingLancamento'))
 const LandingWebinar = lazy(() => import('@/pages/LandingWebinar'))
 const LandingVendaCursos = lazy(() => import('@/pages/LandingVendaCursos'))
+const Portais = lazy(() => import('@/pages/Portais'))
 const Perfil = lazy(() => import('@/pages/Perfil'))
 const Notificacoes = lazy(() => import('@/pages/Notificacoes'))
 
@@ -101,6 +102,7 @@ function RouteTitleManager() {
     else if (path === '/quiz-carreira')
       defaultTitle = `Quiz Vocacional & Teste de Carreira — 101 Profissões · ${brand}`
     else if (path === '/catalogo') defaultTitle = `Catálogo de Cursos — MudarCurso · ${brand}`
+    else if (path === '/portais') defaultTitle = `Portais Mudar Curso · ${brand}`
     else if (path.startsWith('/cursos/')) defaultTitle = `Curso Oficial · ${brand}`
     else if (path.startsWith('/portfolio/')) defaultTitle = `Portfólio Profissional · ${brand}`
     else if (path.startsWith('/p/') || path.startsWith('/comunidade/post/'))
@@ -262,6 +264,7 @@ export default function App() {
                 <Route path="/sala-do-aluno" element={<Navigate to="/aluno" replace />} />
                 <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
                 <Route path="/catalogo" element={<Catalogo />} />
+                <Route path="/portais" element={<Portais />} />
                 <Route path="/marketplace-digital" element={<LandingMarketplaceDigital />} />
                 <Route path="/afiliados" element={<LandingAfiliados />} />
                 <Route path="/lancamento" element={<LandingLancamento />} />

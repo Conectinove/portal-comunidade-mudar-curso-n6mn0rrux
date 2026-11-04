@@ -1224,6 +1224,13 @@ export default function Layout() {
 
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-bold">
             <Link
+              to="/portais"
+              className="font-black text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
+            >
+              Portais
+            </Link>
+            <span>·</span>
+            <Link
               to="/catalogo"
               className="font-black text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
             >
