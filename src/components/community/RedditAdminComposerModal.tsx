@@ -40,6 +40,7 @@ import { generateImage } from '@/lib/proceduralImageGenerator'
 import type { PostBlockItem, PostRecord } from '@/types/community'
 import { InteractiveBlockPicker } from './InteractiveBlockPicker'
 import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
+import { FeedAiToolkitModal } from './FeedAiToolkitModal'
 
 export interface RedditAdminComposerModalProps {
   open: boolean
@@ -87,6 +88,7 @@ export function RedditAdminComposerModal({
   const [isScheduled, setIsScheduled] = useState(false)
   const [scheduledAt, setScheduledAt] = useState('')
   const [iaMasterOpen, setIaMasterOpen] = useState(false)
+  const [feedAiToolkitOpen, setFeedAiToolkitOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const ogFileInputRef = useRef<HTMLInputElement>(null)
   const isAdminMaster = user?.role === 'admin_master'
@@ -382,15 +384,27 @@ export function RedditAdminComposerModal({
                       </p>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    onClick={() => setIaMasterOpen(true)}
-                    size="sm"
-                    className="bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:opacity-95 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm shrink-0 flex items-center gap-1.5"
-                  >
-                    <Wand2 className="h-3.5 w-3.5 text-amber-300" />
-                    Gerar Sugestão de Post
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      onClick={() => setFeedAiToolkitOpen(true)}
+                      size="sm"
+                      className="bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:opacity-95 text-white font-bold text-xs h-9 px-3.5 rounded-xl shadow-sm flex items-center gap-1.5"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                      Estilos &amp; Ganchos IA
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => setIaMasterOpen(true)}
+                      size="sm"
+                      variant="outline"
+                      className="border-violet-300 text-violet-700 dark:border-violet-700 dark:text-violet-300 font-bold text-xs h-9 px-3 rounded-xl flex items-center gap-1.5"
+                    >
+                      <Wand2 className="h-3.5 w-3.5" />
+                      IA Master Geral
+                    </Button>
+                  </div>
                 </div>
               )}
               {communities.length > 0 && (
@@ -1098,6 +1112,23 @@ export function RedditAdminComposerModal({
                 setContent(refined)
               }
               toast.success('Sugestão da IA Master aplicada ao compositor!')
+            }}
+          />
+        )}
+
+        {/* Modal de Recursos Avançados de IA para o Feed (Tons, Ganchos, Hashtags, Melhoria Separada) */}
+        {isAdminMaster && (
+          <FeedAiToolkitModal
+            open={feedAiToolkitOpen}
+            onOpenChange={setFeedAiToolkitOpen}
+            currentTitle={title}
+            currentContent={content}
+            currentSubtitle={subtitle}
+            onApplyTitle={(newTitle) => setTitle(newTitle)}
+            onApplyContent={(newContent) => setContent(newContent)}
+            onApplyBoth={(newTitle, newContent) => {
+              setTitle(newTitle)
+              setContent(newContent)
             }}
           />
         )}

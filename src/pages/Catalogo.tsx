@@ -202,6 +202,14 @@ export default function Catalogo() {
     'todos' | 'ate300' | '300a500' | 'acima500'
   >('todos')
 
+  // Novos filtros validados pelo schema real de courses
+  const [ratingFilter, setRatingFilter] = useState<'todos' | '4plus' | '4.5plus'>('todos')
+  const [onlyNewFilter, setOnlyNewFilter] = useState<boolean>(false)
+  const [certificateFilter, setCertificateFilter] = useState<
+    'todos' | 'com_certificado' | 'sem_certificado'
+  >('todos')
+  const [instructorFilter, setInstructorFilter] = useState<string>('todos')
+
   // Carregar TODOS os cursos da coleção real via getFullList (sem limite de página que esconda itens), ordenados por título
   const loadCourses = useCallback(async () => {
     setIsLoading(true)
@@ -290,8 +298,21 @@ export default function Catalogo() {
     void loadCourses()
   }, [loadCourses])
 
+  // Lista única de instrutores reais cadastrados nos cursos
+  const availableInstructors = useMemo(() => {
+    const set = new Set<string>()
+    for (const c of courses) {
+      const inst = (c.instructor_name || '').trim()
+      if (inst) set.add(inst)
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
+  }, [courses])
+
   // Filtragem e ordenação inteligente estilo Vitrine / E-commerce
   const filteredCourses = useMemo(() => {
+    const now = Date.now()
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000
+
     const list = courses.filter((course) => {
       const track = detectTrackForCourse(course)
 
@@ -349,6 +370,53 @@ export default function Catalogo() {
       if (levelFilter !== 'todos') {
         const detected = detectCourseLevel(course)
         if (detected !== levelFilter) {
+          return false
+        }
+      }
+
+      // Novo: Filtro por Avaliação mínima (4+ ou 4.5+ estrelas)
+      if (ratingFilter !== 'todos') {
+        const rating =
+          reviewsMap[course.id]?.average ??
+          (typeof course.rating === 'number' && course.rating > 0 ? course.rating : 4.8) // fallback padrão 4.8
+        if (ratingFilter === '4plus' && rating < 4.0) {
+          return false
+        }
+        if (ratingFilter === '4.5plus' && rating < 4.5) {
+          return false
+        }
+      }
+
+      // Novo: Filtro "Novos" (cursos criados ou atualizados nos últimos 30 dias)
+      if (onlyNewFilter) {
+        const courseDate = new Date(course.created || course.updated || 0).getTime()
+        if (now - courseDate > thirtyDaysMs) {
+          return false
+        }
+      }
+
+      // Novo: Filtro por Certificado (campo addons_settings ou certificate_template_id ou certificado padrão)
+      if (certificateFilter !== 'todos') {
+        const hasCert =
+          Boolean(course.certificate_template_id) ||
+          (typeof course.addons_settings === 'string' &&
+            course.addons_settings.includes('"enable_certificate":true')) ||
+          (typeof course.addons_settings === 'object' &&
+            course.addons_settings &&
+            (course.addons_settings as any).enable_certificate === true)
+
+        if (certificateFilter === 'com_certificado' && !hasCert) {
+          return false
+        }
+        if (certificateFilter === 'sem_certificado' && hasCert) {
+          return false
+        }
+      }
+
+      // Novo: Filtro por Professor / Instrutor
+      if (instructorFilter !== 'todos') {
+        const inst = (course.instructor_name || '').trim().toLowerCase()
+        if (inst !== instructorFilter.toLowerCase()) {
           return false
         }
       }
@@ -415,6 +483,10 @@ export default function Catalogo() {
     modalityFilter,
     priceRangeFilter,
     levelFilter,
+    ratingFilter,
+    onlyNewFilter,
+    certificateFilter,
+    instructorFilter,
     sortBy,
     lessonsCountMap,
     reviewsMap,
@@ -450,6 +522,10 @@ export default function Catalogo() {
     setSortBy('relevancia')
     setModalityFilter('todas')
     setPriceRangeFilter('todos')
+    setRatingFilter('todos')
+    setOnlyNewFilter(false)
+    setCertificateFilter('todos')
+    setInstructorFilter('todos')
   }
 
   const hasActiveFilters =
@@ -458,6 +534,10 @@ export default function Catalogo() {
     levelFilter !== 'todos' ||
     modalityFilter !== 'todas' ||
     priceRangeFilter !== 'todos' ||
+    ratingFilter !== 'todos' ||
+    onlyNewFilter ||
+    certificateFilter !== 'todos' ||
+    instructorFilter !== 'todos' ||
     sortBy !== 'relevancia'
 
   const activeTrackMeta = TRACK_TABS.find((t) => t.id === activeTrack) || TRACK_TABS[0]
@@ -771,6 +851,74 @@ export default function Catalogo() {
                     </button>
                   </div>
 
+                  {/* NOVO: Filtro por Avaliação Mínima (Estrelas) */}
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border border-border bg-background text-xs font-bold text-foreground">
+                    <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                    <span className="text-muted-foreground text-[11px]">Avaliação:</span>
+                    <select
+                      value={ratingFilter}
+                      onChange={(e) => setRatingFilter(e.target.value as any)}
+                      aria-label="Filtrar por avaliação mínima"
+                      className="bg-transparent font-black text-xs text-foreground focus:outline-hidden cursor-pointer"
+                    >
+                      <option value="todos">Qualquer Nota</option>
+                      <option value="4plus">★ 4.0+ estrelas</option>
+                      <option value="4.5plus">★ 4.5+ estrelas</option>
+                    </select>
+                  </div>
+
+                  {/* NOVO: Filtro por Certificado Oficial */}
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border border-border bg-background text-xs font-bold text-foreground">
+                    <Award className="h-3.5 w-3.5 text-fuchsia-500" />
+                    <span className="text-muted-foreground text-[11px]">Certificado:</span>
+                    <select
+                      value={certificateFilter}
+                      onChange={(e) => setCertificateFilter(e.target.value as any)}
+                      aria-label="Filtrar por emissão de certificado"
+                      className="bg-transparent font-black text-xs text-foreground focus:outline-hidden cursor-pointer"
+                    >
+                      <option value="todos">Todos</option>
+                      <option value="com_certificado">Com Certificado</option>
+                      <option value="sem_certificado">Sem Certificado</option>
+                    </select>
+                  </div>
+
+                  {/* NOVO: Filtro por Professor / Instrutor */}
+                  {availableInstructors.length > 0 && (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border border-border bg-background text-xs font-bold text-foreground">
+                      <UserCheck className="h-3.5 w-3.5 text-indigo-500" />
+                      <span className="text-muted-foreground text-[11px]">Professor:</span>
+                      <select
+                        value={instructorFilter}
+                        onChange={(e) => setInstructorFilter(e.target.value)}
+                        aria-label="Filtrar por professor"
+                        className="bg-transparent font-black text-xs text-foreground focus:outline-hidden cursor-pointer max-w-[130px] truncate"
+                      >
+                        <option value="todos">Todos</option>
+                        {availableInstructors.map((inst) => (
+                          <option key={inst} value={inst}>
+                            {inst}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* NOVO: Botão/Chip Rápido "Novos (30 dias)" */}
+                  <button
+                    type="button"
+                    onClick={() => setOnlyNewFilter((prev) => !prev)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-xs font-black transition-all cursor-pointer',
+                      onlyNewFilter
+                        ? 'border-violet-500 bg-violet-600 text-white shadow-xs'
+                        : 'border-border bg-background text-muted-foreground hover:text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/40',
+                    )}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-pink-400" />
+                    <span>Novos (30 dias)</span>
+                  </button>
+
                   {hasActiveFilters && (
                     <Button
                       size="sm"
@@ -884,6 +1032,64 @@ export default function Catalogo() {
                         type="button"
                         onClick={() => setSortBy('relevancia')}
                         aria-label="Resetar ordenação"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {ratingFilter !== 'todos' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-[11px] font-bold">
+                      ★ {ratingFilter === '4plus' ? '4.0+ estrelas' : '4.5+ estrelas'}
+                      <button
+                        type="button"
+                        onClick={() => setRatingFilter('todos')}
+                        aria-label="Remover filtro de avaliação"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {onlyNewFilter && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-violet-100 text-violet-900 dark:bg-violet-950/60 dark:text-violet-200 border border-violet-300 dark:border-violet-800 text-[11px] font-bold">
+                      ✨ Novos (últimos 30 dias)
+                      <button
+                        type="button"
+                        onClick={() => setOnlyNewFilter(false)}
+                        aria-label="Remover filtro de novos"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {certificateFilter !== 'todos' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-fuchsia-100 text-fuchsia-900 dark:bg-fuchsia-950/60 dark:text-fuchsia-200 border border-fuchsia-300 dark:border-fuchsia-800 text-[11px] font-bold">
+                      {certificateFilter === 'com_certificado'
+                        ? 'Com Certificado'
+                        : 'Sem Certificado'}
+                      <button
+                        type="button"
+                        onClick={() => setCertificateFilter('todos')}
+                        aria-label="Remover filtro de certificado"
+                        className="hover:text-red-500 transition-colors ml-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  )}
+
+                  {instructorFilter !== 'todos' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-indigo-100 text-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-800 text-[11px] font-bold">
+                      Prof: {instructorFilter}
+                      <button
+                        type="button"
+                        onClick={() => setInstructorFilter('todos')}
+                        aria-label="Remover filtro de professor"
                         className="hover:text-red-500 transition-colors ml-0.5"
                       >
                         <X className="h-3 w-3" />

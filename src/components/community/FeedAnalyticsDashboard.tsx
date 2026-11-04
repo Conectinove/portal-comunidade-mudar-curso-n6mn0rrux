@@ -23,6 +23,7 @@ import { FeedDateFilter, type DateFilterValue } from './FeedDateFilter'
 import { FeedGoogleAdsSection } from './FeedGoogleAdsSection'
 import { FeedTikTokAdsSection } from './FeedTikTokAdsSection'
 import { FeedLinkedInAdsSection } from './FeedLinkedInAdsSection'
+import { FeedUnifiedAdsComparison } from './FeedUnifiedAdsComparison'
 import {
   FeedMetricFilterSelector,
   DEFAULT_VISIBLE_METRICS,
@@ -510,6 +511,13 @@ export function FeedAnalyticsDashboard() {
           </div>
         )}
       </div>
+
+      {/* Bloco 0: Visão Unificada Comparativa de Todos os Anúncios */}
+      <FeedUnifiedAdsComparison
+        days={dateFilter.daysCount}
+        dateLabel={dateFilter.label}
+        visibleMetrics={visibleMetrics}
+      />
 
       {/* Bloco 1: Google Ads Integrado, TikTok Ads e LinkedIn Ads */}
       <div className="grid gap-4 lg:grid-cols-3">

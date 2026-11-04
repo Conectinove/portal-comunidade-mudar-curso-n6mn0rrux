@@ -112,6 +112,7 @@ import {
 } from '@/services/courseProgressService'
 import { CourseProgressReportModal } from '@/components/student/CourseProgressReportModal'
 import { StudentIndividualReportModal } from '@/components/student/StudentIndividualReportModal'
+import { DashboardSectionNavigator } from '@/components/student/DashboardSectionNavigator'
 import { OnboardingDashboardCard } from '@/components/community/OnboardingDashboardCard'
 import { FeedAnalyticsDashboard } from '@/components/community/FeedAnalyticsDashboard'
 import type {
@@ -726,6 +727,11 @@ export default function DashboardAluno() {
         )}
 
       {/* =========================================================================
+          NAVEGADOR DE SEÇÕES COM ROLAGEM SUAVE (ABAS / ATALHOS NO TOPO)
+          ========================================================================= */}
+      <DashboardSectionNavigator isAdminMaster={isAdminMaster} />
+
+      {/* =========================================================================
           1. PERFIL DO ALUNO COMO CABEÇALHO PRINCIPAL
           Primeira coisa no topo do /dashboard: foto (avatar real ou iniciais em
           círculo gradiente), nome completo, nível, ranking (#), XP total e ofensiva (streak).
@@ -742,7 +748,7 @@ export default function DashboardAluno() {
           Mostra a aula ou curso em andamento com botão de ação direta ("Continuar"),
           ou estado vazio convidativo em português caso seja o primeiro acesso.
           ========================================================================= */}
-      <section aria-label="Ação Imediata">
+      <section id="resumo" aria-label="Ação Imediata">
         {nextLessonToContinue ? (
           <div className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 p-5 text-white shadow-lg sm:p-6">
             <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -815,7 +821,11 @@ export default function DashboardAluno() {
           2.5. PAINEL DE ANALÍTICOS DO FEED (EXCLUSIVO ADMIN MASTER)
           Exibido apenas para administradores master com dados agregados em tempo real.
           ========================================================================= */}
-      {isAdminMaster && <FeedAnalyticsDashboard />}
+      {isAdminMaster && (
+        <div id="anuncios-admin" className="scroll-mt-24">
+          <FeedAnalyticsDashboard />
+        </div>
+      )}
 
       {/* =========================================================================
           3. ACESSOS RÁPIDOS: GRID DE ATALHOS PRINCIPAIS
@@ -919,7 +929,11 @@ export default function DashboardAluno() {
           - Coluna 2: Próximas aulas ao vivo & Missões da semana
           - Coluna 3: Atividade recente e metas
           ========================================================================= */}
-      <section aria-label="Progresso e Atividades" className="grid gap-6 lg:grid-cols-12">
+      <section
+        id="desempenho"
+        aria-label="Progresso e Atividades"
+        className="grid gap-6 lg:grid-cols-12 scroll-mt-24"
+      >
         {/* Coluna 1: Progresso das Trilhas e Cursos (7 cols em lg) */}
         <div className="space-y-4 lg:col-span-7">
           <div className="flex items-center justify-between">
@@ -1290,7 +1304,11 @@ export default function DashboardAluno() {
           - Conquistas e Recompensas
           - Posts recentes do fórum
           ========================================================================= */}
-      <section aria-label="Gamificação e Comunidade" className="space-y-4">
+      <section
+        id="engajamento"
+        aria-label="Gamificação e Comunidade"
+        className="space-y-4 scroll-mt-24"
+      >
         <div className="flex items-center gap-2">
           <Trophy className="h-4 w-4 text-violet-600 dark:text-violet-400" />
           <h2 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
@@ -1564,8 +1582,9 @@ export default function DashboardAluno() {
           ========================================================================= */}
       {user?.id && (
         <section
+          id="relatorios"
           aria-label="Minhas Certificações"
-          className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-xs dark:border-violet-900/40 dark:bg-card/90"
+          className="rounded-3xl border border-violet-100/90 bg-white/90 p-5 shadow-xs dark:border-violet-900/40 dark:bg-card/90 scroll-mt-24"
         >
           <MyCertificationsSection
             userId={user.id}
