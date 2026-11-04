@@ -1,358 +1,975 @@
-import React from 'react'
-import { Link } from 'react-router-dom'
+import React, { useState, useEffect, useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import {
-  Store,
+  Compass,
+  ArrowRight,
+  Sparkles,
   ShoppingBag,
-  Users,
-  Rocket,
+  Megaphone,
   Video,
   BookOpen,
-  ArrowRight,
+  DollarSign,
+  Search,
   ExternalLink,
-  Sparkles,
-  CreditCard,
   ShieldCheck,
-  Compass,
-  LayoutDashboard,
-  MessageSquare,
-  GraduationCap,
+  CheckCircle2,
+  Users,
+  Award,
+  Layers,
+  Globe,
+  Sliders,
+  Plus,
+  Wand2,
+  Lock,
+  Edit3,
+  Trash2,
+  Eye,
+  RefreshCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { useAuth } from '@/contexts/AuthContext'
+import { canAccessAdvancedEdition } from '@/lib/roles'
+import { toast } from '@/hooks/use-toast'
+import {
+  type PortaisHubConfig,
+  type PortalEmbedCard,
+  DEFAULT_PORTAIS_HUB_CONFIG,
+  getPortaisHubConfig,
+  savePortaisHubConfig,
+  deletePortalEmbedCard,
+} from '@/services/portaisHubService'
+import { PortalEmbedViewerModal } from '@/components/portais/PortalEmbedViewerModal'
+import { EdicaoAvancadaPortaisModal } from '@/components/portais/EdicaoAvancadaPortaisModal'
+import { PortalEmbedCardModal } from '@/components/portais/PortalEmbedCardModal'
+import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
 
 interface PortalCardItem {
   id: string
   title: string
   subtitle: string
   description: string
-  badge: string
   path: string
+  isExternal?: boolean
+  embedUrl?: string
   icon: React.ComponentType<{ className?: string }>
+  badge: string
+  badgeVariant?: 'default' | 'secondary' | 'outline'
+  tag: string
   accentColor: string
-  gradientFrom: string
-  gradientTo: string
-  borderHover: string
-  checkoutUrl?: string
-  checkoutLabel?: string
+  glowColor: string
+  stats: string
   courseSlug?: string
-  highlight?: boolean
+  hasSalesPage?: boolean
+  category: 'vendas' | 'catalogo' | 'embed'
 }
 
-export default function Portais() {
-  const portais: PortalCardItem[] = [
-    {
-      id: 'venda-cursos',
-      title: 'Venda de Cursos',
-      subtitle: 'Vitrine Oficial & Formações',
-      description:
-        'Página de vendas geral com seleção das formações mais procuradas, valores promocionais e acesso imediato.',
-      badge: 'Vitrine Oficial',
-      path: '/venda-cursos',
-      icon: Store,
-      accentColor: 'text-purple-400',
-      gradientFrom: 'from-purple-500/20',
-      gradientTo: 'to-indigo-500/10',
-      borderHover: 'hover:border-purple-500/50',
-      checkoutUrl: '/venda-cursos',
-      checkoutLabel: 'Explorar Vitrine',
-      highlight: true,
-    },
-    {
-      id: 'marketplace-digital',
-      title: 'Marketplace Digital & E-commerce',
-      subtitle: 'Mercado Livre, Shopee & Amazon',
-      description:
-        'Operação prática para faturar múltiplos dígitos vendendo produtos físicos e digitais com estoques validados.',
-      badge: 'E-commerce',
-      path: '/marketplace-digital',
-      icon: ShoppingBag,
-      accentColor: 'text-violet-400',
-      gradientFrom: 'from-violet-500/20',
-      gradientTo: 'to-purple-500/10',
-      borderHover: 'hover:border-violet-500/50',
-      checkoutUrl: '/matricula/serpro?curso=marketplace-digital',
-      checkoutLabel: 'Matrícula com Desconto',
-      courseSlug: 'marketplace-digital',
-    },
-    {
-      id: 'afiliados',
-      title: 'Formação Afiliados Pro',
-      subtitle: 'Gestão de Afiliados & Comissões',
-      description:
-        'Metodologia completa de tráfego pago, esteiras de conversão no WhatsApp e coprodução para faturar comissões.',
-      badge: 'Marketing & Vendas',
-      path: '/afiliados',
-      icon: Users,
-      accentColor: 'text-pink-400',
-      gradientFrom: 'from-pink-500/20',
-      gradientTo: 'to-rose-500/10',
-      borderHover: 'hover:border-pink-500/50',
-      checkoutUrl: '/matricula/serpro?curso=afiliados-pro',
-      checkoutLabel: 'Matrícula com Desconto',
-      courseSlug: 'afiliados-pro',
-    },
-    {
-      id: 'lancamento',
-      title: 'Método Lançamento Digital 360',
-      subtitle: 'Captação, Aquecimento & Carrinho',
-      description:
-        'Passo a passo comprovado para estruturar lançamentos meteóricos, captação barata de leads e abertura de turmas.',
-      badge: 'Lançamentos',
-      path: '/lancamento',
-      icon: Rocket,
-      accentColor: 'text-sky-400',
-      gradientFrom: 'from-sky-500/20',
-      gradientTo: 'to-cyan-500/10',
-      borderHover: 'hover:border-sky-500/50',
-      checkoutUrl: '/matricula/serpro?curso=lancamento-digital',
-      checkoutLabel: 'Matrícula com Desconto',
-      courseSlug: 'lancamento-digital',
-    },
-    {
-      id: 'webinar',
-      title: 'Webinar de Alta Conversão',
-      subtitle: 'Aulas Ao Vivo & Vendas Perpétuas',
-      description:
-        'Roteiros de pitch invisível, templates de slides e gatilhos para fechar vendas em eventos ao vivo ou gravados.',
-      badge: 'Vendas Ao Vivo',
-      path: '/webinar',
-      icon: Video,
-      accentColor: 'text-indigo-400',
-      gradientFrom: 'from-indigo-500/20',
-      gradientTo: 'to-blue-500/10',
-      borderHover: 'hover:border-indigo-500/50',
-      checkoutUrl: '/matricula/serpro?curso=webinar-alta-conversao',
-      checkoutLabel: 'Matrícula com Desconto',
-      courseSlug: 'webinar-alta-conversao',
-    },
-    {
-      id: 'catalogo',
-      title: 'Catálogo Completo de Cursos',
-      subtitle: 'Todas as Áreas & Trilhas',
-      description:
-        'Acesse dezenas de cursos profissionalizantes com filtros por categoria, carga horária e emissão de certificado.',
-      badge: 'Catálogo Geral',
-      path: '/catalogo',
-      icon: BookOpen,
-      accentColor: 'text-emerald-400',
-      gradientFrom: 'from-emerald-500/20',
-      gradientTo: 'to-teal-500/10',
-      borderHover: 'hover:border-emerald-500/50',
-      checkoutUrl: '/catalogo',
-      checkoutLabel: 'Ver Todos os Cursos',
-    },
-  ]
+// Cards nativos fixos do ecossistema
+const NATIVE_PORTAIS: PortalCardItem[] = [
+  {
+    id: 'venda-cursos',
+    title: 'Portal de Vendas de Cursos',
+    subtitle: 'Venda Cursos · Formações Completas',
+    description:
+      'Página oficial de vendas das principais carreiras do portal: SERPRÓ, Informática Essencial e Redação 1000 com checkout integrado.',
+    path: '/venda-cursos',
+    icon: ShoppingBag,
+    badge: 'Vendas Ativas',
+    tag: 'Carreiras Oficiais',
+    accentColor: 'from-amber-500 to-orange-600',
+    glowColor: 'rgba(245, 158, 11, 0.25)',
+    stats: '3 Carreiras Principais',
+    courseSlug: 'serpro',
+    hasSalesPage: true,
+    category: 'vendas',
+  },
+  {
+    id: 'marketplace-digital',
+    title: 'Marketplace Digital',
+    subtitle: 'Formação em Vendas & Escala',
+    description:
+      'Portal temático de aceleração para criar, posicionar e escalar infoprodutos e serviços digitais em múltiplos canais de venda.',
+    path: '/marketplace-digital',
+    icon: DollarSign,
+    badge: 'Página de Vendas',
+    tag: 'Empreendedorismo',
+    accentColor: 'from-violet-500 to-purple-600',
+    glowColor: 'rgba(139, 92, 246, 0.25)',
+    stats: '60h Certificadas',
+    courseSlug: 'marketplace-digital',
+    hasSalesPage: true,
+    category: 'vendas',
+  },
+  {
+    id: 'afiliados-pro',
+    title: 'Portal de Afiliados Pro',
+    subtitle: 'Comissões & Tráfego Direto',
+    description:
+      'Página dedicada à formação profissional de afiliados: estratégias de tráfego pago, esteira de produtos e escala com alta comissão.',
+    path: '/afiliados',
+    icon: Megaphone,
+    badge: 'Página de Vendas',
+    tag: 'Tráfego & Performance',
+    accentColor: 'from-pink-500 to-rose-600',
+    glowColor: 'rgba(236, 72, 153, 0.25)',
+    stats: '40h de Conteúdo',
+    courseSlug: 'afiliados-pro',
+    hasSalesPage: true,
+    category: 'vendas',
+  },
+  {
+    id: 'lancamento-digital',
+    title: 'Portal Lançamento Digital',
+    subtitle: 'Método de Lançamento 6 em 7',
+    description:
+      'Portal temático voltado a experts, coprodutores e estrategistas que realizam lançamentos digitais de alto impacto.',
+    path: '/lancamento',
+    icon: Sparkles,
+    badge: 'Página de Vendas',
+    tag: 'Estratégia Digital',
+    accentColor: 'from-blue-500 to-cyan-600',
+    glowColor: 'rgba(14, 165, 233, 0.25)',
+    stats: '80h Intensivas',
+    courseSlug: 'lancamento-digital',
+    hasSalesPage: true,
+    category: 'vendas',
+  },
+  {
+    id: 'webinar-alta-conversao',
+    title: 'Portal Webinários de Conversão',
+    subtitle: 'Vendas ao Vivo & Apresentações',
+    description:
+      'Página temática sobre estruturação de webinários ao vivo, pitch de vendas irresistível e quebra de objeções em tempo real.',
+    path: '/webinar',
+    icon: Video,
+    badge: 'Página de Vendas',
+    tag: 'Pitch & Conversão',
+    accentColor: 'from-emerald-500 to-teal-600',
+    glowColor: 'rgba(16, 185, 129, 0.25)',
+    stats: '30h Práticas',
+    courseSlug: 'webinar-alta-conversao',
+    hasSalesPage: true,
+    category: 'vendas',
+  },
+  {
+    id: 'catalogo-geral',
+    title: 'Catálogo Geral de Cursos',
+    subtitle: 'Todas as Formações Mudar Curso',
+    description:
+      'Acesse a lista completa com todas as formações, trilhas de aprendizagem, materiais complementares e sala de aula interativa.',
+    path: '/catalogo',
+    icon: BookOpen,
+    badge: 'Catálogo Geral',
+    tag: 'Biblioteca Completa',
+    accentColor: 'from-indigo-500 to-violet-600',
+    glowColor: 'rgba(99, 102, 241, 0.25)',
+    stats: '35+ Cursos Disponíveis',
+    hasSalesPage: false,
+    category: 'catalogo',
+  },
+]
+
+export const Portais: React.FC = () => {
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const isAdminMaster = canAccessAdvancedEdition(user)
+
+  // Configurações persistidas
+  const [hubConfig, setHubConfig] = useState<PortaisHubConfig>(DEFAULT_PORTAIS_HUB_CONFIG)
+  const [isLoadingConfig, setIsLoadingConfig] = useState(true)
+
+  // Modo de Edição Avançada (exclusivo para admin_master)
+  const [isAdvancedEditMode, setIsAdvancedEditMode] = useState(false)
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false)
+  const [isNewEmbedModalOpen, setIsNewEmbedModalOpen] = useState(false)
+  const [editingEmbedCard, setEditingEmbedCard] = useState<PortalEmbedCard | null>(null)
+
+  // IA Master Assistant Modal
+  const [isIaAssistantOpen, setIsIaAssistantOpen] = useState(false)
+
+  // Visualizador de Embed (Iframe com modal)
+  const [activeEmbedViewer, setActiveEmbedViewer] = useState<{
+    open: boolean
+    title: string
+    url: string
+    badge?: string
+    description?: string
+  }>({
+    open: false,
+    title: '',
+    url: '',
+  })
+
+  // Filtro de busca e categoria
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<
+    'todos' | 'vendas' | 'catalogo' | 'embed'
+  >('todos')
+
+  // Carrega configurações iniciais
+  useEffect(() => {
+    let isMounted = true
+    async function loadData() {
+      try {
+        const cfg = await getPortaisHubConfig()
+        if (isMounted) {
+          setHubConfig(cfg)
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar portais_hub_config:', err)
+      } finally {
+        if (isMounted) {
+          setIsLoadingConfig(false)
+        }
+      }
+    }
+    loadData()
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Converte cards de embed configurados em PortalCardItem
+  const embedPortalCards = useMemo<PortalCardItem[]>(() => {
+    if (!hubConfig?.embedCards) return []
+    return hubConfig.embedCards
+      .filter((card) => card.active !== false)
+      .map((card) => ({
+        id: card.id,
+        title: card.title,
+        subtitle: card.tag || 'Página Externa Incorporada',
+        description: card.description || 'Ambiente externo integrado via iframe no portal.',
+        path: card.url,
+        isExternal: true,
+        embedUrl: card.url,
+        icon: Globe,
+        badge: card.badge || 'Embed',
+        tag: card.tag || 'Página Incorporada',
+        accentColor: 'from-violet-600 to-fuchsia-600',
+        glowColor: card.accentColor || 'rgba(139, 92, 246, 0.3)',
+        stats: 'Visualização Integrada',
+        hasSalesPage: false,
+        category: 'embed',
+      }))
+  }, [hubConfig.embedCards])
+
+  // Todos os cards combinados
+  const allCards = useMemo(() => {
+    return [...NATIVE_PORTAIS, ...embedPortalCards]
+  }, [embedPortalCards])
+
+  // Filtragem por busca e categoria
+  const filteredCards = useMemo(() => {
+    return allCards.filter((card) => {
+      const matchesCategory = selectedCategory === 'todos' || card.category === selectedCategory
+      const query = searchQuery.toLowerCase().trim()
+      const matchesQuery =
+        !query ||
+        card.title.toLowerCase().includes(query) ||
+        card.subtitle.toLowerCase().includes(query) ||
+        card.description.toLowerCase().includes(query) ||
+        card.tag.toLowerCase().includes(query)
+      return matchesCategory && matchesQuery
+    })
+  }, [allCards, selectedCategory, searchQuery])
+
+  // Seções organizadas
+  const vendasCards = useMemo(
+    () => filteredCards.filter((c) => c.category === 'vendas'),
+    [filteredCards],
+  )
+  const catalogoCards = useMemo(
+    () => filteredCards.filter((c) => c.category === 'catalogo'),
+    [filteredCards],
+  )
+  const embedsCards = useMemo(
+    () => filteredCards.filter((c) => c.category === 'embed'),
+    [filteredCards],
+  )
+
+  // Abertura de embed
+  const handleOpenEmbed = (card: PortalCardItem) => {
+    if (card.embedUrl) {
+      setActiveEmbedViewer({
+        open: true,
+        title: card.title,
+        url: card.embedUrl,
+        badge: card.badge,
+        description: card.description,
+      })
+    }
+  }
+
+  // Ação ao salvar nova configuração
+  const handleSaveConfig = async (newConfig: PortaisHubConfig) => {
+    await savePortaisHubConfig(newConfig)
+    setHubConfig(newConfig)
+  }
+
+  // Salvar novo card ou edição de embed
+  const handleSaveEmbedCard = async (savedCard: PortalEmbedCard) => {
+    const existingIndex = hubConfig.embedCards.findIndex((c) => c.id === savedCard.id)
+    let updatedCards: PortalEmbedCard[]
+    if (existingIndex >= 0) {
+      updatedCards = hubConfig.embedCards.map((c, i) => (i === existingIndex ? savedCard : c))
+    } else {
+      updatedCards = [...hubConfig.embedCards, savedCard]
+    }
+
+    const updatedConfig: PortaisHubConfig = {
+      ...hubConfig,
+      embedCards: updatedCards,
+    }
+
+    await savePortaisHubConfig(updatedConfig)
+    setHubConfig(updatedConfig)
+    toast({
+      title: 'Página incorporada com sucesso!',
+      description: 'O card já está visível na grade do hub de portais.',
+    })
+  }
+
+  // Deletar card de embed
+  const handleDeleteEmbedCard = async (cardId: string) => {
+    if (!window.confirm('Tem certeza que deseja excluir esta página incorporada?')) {
+      return
+    }
+    try {
+      const updatedConfig = await deletePortalEmbedCard(cardId)
+      setHubConfig(updatedConfig)
+      toast({
+        title: 'Card removido com sucesso!',
+        description: 'A página incorporada foi removida da grade.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao remover',
+        description: 'Não foi possível excluir o card.',
+        variant: 'destructive',
+      })
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 selection:bg-purple-500 selection:text-white flex flex-col justify-between">
-      {/* Top Banner de Navegação Rápida */}
-      <header className="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-4 md:px-8 py-3 flex items-center justify-between gap-4">
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 font-bold text-white hover:text-purple-300 transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-purple-500/20">
-              <Compass className="w-4 h-4" />
+    <div className="min-h-screen bg-gradient-to-b from-zinc-50 via-white to-zinc-50 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-zinc-100 pb-20">
+      {/* BARRA FLUTUANTE DE EDIÇÃO AVANÇADA (EXCLUSIVA PARA ADMIN_MASTER) */}
+      {isAdminMaster && (
+        <aside
+          aria-label="Controles de Edição Avançada do Hub de Portais"
+          className="sticky top-0 z-40 bg-zinc-950/95 text-white border-b border-violet-500/30 backdrop-blur-md px-4 py-2.5 shadow-xl transition-all"
+        >
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+              <Badge className="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-black text-[10px] uppercase tracking-wider px-2 py-0.5">
+                Admin Master
+              </Badge>
+              <span className="font-bold text-zinc-200 hidden sm:inline">
+                Edição Avançada do Hub de Portais
+              </span>
+              <span className="text-zinc-400 text-[11px] hidden md:inline">
+                · Incorporar páginas externas por embed & assistência IA
+              </span>
             </div>
-            <span className="text-sm md:text-base tracking-tight font-extrabold">
-              Portal Mudar Curso
-            </span>
-          </Link>
 
-          <nav className="flex items-center gap-2 sm:gap-3 text-xs">
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-slate-300 hover:text-white hover:bg-slate-900 text-xs h-8 px-2.5"
-            >
-              <Link to="/catalogo">
-                <BookOpen className="w-3.5 h-3.5 mr-1 text-emerald-400" />
-                Catálogo
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-slate-300 hover:text-white hover:bg-slate-900 text-xs h-8 px-2.5"
-            >
-              <Link to="/comunidade">
-                <MessageSquare className="w-3.5 h-3.5 mr-1 text-purple-400" />
-                Comunidade
-              </Link>
-            </Button>
-            <Button
-              asChild
-              size="sm"
-              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs h-8 px-3 font-semibold"
-            >
-              <Link to="/aluno">
-                <GraduationCap className="w-3.5 h-3.5 mr-1" />
-                Área do Aluno
-              </Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditingEmbedCard({
+                    id: `embed-${Date.now()}`,
+                    title: '',
+                    description: '',
+                    category: 'externo',
+                    url: 'https://',
+                    iconName: 'Globe',
+                    badge: 'Embed',
+                    tag: 'Página Externa',
+                    accentColor: '#8b5cf6',
+                    active: true,
+                    order: hubConfig.embedCards.length + 1,
+                  })
+                  setIsNewEmbedModalOpen(true)
+                }}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 px-3 rounded-xl shadow-xs gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Incorporar Página (Embed)</span>
+              </Button>
 
-      {/* Main Content */}
-      <main className="flex-1">
-        {/* Hero do Hub */}
-        <section className="relative pt-12 pb-12 px-4 md:px-8 max-w-6xl mx-auto text-center space-y-4">
-          <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/30 px-3.5 py-1 text-xs font-semibold inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 animate-pulse text-purple-400" />
-            Hub Central de Portais & Páginas
-          </Badge>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsIaAssistantOpen(true)}
+                className="bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:opacity-95 text-white font-bold text-xs h-8 px-3 rounded-xl shadow-xs gap-1.5"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                <span>IA Master</span>
+              </Button>
 
-          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight max-w-4xl mx-auto">
-            Portais{' '}
-            <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-indigo-400 bg-clip-text text-transparent">
-              Mudar Curso
-            </span>
-          </h1>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsConfigModalOpen(true)}
+                className="bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs h-8 px-3 rounded-xl border border-zinc-700 gap-1.5"
+              >
+                <Sliders className="w-3.5 h-3.5 text-violet-400" />
+                <span>Painel de Edição</span>
+              </Button>
 
-          <p className="text-sm sm:text-base md:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            Acesse rapidamente as páginas de vendas oficiais, lançamentos, webinários e o catálogo
-            completo de formações profissionais.
-          </p>
-        </section>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsAdvancedEditMode(!isAdvancedEditMode)}
+                className={`h-8 px-2.5 text-xs font-bold rounded-xl ${
+                  isAdvancedEditMode
+                    ? 'bg-violet-950 text-violet-300 border border-violet-500/40'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <Edit3 className="w-3.5 h-3.5 mr-1" />
+                {isAdvancedEditMode ? 'Ocultar Controles Inline' : 'Controles Inline'}
+              </Button>
+            </div>
+          </div>
+        </aside>
+      )}
 
-        {/* Grade de Portais */}
-        <section className="pb-16 px-4 md:px-8 max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {portais.map((portal) => {
-              const IconComponent = portal.icon
-              return (
-                <Card
-                  key={portal.id}
-                  className={`bg-slate-900/70 border-slate-800 ${portal.borderHover} transition-all duration-200 flex flex-col justify-between group shadow-lg hover:shadow-purple-500/10 hover:-translate-y-1 relative overflow-hidden`}
+      {/* HERO REFINADO DO HUB */}
+      <section className="relative overflow-hidden pt-10 sm:pt-14 pb-12 sm:pb-16 border-b border-zinc-200/80 dark:border-zinc-800/80">
+        {/* Glows de fundo sutis */}
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-500/10 dark:bg-violet-600/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-10 right-1/4 w-96 h-96 bg-fuchsia-500/10 dark:bg-fuchsia-600/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="max-w-3xl mx-auto text-center space-y-4">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-violet-100/80 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 text-xs font-bold tracking-wide shadow-xs">
+              <Compass className="w-3.5 h-3.5" />
+              <span>{hubConfig.hero.badge || 'Hub Oficial de Acesso Rápido'}</span>
+            </div>
+
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-zinc-900 dark:text-white leading-[1.15]">
+              {hubConfig.hero.title || 'Portais & Ecossistema Mudar Curso'}
+            </h1>
+
+            <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl mx-auto leading-relaxed">
+              {hubConfig.hero.subtitle ||
+                'Acesse nossos portais oficiais de vendas, áreas temáticas integradas, catálogo completo e páginas externas incorporadas em um único ambiente.'}
+            </p>
+
+            {/* BARRA DE PESQUISA & FILTRO RÁPIDO */}
+            <div className="pt-4 max-w-xl mx-auto space-y-3">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+                <Input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={
+                    hubConfig.hero.searchPlaceholder ||
+                    'Buscar portal por nome, objetivo ou categoria...'
+                  }
+                  className="pl-10 pr-4 h-11 rounded-2xl bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 shadow-sm text-sm focus-visible:ring-violet-500"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 font-bold"
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
+
+              {/* Botões de Categoria */}
+              <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                <Button
+                  type="button"
+                  variant={selectedCategory === 'todos' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSelectedCategory('todos')}
+                  className={`h-8 text-xs font-bold rounded-xl ${
+                    selectedCategory === 'todos'
+                      ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                      : 'text-zinc-600 dark:text-zinc-300'
+                  }`}
                 >
-                  <div
-                    className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${portal.gradientFrom} ${portal.gradientTo} rounded-full blur-2xl pointer-events-none -mr-8 -mt-8 opacity-70 group-hover:opacity-100 transition-opacity`}
+                  Todos ({allCards.length})
+                </Button>
+                <Button
+                  type="button"
+                  variant={selectedCategory === 'vendas' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSelectedCategory('vendas')}
+                  className={`h-8 text-xs font-bold rounded-xl ${
+                    selectedCategory === 'vendas'
+                      ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                      : 'text-zinc-600 dark:text-zinc-300'
+                  }`}
+                >
+                  <ShoppingBag className="w-3 h-3 mr-1" />
+                  Portais de Vendas ({NATIVE_PORTAIS.filter((c) => c.category === 'vendas').length})
+                </Button>
+                <Button
+                  type="button"
+                  variant={selectedCategory === 'catalogo' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSelectedCategory('catalogo')}
+                  className={`h-8 text-xs font-bold rounded-xl ${
+                    selectedCategory === 'catalogo'
+                      ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                      : 'text-zinc-600 dark:text-zinc-300'
+                  }`}
+                >
+                  <BookOpen className="w-3 h-3 mr-1" />
+                  Catálogo
+                </Button>
+                {embedPortalCards.length > 0 && (
+                  <Button
+                    type="button"
+                    variant={selectedCategory === 'embed' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setSelectedCategory('embed')}
+                    className={`h-8 text-xs font-bold rounded-xl ${
+                      selectedCategory === 'embed'
+                        ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                        : 'text-zinc-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    <Globe className="w-3 h-3 mr-1" />
+                    Páginas Incorporadas ({embedPortalCards.length})
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CONTEÚDO PRINCIPAL DO HUB ORGANIZADO EM SEÇÕES */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 space-y-14">
+        {/* SEÇÃO 1: PORTAIS DE VENDAS & CAMPANHAS ATIVAS */}
+        {(selectedCategory === 'todos' || selectedCategory === 'vendas') &&
+          vendasCards.length > 0 && (
+            <section className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-zinc-200/70 dark:border-zinc-800 pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      <ShoppingBag className="w-4 h-4" />
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white">
+                      {hubConfig.sections.vendasTitle || 'Portais de Vendas & Campanhas Ativas'}
+                    </h2>
+                  </div>
+                  <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                    {hubConfig.sections.vendasSubtitle ||
+                      'Landing pages de alta conversão para programas de aceleração e carreiras'}
+                  </p>
+                </div>
+
+                <Badge className="self-start sm:self-auto bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold">
+                  Checkouts Oficiais Asaas
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {vendasCards.map((card) => (
+                  <PortalCard
+                    key={card.id}
+                    card={card}
+                    onOpenEmbed={handleOpenEmbed}
+                    isAdvancedMode={isAdvancedEditMode && isAdminMaster}
+                    onEditEmbed={(id) => {
+                      const found = hubConfig.embedCards.find((c) => c.id === id)
+                      if (found) {
+                        setEditingEmbedCard(found)
+                        setIsNewEmbedModalOpen(true)
+                      }
+                    }}
+                    onDeleteEmbed={handleDeleteEmbedCard}
                   />
+                ))}
+              </div>
+            </section>
+          )}
 
-                  <CardContent className="p-6 space-y-4 flex-1 flex flex-col justify-between relative z-10">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div
-                          className={`w-11 h-11 rounded-xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center ${portal.accentColor} shadow-inner`}
-                        >
-                          <IconComponent className="w-5 h-5" />
-                        </div>
-                        <Badge
-                          variant="secondary"
-                          className="bg-slate-800 text-slate-300 border-slate-700/80 text-[11px] font-medium"
-                        >
-                          {portal.badge}
-                        </Badge>
-                      </div>
+        {/* SEÇÃO 2: PÁGINAS INCORPORADAS (EMBED) */}
+        {(selectedCategory === 'todos' || selectedCategory === 'embed') &&
+          (embedsCards.length > 0 || (isAdminMaster && isAdvancedEditMode)) && (
+            <section className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-zinc-200/70 dark:border-zinc-800 pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
+                      <Globe className="w-4 h-4" />
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white">
+                      {hubConfig.sections.embedsTitle || 'Páginas & Portais Incorporados (Embed)'}
+                    </h2>
+                  </div>
+                  <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                    {hubConfig.sections.embedsSubtitle ||
+                      'Ambientes externos e ferramentas incorporadas com navegação em tela cheia'}
+                  </p>
+                </div>
 
-                      <div>
-                        <h2 className="text-lg font-bold text-white group-hover:text-purple-300 transition-colors leading-snug">
-                          {portal.title}
-                        </h2>
-                        <p className="text-xs font-medium text-slate-400 mt-0.5">
-                          {portal.subtitle}
-                        </p>
-                      </div>
+                {isAdminMaster && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setEditingEmbedCard({
+                        id: `embed-${Date.now()}`,
+                        title: '',
+                        description: '',
+                        category: 'externo',
+                        url: 'https://',
+                        iconName: 'Globe',
+                        badge: 'Embed',
+                        tag: 'Página Externa',
+                        accentColor: '#8b5cf6',
+                        active: true,
+                        order: hubConfig.embedCards.length + 1,
+                      })
+                      setIsNewEmbedModalOpen(true)
+                    }}
+                    className="self-start sm:self-auto bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-8 px-3 rounded-xl gap-1.5 shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Adicionar Embed</span>
+                  </Button>
+                )}
+              </div>
 
-                      <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                        {portal.description}
-                      </p>
-                    </div>
+              {embedsCards.length === 0 ? (
+                <div className="p-8 text-center rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30">
+                  <Globe className="w-8 h-8 mx-auto text-zinc-400 mb-2" />
+                  <p className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
+                    Nenhuma página incorporada adicionada ainda.
+                  </p>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Adicione links de portais externos pelo modo de Edição Avançada.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {embedsCards.map((card) => (
+                    <PortalCard
+                      key={card.id}
+                      card={card}
+                      onOpenEmbed={handleOpenEmbed}
+                      isAdvancedMode={isAdvancedEditMode && isAdminMaster}
+                      onEditEmbed={(id) => {
+                        const found = hubConfig.embedCards.find((c) => c.id === id)
+                        if (found) {
+                          setEditingEmbedCard(found)
+                          setIsNewEmbedModalOpen(true)
+                        }
+                      }}
+                      onDeleteEmbed={handleDeleteEmbedCard}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
-                    <div className="pt-4 border-t border-slate-800/80 space-y-2 mt-4">
-                      {/* Botão Principal: Acessar Portal */}
-                      <Button
-                        asChild
-                        className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs sm:text-sm h-10 shadow-md shadow-purple-500/20"
-                      >
-                        <Link to={portal.path}>
-                          Acessar Página
-                          <ArrowRight className="w-4 h-4 ml-1.5 transition-transform group-hover:translate-x-0.5" />
-                        </Link>
-                      </Button>
+        {/* SEÇÃO 3: EXPLORAR CATÁLOGO & COMUNIDADE */}
+        {(selectedCategory === 'todos' || selectedCategory === 'catalogo') &&
+          catalogoCards.length > 0 && (
+            <section className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-zinc-200/70 dark:border-zinc-800 pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                      <BookOpen className="w-4 h-4" />
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white">
+                      {hubConfig.sections.catalogoTitle || 'Explorar Catálogo & Comunidade'}
+                    </h2>
+                  </div>
+                  <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                    {hubConfig.sections.catalogoSubtitle ||
+                      'Catálogo de formações com certificação e sala de aula'}
+                  </p>
+                </div>
 
-                      {/* Botão Secundário: Matrícula direta / Ver curso */}
-                      {portal.checkoutUrl && (
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="sm"
-                          className="w-full border-slate-800 bg-slate-900/80 text-slate-300 hover:text-white hover:bg-slate-800 hover:border-slate-700 text-xs h-8.5 font-medium"
-                        >
-                          <Link to={portal.checkoutUrl}>
-                            <CreditCard className="w-3.5 h-3.5 mr-1.5 text-purple-400" />
-                            {portal.checkoutLabel || 'Abrir página de vendas'}
-                            <ExternalLink className="w-3 h-3 ml-auto text-slate-500" />
-                          </Link>
-                        </Button>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
+                <Badge className="self-start sm:self-auto bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-xs font-bold">
+                  Acesso de Alunos & Comunidade
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {catalogoCards.map((card) => (
+                  <PortalCard
+                    key={card.id}
+                    card={card}
+                    onOpenEmbed={handleOpenEmbed}
+                    isAdvancedMode={isAdvancedEditMode && isAdminMaster}
+                    onEditEmbed={(id) => {
+                      const found = hubConfig.embedCards.find((c) => c.id === id)
+                      if (found) {
+                        setEditingEmbedCard(found)
+                        setIsNewEmbedModalOpen(true)
+                      }
+                    }}
+                    onDeleteEmbed={handleDeleteEmbedCard}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+        {/* NENHUM RESULTADO NA BUSCA */}
+        {filteredCards.length === 0 && (
+          <div className="p-12 text-center rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 space-y-3">
+            <Search className="w-10 h-10 mx-auto text-zinc-400" />
+            <h3 className="text-base font-bold text-zinc-800 dark:text-zinc-200">
+              Nenhum portal encontrado para &quot;{searchQuery}&quot;
+            </h3>
+            <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+              Tente pesquisar com outro termo ou selecione a categoria &quot;Todos&quot; para exibir
+              a lista completa.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('')
+                setSelectedCategory('todos')
+              }}
+              className="text-xs font-bold rounded-xl mt-2"
+            >
+              Restaurar Lista Completa
+            </Button>
           </div>
-        </section>
-
-        {/* Faixa de Confiança */}
-        <section className="py-10 px-4 md:px-8 max-w-4xl mx-auto border-t border-slate-800/80 text-center">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-400">
-            <div className="flex items-center justify-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Garantia incondicional de 7 dias</span>
-            </div>
-            <div className="flex items-center justify-center gap-2">
-              <Sparkles className="w-4 h-4 text-purple-400" />
-              <span>Acesso imediato após confirmação</span>
-            </div>
-            <div className="flex items-center justify-center gap-2">
-              <GraduationCap className="w-4 h-4 text-indigo-400" />
-              <span>Certificados com autenticidade pública</span>
-            </div>
-          </div>
-        </section>
+        )}
       </main>
 
-      {/* Rodapé com atalhos discretos para / e /comunidade */}
-      <footer className="border-t border-slate-800/80 bg-slate-950/90 py-8 px-4 md:px-8 text-center text-xs text-slate-400">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© {new Date().getFullYear()} Mudar Curso — Todos os direitos reservados.</p>
+      {/* MODAL 1: VISUALIZADOR DE PÁGINA INCORPORADA (EMBED VIEWER) */}
+      <PortalEmbedViewerModal
+        open={activeEmbedViewer.open}
+        onOpenChange={(open) => setActiveEmbedViewer((prev) => ({ ...prev, open }))}
+        title={activeEmbedViewer.title}
+        url={activeEmbedViewer.url}
+        badge={activeEmbedViewer.badge}
+        description={activeEmbedViewer.description}
+      />
 
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium">
-            <Link
-              to="/"
-              className="text-slate-300 hover:text-purple-400 transition-colors inline-flex items-center gap-1"
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              Início / Planner
-            </Link>
-            <span className="text-slate-700">·</span>
-            <Link
-              to="/comunidade"
-              className="text-slate-300 hover:text-purple-400 transition-colors inline-flex items-center gap-1"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              Comunidade
-            </Link>
-            <span className="text-slate-700">·</span>
-            <Link to="/catalogo" className="text-slate-300 hover:text-purple-400 transition-colors">
-              Catálogo
-            </Link>
-            <span className="text-slate-700">·</span>
-            <Link
-              to="/matricula/serpro"
-              className="text-purple-400 hover:text-purple-300 transition-colors"
-            >
-              Matrícula Online
-            </Link>
-          </div>
-        </div>
-      </footer>
+      {/* MODAL 2: PAINEL DE EDIÇÃO AVANÇADA COMPLETO (ADMIN MASTER) */}
+      <EdicaoAvancadaPortaisModal
+        open={isConfigModalOpen}
+        onOpenChange={setIsConfigModalOpen}
+        config={hubConfig}
+        onSaveConfig={handleSaveConfig}
+        onPreviewEmbed={(card) => {
+          setActiveEmbedViewer({
+            open: true,
+            title: card.title,
+            url: card.url,
+            badge: card.badge,
+            description: card.description,
+          })
+        }}
+      />
+
+      {/* MODAL 3: INCORPORAR NOVO CARD DE EMBED RÁPIDO (ADMIN MASTER) */}
+      <PortalEmbedCardModal
+        open={isNewEmbedModalOpen}
+        onOpenChange={setIsNewEmbedModalOpen}
+        initialCard={editingEmbedCard}
+        onSaveCard={handleSaveEmbedCard}
+        onOpenIaHelper={() => {
+          setIsNewEmbedModalOpen(false)
+          setIsIaAssistantOpen(true)
+        }}
+      />
+
+      {/* MODAL 4: IA MASTER ASSISTENTE (REAPROVEITADO) */}
+      <IaMasterAssistantModal
+        open={isIaAssistantOpen}
+        onOpenChange={setIsIaAssistantOpen}
+        title="IA Master · Otimizar Conteúdo do Hub de Portais"
+        description="Gere títulos persuasivos, slogans modernos e descrições claras para enriquecer o hub de portais. Edite antes de aplicar."
+        contextType="landing_copy"
+        initialContext={hubConfig.hero.title}
+        currentContent={`${hubConfig.hero.title}\n\n${hubConfig.hero.subtitle}`}
+        quickPrompts={[
+          'Criar chamada executiva convidando alunos e afiliados a explorar os portais de vendas',
+          'Sugerir slogan moderno para o ecossistema integrado Mudar Curso',
+          'Gerar descrição clara para páginas externas e ferramentas incorporadas no hub',
+        ]}
+        onApply={(refinedContent) => {
+          const lines = refinedContent.split('\n').filter((l) => l.trim().length > 0)
+          const newTitle = lines[0] ? lines[0].replace(/^#+\s*/, '') : hubConfig.hero.title
+          const newSub = lines.slice(1).join(' ') || hubConfig.hero.subtitle
+
+          const updatedConfig: PortaisHubConfig = {
+            ...hubConfig,
+            hero: {
+              ...hubConfig.hero,
+              title: newTitle.substring(0, 90),
+              subtitle: newSub.substring(0, 240),
+            },
+          }
+          handleSaveConfig(updatedConfig)
+          toast({
+            title: 'Hero atualizado pela IA Master!',
+            description: 'As alterações foram salvas automaticamente.',
+          })
+        }}
+      />
     </div>
   )
 }
+
+/**
+ * Componente de Card Individual do Hub de Portais
+ */
+interface PortalCardProps {
+  card: PortalCardItem
+  onOpenEmbed: (card: PortalCardItem) => void
+  isAdvancedMode?: boolean
+  onEditEmbed?: (id: string) => void
+  onDeleteEmbed?: (id: string) => void
+}
+
+const PortalCard: React.FC<PortalCardProps> = ({
+  card,
+  onOpenEmbed,
+  isAdvancedMode,
+  onEditEmbed,
+  onDeleteEmbed,
+}) => {
+  const IconComponent = card.icon
+
+  return (
+    <div className="group relative rounded-3xl p-6 bg-white dark:bg-zinc-900/80 border border-zinc-200/90 dark:border-zinc-800/90 hover:border-violet-300 dark:hover:border-violet-700 transition-all duration-300 hover:shadow-xl dark:hover:shadow-2xl dark:hover:shadow-violet-950/20 flex flex-col justify-between overflow-hidden">
+      {/* Glow de fundo no hover */}
+      <div
+        className="absolute -right-12 -top-12 w-36 h-36 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-2xl pointer-events-none"
+        style={{ backgroundColor: card.glowColor }}
+      />
+
+      {/* Ações inline em modo de Edição Avançada para embeds */}
+      {isAdvancedMode && card.isExternal && (
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1 bg-zinc-950/90 border border-zinc-700/80 rounded-xl p-1 shadow-lg backdrop-blur-xs">
+          {onEditEmbed && (
+            <button
+              type="button"
+              onClick={() => onEditEmbed(card.id)}
+              className="p-1.5 text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition"
+              title="Editar Embed"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-violet-400" />
+            </button>
+          )}
+          {onDeleteEmbed && (
+            <button
+              type="button"
+              onClick={() => onDeleteEmbed(card.id)}
+              className="p-1.5 text-zinc-300 hover:text-rose-400 hover:bg-zinc-800 rounded-lg transition"
+              title="Excluir Embed"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+            </button>
+          )}
+        </div>
+      )}
+
+      <div>
+        {/* Topo: Ícone + Badges */}
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div
+            className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${card.accentColor} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-300 shrink-0`}
+          >
+            <IconComponent className="w-6 h-6" />
+          </div>
+
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <Badge className="bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800/80 text-[10px] font-black uppercase tracking-wider">
+              {card.badge}
+            </Badge>
+            <span className="text-[10px] text-zinc-400 font-semibold">{card.tag}</span>
+          </div>
+        </div>
+
+        {/* Título e Subtítulo */}
+        <div className="space-y-1 mb-2.5">
+          <h3 className="text-base sm:text-lg font-black text-zinc-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+            {card.title}
+          </h3>
+          <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">{card.subtitle}</p>
+        </div>
+
+        {/* Descrição */}
+        <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed mb-4 line-clamp-3">
+          {card.description}
+        </p>
+      </div>
+
+      {/* Rodapé: Estatística + Botões de Ação */}
+      <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3">
+        <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+          <span className="font-semibold text-zinc-700 dark:text-zinc-300">{card.stats}</span>
+          <span className="text-[11px] font-mono text-zinc-400">Acesso Imediato</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {card.isExternal ? (
+            <Button
+              type="button"
+              onClick={() => onOpenEmbed(card)}
+              className="flex-1 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white font-bold text-xs h-9 rounded-xl shadow-xs gap-1.5"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Abrir Página (Embed)</span>
+            </Button>
+          ) : (
+            <Button
+              asChild
+              className="flex-1 bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-900 font-bold text-xs h-9 rounded-xl shadow-xs group/btn"
+            >
+              <Link to={card.path} className="flex items-center justify-center gap-1.5">
+                <span>Acessar Portal</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />
+              </Link>
+            </Button>
+          )}
+
+          {card.courseSlug && (
+            <Button
+              asChild
+              variant="outline"
+              className="border-violet-200 dark:border-violet-800 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-bold text-xs h-9 px-3 rounded-xl shrink-0"
+              title="Matrícula direta na formação"
+            >
+              <Link to={`/matricula/serpro?curso=${card.courseSlug}`}>Matrícula</Link>
+            </Button>
+          )}
+
+          {card.isExternal && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => window.open(card.path, '_blank', 'noopener,noreferrer')}
+              className="h-9 w-9 p-0 text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-xl shrink-0"
+              title="Abrir diretamente em nova aba"
+            >
+              <ExternalLink className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default Portais
