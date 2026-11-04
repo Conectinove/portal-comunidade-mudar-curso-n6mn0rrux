@@ -1248,6 +1248,21 @@ export default function SalaDeAula() {
         {/* Toggle superior com as visões da Sala de Aula e Trilhas com IA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none sm:flex-wrap">
+            <button
+              onClick={() => {
+                if (activeCourse?.id) {
+                  navigate(`/curso/${activeCourse.id}`)
+                } else {
+                  navigate('/curso/windows-11')
+                }
+              }}
+              className="shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-xs hover:shadow-md min-h-[38px] touch-target border bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600"
+              title="Abrir o Portal Dedicado deste curso com edição completa inline, módulos, capas e blocos MagicAuthor"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
+              <span>Curso Editável (Portal)</span>
+            </button>
+
             {panelConfig.tabs && panelConfig.tabs.length > 0 ? (
               panelConfig.tabs
                 .filter((t) => t.visible || perms.isAdminMaster)

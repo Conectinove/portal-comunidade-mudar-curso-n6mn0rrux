@@ -5,13 +5,24 @@ import type {
   LearningTrackRecord,
 } from '@/types/community'
 
+export interface LearningTrackCourseItem {
+  id: string
+  course_id: string
+  course_title: string
+  completed_lessons: number
+  total_lessons: number
+  progress_percent: number
+  duration_hours?: number
+}
+
 export interface LearningTrackWithCourses extends LearningTrackRecord {
   coursesList: CourseRecord[]
+  courses: LearningTrackCourseItem[]
   coursesCount: number
   totalDurationHours: number
   progressPercent?: number
   completedCoursesCount?: number
-  nextCourse?: CourseRecord | null
+  nextCourse?: LearningTrackCourseItem | null
   isCompleted?: boolean
 }
 
@@ -48,9 +59,7 @@ export async function listActiveLearningTracks(options?: {
 /**
  * Busca uma trilha pelo ID com seus cursos vinculados em ordem.
  */
-export async function getLearningTrackById(
-  trackId: string,
-): Promise<{
+export async function getLearningTrackById(trackId: string): Promise<{
   track: LearningTrackRecord
   links: LearningTrackCourseLinkRecord[]
   courses: CourseRecord[]
@@ -198,6 +207,116 @@ export async function deleteLearningTrack(trackId: string): Promise<boolean> {
 /**
  * Notifica o aluno no sino ao atingir 100% de conclusão da trilha.
  */
+/**
+ * Lista trilhas de aprendizagem enriquecidas com o progresso do aluno (cursos concluídos, %, próximo curso).
+ */
+export async function getLearningTracksWithProgress(
+  userId?: string,
+): Promise<LearningTrackWithCourses[]> {
+  const targetUser = userId || pb.authStore?.record?.id
+  const tracks = await listActiveLearningTracks({ all: false })
+  if (tracks.length === 0) return []
+
+  // 1. Busca todas as aulas concluídas do aluno para cálculo de %
+  let completedLessonIds = new Set<string>()
+  if (targetUser) {
+    try {
+      const progresses = await pb.collection('lesson_progress').getFullList({
+        filter: `user = "${targetUser}" && status = "concluida"`,
+        fields: 'lesson',
+        requestKey: null,
+      })
+      completedLessonIds = new Set(progresses.map((p) => p.lesson).filter(Boolean))
+    } catch {
+      /* fallback */
+    }
+  }
+
+  // 2. Busca todas as aulas publicadas para mapear curso -> total de aulas e concluídas
+  const allLessons = await pb
+    .collection('classroom_lessons')
+    .getFullList({
+      filter: 'published = true',
+      fields: 'id,course_id,duration_minutes',
+      requestKey: null,
+    })
+    .catch(() => [] as any[])
+
+  const courseLessonMap = new Map<string, { total: number; completed: number; duration: number }>()
+  for (const l of allLessons) {
+    const cId = l.course_id
+    if (!cId) continue
+    const curr = courseLessonMap.get(cId) || { total: 0, completed: 0, duration: 0 }
+    curr.total += 1
+    curr.duration += Number(l.duration_minutes || 15)
+    if (completedLessonIds.has(l.id)) {
+      curr.completed += 1
+    }
+    courseLessonMap.set(cId, curr)
+  }
+
+  const results: LearningTrackWithCourses[] = []
+
+  for (const track of tracks) {
+    const full = await getLearningTrackById(track.id)
+    const coursesList = full?.courses || []
+    const coursesCount = coursesList.length
+
+    let totalTrackLessons = 0
+    let completedTrackLessons = 0
+    let totalTrackDurationHours = 0
+    let completedCoursesCount = 0
+    let nextCourse: CourseRecord | null = null
+
+    for (const course of coursesList) {
+      const stats = courseLessonMap.get(course.id) || { total: 0, completed: 0, duration: 0 }
+      const courseHours =
+        (course as any).course_duration_hours ||
+        (course as any).duration_hours ||
+        Math.round((stats.duration || 60) / 60)
+      totalTrackDurationHours += Number(courseHours)
+
+      totalTrackLessons += stats.total
+      completedTrackLessons += stats.completed
+
+      const isCourseDone = stats.total > 0 && stats.completed >= stats.total
+      if (isCourseDone) {
+        completedCoursesCount++
+      } else if (!nextCourse) {
+        nextCourse = course
+      }
+    }
+
+    // Progresso percentual ponderado por aulas (ou por cursos se não houver aulas)
+    let progressPercent = 0
+    if (totalTrackLessons > 0) {
+      progressPercent = Math.min(100, Math.round((completedTrackLessons / totalTrackLessons) * 100))
+    } else if (coursesCount > 0) {
+      progressPercent = Math.min(100, Math.round((completedCoursesCount / coursesCount) * 100))
+    }
+
+    const isCompleted = coursesCount > 0 && completedCoursesCount === coursesCount
+
+    // Disparar notificação se for 100% e o aluno ainda não foi notificado
+    if (isCompleted && targetUser) {
+      notifyTrackCompleted(track.title, targetUser).catch(() => {})
+    }
+
+    results.push({
+      ...track,
+      coursesList,
+      coursesCount,
+      totalDurationHours: Math.max(1, totalTrackDurationHours),
+      progressPercent,
+      completedCoursesCount,
+      nextCourse: nextCourse || (coursesList[0] ?? null),
+      isCompleted,
+    })
+  }
+
+  return results
+}
+
 export async function notifyTrackCompleted(trackTitle: string, userId?: string): Promise<void> {
   const targetUser = userId || pb.authStore?.record?.id
   if (!targetUser) return

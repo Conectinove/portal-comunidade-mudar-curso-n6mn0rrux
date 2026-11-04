@@ -585,7 +585,7 @@ export type CourseCertificateRecord = RecordModel & {
   expand?: {
     user?: UserRecord
     course?: CourseRecord
-    lesson?: LessonRecord
+    lesson?: ClassLessonRecord
   }
 }
 

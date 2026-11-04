@@ -38,6 +38,7 @@ const Desafios = lazy(() => import('@/pages/Desafios'))
 const Recompensas = lazy(() => import('@/pages/Recompensas'))
 const Simulado = lazy(() => import('@/pages/Simulado'))
 const Certificados = lazy(() => import('@/pages/Certificados'))
+const TrilhasAprendizado = lazy(() => import('@/pages/TrilhasAprendizado'))
 const ValidarCertificado = lazy(() => import('@/pages/ValidarCertificado'))
 const ValidarContratoPublico = lazy(() =>
   import('@/pages/ValidarContratoPublico').then((m) => ({ default: m.ValidarContratoPublico })),
@@ -117,6 +118,7 @@ function RouteTitleManager() {
       defaultTitle = `Central de Comando · ${brand}`
     else if (path === '/comunidade/feed') defaultTitle = `Feed da Comunidade · ${brand}`
     else if (path === '/comunidade/sala-de-aula') defaultTitle = `Sala de Aula · ${brand}`
+    else if (path === '/comunidade/trilhas') defaultTitle = `Trilhas de Aprendizado · ${brand}`
     else if (path === '/comunidade/carreiras')
       defaultTitle = `Carreiras nas Indústrias Criativas & Tech · ${brand}`
     else if (path.startsWith('/comunidade/carreiras/'))
@@ -323,6 +325,7 @@ export default function App() {
                   <Route path="/comunidade/carreiras/:slug" element={<CarreiraDetalhes />} />
                   <Route path="/comunidade/metas" element={<Metas />} />
                   <Route path="/comunidade/simulado" element={<Simulado />} />
+                  <Route path="/comunidade/trilhas" element={<TrilhasAprendizado />} />
                   <Route path="/comunidade/certificados" element={<Certificados />} />
                   <Route path="/comunidade/eventos" element={<Eventos />} />
                   <Route path="/comunidade/materiais" element={<Materiais />} />

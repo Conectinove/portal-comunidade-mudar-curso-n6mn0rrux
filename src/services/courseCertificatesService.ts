@@ -270,6 +270,38 @@ export async function findCertificateByVerificationCode(
 /**
  * Conta total de certificados emitidos para um curso específico.
  */
+/**
+ * Emite certificado específico de aula para o aluno.
+ */
+export async function issueLessonCertificate(params: {
+  userId: string
+  courseId: string
+  lessonId: string
+  lessonTitle: string
+  studentName?: string
+  courseTitle?: string
+  instructorName?: string
+  track?: string
+  score?: number
+  metadata?: Record<string, any>
+}): Promise<{ certificate: CourseCertificateRecord; isNew: boolean }> {
+  return issueCourseCertificate({
+    ...params,
+    certificateType: 'aula',
+    durationHours: 1,
+  })
+}
+
+/**
+ * Busca certificado de aula de um aluno.
+ */
+export async function getLessonCertificate(
+  lessonId: string,
+  userId?: string,
+): Promise<CourseCertificateRecord | null> {
+  return getStudentLessonCertificate(lessonId, userId)
+}
+
 export async function countCourseCertificates(courseId: string): Promise<number> {
   if (!courseId) return 0
   try {

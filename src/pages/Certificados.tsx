@@ -53,8 +53,20 @@ export default function Certificados() {
       .finally(() => setLoading(false))
   }, [user?.id])
 
-  const filteredCourseCerts = courseCertificates.filter(
+  const courseCertsOnly = courseCertificates.filter((c) => c.certificate_type !== 'aula')
+  const lessonCertsOnly = courseCertificates.filter((c) => c.certificate_type === 'aula')
+
+  const filteredCourseCerts = courseCertsOnly.filter(
     (c) =>
+      (c.course_title || '').toLowerCase().includes(search.toLowerCase()) ||
+      (c.track || '').toLowerCase().includes(search.toLowerCase()) ||
+      c.code.toLowerCase().includes(search.toLowerCase()) ||
+      (c.student_name || '').toLowerCase().includes(search.toLowerCase()),
+  )
+
+  const filteredLessonCerts = lessonCertsOnly.filter(
+    (c) =>
+      (c.lesson_title || '').toLowerCase().includes(search.toLowerCase()) ||
       (c.course_title || '').toLowerCase().includes(search.toLowerCase()) ||
       (c.track || '').toLowerCase().includes(search.toLowerCase()) ||
       c.code.toLowerCase().includes(search.toLowerCase()) ||
@@ -69,7 +81,7 @@ export default function Certificados() {
   )
 
   const totalCertificates = certificates.length + courseCertificates.length
-  const totalFiltered = filtered.length + filteredCourseCerts.length
+  const totalFiltered = filtered.length + filteredCourseCerts.length + filteredLessonCerts.length
 
   const handleOpenCourseCert = (cert: CourseCertificateRecord) => {
     setSelectedCourseCert(cert)
@@ -430,6 +442,123 @@ export default function Certificados() {
                               size="sm"
                               variant="ghost"
                               className="rounded-full text-xs font-bold text-violet-600 hover:bg-violet-50 dark:text-violet-400"
+                              title="Verificar autenticidade no Portal de Validação"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    </Surface>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Seção Nova: Certificados de Aulas */}
+          {filteredLessonCerts.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Award className="h-4 w-4 text-amber-500" />
+                <h3 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
+                  Certificados de Aulas Concluídas ({filteredLessonCerts.length})
+                </h3>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {filteredLessonCerts.map((cert) => {
+                  const dateStr =
+                    cert.issued_at || cert.created
+                      ? new Date(cert.issued_at || cert.created).toLocaleDateString('pt-BR')
+                      : 'Data não informada'
+
+                  return (
+                    <Surface
+                      key={cert.id}
+                      className="overflow-hidden p-5 flex flex-col justify-between border-amber-200 transition hover:border-amber-400 dark:border-white/10 dark:hover:border-amber-600 shadow-sm bg-gradient-to-br from-amber-50/40 via-background to-background"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2 border-b border-amber-100 pb-3 dark:border-amber-900/40">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
+                              <Award className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 block">
+                                AULA DOMINADA
+                              </span>
+                              <h3 className="text-base font-black text-foreground">
+                                {cert.lesson_title || 'Aula Concluída'}
+                              </h3>
+                              <p className="text-xs text-muted-foreground">
+                                {cert.course_title || 'Curso MudarCurso'}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3" /> Válido
+                          </span>
+                        </div>
+
+                        <div className="mt-3.5 space-y-1.5 text-xs text-muted-foreground">
+                          <p className="flex items-center gap-2">
+                            <Calendar className="h-3.5 w-3.5 text-amber-500" />
+                            <span>
+                              Emitido em: <strong className="text-foreground">{dateStr}</strong>
+                            </span>
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <Clock className="h-3.5 w-3.5 text-amber-500" />
+                            <span>
+                              Carga estimada:{' '}
+                              <strong className="text-foreground">
+                                {cert.duration_hours || 1} hora
+                              </strong>
+                              {cert.track && (
+                                <span className="ml-1 text-muted-foreground">
+                                  · Trilha: {cert.track}
+                                </span>
+                              )}
+                            </span>
+                          </p>
+                          <div className="mt-3 rounded-xl bg-amber-50/80 p-2.5 dark:bg-white/5 border border-amber-100 dark:border-white/5">
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                              Código de Verificação da Aula
+                            </span>
+                            <code className="text-xs font-mono font-black text-amber-700 dark:text-amber-300 select-all">
+                              {cert.code}
+                            </code>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-5 pt-3 border-t border-amber-100 dark:border-amber-900/40 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => handleOpenCourseCert(cert)}
+                            className="bg-amber-600 hover:bg-amber-700 text-white rounded-full px-3 text-xs font-bold"
+                          >
+                            <Award className="mr-1.5 h-3.5 w-3.5" />
+                            Visualizar / Baixar
+                          </Button>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleCopyLink(cert.code)}
+                            className="rounded-full text-xs font-bold border-amber-200 hover:bg-amber-50 dark:border-amber-800"
+                          >
+                            <Copy className="mr-1 h-3.5 w-3.5" />
+                            Copiar Link
+                          </Button>
+                          <Link to={`/verificar-certificado/${cert.code}`} target="_blank">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="rounded-full text-xs font-bold text-amber-600 hover:bg-amber-50 dark:text-amber-400"
                               title="Verificar autenticidade no Portal de Validação"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />

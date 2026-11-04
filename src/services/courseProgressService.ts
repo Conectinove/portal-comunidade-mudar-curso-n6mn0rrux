@@ -274,9 +274,27 @@ export async function getStudentCourseProgress(
 /**
  * Carrega a visão de progresso de todos os alunos para um curso no Admin.
  */
-export async function getCourseStudentsProgressAdmin(
-  courseId: string,
-): Promise<{
+/**
+ * Alias semântico para relatório completo de progresso do aluno.
+ */
+export async function getStudentComprehensiveProgressReport(
+  studentId: string,
+): Promise<StudentCourseProgressReport> {
+  return getStudentCourseProgress(studentId)
+}
+
+/**
+ * Alias semântico para relatório de progresso do curso/turma no Admin.
+ */
+export async function getCourseCohortProgressReport(courseId: string): Promise<{
+  courseTitle: string
+  totalLessons: number
+  students: CourseStudentProgressAdminItem[]
+}> {
+  return getCourseStudentsProgressAdmin(courseId)
+}
+
+export async function getCourseStudentsProgressAdmin(courseId: string): Promise<{
   courseTitle: string
   totalLessons: number
   students: CourseStudentProgressAdminItem[]

@@ -120,6 +120,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   // 2. ALUNOS PREMIUM
   { label: 'Sala do Aluno', path: '/aluno', icon: GraduationCap, tier: 'premium', badge: 'VIP' },
   { label: 'Meus Cursos', path: '/comunidade/sala-de-aula', icon: GraduationCap, tier: 'premium' },
+  { label: 'Trilhas Guiadas', path: '/comunidade/trilhas', icon: Compass, tier: 'premium' },
   { label: 'Playbook MUDAR', path: '/aluno/playbook', icon: BookOpen, tier: 'premium' },
   { label: 'Certificados', path: '/comunidade/certificados', icon: Award, tier: 'premium' },
   { label: 'Assinatura SERPRÓ', path: '/matricula/serpro', icon: CreditCard, tier: 'premium' },
@@ -943,15 +944,15 @@ export default function Layout() {
                     Gestão de Turmas & Ao Vivo
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/sala-de-aula">
-                    <GraduationCap />
-                    Sala de Aula
+                    <GraduationCap className="h-4 w-4" />
+                    Sala de Aula (Cursos)
                   </Link>
-                  <Link className="sheet-nav-item" to="/comunidade/simulado">
-                    <Zap />
-                    Simulado & Quiz (XP)
+                  <Link className="sheet-nav-item" to="/comunidade/trilhas">
+                    <Compass className="h-4 w-4" />
+                    Trilhas de Aprendizado
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/certificados">
-                    <Award />
+                    <Award className="h-4 w-4" />
                     Certificados Emitidos
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/materiais">

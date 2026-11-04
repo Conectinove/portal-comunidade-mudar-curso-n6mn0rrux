@@ -65,6 +65,9 @@ import { VideoFeedbackWidget } from '@/components/classroom/VideoFeedbackWidget'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 import { trackEngagementEvent } from '@/services/engagementEventsService'
+import { CourseCertificateModal } from '@/components/courses/CourseCertificateModal'
+import { issueLessonCertificate, getLessonCertificate } from '@/services/courseCertificatesService'
+import type { CourseCertificateRecord } from '@/types/community'
 import {
   BarChart2,
   Gift,
@@ -77,6 +80,7 @@ import {
   Download,
   BookOpen,
   Subtitles,
+  Award,
 } from 'lucide-react'
 
 interface LessonPlayerModalProps {
@@ -179,6 +183,12 @@ export function LessonPlayerModal({
   // Estado local para cópia de código
   const [copiedCode, setCopiedCode] = useState(false)
 
+  // Estado local para emissão e exibição do certificado da aula
+  const [lessonCertificate, setLessonCertificate] = useState<CourseCertificateRecord | null>(null)
+  const [showCertificateModal, setShowCertificateModal] = useState(false)
+  const [isIssuingCertificate, setIsIssuingCertificate] = useState(false)
+  const [isLessonCompleted, setIsLessonCompleted] = useState(false)
+
   const [viewingMaterial, setViewingMaterial] = useState<CourseBonusItem | null>(null)
 
   // Blocos estruturados do módulo/aula (MagicAuthor Etapa 3)
@@ -200,6 +210,43 @@ export function LessonPlayerModal({
     setCardQuizAnswers({})
     setRecordedMilestones({ p25: false, p50: false, p75: false, completed: false })
 
+    // Verifica se a aula já foi concluída e se já possui certificado emitido
+    if (user?.id) {
+      void getLessonCertificate(lesson.id, user.id).then((cert) => {
+        if (cert) {
+          setLessonCertificate(cert)
+          setIsLessonCompleted(true)
+        }
+      })
+
+      void pb
+        .collection('classroom_lesson_progress')
+        .getFirstListItem(
+          `user = "${user.id}" && lesson = "${lesson.id}" && status = "concluida"`,
+          {
+            requestKey: null,
+          },
+        )
+        .then((rec) => {
+          if (rec) setIsLessonCompleted(true)
+        })
+        .catch(() => {
+          // fallback para lesson_progress
+          void pb
+            .collection('lesson_progress')
+            .getFirstListItem(
+              `user = "${user.id}" && lesson = "${lesson.id}" && status = "concluida"`,
+              {
+                requestKey: null,
+              },
+            )
+            .then((r2) => {
+              if (r2) setIsLessonCompleted(true)
+            })
+            .catch(() => {})
+        })
+    }
+
     // Grava início da aula de forma idempotente
     void trackEngagementEvent({
       eventType: 'lesson_started',
@@ -212,7 +259,7 @@ export function LessonPlayerModal({
         order: lesson.order,
       },
     })
-  }, [open, lesson?.id])
+  }, [open, lesson?.id, user?.id])
 
   // 2. Temporizador de tempo assistido e disparo de marcos de progresso
   useEffect(() => {
@@ -1765,6 +1812,53 @@ export function LessonPlayerModal({
                     </a>
                   )}
 
+                  {/* Botão de emissão de certificado da aula quando concluída */}
+                  {isLessonCompleted && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isIssuingCertificate}
+                      onClick={async () => {
+                        if (!lesson || !user?.id) {
+                          toast.error('Você precisa estar logado para emitir o certificado.')
+                          return
+                        }
+                        if (lessonCertificate) {
+                          setShowCertificateModal(true)
+                          return
+                        }
+                        setIsIssuingCertificate(true)
+                        try {
+                          const res = await issueLessonCertificate({
+                            userId: user.id,
+                            courseId: lesson.course_id || 'geral',
+                            lessonId: lesson.id,
+                            lessonTitle: lesson.title,
+                            courseTitle: courseTitle || 'Curso MudarCurso',
+                            track: lesson.track || 'Informática',
+                            studentName: user.name || user.email?.split('@')[0],
+                          })
+                          setLessonCertificate(res.certificate)
+                          setShowCertificateModal(true)
+                          toast.success('Certificado da aula emitido com sucesso! 📜')
+                        } catch (err: any) {
+                          console.error('Erro ao emitir certificado da aula:', err)
+                          toast.error('Não foi possível emitir o certificado da aula no momento.')
+                        } finally {
+                          setIsIssuingCertificate(false)
+                        }
+                      }}
+                      className="inline-flex h-9 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 px-4 text-xs font-black shadow-xs transition"
+                    >
+                      <Award className="h-4 w-4 text-amber-600" />
+                      <span>
+                        {lessonCertificate
+                          ? 'Ver Certificado da Aula'
+                          : 'Emitir Certificado da Aula'}
+                      </span>
+                    </Button>
+                  )}
+
                   {/* Ação de Conclusão da Aula com gravação de evento */}
                   <Button
                     type="button"
@@ -1792,6 +1886,35 @@ export function LessonPlayerModal({
                               })
                             }
                           })
+
+                        // Também garante sincronismo na tabela legada lesson_progress para relatórios de progresso
+                        if (user?.id) {
+                          await pb
+                            .collection('lesson_progress')
+                            .create({
+                              user: user.id,
+                              lesson: lesson.id,
+                              status: 'concluida',
+                            })
+                            .catch(async () => {
+                              const ex = await pb
+                                .collection('lesson_progress')
+                                .getFirstListItem(
+                                  `user = "${user.id}" && lesson = "${lesson.id}"`,
+                                  {
+                                    requestKey: null,
+                                  },
+                                )
+                                .catch(() => null)
+                              if (ex) {
+                                await pb
+                                  .collection('lesson_progress')
+                                  .update(ex.id, { status: 'concluida' })
+                                  .catch(() => {})
+                              }
+                            })
+                        }
+
                         await trackEngagementEvent({
                           eventType: 'lesson_completed',
                           entityId: lesson.id,
@@ -1802,17 +1925,21 @@ export function LessonPlayerModal({
                             order: lesson.order,
                           },
                         })
-                        toast.success('Aula concluída com sucesso!')
+                        setIsLessonCompleted(true)
+                        toast.success(
+                          'Aula concluída com sucesso! Você já pode emitir seu certificado.',
+                        )
                         if (onProgressUpdated) onProgressUpdated()
                       } catch (cErr) {
                         console.warn('Erro ao concluir aula:', cErr)
+                        setIsLessonCompleted(true)
                         toast.success('Aula concluída!')
                       }
                     }}
                     className="inline-flex h-9 items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 text-xs font-black text-white shadow-xs transition ml-auto"
                   >
                     <CheckCircle className="h-4 w-4" />
-                    <span>Concluir Aula</span>
+                    <span>{isLessonCompleted ? 'Concluída ✓' : 'Concluir Aula'}</span>
                   </Button>
                 </div>
               </div>
@@ -2007,6 +2134,13 @@ export function LessonPlayerModal({
           </div>
         )}
       </DialogContent>
+
+      {/* Modal de Exibição / Emissão do Certificado da Aula */}
+      <CourseCertificateModal
+        open={showCertificateModal}
+        onClose={() => setShowCertificateModal(false)}
+        certificate={lessonCertificate}
+      />
 
       {/* Modal de Visualização Renderizada do Material de Apoio */}
       {viewingMaterial && (
