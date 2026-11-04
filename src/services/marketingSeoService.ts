@@ -124,6 +124,7 @@ export interface TrackingConfig {
   ga4_id: string
   meta_pixel_id: string
   tiktok_pixel_id: string
+  linkedin_partner_id?: string
   clarity_id: string
   cookie_consent_enabled: boolean
   conversion_api_enabled: boolean
@@ -138,6 +139,7 @@ export const DEFAULT_TRACKING_CONFIG: TrackingConfig = {
   ga4_id: 'G-99MUDARCURSO',
   meta_pixel_id: '184920492817291',
   tiktok_pixel_id: '',
+  linkedin_partner_id: '',
   clarity_id: '',
   cookie_consent_enabled: true,
   conversion_api_enabled: false,

@@ -493,28 +493,16 @@ export function trackCheckoutPurchase(params: {
     items: [{ item_name: params.productTitle, price: params.value }],
   })
 
-  // Disparo para o Google Ads com ID de transação e valor em BRL
+  // Disparo unificado para todas as plataformas de anúncios (Google Ads, Facebook, TikTok, LinkedIn)
   if (typeof window !== 'undefined') {
-    import('./googleAdsService')
+    import('./multiPlatformAdsService')
       .then((m) =>
-        m.googleAdsService.trackPurchaseConversion({
+        m.multiPlatformAdsService.trackPurchase({
           transactionId: txId,
           value: params.value,
           currency: params.currency || 'BRL',
-        }),
-      )
-      .catch(() => {})
-  }
-
-  // Disparo para o Facebook Ads (Purchase)
-  if (typeof window !== 'undefined') {
-    import('./facebookAdsService')
-      .then((m) =>
-        m.facebookAdsService.trackPurchase({
-          value: params.value,
-          orderId: txId,
-          currency: params.currency || 'BRL',
-          contentName: params.productTitle,
+          productTitle: params.productTitle,
+          paymentMethod: params.paymentMethod,
         }),
       )
       .catch(() => {})

@@ -90,6 +90,12 @@ export const AnalyticsScriptInjector: React.FC = () => {
             existingFbScript.remove()
           }
         }
+
+        // -------------------------------------------------------------
+        // D) TIKTOK ADS & LINKEDIN ADS (MULTI-PLATFORM ENGINE)
+        // -------------------------------------------------------------
+        const { multiPlatformAdsService } = await import('@/services/multiPlatformAdsService')
+        await multiPlatformAdsService.initClientScripts()
       } catch (err) {
         console.warn('[AnalyticsScriptInjector] Aviso ao configurar scripts de telemetria:', err)
       }
@@ -97,18 +103,20 @@ export const AnalyticsScriptInjector: React.FC = () => {
 
     void setupTrackingScripts()
 
-    // Ouve evento disparado pelo Admin quando salvar novas configurações de SEO
+    // Ouve evento disparado pelo Admin quando salvar novas configurações de SEO ou de anúncios
     const handleSeoUpdated = () => {
       void setupTrackingScripts()
     }
 
     window.addEventListener('mudarcurso_seo_overrides_updated', handleSeoUpdated)
     window.addEventListener('portalConfigUpdated', handleSeoUpdated)
+    window.addEventListener('ad_platforms_config_updated', handleSeoUpdated)
 
     return () => {
       isMounted = false
       window.removeEventListener('mudarcurso_seo_overrides_updated', handleSeoUpdated)
       window.removeEventListener('portalConfigUpdated', handleSeoUpdated)
+      window.removeEventListener('ad_platforms_config_updated', handleSeoUpdated)
     }
   }, [])
 

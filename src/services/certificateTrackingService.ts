@@ -37,18 +37,27 @@ export function trackCertificateConversion(params: TrackCertificateConversionPar
   }
   trackedCertificatesInSession.add(code)
 
-  // 1. Google Ads Conversion
+  // 1. Multi-Platform Conversion Tracking (Google Ads, Facebook, TikTok, LinkedIn)
   try {
+    import('./multiPlatformAdsService')
+      .then((m) =>
+        m.multiPlatformAdsService.trackCertificateIssued({
+          courseTitle: params.courseTitle,
+          certificateCode: code,
+          studentName: params.studentName,
+        }),
+      )
+      .catch(() => {})
+
     googleAdsService.trackCertificateIssuedConversion({
       courseId: params.courseId,
       courseTitle: params.courseTitle,
       certificateCode: code,
       durationHours: params.durationHours,
     })
-  } catch (err) {
-    console.debug('[certificateConversionTracking] Google Ads tracker silencioso:', err)
+  } catch {
+    /* intentionally ignored */
   }
-
   // 2. Meta Pixel (Facebook Ads)
   try {
     const win = window as any

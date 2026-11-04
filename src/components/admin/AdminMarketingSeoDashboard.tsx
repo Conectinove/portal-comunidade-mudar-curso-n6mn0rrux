@@ -1792,7 +1792,25 @@ export function AdminMarketingSeoDashboard({
                     </span>
                   </div>
 
-                  <div className="space-y-1.5 sm:col-span-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">LinkedIn Partner ID (Insight Tag)</Label>
+                    <Input
+                      value={trackingConfig.linkedin_partner_id || ''}
+                      onChange={(e) =>
+                        setTrackingConfigState((prev) => ({
+                          ...prev,
+                          linkedin_partner_id: e.target.value,
+                        }))
+                      }
+                      placeholder="Ex: 5829103"
+                      className="h-10 rounded-xl text-xs font-mono"
+                    />
+                    <span className="text-[10px] text-muted-foreground">
+                      Rastreia conversões B2B e rede de talentos (snap.licdn.com)
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
                     <Label className="text-xs font-bold">
                       Microsoft Clarity Project ID (Heatmaps)
                     </Label>

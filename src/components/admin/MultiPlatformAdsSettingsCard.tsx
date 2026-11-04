@@ -1,0 +1,290 @@
+import React, { useState, useEffect } from 'react'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
+import { toast } from '@/hooks/use-toast'
+import { multiPlatformAdsService, MultiPlatformAdConfig } from '@/services/multiPlatformAdsService'
+import {
+  Save,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  Share2,
+  Globe,
+  ShieldCheck,
+} from 'lucide-react'
+
+export const MultiPlatformAdsSettingsCard: React.FC = () => {
+  const [config, setConfig] = useState<MultiPlatformAdConfig>({
+    google_ads_conversion_id: '',
+    facebook_pixel_id: '',
+    tiktok_pixel_id: '',
+    linkedin_partner_id: '',
+    tiktok_conversion_token: '',
+    linkedin_conversion_id: '',
+    enabled: true,
+  })
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let mounted = true
+    multiPlatformAdsService.getConfig().then((cfg) => {
+      if (mounted) {
+        setConfig(cfg)
+        setLoading(false)
+      }
+    })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      const res = await multiPlatformAdsService.saveConfig(config)
+      if (res.success) {
+        toast.success('Plataformas de Anúncios configuradas com sucesso!', {
+          description: 'Os scripts de rastreamento serão aplicados automaticamente.',
+        })
+      } else {
+        toast.error('Erro ao salvar no banco. Configurações guardadas em cache local.')
+      }
+    } catch {
+      toast.error('Falha de conexão ao salvar configurações de anúncios.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const activeCount = [
+    Boolean(config.google_ads_conversion_id?.trim()),
+    Boolean(config.facebook_pixel_id?.trim()),
+    Boolean(config.tiktok_pixel_id?.trim()),
+    Boolean(config.linkedin_partner_id?.trim()),
+  ].filter(Boolean).length
+
+  return (
+    <Card className="rounded-[24px] border-border shadow-sm overflow-hidden">
+      <CardHeader className="bg-gradient-to-r from-pink-500/10 via-purple-500/10 to-blue-500/10 border-b border-border/50 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-pink-600 to-indigo-600 flex items-center justify-center text-white shadow-md">
+              <Share2 className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-black flex items-center gap-2">
+                Plataformas de Anúncios & Conversões
+                <Badge
+                  variant="outline"
+                  className="text-[11px] font-bold border-pink-500/30 text-pink-600 dark:text-pink-400"
+                >
+                  {activeCount} de 4 conectadas
+                </Badge>
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Google Ads, Meta Pixel (Facebook), TikTok Ads e LinkedIn Insight Tag com tolerância
+                a campos vazios.
+              </CardDescription>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl border bg-background/80">
+              <span>Status Global</span>
+              <Switch
+                checked={config.enabled}
+                onCheckedChange={(val) => setConfig((p) => ({ ...p, enabled: val }))}
+              />
+            </div>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="p-6 space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {/* GOOGLE ADS */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-blue-500/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-blue-500/10 text-blue-600 font-bold flex items-center justify-center text-xs">
+                  G
+                </div>
+                <span className="text-xs font-black">Google Ads</span>
+              </div>
+              {config.google_ads_conversion_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">ID de Conversão (AW-XXXXXXXXX)</Label>
+              <Input
+                value={config.google_ads_conversion_id}
+                onChange={(e) =>
+                  setConfig((p) => ({ ...p, google_ads_conversion_id: e.target.value }))
+                }
+                placeholder="AW-1111111111"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Dispara gtag(&apos;config&apos;) e conversões de matrícula e certificado emitido.
+            </p>
+          </div>
+
+          {/* META / FACEBOOK ADS */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-indigo-500/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-indigo-500/10 text-indigo-600 font-bold flex items-center justify-center text-xs">
+                  f
+                </div>
+                <span className="text-xs font-black">Meta Ads (Facebook & Instagram)</span>
+              </div>
+              {config.facebook_pixel_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Pixel ID (Apenas dígitos)</Label>
+              <Input
+                value={config.facebook_pixel_id}
+                onChange={(e) => setConfig((p) => ({ ...p, facebook_pixel_id: e.target.value }))}
+                placeholder="Ex: 184920492817291"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Injeta fbevents.js no cliente e sincroniza com Conversions API (CAPI).
+            </p>
+          </div>
+
+          {/* TIKTOK ADS */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-black/40 dark:hover:border-white/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-black text-white dark:bg-white dark:text-black font-black flex items-center justify-center text-xs">
+                  TT
+                </div>
+                <span className="text-xs font-black">TikTok Ads</span>
+              </div>
+              {config.tiktok_pixel_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Pixel Code (CXXXXXXXXX)</Label>
+              <Input
+                value={config.tiktok_pixel_id}
+                onChange={(e) => setConfig((p) => ({ ...p, tiktok_pixel_id: e.target.value }))}
+                placeholder="Ex: C8XXXXXXXXXX"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Rastreia PageViews, CompletePayment (matrículas) e CompleteRegistration.
+            </p>
+          </div>
+
+          {/* LINKEDIN ADS */}
+          <div className="p-4 rounded-2xl border border-border/70 bg-card hover:border-blue-700/40 transition-colors space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-blue-700 text-white font-black flex items-center justify-center text-xs">
+                  in
+                </div>
+                <span className="text-xs font-black">LinkedIn Ads (Insight Tag)</span>
+              </div>
+              {config.linkedin_partner_id ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Ativo
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-[10px]">
+                  Inativo
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">Partner ID (Apenas números)</Label>
+              <Input
+                value={config.linkedin_partner_id}
+                onChange={(e) => setConfig((p) => ({ ...p, linkedin_partner_id: e.target.value }))}
+                placeholder="Ex: 5829103"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold">
+                Conversion ID (Opcional para matrículas)
+              </Label>
+              <Input
+                value={config.linkedin_conversion_id || ''}
+                onChange={(e) =>
+                  setConfig((p) => ({ ...p, linkedin_conversion_id: e.target.value }))
+                }
+                placeholder="Ex: 129480"
+                className="h-9 text-xs font-mono rounded-xl"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Injeta insight.min.js para rastreamento de público corporativo e conversões B2B.
+            </p>
+          </div>
+        </div>
+
+        {/* REGRAS DE DISPARO E SEGURANÇA */}
+        <div className="p-4 rounded-2xl bg-muted/30 border border-border/50 flex items-start gap-3">
+          <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="space-y-1 text-xs">
+            <p className="font-bold text-foreground">Regras de Proteção e Resiliência</p>
+            <p className="text-muted-foreground leading-relaxed text-[11px]">
+              Se qualquer campo de ID estiver em branco, nenhum script externo correspondente será
+              chamado ou injetado. Quando preenchidos, os eventos <strong>page_view</strong>,{' '}
+              <strong>matrícula/purchase</strong> e <strong>certificate_issued</strong> são
+              distribuídos automaticamente a todas as plataformas ativas.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 pt-2">
+          <Button
+            onClick={handleSave}
+            disabled={saving}
+            className="rounded-xl gradient-button text-white font-black text-xs h-10 px-6 shadow-sm"
+          >
+            {saving ? (
+              <RefreshCw className="h-4 w-4 mr-1.5 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4 mr-1.5" />
+            )}
+            Salvar Plataformas de Anúncios
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+export default MultiPlatformAdsSettingsCard

@@ -31,6 +31,7 @@ import {
 import { GoogleAnalyticsSettingsCard } from '@/components/admin/GoogleAnalyticsSettingsCard'
 import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'
 import { FacebookAdsSettingsCard } from '@/components/admin/FacebookAdsSettingsCard'
+import { MultiPlatformAdsSettingsCard } from '@/components/admin/MultiPlatformAdsSettingsCard'
 import { EmailMarketingSettingsCard } from '@/components/admin/EmailMarketingSettingsCard'
 import { CrmIntegrationCard } from '@/components/admin/CrmIntegrationCard'
 import { AsaasSalesFunnelConfigCard } from '@/components/admin/AsaasSalesFunnelConfigCard'
@@ -222,6 +223,7 @@ export function AdvancedIntegrationsGroupSection() {
 
         {/* 3. Facebook / Meta Ads */}
         <TabsContent value="meta_ads" className="m-0 space-y-4">
+          <MultiPlatformAdsSettingsCard />
           <FacebookAdsSettingsCard />
         </TabsContent>
 
