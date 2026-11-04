@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
-import { client } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { CourseCertificateModal } from '@/components/courses/CourseCertificateModal'
 import type { CourseCertificateRecord } from '@/types/community'
 
@@ -61,7 +61,7 @@ export function AdminCertificadosDashboardTab({
     setLoading(true)
     try {
       // Busca até 500 certificados recentes
-      const records = await client.collection('course_certificates').getList(1, 500, {
+      const records = await pb.collection('course_certificates').getList(1, 500, {
         sort: '-issued_at,-created',
         requestKey: null,
       })

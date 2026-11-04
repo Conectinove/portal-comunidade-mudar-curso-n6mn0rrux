@@ -294,6 +294,10 @@ class GoogleAdsService {
           ads?.labels?.user_signup?.trim() ||
           this.labels?.user_signup ||
           DEFAULT_GOOGLE_ADS_LABELS.user_signup,
+        certificate_issued:
+          ads?.labels?.certificate_issued?.trim() ||
+          this.labels?.certificate_issued ||
+          DEFAULT_GOOGLE_ADS_LABELS.certificate_issued,
       }
 
       return {
