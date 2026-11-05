@@ -1,4 +1,4 @@
-import { execute, getConnectors } from '@/lib/skipConnectors'
+import { execute, listConnectors } from '@/lib/skipConnectors'
 
 export interface UploadEditorDocumentToDriveParams {
   title: string
@@ -29,7 +29,7 @@ export async function uploadEditorDocumentToDrive({
   presentationSlides,
 }: UploadEditorDocumentToDriveParams): Promise<UploadEditorDocumentToDriveResult> {
   try {
-    const connectors = await getConnectors()
+    const connectors = await listConnectors()
     const drive = connectors.find((c) => c.toolkit === 'googledrive')
     if (!drive || drive.status !== 'connected') {
       return {

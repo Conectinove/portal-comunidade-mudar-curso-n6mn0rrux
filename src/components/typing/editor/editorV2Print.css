@@ -16,7 +16,7 @@
   footer:not(.print-footer),
   .no-print,
   button,
-  .print\\:hidden,
+  [hidden],
   [data-print-hidden='true'] {
     display: none !important;
   }
