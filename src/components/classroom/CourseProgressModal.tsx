@@ -45,6 +45,7 @@ import {
 interface CourseProgressModalProps {
   open: boolean
   onClose: () => void
+  onOpenChange?: (open: boolean) => void
   courseId?: string
   courseTitle?: string
   courseSlug?: string
@@ -57,23 +58,27 @@ interface CourseProgressModalProps {
     order?: number
   }>
   progressMap?: Map<string, any>
+  isAdmin?: boolean
 }
 
 export function CourseProgressModal({
   open,
   onClose,
+  onOpenChange,
   courseId,
   courseTitle = 'Curso',
   courseSlug,
   modules = [],
   lessons = [],
   progressMap = new Map(),
+  isAdmin: isAdminProp,
 }: CourseProgressModalProps) {
   const currentAuthUser = pb.authStore.record
   const isAdmin =
-    currentAuthUser?.role === 'admin' ||
-    currentAuthUser?.role === 'admin_master' ||
-    (currentAuthUser as any)?.is_admin_master
+    isAdminProp ??
+    (currentAuthUser?.role === 'admin' ||
+      currentAuthUser?.role === 'admin_master' ||
+      Boolean((currentAuthUser as any)?.is_admin_master))
 
   const [activeTab, setActiveTab] = useState<'meu_progresso' | 'turma_admin'>('meu_progresso')
   const [loading, setLoading] = useState(false)

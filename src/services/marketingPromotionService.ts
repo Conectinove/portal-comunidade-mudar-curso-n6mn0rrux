@@ -152,10 +152,9 @@ export async function promoteCourseByEmail(
     const campaign = await saveMarketingCampaign({
       title: `[Lançamento] ${course.courseTitle}`,
       subject,
-      previewText,
-      bodyHtml,
-      targetAudience: 'all_subscribers',
-      scheduledAt: null,
+      headline: previewText,
+      content_html: bodyHtml,
+      target_audience: 'subscribers',
       status: 'draft',
     })
 
@@ -165,9 +164,13 @@ export async function promoteCourseByEmail(
 
     if (dispatchNow && campaign.id) {
       await dispatchMarketingCampaign({
-        campaignId: campaign.id,
-        audience: 'all_subscribers',
-        testEmail: '',
+        campaign_id: campaign.id,
+        title: campaign.title,
+        subject: campaign.subject,
+        headline: previewText,
+        content_html: bodyHtml,
+        target_audience: 'subscribers',
+        is_test: false,
       })
     }
 

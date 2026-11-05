@@ -51,7 +51,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  getTurboSuggestions,
+  fetchTurboAiSuggestions,
   generateTurboCourse,
   generateTurboExtraModule,
   saveCourseHeaderSettings,
@@ -280,9 +280,9 @@ export function CourseTurboGeneratorModal({
     setLoadingSuggestions(true)
     setErrorState(null)
     try {
-      const res = await getTurboSuggestions(searchIdea.trim())
-      if (res && res.suggestions && res.suggestions.length > 0) {
-        setSuggestions(res.suggestions)
+      const res = await fetchTurboAiSuggestions(searchIdea.trim())
+      if (Array.isArray(res) && res.length > 0) {
+        setSuggestions(res)
         toast.success('6 sugestões de alta conversão geradas com sucesso!')
       } else {
         toast.error('Não foi possível gerar novas sugestões no momento.')
@@ -445,21 +445,39 @@ export function CourseTurboGeneratorModal({
       title: `Módulo ${nextOrder}: Aplicação Avançada e Casos Reais`,
       icon: '🚀',
       order: nextOrder,
+      description: `Módulo avançado de aplicação prática e casos reais para consolidação de portfólio.`,
       lessons: [
-        { title: 'Estudo de Caso Prático e Métricas', duration_minutes: 15 },
-        { title: 'Otimização com Ferramentas e IA', duration_minutes: 20 },
-        { title: 'Checklist de Implementação Comercial', duration_minutes: 25 },
+        {
+          order: 1,
+          title: 'Estudo de Caso Prático e Métricas',
+          description: 'Análise de métricas reais e tomada de decisão orientada.',
+          duration_minutes: 15,
+        },
+        {
+          order: 2,
+          title: 'Otimização com Ferramentas e IA',
+          description: 'Automações e uso de inteligência artificial para escala.',
+          duration_minutes: 20,
+        },
+        {
+          order: 3,
+          title: 'Checklist de Implementação Comercial',
+          description: 'Fechamento da entrega para uso profissional imediato.',
+          duration_minutes: 25,
+        },
       ],
       exam: [
         {
-          question: 'Qual o principal fator de sucesso na implementação do projeto?',
+          statement: 'Qual o principal fator de sucesso na implementação do projeto?',
           options: [
-            'Aplicação imediata com feedback',
-            'Apenas estudo teórico',
-            'Pular etapas',
-            'Ignorar métricas',
+            { id: 'opt_1', text: 'Aplicação imediata com feedback' },
+            { id: 'opt_2', text: 'Apenas estudo teórico' },
+            { id: 'opt_3', text: 'Pular etapas' },
+            { id: 'opt_4', text: 'Ignorar métricas' },
           ],
-          correct: 0,
+          correct_option: 'opt_1',
+          explanation:
+            'A prática com ciclos curtos de feedback consolida a competência profissional.',
         },
       ],
       tecnica_text: 'Técnica de Sprint Ágil',
@@ -481,9 +499,10 @@ export function CourseTurboGeneratorModal({
     try {
       const res = await generateTurboExtraModule({
         course_title: previewCourse.title,
-        existing_modules: previewCourse.modules.map((m) => m.title),
-        category: category || 'Produtividade',
+        existing_modules_count: previewCourse.modules.length,
+        topic: category || 'Produtividade',
         course_id: savedCourseId,
+        save: true,
       })
 
       if (res && res.module) {
