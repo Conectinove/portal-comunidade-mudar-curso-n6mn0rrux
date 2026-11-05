@@ -510,3 +510,79 @@ export async function sendSessionToTeacher(sessionId: string, sessionData: Typin
     return { success: false, error: err?.message || 'Falha no envio' }
   }
 }
+
+export interface FetchTypingSessionsOptions {
+  limit?: number
+  userId?: string
+  days?: number
+}
+
+export type ProgressReportTypingSession = TypingSessionRecord & {
+  errors_count: number
+  lesson_title: string
+}
+
+/**
+ * Busca sessões de digitação do usuário atual (ou fornecido),
+ * garantindo compatibilidade com o TypingProgressReportModal (errors_count, lesson_title, etc.)
+ * Suporta chamada fetchTypingSessions(userId, limit) ou fetchTypingSessions(options).
+ */
+export async function fetchTypingSessions(
+  optionsOrUserId?: string | FetchTypingSessionsOptions,
+  limitArg?: number
+): Promise<ProgressReportTypingSession[]> {
+  const options: FetchTypingSessionsOptions =
+    typeof optionsOrUserId === 'string'
+      ? { userId: optionsOrUserId, limit: limitArg }
+      : optionsOrUserId || {}
+
+  const targetUserId = options.userId || pb.authStore.record?.id
+  const limit = options.limit ?? limitArg ?? 100
+  if (targetUserId) {
+    try {
+      const filters: string[] = [`user = "${targetUserId}"`]
+      if (options.days && options.days > 0) {
+        const sinceDate = new Date(Date.now() - options.days * 24 * 60 * 60 * 1000).toISOString()
+        filters.push(`created >= "${sinceDate}"`)
+      }
+
+      const records = await pb
+        .collection('typing_sessions')
+        .getList<TypingSessionRecord>(1, limit, {
+          filter: filters.join(' && '),
+          sort: '-created',
+          requestKey: null,
+        })
+
+      if (records.items && records.items.length > 0) {
+        return records.items.map((r) => ({
+          ...r,
+          errors_count: r.errors ?? 0,
+          lesson_title: r.licao || r.modulo || r.programa || 'Prática Livre',
+        }))
+      }
+    } catch (err) {
+      console.warn(
+        'Erro ao consultar typing_sessions no backend para fetchTypingSessions, usando fallback local:',
+        err,
+      )
+    }
+  }
+
+  // Fallback para sessões locais se deslogado ou sem backend
+  try {
+    const existingRaw = localStorage.getItem(LOCAL_SESSIONS_KEY)
+    if (existingRaw) {
+      const list: TypingSessionRecord[] = JSON.parse(existingRaw)
+      return list.slice(0, limit).map((r) => ({
+        ...r,
+        errors_count: r.errors ?? 0,
+        lesson_title: r.licao || r.modulo || r.programa || 'Prática Livre',
+      }))
+    }
+  } catch {
+    /* ignore */
+  }
+
+  return []
+}

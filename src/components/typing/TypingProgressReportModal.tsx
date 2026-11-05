@@ -40,7 +40,7 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts'
-import { fetchTypingSessions, type TypingSessionRecord } from '@/services/labTypingSessions'
+import { fetchTypingSessions, type ProgressReportTypingSession } from '@/services/labTypingSessions'
 
 export interface TypingProgressReportModalProps {
   open: boolean
@@ -48,6 +48,8 @@ export interface TypingProgressReportModalProps {
   userId?: string
   userName?: string
   isAdminMaster?: boolean
+  currentWpm?: number
+  currentAccuracy?: number
 }
 
 interface PeriodComparison {
@@ -67,8 +69,10 @@ export function TypingProgressReportModal({
   userId,
   userName = 'Aluno',
   isAdminMaster = false,
+  currentWpm,
+  currentAccuracy,
 }: TypingProgressReportModalProps) {
-  const [sessions, setSessions] = useState<TypingSessionRecord[]>([])
+  const [sessions, setSessions] = useState<ProgressReportTypingSession[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [metricView, setMetricView] = useState<'wpm' | 'accuracy' | 'both'>('both')
   const [filterPeriod, setFilterPeriod] = useState<'all' | '30d' | '7d'>('all')

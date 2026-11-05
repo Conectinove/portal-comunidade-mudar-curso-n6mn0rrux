@@ -86,6 +86,7 @@ import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConf
 import { LabContentManagerModal } from '@/components/classroom/LabContentManagerModal'
 import { EdicaoAvancadaTypingLabModal } from '@/components/classroom/EdicaoAvancadaTypingLabModal'
 import { TypingLabAiStudioModal } from '@/components/typing/TypingLabAiStudioModal'
+import { TypingProgressReportModal } from '@/components/typing/TypingProgressReportModal'
 import {
   getTypingLabCustomization,
   DEFAULT_TYPING_LAB_CUSTOMIZATION,
@@ -599,6 +600,7 @@ export default function TypingLabPage() {
   )
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false)
   const [showGalleryModal, setShowGalleryModal] = useState<boolean>(false)
+  const [showProgressReportModal, setShowProgressReportModal] = useState<boolean>(false)
   const [editorPreloadContent, setEditorPreloadContent] = useState<string>('')
   const [editorPreloadTitle, setEditorPreloadTitle] = useState<string>('')
 
@@ -1901,6 +1903,7 @@ export default function TypingLabPage() {
             onOpenAdvancedEdit={() => setShowMasterEditModal(true)}
             onOpenAiStudio={() => setShowAiStudioModal(true)}
             onOpenConfig={() => setShowConfigModal(true)}
+            onOpenProgressReport={() => setShowProgressReportModal(true)}
           />
         )}
 
@@ -3602,6 +3605,16 @@ export default function TypingLabPage() {
             loadData()
             refreshStats()
           }}
+        />
+      )}
+
+      {/* Modal 6: Relatório de Progresso Completo de Digitação */}
+      {showProgressReportModal && (
+        <TypingProgressReportModal
+          open={showProgressReportModal}
+          onClose={() => setShowProgressReportModal(false)}
+          currentWpm={currentMetrics.wpm || lastSavedSession?.wpm || bestWpm}
+          currentAccuracy={currentMetrics.accuracy || lastSavedSession?.accuracy || bestAccuracy}
         />
       )}
     </div>
