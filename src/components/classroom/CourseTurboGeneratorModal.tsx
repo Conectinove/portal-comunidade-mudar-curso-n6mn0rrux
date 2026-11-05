@@ -1,43 +1,17 @@
 import React, { useState } from 'react'
-import {
-  Sparkles,
-  Rocket,
-  Search,
-  X,
-  Loader2,
-  CheckCircle2,
-  BookOpen,
-  HelpCircle,
-  Clock,
-  Layers,
-  ArrowRight,
-  Eye,
-  RotateCcw,
-  AlertCircle,
-  LogIn,
-  Palette,
-  PenTool,
-  Network,
-  Home,
-  Zap,
-  MoreVertical,
-  ChevronDown,
-  ChevronUp,
-  Plus,
-  Trash2,
-  Edit2,
-  Quote,
-  Target,
-  FileText,
-} from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { toast } from 'sonner'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
@@ -46,7 +20,38 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
-  fetchTurboAiSuggestions,
+  Sparkles,
+  Rocket,
+  CheckCircle2,
+  Clock,
+  BookOpen,
+  FileText,
+  AlertTriangle,
+  RefreshCw,
+  Search,
+  Loader2,
+  Palette,
+  PenTool,
+  Network,
+  Home,
+  Layers,
+  ChevronDown,
+  ChevronUp,
+  MoreVertical,
+  Edit2,
+  Trash2,
+  Plus,
+  Share2,
+  Mail,
+  MessageSquare,
+  Eye,
+  Calendar,
+  Flame,
+  Send,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import {
+  getTurboSuggestions,
   generateTurboCourse,
   generateTurboExtraModule,
   saveCourseHeaderSettings,
@@ -54,9 +59,15 @@ import {
   type TurboGeneratedCourse,
   type TurboGeneratedModule,
 } from '@/services/community'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { detectTrackForCourse } from './StandardizeCatalogModal'
 import { cn } from '@/lib/utils'
+import {
+  promoteCourseOnFeed,
+  promoteCourseByEmail,
+  promoteCourseByWhatsApp,
+  type CoursePromotionPayload,
+} from '@/services/marketingPromotionService'
 
 interface CourseTurboGeneratorModalProps {
   open: boolean
@@ -67,36 +78,57 @@ interface CourseTurboGeneratorModalProps {
   onNavigateToCourseHome?: (courseSlug?: string) => void
 }
 
+export const NICHE_OPTIONS = [
+  { value: 'Produtividade', label: '⚡ Produtividade e Gestão' },
+  { value: 'Marketing Digital', label: '🚀 Marketing Digital' },
+  { value: 'Design e Canva', label: '🎨 Design e Canva' },
+  { value: 'Redação', label: '✍️ Redação e Textos' },
+  { value: 'Concursos', label: '🏛️ Concursos Públicos' },
+  { value: 'Informática', label: '💻 Informática Essencial' },
+  { value: 'Tráfego Pago', label: '📈 Tráfego Pago (Ads)' },
+  { value: 'Copywriting', label: '🎯 Copywriting e Conversão' },
+  { value: 'E-commerce e Marketplace', label: '🛍️ E-commerce & Marketplaces' },
+  { value: 'Afiliados', label: '🔗 Vendas como Afiliado' },
+  { value: 'Social Media', label: '📱 Social Media e Conteúdo' },
+  { value: 'Edição de Vídeo', label: '🎬 Edição de Vídeo (Reels/TikTok)' },
+  { value: 'Vendas e Negociação', label: '🤝 Vendas e Fechamento' },
+  { value: 'Finanças e Negócios', label: '💰 Finanças & Investimentos' },
+  { value: 'Idiomas e Inglês', label: '🌎 Idiomas & Inglês Prático' },
+  { value: 'IA para Profissionais', label: '🤖 IA Aplicada a Negócios' },
+  { value: 'Fotografia Profissional', label: '📸 Fotografia e Iluminação' },
+  { value: 'Oratória e Comunicação', label: '🎙️ Oratória & Apresentações' },
+]
+
 const DEFAULT_SUGGESTIONS: TurboSuggestionItem[] = [
   {
     title: 'Excel para Negócios',
-    description: 'Planilhas profissionais para...',
-    target_audience: 'Empreendedores iniciantes',
+    description: 'Planilhas profissionais e automação comercial',
+    target_audience: 'Empreendedores e analistas',
   },
   {
     title: 'Marketing Digital Prático',
-    description: 'Estratégias de marketing ...',
-    target_audience: 'Pequenos empresários',
+    description: 'Estratégias de atração e vendas nas redes sociais',
+    target_audience: 'Pequenos empresários e autônomos',
   },
   {
     title: 'Design com Canva',
-    description: 'Design gráfico profission...',
-    target_audience: 'Criadores de conteúdo',
+    description: 'Criação de marcas, posts e apresentações de impacto',
+    target_audience: 'Criadores de conteúdo e profissionais',
   },
   {
     title: 'Programação Python',
-    description: 'Do zero ao primeiro proje...',
-    target_audience: 'Iniciantes em programação',
+    description: 'Do zero ao primeiro projeto de dados e automação',
+    target_audience: 'Iniciantes em tecnologia',
   },
   {
     title: 'Fotografia Profissional',
-    description: 'Técnicas de foto e edição',
-    target_audience: 'Fotógrafos amadores',
+    description: 'Técnicas de composição, luz e edição no celular',
+    target_audience: 'Fotógrafos amadores e criadores',
   },
   {
-    title: 'Gestão de Projetos',
-    description: 'Metodologias ágeis e tra...',
-    target_audience: 'Gestores e líderes',
+    title: 'Gestão de Projetos Ágeis',
+    description: 'Metodologias Scrum e Kanban para entregas rápidas',
+    target_audience: 'Gestores, líderes e equipes',
   },
 ]
 
@@ -108,30 +140,45 @@ export function CourseTurboGeneratorModal({
   onOpenMindMap,
   onNavigateToCourseHome,
 }: CourseTurboGeneratorModalProps) {
-  // Formulário Principal
+  const currentAuthUser = pb.authStore.record
+  const isAdminMaster =
+    currentAuthUser?.role === 'admin_master' ||
+    (currentAuthUser as any)?.is_admin_master ||
+    currentAuthUser?.role === 'admin'
+
   const [courseName, setCourseName] = useState('')
   const [description, setDescription] = useState('')
   const [targetAudience, setTargetAudience] = useState('')
   const [category, setCategory] = useState('Produtividade')
 
-  // Seção de Sugestões com IA
   const [searchIdea, setSearchIdea] = useState('')
   const [suggestions, setSuggestions] = useState<TurboSuggestionItem[]>(DEFAULT_SUGGESTIONS)
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
 
-  // Toggles "O que gerar:"
   const [generateThumbnails, setGenerateThumbnails] = useState(true)
   const [generateScripts, setGenerateScripts] = useState(true)
 
   const navigate = useNavigate()
   const location = useLocation()
 
-  // Estados de Geração, Erro e Sucesso/Continuidade Pós-Geração
   const [generating, setGenerating] = useState(false)
   const [previewCourse, setPreviewCourse] = useState<TurboGeneratedCourse | null>(null)
   const [savedCourseId, setSavedCourseId] = useState<string | undefined>(undefined)
   const [savingCourse, setSavingCourse] = useState(false)
   const [isGeneratedFallback, setIsGeneratedFallback] = useState(false)
+
+  const [openModules, setOpenModules] = useState<Record<number, boolean>>({
+    0: true,
+    1: false,
+    2: false,
+    3: false,
+  })
+
+  const [editingModuleIdx, setEditingModuleIdx] = useState<number | null>(null)
+  const [editingModuleTitle, setEditingModuleTitle] = useState('')
+  const [generatingExtraModule, setGeneratingExtraModule] = useState(false)
+  const [marketingLoading, setMarketingLoading] = useState<string | null>(null)
+
   const [generatedSuccessData, setGeneratedSuccessData] = useState<{
     course: TurboGeneratedCourse
     courseId?: string
@@ -145,6 +192,10 @@ export function CourseTurboGeneratorModal({
     isAuthError?: boolean
     retryAction?: () => void
   } | null>(null)
+
+  const toggleModuleCollapse = (idx: number) => {
+    setOpenModules((prev) => ({ ...prev, [idx]: !prev[idx] }))
+  }
 
   const handleApplyTrackIdentity = async () => {
     if (!generatedSuccessData) return
@@ -167,84 +218,80 @@ export function CourseTurboGeneratorModal({
           font_family: track.font,
         },
         `course_${courseSlug}_header`,
-        courseSlug,
       )
 
-      setGeneratedSuccessData((prev) => (prev ? { ...prev, appliedTrack: true } : null))
       toast.success(
-        `Identidade da Trilha "${track.name}" aplicada! (Cor: ${track.accent}, Fonte: ${track.font})`,
+        `Identidade da Trilha "${track.name}" aplicada! Cor: ${track.accent}, Fonte: ${track.font}`,
       )
-      onCourseCreated?.()
+      setGeneratedSuccessData((prev) => (prev ? { ...prev, appliedTrack: true } : null))
     } catch (err: any) {
-      toast.error('Não foi possível aplicar a identidade da trilha: ' + (err.message || 'Erro'))
+      toast.error('Erro ao salvar identidade da trilha: ' + (err.message || 'Tente novamente'))
     } finally {
       setApplyingTrack(false)
     }
   }
 
   const handleOpenMagicAuthorAction = () => {
-    const firstModule = generatedSuccessData?.course?.modules?.[0]
-    const firstModId = firstModule ? (firstModule as any).id || 'mod-1' : undefined
+    if (!generatedSuccessData) return
+    const firstModule = generatedSuccessData.course.modules?.[0]
+    const firstModuleId = firstModule?.title || 'modulo-1'
     onClose()
     if (onOpenMagicAuthor) {
-      onOpenMagicAuthor(firstModId)
+      onOpenMagicAuthor(firstModuleId)
     } else {
-      toast.info('Abrindo MagicAuthor...')
+      navigate(`/comunidade/sala-de-aula?magicAuthor=true&modulo=${firstModuleId}`)
     }
   }
 
   const handleOpenMindMapAction = () => {
-    const course = generatedSuccessData?.course
-    const courseTitle = course?.title || courseName.trim()
-    const courseSlug = course?.slug
+    if (!generatedSuccessData) return
+    const course = generatedSuccessData.course
     onClose()
     if (onOpenMindMap) {
-      onOpenMindMap(courseTitle, courseSlug)
+      onOpenMindMap(course.title, course.slug)
     } else {
-      toast.info('Gerando e abrindo Mapa Mental...')
+      navigate(`/comunidade/sala-de-aula?mindmap=true&curso=${course.slug}`)
     }
   }
 
   const handleGoToCourseHomeAction = () => {
-    const course = generatedSuccessData?.course
-    const courseSlug = course?.slug
+    if (!generatedSuccessData) return
+    const course = generatedSuccessData.course
     onClose()
     if (onNavigateToCourseHome) {
-      onNavigateToCourseHome(courseSlug)
+      onNavigateToCourseHome(course.slug)
     } else {
-      onCourseCreated?.()
+      navigate(`/comunidade/sala-de-aula?curso=${course.slug}`)
     }
   }
 
-  const isAuthErrorMessage = (msg?: string) => {
-    if (!msg) return false
+  const isAuthErrorMessage = (msg: string) => {
     const lower = msg.toLowerCase()
     return (
-      lower.includes('401') ||
+      lower.includes('sessão expirada') ||
+      lower.includes('login') ||
+      lower.includes('autenticação') ||
       lower.includes('unauthorized') ||
-      lower.includes('não autorizado') ||
-      lower.includes('expirada') ||
-      lower.includes('sessão expirou') ||
-      lower.includes('autenticação necessária')
+      lower.includes('token')
     )
   }
 
   const handleGenerateSuggestions = async () => {
-    setErrorState(null)
     setLoadingSuggestions(true)
+    setErrorState(null)
     try {
-      const items = await fetchTurboAiSuggestions(searchIdea)
-      if (items.length > 0) {
-        setSuggestions(items)
-        toast.success('6 ideias de cursos geradas com sucesso!')
+      const res = await getTurboSuggestions(searchIdea.trim())
+      if (res && res.suggestions && res.suggestions.length > 0) {
+        setSuggestions(res.suggestions)
+        toast.success('6 sugestões de alta conversão geradas com sucesso!')
+      } else {
+        toast.error('Não foi possível gerar novas sugestões no momento.')
       }
     } catch (err: any) {
-      const msg = err.message || 'Não foi possível buscar sugestões no momento.'
+      const msg = err.message || 'Falha ao buscar sugestões'
       const isAuth = isAuthErrorMessage(msg)
       setErrorState({
-        message: isAuth
-          ? 'Sessão expirada — faça login novamente'
-          : `Não foi possível gerar sugestões pela IA: ${msg}`,
+        message: isAuth ? 'Sessão expirada — faça login novamente' : msg,
         isAuthError: isAuth,
         retryAction: () => handleGenerateSuggestions(),
       })
@@ -256,12 +303,8 @@ export function CourseTurboGeneratorModal({
 
   const handleSelectSuggestion = (item: TurboSuggestionItem) => {
     setCourseName(item.title)
-    if (item.description) {
-      setDescription(item.description)
-    }
-    if (item.target_audience) {
-      setTargetAudience(item.target_audience)
-    }
+    if (item.description) setDescription(item.description)
+    if (item.target_audience) setTargetAudience(item.target_audience)
     toast.info(`Sugestão "${item.title}" aplicada ao formulário!`)
   }
 
@@ -280,11 +323,10 @@ export function CourseTurboGeneratorModal({
       category: category.trim(),
       generate_thumbnails: generateThumbnails,
       generate_scripts: generateScripts,
-      save: true, // Salva diretamente no banco para suportar preview completo com IDs e edição
+      save: true,
     }
     try {
       const result = await generateTurboCourse(currentParams)
-
       const isFb = Boolean(result?.fallback)
       setIsGeneratedFallback(isFb)
 
@@ -333,20 +375,19 @@ export function CourseTurboGeneratorModal({
         category: category.trim(),
         generate_thumbnails: generateThumbnails,
         generate_scripts: generateScripts,
-        save: true, // Salva no banco de verdade
+        save: true,
       })
 
       const isFb = Boolean(saveRes?.fallback ?? isGeneratedFallback)
       const courseObj = (saveRes?.course || previewCourse) as TurboGeneratedCourse
-      const savedCourseId = saveRes?.course_id
+      const savedId = saveRes?.course_id || savedCourseId
 
       toast.success('🎉 Curso e Grade Didática Estruturados com Sucesso!')
       onCourseCreated?.()
 
-      // Em vez de só fechar, transiciona para a tela de continuidade pós-geração
       setGeneratedSuccessData({
         course: courseObj,
-        courseId: savedCourseId,
+        courseId: savedId,
         isFallback: isFb,
         appliedTrack: false,
       })
@@ -366,9 +407,235 @@ export function CourseTurboGeneratorModal({
     }
   }
 
+  const handleDeleteModule = (idx: number) => {
+    if (!previewCourse) return
+    const newMods = [...previewCourse.modules]
+    newMods.splice(idx, 1)
+    setPreviewCourse({
+      ...previewCourse,
+      modules: newMods,
+    })
+    toast.success(`Módulo ${idx + 1} removido da estrutura.`)
+  }
+
+  const handleStartEditModule = (idx: number, currentTitle: string) => {
+    setEditingModuleIdx(idx)
+    setEditingModuleTitle(currentTitle)
+  }
+
+  const handleSaveEditModule = (idx: number) => {
+    if (!previewCourse || !editingModuleTitle.trim()) return
+    const newMods = [...previewCourse.modules]
+    newMods[idx] = {
+      ...newMods[idx],
+      title: editingModuleTitle.trim(),
+    }
+    setPreviewCourse({
+      ...previewCourse,
+      modules: newMods,
+    })
+    setEditingModuleIdx(null)
+    toast.success('Título do módulo atualizado!')
+  }
+
+  const handleAddNewManualModule = () => {
+    if (!previewCourse) return
+    const nextOrder = previewCourse.modules.length + 1
+    const newModule: TurboGeneratedModule = {
+      title: `Módulo ${nextOrder}: Aplicação Avançada e Casos Reais`,
+      icon: '🚀',
+      order: nextOrder,
+      lessons: [
+        { title: 'Estudo de Caso Prático e Métricas', duration_minutes: 15 },
+        { title: 'Otimização com Ferramentas e IA', duration_minutes: 20 },
+        { title: 'Checklist de Implementação Comercial', duration_minutes: 25 },
+      ],
+      exam: [
+        {
+          question: 'Qual o principal fator de sucesso na implementação do projeto?',
+          options: [
+            'Aplicação imediata com feedback',
+            'Apenas estudo teórico',
+            'Pular etapas',
+            'Ignorar métricas',
+          ],
+          correct: 0,
+        },
+      ],
+      tecnica_text: 'Técnica de Sprint Ágil',
+      mercado_text: 'Validação de Mercado',
+      portfolio_text: 'Documentação do Case',
+    }
+
+    setPreviewCourse({
+      ...previewCourse,
+      modules: [...previewCourse.modules, newModule],
+    })
+    setOpenModules((prev) => ({ ...prev, [nextOrder - 1]: true }))
+    toast.success(`+ Novo Módulo M${nextOrder} adicionado com sucesso!`)
+  }
+
+  const handleGenerateExtraModuleAi = async () => {
+    if (!previewCourse) return
+    setGeneratingExtraModule(true)
+    try {
+      const res = await generateTurboExtraModule({
+        course_title: previewCourse.title,
+        existing_modules: previewCourse.modules.map((m) => m.title),
+        category: category || 'Produtividade',
+        course_id: savedCourseId,
+      })
+
+      if (res && res.module) {
+        const nextOrder = previewCourse.modules.length + 1
+        const modToAdd = { ...res.module, order: nextOrder }
+        setPreviewCourse({
+          ...previewCourse,
+          modules: [...previewCourse.modules, modToAdd],
+        })
+        setOpenModules((prev) => ({ ...prev, [nextOrder - 1]: true }))
+        toast.success(`Módulo extra gerado com sucesso pela IA Turbo!`)
+      } else {
+        toast.error('Não foi possível gerar módulo extra no momento.')
+      }
+    } catch (err: any) {
+      toast.error('Erro ao gerar módulo extra: ' + (err.message || 'Tente novamente'))
+    } finally {
+      setGeneratingExtraModule(false)
+    }
+  }
+
+  const getPromotionPayload = (): CoursePromotionPayload => {
+    const course = previewCourse || generatedSuccessData?.course
+    return {
+      courseId: savedCourseId || generatedSuccessData?.courseId,
+      courseTitle: course?.title || courseName,
+      courseSlug: course?.slug || 'curso-turbo',
+      courseDescription: course?.description || description,
+      category: category,
+      targetAudience: targetAudience,
+      totalHours: course?.total_hours || '12h',
+      durationWeeks: course?.duration_weeks || '6 semanas',
+      positioning: course?.positioning || (course as any)?.final_delivery?.positioning,
+      modulesCount: course?.modules?.length || 4,
+      finalDeliveryTitle: (course as any)?.final_delivery?.title || 'Mini Portfólio',
+    }
+  }
+
+  const handlePromoteFeed = async () => {
+    setMarketingLoading('feed')
+    try {
+      const res = await promoteCourseOnFeed(getPromotionPayload())
+      if (res.success) {
+        toast.success('Publicação de lançamento criada no Feed da Comunidade!')
+      } else {
+        toast.error(res.error || 'Falha ao publicar no feed')
+      }
+    } catch (err: any) {
+      toast.error('Erro ao divulgar no feed: ' + err.message)
+    } finally {
+      setMarketingLoading(null)
+    }
+  }
+
+  const handlePromoteEmail = async () => {
+    setMarketingLoading('email')
+    try {
+      const res = await promoteCourseByEmail(getPromotionPayload(), false)
+      if (res.success) {
+        toast.success(
+          'Campanha de E-mail Marketing salva como rascunho em Admin > E-mail Marketing!',
+        )
+      } else {
+        toast.error(res.error || 'Falha ao criar campanha de e-mail')
+      }
+    } catch (err: any) {
+      toast.error('Erro ao criar campanha de e-mail: ' + err.message)
+    } finally {
+      setMarketingLoading(null)
+    }
+  }
+
+  const handlePromoteWhatsApp = async () => {
+    setMarketingLoading('whatsapp')
+    try {
+      const res = await promoteCourseByWhatsApp(getPromotionPayload())
+      if (res.success) {
+        toast.success('Notificação WhatsApp enviada via Suri!')
+      } else {
+        toast.error(res.error || 'Falha no disparo WhatsApp')
+      }
+    } catch (err: any) {
+      toast.error('Erro ao disparar WhatsApp: ' + err.message)
+    } finally {
+      setMarketingLoading(null)
+    }
+  }
+
+  const activeCourse = previewCourse || generatedSuccessData?.course
+  const finalDelivery = (activeCourse as any)?.final_delivery || {
+    title: 'Mini Portfólio',
+    positioning:
+      activeCourse?.positioning ||
+      'Transformo conhecimento em soluções práticas para profissionais e empresas.',
+    items: [
+      '1 Apresentação profissional do tema',
+      '2 Guia PDF com funções essenciais',
+      '3 Proposta de serviço editável',
+      '4 Vídeo pitch 60s',
+      "5 Case 'antes/depois'",
+    ],
+  }
+
+  const weeklyPace = (activeCourse as any)?.weekly_pace || {
+    sprint_1: {
+      title: 'Sprint 1: Habilidade (45 min)',
+      description: 'Estudar + praticar os conceitos técnicos',
+    },
+    sprint_2: {
+      title: 'Sprint 2: Comercial (45 min)',
+      description: 'Publicar + ofertar + fazer 5 abordagens diretas',
+    },
+    weekly_goals: ['1 ativo novo no portfólio', '1 oferta publicada', '5 abordagens diretas'],
+  }
+
+  const statCardsData = [
+    {
+      label: 'Módulos',
+      value: activeCourse?.modules?.length || 4,
+      desc: 'M1 ao M4 estruturados',
+      icon: Layers,
+      color:
+        'from-violet-500/10 to-purple-500/5 text-violet-700 dark:text-violet-300 border-violet-200/80',
+    },
+    {
+      label: 'Aulas',
+      value: activeCourse?.modules?.reduce((acc, m) => acc + (m.lessons?.length || 0), 0) || 12,
+      desc: 'Aulas práticas gravadas',
+      icon: BookOpen,
+      color:
+        'from-emerald-500/10 to-teal-500/5 text-emerald-700 dark:text-emerald-300 border-emerald-200/80',
+    },
+    {
+      label: 'Documentos',
+      value: 5,
+      desc: 'Guias e modelos entregues',
+      icon: FileText,
+      color: 'from-blue-500/10 to-cyan-500/5 text-blue-700 dark:text-blue-300 border-blue-200/80',
+    },
+    {
+      label: 'Duração',
+      value: activeCourse?.duration_weeks || '6 semanas',
+      desc: `${activeCourse?.total_hours || '12h'} de dedicação`,
+      icon: Clock,
+      color:
+        'from-amber-500/10 to-orange-500/5 text-amber-700 dark:text-amber-300 border-amber-200/80',
+    },
+  ]
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-3xl border border-violet-200/80 bg-card p-6 shadow-2xl backdrop-blur-md dark:border-violet-800/60 sm:p-7 text-card-foreground">
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto rounded-3xl border border-violet-200/80 bg-card p-6 shadow-2xl backdrop-blur-md dark:border-violet-800/60 sm:p-7 text-card-foreground">
         <DialogHeader className="relative">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-600 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/50 shadow-2xs">
@@ -381,16 +648,65 @@ export function CourseTurboGeneratorModal({
               </span>
             </DialogTitle>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-            Gere um curso completo com estrutura pedagógica, thumbnails, ilustrações, roteiros de
-            vídeo e avaliações com Método Conectinove — tudo integrado com o agente nativo de IA.
-          </p>
+          <DialogDescription className="text-xs text-muted-foreground leading-relaxed mt-1">
+            Gere um curso completo com estrutura pedagógica (4 módulos × 3 aulas), entrega final,
+            ritmo semanal, posicionamento de mercado e metas práticas com o Método Conectinove.
+          </DialogDescription>
         </DialogHeader>
 
-        {/* RECURSO 2: TELA DE CONTINUIDADE PÓS-GERAÇÃO DO TURBO */}
+        {errorState && (
+          <div className="rounded-2xl border border-rose-200/80 bg-rose-50/80 p-4 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200 space-y-2.5 shadow-2xs">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <div className="flex-1 space-y-1">
+                <strong className="font-black text-rose-800 dark:text-rose-300 block">
+                  {errorState.isAuthError
+                    ? 'Autenticação necessária'
+                    : 'Não foi possível concluir a ação'}
+                </strong>
+                <p className="text-[11px] leading-relaxed text-rose-700 dark:text-rose-300">
+                  {errorState.message}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1 border-t border-rose-200/60 dark:border-rose-800/50">
+              {errorState.isAuthError ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const returnTo = encodeURIComponent(location.pathname + location.search)
+                    navigate(`/login?redirect=${returnTo}`)
+                  }}
+                  className="h-8 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-bold shadow-2xs"
+                >
+                  Fazer Login Novamente
+                </Button>
+              ) : (
+                errorState.retryAction && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const action = errorState.retryAction
+                      setErrorState(null)
+                      action?.()
+                    }}
+                    className="h-8 rounded-xl border-rose-300 text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-900/50 text-xs font-bold gap-1.5"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Tentar Novamente
+                  </Button>
+                )
+              )}
+            </div>
+          </div>
+        )}
+
         {generatedSuccessData ? (
           <div className="space-y-5 pt-3 animate-in fade-in duration-200">
-            {/* Banner de Sucesso */}
             <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-500/10 via-purple-500/5 to-emerald-500/5 p-5 dark:border-emerald-800/60 dark:bg-emerald-950/20 shadow-xs">
               <div className="flex items-center gap-2">
                 <span className="p-2 rounded-xl bg-emerald-500 text-white shadow-xs">
@@ -409,7 +725,6 @@ export function CourseTurboGeneratorModal({
                 </div>
               </div>
 
-              {/* Resumo Real: Nº de Módulos e Aulas */}
               <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-3 border-t border-emerald-200/60 dark:border-emerald-800/40">
                 <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-emerald-100 dark:border-emerald-900/40 flex items-center gap-2">
                   <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -453,24 +768,12 @@ export function CourseTurboGeneratorModal({
               </div>
             </div>
 
-            {/* Banner Discreto de Fallback quando gerado via Modo Reserva */}
-            {generatedSuccessData.isFallback && (
-              <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200 flex items-center gap-2 shadow-2xs">
-                <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="font-semibold text-[11px]">
-                  ⚡ Conteúdo estruturado via Modo Reserva Conectinove (IA local resiliente).
-                </span>
-              </div>
-            )}
-
-            {/* As 4 Ações de Continuidade Pedidas */}
             <div className="space-y-2.5">
               <span className="text-xs font-black uppercase tracking-wider text-muted-foreground block">
                 Próximos Passos Recomendados
               </span>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* 1. Aplicar Identidade da Trilha */}
                 <button
                   type="button"
                   onClick={handleApplyTrackIdentity}
@@ -495,13 +798,11 @@ export function CourseTurboGeneratorModal({
                       )}
                     </div>
                     <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
-                      Detecta automaticamente se é Marketing, Informática, etc. e aplica cor + fonte
-                      oficiais com 1 clique.
+                      Aplica cor e tipografia recomendadas de acordo com o nicho do curso.
                     </p>
                   </div>
                 </button>
 
-                {/* 2. Abrir no MagicAuthor */}
                 <button
                   type="button"
                   onClick={handleOpenMagicAuthorAction}
@@ -515,13 +816,11 @@ export function CourseTurboGeneratorModal({
                       ✍️ Abrir no MagicAuthor
                     </strong>
                     <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
-                      Edite as aulas do primeiro módulo diretamente com blocos ricos, mídias e
-                      interações de IA.
+                      Edite as aulas do primeiro módulo diretamente com blocos ricos e interações.
                     </p>
                   </div>
                 </button>
 
-                {/* 3. Gerar Mapa Mental */}
                 <button
                   type="button"
                   onClick={handleOpenMindMapAction}
@@ -535,13 +834,11 @@ export function CourseTurboGeneratorModal({
                       🧠 Gerar Mapa Mental
                     </strong>
                     <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
-                      Dispara a IA para desenhar o grafo mental hierárquico com nós, tópicos e
-                      relações conceituais.
+                      Gera o mapa conceitual hierárquico com tópicos e conexões entre aulas.
                     </p>
                   </div>
                 </button>
 
-                {/* 4. Ir para a Home do Curso */}
                 <button
                   type="button"
                   onClick={handleGoToCourseHomeAction}
@@ -555,195 +852,425 @@ export function CourseTurboGeneratorModal({
                       🏠 Ir para a Home do Curso
                     </strong>
                     <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
-                      Recarrega a sala de aula e posiciona imediatamente na grade de módulos do
-                      curso novo.
+                      Abre a sala de aula posicionado imediatamente na grade do curso.
                     </p>
                   </div>
                 </button>
               </div>
             </div>
 
-            {/* Rodapé da tela de continuidade */}
             <div className="flex items-center justify-between pt-3 border-t border-violet-100 dark:border-violet-900/50">
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={() => {
                   setGeneratedSuccessData(null)
                   setPreviewCourse(null)
-                  onClose()
                 }}
                 className="rounded-xl text-xs font-bold"
               >
-                Concluir e Fechar
+                Gerar Outro Curso
               </Button>
 
               <Button
                 type="button"
-                size="sm"
-                onClick={handleGoToCourseHomeAction}
-                className="gradient-button rounded-xl px-4 text-xs font-black shadow-md flex items-center gap-1.5"
+                onClick={onClose}
+                className="gradient-button rounded-xl px-5 text-xs font-black shadow-md"
               >
-                <span>Acessar Grade do Curso</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                Concluir
               </Button>
             </div>
           </div>
-        ) : null}
-
-        {/* BANNER DE ERRO / TENTAR DE NOVO / SESSÃO EXPIRADA */}
-        {!generatedSuccessData && errorState && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-900 shadow-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200 animate-in fade-in duration-150">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+        ) : previewCourse ? (
+          <div className="space-y-5 pt-3 animate-in fade-in duration-200">
+            <div className="rounded-2xl border border-violet-500/40 bg-gradient-to-r from-[#7c3aed] via-[#9333ea] to-[#c026d3] p-5 text-white shadow-lg relative overflow-hidden">
+              <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
-                  <p className="font-bold">{errorState.message}</p>
-                  {!errorState.isAuthError && (
-                    <p className="text-[11px] text-rose-700/80 dark:text-rose-300/80">
-                      Verifique sua conexão ou tente novamente mantendo os mesmos parâmetros
-                      preenchidos.
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-black uppercase tracking-wider text-white backdrop-blur-sm">
+                    <Sparkles className="h-3 w-3" />
+                    Estrutura Turbo Gerada com IA
+                  </div>
+                  <h3 className="text-xl font-black text-white tracking-tight">
+                    {previewCourse.title}
+                  </h3>
+                  {previewCourse.tagline && (
+                    <p className="text-xs text-white/90 font-medium italic">
+                      "{previewCourse.tagline}"
                     </p>
                   )}
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setErrorState(null)}
-                className="text-rose-400 hover:text-rose-700 dark:hover:text-rose-200 text-base leading-none font-bold"
-              >
-                ×
-              </button>
-            </div>
 
-            <div className="mt-3 flex items-center gap-2 pt-2 border-t border-rose-200/60 dark:border-rose-900/50">
-              {errorState.isAuthError ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    const currentPath = location.pathname + location.search
-                    navigate('/login', { state: { from: currentPath } })
-                  }}
-                  className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 h-8 px-3 shadow-xs"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  Ir para Login
-                </Button>
-              ) : (
-                errorState.retryAction && (
+                <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
                   <Button
                     type="button"
                     size="sm"
                     onClick={() => {
-                      const action = errorState.retryAction
-                      setErrorState(null)
-                      action?.()
+                      toast.info(`Visualizando prévia pedagógica de "${previewCourse.title}"`)
                     }}
-                    disabled={generating || savingCourse || loadingSuggestions}
-                    className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold gap-1.5 h-8 px-3 shadow-xs"
+                    className="h-9 rounded-xl bg-white text-violet-900 hover:bg-white/90 font-black text-xs shadow-md gap-1.5"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Tentar de novo
+                    <Eye className="h-3.5 w-3.5 text-violet-700" />
+                    Preview
                   </Button>
-                )
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* MODO PREVIEW DO CURSO GERADO */}
-        {!generatedSuccessData && previewCourse ? (
-          <div className="space-y-5 pt-3">
-            <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-4 dark:border-violet-900/60 dark:bg-violet-950/30">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1 text-[11px] font-black text-white shadow-xs">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Estrutura Pedagógica Concluída
-                </span>
-                <span className="text-xs font-bold text-muted-foreground">
-                  {previewCourse.modules?.length || 0} módulos planejados
-                </span>
+                  {isAdminMaster && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs backdrop-blur-sm gap-1.5"
+                        >
+                          <Share2 className="h-3.5 w-3.5" />
+                          Divulgar
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5">
+                        <DropdownMenuItem
+                          onClick={handlePromoteFeed}
+                          disabled={marketingLoading === 'feed'}
+                          className="cursor-pointer rounded-xl text-xs font-bold gap-2 p-2.5"
+                        >
+                          <Send className="h-4 w-4 text-violet-600" />
+                          <span>Publicar no Feed</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={handlePromoteEmail}
+                          disabled={marketingLoading === 'email'}
+                          className="cursor-pointer rounded-xl text-xs font-bold gap-2 p-2.5"
+                        >
+                          <Mail className="h-4 w-4 text-fuchsia-600" />
+                          <span>Campanha de E-mail</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={handlePromoteWhatsApp}
+                          disabled={marketingLoading === 'whatsapp'}
+                          className="cursor-pointer rounded-xl text-xs font-bold gap-2 p-2.5"
+                        >
+                          <MessageSquare className="h-4 w-4 text-emerald-600" />
+                          <span>Disparo WhatsApp (Suri)</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
               </div>
 
-              <h3 className="mt-3 text-lg font-black text-foreground">{previewCourse.title}</h3>
-              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                {previewCourse.description}
-              </p>
-              {previewCourse.tagline && (
-                <p className="mt-2 text-xs font-bold text-violet-700 dark:text-violet-300">
-                  ✨ {previewCourse.tagline}
+              {previewCourse.description && (
+                <p className="mt-3 text-xs text-white/80 line-clamp-2 leading-relaxed border-t border-white/15 pt-2.5">
+                  {previewCourse.description}
                 </p>
               )}
             </div>
 
-            {/* Módulos do Preview */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-                Módulos e Aulas Planejados
-              </h4>
-              <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-                {previewCourse.modules.map((m, mIdx) => (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {statCardsData.map((stat, idx) => {
+                const IconComponent = stat.icon
+                return (
                   <div
-                    key={mIdx}
-                    className="rounded-2xl border border-violet-100 bg-card p-3.5 dark:border-violet-900/40"
+                    key={idx}
+                    className={cn(
+                      'p-3.5 rounded-2xl border bg-gradient-to-br transition-all flex flex-col justify-between',
+                      stat.color,
+                    )}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="h-6 w-6 rounded-lg bg-violet-100 flex items-center justify-center text-xs dark:bg-violet-900/40">
-                          {m.icon || '🔍'}
-                        </span>
-                        <strong className="text-xs font-bold text-foreground">{m.title}</strong>
-                      </div>
-                      <span className="text-[10px] font-bold text-muted-foreground">
-                        {m.lessons?.length || 0} aulas
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="text-[10px] font-black uppercase tracking-wider">
+                        {stat.label}
                       </span>
+                      <IconComponent className="h-3.5 w-3.5" />
                     </div>
-
-                    <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 border-t border-violet-50 dark:border-violet-900/30">
-                      {m.lessons?.map((l, lIdx) => (
-                        <div
-                          key={lIdx}
-                          className="flex items-center justify-between text-[11px] text-muted-foreground px-2 py-1 rounded-lg bg-violet-50/40 dark:bg-violet-950/20"
-                        >
-                          <span className="truncate pr-1">
-                            {lIdx + 1}. {l.title}
-                          </span>
-                          <span className="shrink-0 text-[10px] font-bold text-violet-600">
-                            {l.duration_minutes}m
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Prova e Conectinove no módulo */}
-                    <div className="mt-2 flex flex-wrap items-center gap-2 pt-2 border-t border-violet-50 dark:border-violet-900/30 text-[10px] text-muted-foreground">
-                      <span className="rounded bg-violet-100/70 px-1.5 py-0.5 font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                        💬 Prova com {m.exam?.length || 4} questões
+                    <div className="mt-2">
+                      <strong className="text-xl font-black block tracking-tight">
+                        {stat.value}
+                      </strong>
+                      <span className="text-[10px] font-medium text-muted-foreground block truncate">
+                        {stat.desc}
                       </span>
-                      {m.tecnica_text && (
-                        <span className="rounded bg-pink-100/70 px-1.5 py-0.5 font-bold text-pink-700 dark:bg-pink-950 dark:text-pink-300">
-                          🥪 Técnica
-                        </span>
-                      )}
-                      {m.mercado_text && (
-                        <span className="rounded bg-emerald-100/70 px-1.5 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                          💼 Mercado
-                        </span>
-                      )}
-                      {m.portfolio_text && (
-                        <span className="rounded bg-purple-100/70 px-1.5 py-0.5 font-bold text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                          📋 Portfólio
-                        </span>
-                      )}
                     </div>
                   </div>
-                ))}
+                )
+              })}
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Layers className="h-3.5 w-3.5 text-violet-600" />
+                  Grade de Módulos (M1..M{previewCourse.modules.length})
+                </h4>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddNewManualModule}
+                    className="h-7 rounded-xl text-[11px] font-bold gap-1 border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Novo Módulo
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleGenerateExtraModuleAi}
+                    disabled={generatingExtraModule}
+                    className="h-7 rounded-xl text-[11px] font-bold gap-1 border-fuchsia-200 text-fuchsia-700 hover:bg-fuchsia-50 dark:border-fuchsia-800 dark:text-fuchsia-300"
+                  >
+                    {generatingExtraModule ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3 w-3 text-fuchsia-600" />
+                    )}
+                    Gerar com IA
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {previewCourse.modules.map((m, mIdx) => {
+                  const isOpen = Boolean(openModules[mIdx])
+                  const isEditing = editingModuleIdx === mIdx
+
+                  return (
+                    <div
+                      key={mIdx}
+                      className="rounded-2xl border border-violet-200/80 bg-card overflow-hidden transition-all shadow-2xs dark:border-violet-900/50"
+                    >
+                      <div className="p-3.5 bg-violet-50/40 dark:bg-violet-950/20 flex items-center justify-between gap-2 border-b border-violet-100/60 dark:border-violet-900/30">
+                        <button
+                          type="button"
+                          onClick={() => toggleModuleCollapse(mIdx)}
+                          className="flex-1 flex items-center gap-2.5 text-left"
+                        >
+                          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-200/80 text-[11px] font-black text-violet-800 dark:bg-violet-900 dark:text-violet-200 shrink-0">
+                            M{mIdx + 1}
+                          </span>
+
+                          <div className="flex-1 min-w-0">
+                            {isEditing ? (
+                              <div
+                                className="flex items-center gap-1.5"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Input
+                                  value={editingModuleTitle}
+                                  onChange={(e) => setEditingModuleTitle(e.target.value)}
+                                  className="h-7 text-xs font-bold py-0"
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => handleSaveEditModule(mIdx)}
+                                  className="h-7 px-2 text-[10px] font-black rounded-lg"
+                                >
+                                  Salvar
+                                </Button>
+                              </div>
+                            ) : (
+                              <strong className="text-xs font-bold text-foreground block truncate">
+                                {m.title}
+                              </strong>
+                            )}
+                          </div>
+
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-bold border-violet-300 text-violet-700 dark:border-violet-800 dark:text-violet-300 shrink-0"
+                          >
+                            {m.lessons?.length || 0} aulas
+                          </Badge>
+
+                          {isOpen ? (
+                            <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                          )}
+                        </button>
+
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground shrink-0"
+                            >
+                              <MoreVertical className="h-3.5 w-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40 rounded-xl p-1">
+                            <DropdownMenuItem
+                              onClick={() => handleStartEditModule(mIdx, m.title)}
+                              className="cursor-pointer text-xs font-bold gap-2 rounded-lg"
+                            >
+                              <Edit2 className="h-3.5 w-3.5 text-violet-600" />
+                              <span>Editar Módulo</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleDeleteModule(mIdx)}
+                              className="cursor-pointer text-xs font-bold gap-2 text-rose-600 rounded-lg hover:text-rose-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                              <span>Excluir Módulo</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+
+                      {isOpen && (
+                        <div className="p-3.5 space-y-2 bg-card">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            {m.lessons?.map((l, lIdx) => (
+                              <div
+                                key={lIdx}
+                                className="p-2.5 rounded-xl border border-violet-100 dark:border-violet-900/40 bg-violet-50/30 dark:bg-violet-950/10 flex flex-col justify-between"
+                              >
+                                <div className="flex items-start justify-between gap-1">
+                                  <span className="text-[10px] font-black text-violet-600">
+                                    Aula {lIdx + 1}
+                                  </span>
+                                  <span className="text-[10px] font-bold text-muted-foreground flex items-center gap-0.5">
+                                    <Clock className="h-2.5 w-2.5" /> {l.duration_minutes}m
+                                  </span>
+                                </div>
+                                <strong className="text-[11px] font-bold text-foreground mt-1 line-clamp-2">
+                                  {l.title}
+                                </strong>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-violet-50 dark:border-violet-900/20 text-[10px]">
+                            {m.tecnica_text && (
+                              <span className="rounded-md bg-pink-100/80 px-2 py-0.5 font-bold text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                                🥪 Técnica: {m.tecnica_text}
+                              </span>
+                            )}
+                            {m.mercado_text && (
+                              <span className="rounded-md bg-emerald-100/80 px-2 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                                💼 Mercado: {m.mercado_text}
+                              </span>
+                            )}
+                            {m.portfolio_text && (
+                              <span className="rounded-md bg-purple-100/80 px-2 py-0.5 font-bold text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+                                📋 Portfólio: {m.portfolio_text}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </div>
 
-            {/* Ações do Preview */}
+            <div className="rounded-2xl border border-purple-200/80 bg-purple-50/50 p-4 dark:border-purple-900/50 dark:bg-purple-950/20 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-purple-600 text-white font-black text-xs shadow-2xs">
+                    🏆
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-black text-foreground">
+                      Entrega Final ({finalDelivery.title || 'Mini Portfólio'})
+                    </h4>
+                    <p className="text-[10px] text-muted-foreground">
+                      Ativos concretos que o aluno constrói e leva para o mercado
+                    </p>
+                  </div>
+                </div>
+                <Badge className="bg-purple-200 text-purple-800 dark:bg-purple-900 dark:text-purple-200 text-[10px] font-black">
+                  5 Entregáveis
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                {(finalDelivery.items || []).map((item: string, iIdx: number) => (
+                  <div
+                    key={iIdx}
+                    className="flex items-center gap-2 p-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-purple-100 dark:border-purple-900/40 text-xs font-semibold text-foreground shadow-2xs"
+                  >
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-purple-700 text-[10px] font-black shrink-0">
+                      {iIdx + 1}
+                    </span>
+                    <span className="truncate">{item.replace(/^\d+\s*/, '')}</span>
+                  </div>
+                ))}
+              </div>
+
+              {(finalDelivery.positioning || activeCourse?.positioning) && (
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/60 dark:border-purple-900/40 text-xs text-purple-950 dark:text-purple-200">
+                  <span className="font-black text-[10px] uppercase text-purple-600 block mb-0.5 tracking-wider">
+                    Posicionamento Profissional
+                  </span>
+                  <p className="italic font-medium leading-snug">
+                    "{finalDelivery.positioning || activeCourse?.positioning}"
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-violet-200/80 bg-violet-50/40 p-4 dark:border-violet-900/50 dark:bg-violet-950/20 space-y-2.5">
+                <span className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5" />
+                  Ritmo Semanal
+                </span>
+
+                <div className="space-y-2 text-xs">
+                  <div className="p-2.5 rounded-xl bg-card border border-violet-100 dark:border-violet-900/40">
+                    <strong className="text-violet-700 dark:text-violet-300 font-black block">
+                      {weeklyPace.sprint_1?.title || 'Sprint 1: Habilidade (45 min)'}
+                    </strong>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {weeklyPace.sprint_1?.description ||
+                        'Estudar + praticar os conceitos técnicos'}
+                    </p>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-card border border-violet-100 dark:border-violet-900/40">
+                    <strong className="text-fuchsia-700 dark:text-fuchsia-300 font-black block">
+                      {weeklyPace.sprint_2?.title || 'Sprint 2: Comercial (45 min)'}
+                    </strong>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {weeklyPace.sprint_2?.description ||
+                        'Publicar + ofertar + fazer 5 abordagens diretas'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20 space-y-2.5">
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5" />
+                  Metas Semanais
+                </span>
+
+                <div className="space-y-1.5">
+                  {(
+                    weeklyPace.weekly_goals || [
+                      '1 ativo novo no portfólio',
+                      '1 oferta publicada',
+                      '5 abordagens diretas',
+                    ]
+                  ).map((goal: string, gIdx: number) => (
+                    <div
+                      key={gIdx}
+                      className="flex items-center gap-2 p-2 rounded-xl bg-card border border-emerald-100 dark:border-emerald-900/40 text-xs font-medium text-foreground"
+                    >
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white text-[10px] font-black shrink-0">
+                        {gIdx + 1}
+                      </span>
+                      <span>{goal}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <div className="flex items-center justify-between pt-3 border-t border-violet-100 dark:border-violet-900/50">
               <Button
                 type="button"
@@ -774,10 +1301,8 @@ export function CourseTurboGeneratorModal({
               </Button>
             </div>
           </div>
-        ) : !generatedSuccessData ? (
-          /* FORMULÁRIO COMPLETO EXATAMENTE IGUAL AO PRINT 1 */
+        ) : (
           <div className="space-y-5 pt-3">
-            {/* Nome do Curso * */}
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-foreground">Nome do Curso *</Label>
               <Input
@@ -788,7 +1313,6 @@ export function CourseTurboGeneratorModal({
               />
             </div>
 
-            {/* Descrição (opcional) */}
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-foreground">Descrição (opcional)</Label>
               <Textarea
@@ -800,7 +1324,6 @@ export function CourseTurboGeneratorModal({
               />
             </div>
 
-            {/* Público-alvo e Categoria em 2 Colunas */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-foreground">Público-alvo</Label>
@@ -813,17 +1336,24 @@ export function CourseTurboGeneratorModal({
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">Categoria</Label>
-                <Input
+                <Label className="text-xs font-bold text-foreground flex items-center justify-between">
+                  <span>Categoria / Nicho</span>
+                  <span className="text-[10px] text-violet-600 font-bold">18 opções</span>
+                </Label>
+                <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder="Produtividade"
-                  className="h-11 rounded-xl border-violet-200/80 bg-background text-foreground text-xs font-medium placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80"
-                />
+                  className="h-11 w-full rounded-xl border border-violet-200/80 bg-background text-foreground text-xs font-medium px-3 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-800/80 cursor-pointer"
+                >
+                  {NICHE_OPTIONS.map((n) => (
+                    <option key={n.value} value={n.value}>
+                      {n.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* Seção "Sugestões rápidas com IA avançada" (Print 1) */}
             <div className="space-y-3 pt-2">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm">💡</span>
@@ -835,7 +1365,6 @@ export function CourseTurboGeneratorModal({
                 </span>
               </div>
 
-              {/* Campo de Busca + Botão Gerar */}
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -868,7 +1397,6 @@ export function CourseTurboGeneratorModal({
                 </Button>
               </div>
 
-              {/* Grid 3 colunas de Sugestões Rápida Clicáveis (Print 1) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                 {suggestions.map((item, idx) => (
                   <div
@@ -890,11 +1418,9 @@ export function CourseTurboGeneratorModal({
               </div>
             </div>
 
-            {/* Seção "O que gerar:" (Print 1) */}
             <div className="space-y-3 pt-2 border-t border-violet-100 dark:border-violet-900/40">
               <span className="text-xs font-black text-foreground block">O que gerar:</span>
 
-              {/* Toggle 1: Thumbnails, banners e ilustrações */}
               <div className="flex items-center justify-between p-3 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
                 <div className="flex items-center gap-2">
                   <span className="text-sm">🖼</span>
@@ -909,7 +1435,6 @@ export function CourseTurboGeneratorModal({
                 />
               </div>
 
-              {/* Toggle 2: Roteiros de videoaulas */}
               <div className="flex items-center justify-between p-3 rounded-2xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40">
                 <div className="flex items-center gap-2">
                   <span className="text-sm">🎬</span>
@@ -923,7 +1448,6 @@ export function CourseTurboGeneratorModal({
               </div>
             </div>
 
-            {/* Botão Grande Gradiente Roxo -> Rosa (Print 1) */}
             <div className="pt-2">
               <Button
                 type="button"
@@ -945,7 +1469,7 @@ export function CourseTurboGeneratorModal({
               </Button>
             </div>
           </div>
-        ) : null}
+        )}
       </DialogContent>
     </Dialog>
   )

@@ -75,6 +75,11 @@ const StandardizeCatalogModal = lazyWithRetry(() =>
     default: m.StandardizeCatalogModal,
   })),
 )
+const CourseProgressModal = lazyWithRetry(() =>
+  import('@/components/classroom/CourseProgressModal').then((m) => ({
+    default: m.CourseProgressModal,
+  })),
+)
 import { listCourses } from '@/services/community'
 import { CourseRecord } from '@/types/community'
 import { LearningTracksView } from '@/components/classroom/LearningTracksView'
@@ -192,6 +197,7 @@ export default function SalaDeAula() {
   // Modais de edição e player
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
   const [standardizeCatalogOpen, setStandardizeCatalogOpen] = useState(false)
+  const [courseProgressReportOpen, setCourseProgressReportOpen] = useState(false)
   const [allCourses, setAllCourses] = useState<CourseRecord[]>([])
   const [labPracticalConfigOpen, setLabPracticalConfigOpen] = useState(false)
   const [magicAuthorOpen, setMagicAuthorOpen] = useState(false)
@@ -721,6 +727,22 @@ export default function SalaDeAula() {
           }
         }}
       />
+      {/* Modal de Relatório de Progresso do Curso (Aluno e Admin) */}
+      {courseProgressReportOpen && (
+        <Suspense fallback={null}>
+          <CourseProgressModal
+            open={courseProgressReportOpen}
+            onClose={() => setCourseProgressReportOpen(false)}
+            courseId={selectedCourseId}
+            courseTitle={activeCourse?.title || headerSettings.title}
+            courseSlug={activeCourse?.slug || 'windows-11'}
+            modules={courseModules}
+            lessons={activeCourseLessons}
+            progressMap={progressMap}
+            isAdmin={Boolean(canManageCourse || perms.isAdminMaster)}
+          />
+        </Suspense>
+      )}
       {/* Modal de Conclusão e Certificado Oficial com 100% */}
       <CourseCompletionCertificateModal
         open={completionCertModalOpen}
@@ -1232,6 +1254,17 @@ export default function SalaDeAula() {
                 </span>
               </div>
             )}
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCourseProgressReportOpen(true)}
+              className="h-9 px-3.5 rounded-full border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 text-xs font-black gap-1.5 shadow-2xs"
+              title="Abrir Relatório de Progresso do Curso com % de conclusão, módulos e exportação CSV/PDF"
+            >
+              <Check className="h-4 w-4 text-emerald-600" />
+              <span>Relatório de Progresso</span>
+            </Button>
 
             <Button
               type="button"
