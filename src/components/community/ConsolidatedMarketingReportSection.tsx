@@ -724,7 +724,7 @@ export const ConsolidatedMarketingReportSection: React.FC<
     })
   }, [channelData, roiSortOrder])
 
-  // Gráfico de barras comparativo de gastos por plataforma (8 plataformas)
+  // Gráfico de barras comparativo de investimentos por plataforma (8 plataformas ativas)
   const platformSpendBarData = useMemo(() => {
     return paidPlatformsData.map((p) => {
       const spend = p.funnelSpend.topLead + p.funnelSpend.midCheckout + p.funnelSpend.bottomSale
