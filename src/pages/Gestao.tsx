@@ -78,6 +78,7 @@ import { AdminMarketingAiToolsTab } from '@/components/admin/AdminMarketingAiToo
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
+import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
@@ -1136,6 +1137,8 @@ export default function Gestao() {
       list.push({ label: 'Onboarding de Alunos', active: true })
     } else if (activeTab === 'desafios') {
       list.push({ label: 'Desafios & Metas (XP)', active: true })
+    } else if (activeTab === 'email-marketing') {
+      list.push({ label: 'E-mail Marketing & Mailchimp', active: true })
     } else if (activeTab === 'notificacoes') {
       list.push({ label: 'Central de Notificações Multicanal', active: true })
     } else if (activeTab === 'metricas-engajamento') {
@@ -2778,6 +2781,15 @@ export default function Gestao() {
                 setRelatorioCursoModalOpen(true)
               }}
             />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA E-MAIL MARKETING & MAILCHIMP */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="email-marketing" className="space-y-6">
+            <AdminEmailMarketingTab />
           </TabsContent>
         )}
 

@@ -39,6 +39,7 @@ import {
   Award,
   Gift,
   Target,
+  Mail,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -237,6 +238,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
   },
 
   // Crescimento & Marketing (estrutura detalhada: Profissões, Vida boa além da CLT, Marketing & SEO, IA & Automação, IA Centro, API Docs, Admin Interno, Roles (Admin Master), Leads Analytics, Novo Relatório, UX Audit, Gerenciar Menus, Configurações Globais, Developer)
+  {
+    id: 'email-marketing',
+    label: 'E-mail Marketing & Mailchimp',
+    category: 'crescimento',
+    icon: Mail,
+    badgeColor: 'violet',
+    description: 'Campanhas de e-mail, integração Mailchimp, audiências e sincronização de alunos',
+  },
   {
     id: 'hub-comunicacao',
     label: 'Hub de Comunicação',

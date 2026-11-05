@@ -54,6 +54,7 @@ import {
 } from '@/services/emailMarketingService'
 import { getPortalConfig, type PortalGlobalConfig } from '@/services/portalConfigService'
 import { useAuth } from '@/contexts/AuthContext'
+import { AdminMailchimpSyncCard } from '@/components/admin/AdminMailchimpSyncCard'
 
 export function AdminEmailMarketingTab() {
   const { user } = useAuth()
@@ -276,6 +277,9 @@ export function AdminEmailMarketingTab() {
 
   return (
     <div className="space-y-6">
+      {/* Integração Mailchimp Oficial com ConnectorButton e Sincronização */}
+      <AdminMailchimpSyncCard />
+
       {/* Banner Principal de E-mail Marketing */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-violet-700 via-purple-700 to-pink-600 text-white shadow-lg relative overflow-hidden">
         <div className="absolute right-0 top-0 translate-x-12 -translate-y-8 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
