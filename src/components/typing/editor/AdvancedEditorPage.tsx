@@ -68,6 +68,20 @@ import { FindReplacePanel } from './FindReplacePanel'
 import { ImportDocumentPanel } from './ImportDocumentPanel'
 import { ModelSelectorModal } from './ModelSelectorModal'
 import { PrintPreviewModal } from './PrintPreviewModal'
+import { WORD_FULL_MODELS, type WordFullModel } from './lib/wordFullModels'
+import { EXCEL_FULL_MODELS, type ExcelFullModel, type ExcelCellData } from './lib/excelFullModels'
+import { ExcelWorkspace } from './ExcelWorkspace'
+import { CodeWorkspace } from './CodeWorkspace'
+import { WordModelSelectorModal } from './WordModelSelectorModal'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { FileSpreadsheet, Plus } from 'lucide-react'
 
 interface AdvancedEditorPageProps {
   /** Slug do lab de origem (ex.: "digitacao"); usado no voltar ao Portal. */
@@ -76,6 +90,9 @@ interface AdvancedEditorPageProps {
 
 const DOC_STORAGE_KEY = 'ctlabs_editor_v2_doc'
 const DOC_TITLE_KEY = 'ctlabs_editor_v2_doc_title'
+const EXCEL_STORAGE_KEY = 'ctlabs_editor_v2_excel_grid'
+const CODE_STORAGE_KEY = 'ctlabs_editor_v2_code_files'
+const SPACE_STORAGE_KEY = 'ctlabs_editor_v2_active_space'
 
 function ToolbarButton({
   onClick,
@@ -118,7 +135,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const htmlImportInputRef = useRef<HTMLInputElement>(null)
 
   const [docTitle, setDocTitle] = useState(RESUME_MODEL_TITLE)
-  const [activeSpace, setActiveSpace] = useState('ctlabs')
+  const [activeSpace, setActiveSpace] = useState('word')
   const [fontFamily, setFontFamily] = useState('Arial')
   const [fontSize, setFontSize] = useState('16px')
   const [textColor, setTextColor] = useState('#111827')
@@ -126,16 +143,45 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [showColorPicker, setShowColorPicker] = useState(false)
   const [showHighlightPicker, setShowHighlightPicker] = useState(false)
   const [showModelSelector, setShowModelSelector] = useState(false)
+  const [showWordModelSelector, setShowWordModelSelector] = useState(false)
   const [selectedModelId, setSelectedModelId] = useState<string | null>('res-classico')
   const [showPrintPreview, setShowPrintPreview] = useState(false)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('saved')
   const [lastSavedTime, setLastSavedTime] = useState<string>('')
   const [showTemplatesMenu, setShowTemplatesMenu] = useState(false)
+  const [showWordDrawer, setShowWordDrawer] = useState(false)
   const [showSymbols, setShowSymbols] = useState(false)
   const [showFind, setShowFind] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [formatState, setFormatState] = useState<Record<string, boolean>>({})
+
+  // Estado do espaço Excel
+  const [excelGrid, setExcelGrid] = useState<Record<string, ExcelCellData>>(() => {
+    try {
+      const saved = localStorage.getItem(EXCEL_STORAGE_KEY)
+      if (saved) return JSON.parse(saved)
+    } catch {
+      /* ignore */
+    }
+    return EXCEL_FULL_MODELS[0].data
+  })
+  const [selectedExcelCell, setSelectedExcelCell] = useState('C8')
+
+  // Estado do espaço Code
+  const [codeFiles, setCodeFiles] = useState<{ html: string; css: string; js: string }>(() => {
+    try {
+      const saved = localStorage.getItem(CODE_STORAGE_KEY)
+      if (saved) return JSON.parse(saved)
+    } catch {
+      /* ignore */
+    }
+    return {
+      html: `<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>Meu Projeto</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <div class="container">\n    <h1>🚀 Olá, Mundo!</h1>\n    <p>Bem-vindo ao editor de código do Typing Lab.</p>\n    <button id="btn" onclick="handleClick()">Clique aqui</button>\n    <div id="output"></div>\n  </div>\n  <script src="script.js"></script>\n</body>\n</html>`,
+      css: `body {\n  font-family: system-ui, -apple-system, sans-serif;\n  background: #f8fafc;\n  color: #1e293b;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  min-height: 100vh;\n  margin: 0;\n}\n.container {\n  background: white;\n  padding: 32px;\n  border-radius: 12px;\n  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);\n  text-align: center;\n  max-width: 420px;\n}\nh1 {\n  color: #7c3aed;\n  margin-top: 0;\n}\nbutton {\n  background: #7c3aed;\n  color: white;\n  border: none;\n  padding: 10px 20px;\n  border-radius: 8px;\n  cursor: pointer;\n  font-weight: 600;\n  transition: opacity 0.2s;\n}\nbutton:hover {\n  opacity: 0.9;\n}\n#output {\n  margin-top: 16px;\n  font-weight: 500;\n  color: #059669;\n}`,
+      js: `let clicks = 0;\nfunction handleClick() {\n  clicks++;\n  const out = document.getElementById('output');\n  out.innerText = 'Você clicou ' + clicks + ' vez' + (clicks > 1 ? 'es' : '') + ' com sucesso! 🎉';\n}`,
+    }
+  })
 
   const [stats, setStats] = useState({ words: 0, chars: 0, lines: 1 })
 
@@ -157,9 +203,13 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     try {
       const local = localStorage.getItem(DOC_STORAGE_KEY)
       const localTitle = localStorage.getItem(DOC_TITLE_KEY)
+      const localSpace = localStorage.getItem(SPACE_STORAGE_KEY)
       if (local && local.trim()) {
         initialHtml = local
         if (localTitle) initialTitle = localTitle
+      }
+      if (localSpace) {
+        setActiveSpace(localSpace)
       }
     } catch {
       /* ignore */
@@ -178,6 +228,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           if (state.templateId) setSelectedModelId(state.templateId)
           if (state.fontFamily) setFontFamily(state.fontFamily)
           if (state.fontSize) setFontSize(state.fontSize)
+          if (state.activeSpace) setActiveSpace(state.activeSpace)
+          if (state.excelGrid) setExcelGrid(state.excelGrid)
+          if (state.codeFiles) setCodeFiles(state.codeFiles)
           setStats(computeStats(htmlToText(state.html)))
           if (state.updatedAt) {
             const d = new Date(state.updatedAt)
@@ -207,6 +260,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     try {
       localStorage.setItem(DOC_STORAGE_KEY, html)
       localStorage.setItem(DOC_TITLE_KEY, docTitle)
+      localStorage.setItem(SPACE_STORAGE_KEY, activeSpace)
+      localStorage.setItem(EXCEL_STORAGE_KEY, JSON.stringify(excelGrid))
+      localStorage.setItem(CODE_STORAGE_KEY, JSON.stringify(codeFiles))
     } catch {
       /* ignore */
     }
@@ -219,6 +275,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         templateId: selectedModelId,
         fontFamily,
         fontSize,
+        activeSpace,
+        excelGrid,
+        codeFiles,
       })
       const now = new Date()
       setLastSavedTime(
@@ -233,7 +292,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       console.warn('[AdvancedEditorPage] Erro ao persistir documento:', err)
       setSaveStatus('error')
     }
-  }, [docTitle, selectedModelId, fontFamily, fontSize])
+  }, [docTitle, selectedModelId, fontFamily, fontSize, activeSpace, excelGrid, codeFiles])
 
   // Debounce automático de 1000ms após qualquer digitação/alteração de estatísticas
   useEffect(() => {
@@ -242,7 +301,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       void persistDoc()
     }, 1000)
     return () => window.clearTimeout(t)
-  }, [stats, docTitle, persistDoc])
+  }, [stats, docTitle, activeSpace, excelGrid, codeFiles, persistDoc])
 
   // Estado ativo de negrito/itálico etc. conforme a seleção.
   const refreshFormatState = useCallback(() => {
@@ -358,6 +417,24 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     recalcStats()
     void persistDoc()
     toast.success(`Modelo "${model.title}" aplicado com sucesso! 📄`)
+  }
+
+  const handleSelectWordModel = (model: WordFullModel, mode: 'replace' | 'append') => {
+    const el = canvasRef.current
+    if (!el) return
+    setSelectedModelId(model.id)
+
+    if (mode === 'append' && el.innerHTML.trim()) {
+      el.innerHTML = `${el.innerHTML}<br><hr style="border:none; border-top:2px dashed #3b82f6; margin:24px 0;"><div style="font-size:14px; font-weight:bold; color:#1e40af; margin-bottom:12px;">— Anexo / Continuação: ${model.title} —</div>${model.html}`
+      toast.success(`Modelo "${model.title}" inserido no final do documento! ➕`)
+    } else {
+      el.innerHTML = model.html
+      setDocTitle(model.title)
+      toast.success(`Modelo "${model.title}" aplicado com sucesso! 📄`)
+    }
+
+    recalcStats()
+    void persistDoc()
   }
 
   const insertHtmlAtCursor = (html: string, msg?: string) => {
@@ -660,43 +737,96 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               </span>
             </ToolbarButton>
 
-            {/* Modelos Rápidos / Word */}
+            {/* Modelos Word (fiel à captura 2: botão Modelos com gaveta dropdown) */}
             <div className="relative">
-              <ToolbarButton
-                title="Modelos de documento rápidos"
-                active={showTemplatesMenu}
-                onClick={() => setShowTemplatesMenu((v) => !v)}
+              <button
+                type="button"
+                onClick={() => setShowWordDrawer((v) => !v)}
+                className={cn(
+                  'h-8 px-2.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors border shadow-2xs',
+                  showWordDrawer
+                    ? 'bg-rose-50 border-rose-300 text-rose-700 dark:bg-rose-950/40 dark:border-rose-700 dark:text-rose-300'
+                    : 'bg-white dark:bg-neutral-800 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 hover:bg-rose-50/70',
+                )}
+                title="Modelos Word completos em português"
               >
-                <Rows3 className="w-4 h-4" />
-                <span className="hidden md:inline">Documentos</span>
-              </ToolbarButton>
-              {showTemplatesMenu && (
-                <div className="absolute left-0 top-full mt-1 z-50 w-64 max-h-96 overflow-y-auto rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-xl p-1.5">
-                  <p className="px-2 py-1.5 text-[10px] font-black uppercase tracking-wider text-neutral-400">
-                    Modelos de Documentos
-                  </p>
-                  {EDITOR_V2_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => applyTemplate(tpl)}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-violet-50 dark:hover:bg-violet-900/30 text-left"
-                    >
-                      <span aria-hidden>{tpl.icon}</span>
-                      <span className="truncate">{tpl.label}</span>
-                    </button>
-                  ))}
-                  <div className="border-t border-neutral-100 dark:border-neutral-800 my-1 pt-1">
+                <LayoutTemplate className="w-3.5 h-3.5 text-rose-600" />
+                <span>Modelos</span>
+              </button>
+
+              {/* Menu suspenso rápido dos 20 Modelos Word (como na captura 2) */}
+              {showWordDrawer && (
+                <div className="absolute left-0 top-full mt-1.5 z-50 w-72 max-h-[75vh] overflow-y-auto rounded-xl border border-rose-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-2xl p-2 animate-in fade-in zoom-in-95">
+                  <div className="px-2 py-1.5 flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 mb-1">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
+                      Modelos Word ({WORD_FULL_MODELS.length})
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
-                        setShowTemplatesMenu(false)
+                        setShowWordDrawer(false)
+                        setShowWordModelSelector(true)
+                      }}
+                      className="text-[10px] text-blue-600 hover:underline font-bold"
+                    >
+                      Abrir galeria ↗
+                    </button>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    {WORD_FULL_MODELS.map((m) => (
+                      <div
+                        key={m.id}
+                        className="group flex items-center justify-between p-1.5 rounded-lg hover:bg-rose-50/70 dark:hover:bg-rose-950/40 text-xs text-neutral-700 dark:text-neutral-200 transition-colors"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleSelectWordModel(m, 'replace')
+                            setShowWordDrawer(false)
+                          }}
+                          className="flex items-center gap-2 truncate flex-1 text-left font-medium"
+                          title={`${m.title} — ${m.summary}`}
+                        >
+                          <span>{m.icon}</span>
+                          <span className="truncate">{m.title}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleSelectWordModel(m, 'append')
+                            setShowWordDrawer(false)
+                          }}
+                          title="Inserir preservando o texto atual"
+                          className="opacity-0 group-hover:opacity-100 p-1 hover:bg-white dark:hover:bg-neutral-800 rounded text-neutral-500 hover:text-blue-600 transition-opacity"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="border-t border-neutral-100 dark:border-neutral-800 mt-2 pt-1.5 flex flex-col gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowWordDrawer(false)
+                        setShowWordModelSelector(true)
+                      }}
+                      className="w-full text-center py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded"
+                    >
+                      Explorar modelos com prévia A4…
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowWordDrawer(false)
                         setShowModelSelector(true)
                       }}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs font-bold text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/30 text-left"
+                      className="w-full text-center py-1 text-[11px] font-semibold text-neutral-500 hover:text-neutral-700"
                     >
-                      <LayoutTemplate className="w-3.5 h-3.5" />
-                      <span>Ver 6 modelos de currículo…</span>
+                      Modelos de Currículo (6)
                     </button>
                   </div>
                 </div>
@@ -1104,80 +1234,119 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         </div>
       </header>
 
-      {/* ══ CANVAS DO DOCUMENTO ══════════════════════════════════════════════ */}
-      <main className="flex-1 overflow-y-auto px-3 sm:px-6 py-6">
-        {/* Painel Localizar & Substituir */}
-        {showFind && (
-          <FindReplacePanel
-            canvasRef={canvasRef}
-            onClose={() => setShowFind(false)}
-            onChanged={() => {
-              recalcStats()
-              persistDoc()
+      {/* ══ ÁREA CENTRAL CONFORME O ESPAÇO ATIVO ═════════════════════════════ */}
+      {activeSpace === 'excel' ? (
+        /* ESPAÇO EXCEL COMPLETO (Captura 1) */
+        <main className="flex-1 overflow-hidden flex flex-col bg-neutral-100 dark:bg-neutral-950">
+          <ExcelWorkspace
+            grid={excelGrid}
+            onChangeGrid={(newGrid) => {
+              setExcelGrid(newGrid)
+              void persistDoc()
             }}
+            selectedCell={selectedExcelCell}
+            onSelectCell={setSelectedExcelCell}
+            onNotify={(msg) => toast.info(msg)}
           />
-        )}
-
-        <div
-          className={cn(
-            'mx-auto bg-white shadow-xl border border-neutral-200 dark:border-neutral-800',
-            space.id === 'word' ? 'max-w-[794px]' : 'max-w-[860px]',
+        </main>
+      ) : activeSpace === 'code' ? (
+        /* ESPAÇO CODE COMPLETO (Captura 3) */
+        <main className="flex-1 overflow-hidden flex flex-col bg-neutral-900 text-white">
+          <CodeWorkspace
+            files={codeFiles}
+            onChangeFiles={(newFiles) => {
+              setCodeFiles(newFiles)
+              void persistDoc()
+            }}
+            onNotify={(msg) => toast.info(msg)}
+          />
+        </main>
+      ) : (
+        /* ESPAÇO WORD E PADRÃO (Captura 2) */
+        <main className="flex-1 overflow-y-auto px-3 sm:px-6 py-6">
+          {/* Painel Localizar & Substituir */}
+          {showFind && (
+            <FindReplacePanel
+              canvasRef={canvasRef}
+              onClose={() => setShowFind(false)}
+              onChanged={() => {
+                recalcStats()
+                persistDoc()
+              }}
+            />
           )}
-          style={{ minHeight: '1123px' }}
-        >
-          {/* Régua superior */}
-          <div className="h-6 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 rounded-t-sm flex items-end px-2 gap-0 overflow-hidden select-none">
-            {Array.from({ length: 40 }, (_, i) => (
-              <span
-                key={i}
-                className="flex-1 text-[8px] text-neutral-400 dark:text-neutral-600 text-center leading-none pb-0.5 border-l border-neutral-200 dark:border-neutral-800"
-              >
-                {i + 1}
-              </span>
-            ))}
-          </div>
 
           <div
-            ref={canvasRef}
-            contentEditable
-            suppressContentEditableWarning
-            spellCheck
-            role="textbox"
-            aria-multiline="true"
-            aria-label="Área de edição do documento"
-            onInput={() => {
-              recalcStats()
-              refreshFormatState()
-            }}
-            onKeyUp={refreshFormatState}
-            onMouseUp={refreshFormatState}
-            onBlur={persistDoc}
-            className="editor-v2-canvas outline-none min-h-[1060px] px-12 sm:px-16 py-10 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-900"
-            style={{ fontFamily, fontSize, lineHeight: 1.7 }}
-          />
+            className={cn(
+              'mx-auto bg-white shadow-xl border border-neutral-200 dark:border-neutral-800',
+              space.id === 'word' ? 'max-w-[794px]' : 'max-w-[860px]',
+            )}
+            style={{ minHeight: '1123px' }}
+          >
+            {/* Régua superior */}
+            <div className="h-6 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 rounded-t-sm flex items-end px-2 gap-0 overflow-hidden select-none">
+              {Array.from({ length: 40 }, (_, i) => (
+                <span
+                  key={i}
+                  className="flex-1 text-[8px] text-neutral-400 dark:text-neutral-600 text-center leading-none pb-0.5 border-l border-neutral-200 dark:border-neutral-800"
+                >
+                  {i + 1}
+                </span>
+              ))}
+            </div>
 
-          {/* ══ RODAPÉ DO DOCUMENTO ═════════════════════════════════════════ */}
-          <div className="editor-v2-doc-footer border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/80 px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-black text-violet-700 dark:text-violet-300">
-              Portal MudarCurso
-            </span>
-            <span className="font-semibold text-neutral-500">Página 1</span>
-            <span
-              className="font-semibold text-neutral-500"
-              title="Contador ao vivo de palavras, caracteres e linhas"
-            >
-              {stats.words} palavras · {stats.chars} caracteres · {stats.lines}{' '}
-              {stats.lines === 1 ? 'linha' : 'linhas'}
-            </span>
-            <span className="font-semibold text-neutral-400">Página 1 de 1</span>
+            <div
+              ref={canvasRef}
+              contentEditable
+              suppressContentEditableWarning
+              spellCheck
+              role="textbox"
+              aria-multiline="true"
+              aria-label="Área de edição do documento"
+              onInput={() => {
+                recalcStats()
+                refreshFormatState()
+              }}
+              onKeyUp={refreshFormatState}
+              onMouseUp={refreshFormatState}
+              onBlur={persistDoc}
+              className="editor-v2-canvas outline-none min-h-[1060px] px-12 sm:px-16 py-10 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-900"
+              style={{ fontFamily, fontSize, lineHeight: 1.7 }}
+            />
+
+            {/* ══ RODAPÉ DO DOCUMENTO ═════════════════════════════════════════ */}
+            <div className="editor-v2-doc-footer border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/80 px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-black text-violet-700 dark:text-violet-300">
+                Portal MudarCurso
+              </span>
+              <span className="font-semibold text-neutral-500">Página 1</span>
+              <span
+                className="font-semibold text-neutral-500"
+                title="Contador ao vivo de palavras, caracteres e linhas"
+              >
+                {stats.words} palavras · {stats.chars} caracteres · {stats.lines}{' '}
+                {stats.lines === 1 ? 'linha' : 'linhas'}
+              </span>
+              <span className="font-semibold text-neutral-400">Página 1 de 1</span>
+            </div>
           </div>
-        </div>
 
-        <p className="mx-auto max-w-[860px] mt-3 text-center text-[11px] text-neutral-400">
-          Dica: use os espaços (Word, Excel, Canva…) para trocar o ambiente de trabalho e os
-          comandos da barra de ferramentas para formatar o documento. Tudo é salvo automaticamente.
-        </p>
-      </main>
+          <p className="mx-auto max-w-[860px] mt-3 text-center text-[11px] text-neutral-400">
+            Dica: use os espaços (Word, Excel, Code…) para trocar o ambiente de trabalho e os
+            comandos da barra de ferramentas para formatar o documento. Tudo é salvo
+            automaticamente.
+          </p>
+        </main>
+      )}
+
+      {/* ══ GAVETA/MODAL DOS 20 MODELOS WORD COMPLETOS ════════════════════════ */}
+      <WordModelSelectorModal
+        open={showWordModelSelector}
+        onClose={() => setShowWordModelSelector(false)}
+        currentModelId={selectedModelId}
+        hasExistingContent={stats.words > 0}
+        onSelectModel={handleSelectWordModel}
+      />
 
       {/* ══ GAVETA/MODAL DE SELEÇÃO DE MODELOS DE CURRÍCULO ══════════════════ */}
       <ModelSelectorModal

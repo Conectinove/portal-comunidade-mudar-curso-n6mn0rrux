@@ -11,6 +11,18 @@ export interface EditorDocumentState {
   templateId: string | null
   fontFamily: string
   fontSize: string
+  activeSpace?: string
+  excelGrid?: Record<
+    string,
+    {
+      value: string
+      bold?: boolean
+      bg?: string
+      color?: string
+      align?: 'left' | 'center' | 'right'
+    }
+  >
+  codeFiles?: { html: string; css: string; js: string }
   updatedAt: string
 }
 
@@ -66,6 +78,9 @@ export async function loadEditorDocumentState(
           templateId: json.templateId || null,
           fontFamily: json.fontFamily || 'Arial',
           fontSize: json.fontSize || '16px',
+          activeSpace: json.activeSpace || 'word',
+          excelGrid: json.excelGrid || undefined,
+          codeFiles: json.codeFiles || undefined,
           updatedAt: rec.updated || new Date().toISOString(),
         }
       }

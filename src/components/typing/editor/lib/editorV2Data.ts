@@ -61,6 +61,14 @@ export const WORKSPACE_SPACES: WorkspaceSpace[] = [
     fontFamily: 'Consolas',
   },
   {
+    id: 'code',
+    label: 'Code',
+    emoji: '💻',
+    color: 'bg-purple-100 dark:bg-purple-950/40',
+    accentColor: 'text-purple-700 dark:text-purple-300',
+    fontFamily: 'Consolas',
+  },
+  {
     id: 'powerpoint',
     label: 'PowerPoint',
     emoji: '📊',
