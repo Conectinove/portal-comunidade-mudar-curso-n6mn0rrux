@@ -19,20 +19,16 @@ import {
   fetchLevelingProgress,
   type LevelingTrack,
   type LevelingStep,
+  type LevelingExercisePayload,
 } from '@/services/levelingService'
 import { toast } from 'sonner'
 
+export type { LevelingExercisePayload }
+
 export interface TypingLevelingTracksViewProps {
   userId?: string
-  onStartLevelingExercise?: (exercise: {
-    trackId: string
-    stepId: string
-    title: string
-    targetWpm: number
-    targetAccuracy: number
-    text: string
-  }) => void
-  onStartExercise?: (exercise: any) => void
+  onStartLevelingExercise?: (exercise: LevelingExercisePayload) => void
+  onStartExercise?: (exercise: LevelingExercisePayload) => void
   className?: string
 }
 

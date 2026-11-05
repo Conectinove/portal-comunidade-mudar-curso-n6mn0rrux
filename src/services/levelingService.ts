@@ -11,6 +11,19 @@ export interface LevelingStep {
   order: number
 }
 
+export interface LevelingExercisePayload {
+  trackId: string
+  trackTitle?: string
+  stepId: string
+  stageTitle?: string
+  title: string
+  targetWpm: number
+  minWpm?: number
+  targetAccuracy: number
+  minAccuracy?: number
+  text: string
+}
+
 export interface LevelingTrack {
   id: 'fundamentos' | 'velocidade' | 'precisao'
   title: string
