@@ -39,6 +39,8 @@ import {
   ArrowLeft,
   MoreHorizontal,
   Rows3,
+  MessageSquare,
+  Send,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -88,6 +90,7 @@ import {
   type CollabUserPresence,
   type CollabSessionPayload,
   type CollabActionRecord,
+  type CollabMessageRecord,
 } from '@/services/editorCollabService'
 import pb from '@/lib/pocketbase/client'
 import {
@@ -291,9 +294,11 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [collabMessages, setCollabMessages] = useState<CollabMessageRecord[]>([])
   const [collabChatOpen, setCollabChatOpen] = useState(false)
   const [collabChatDraft, setCollabChatDraft] = useState('')
+  const [showAutosaveNotice, setShowAutosaveNotice] = useState(false)
   const collabActionsUnsubRef = useRef<(() => void) | null>(null)
   const collabMessagesUnsubRef = useRef<(() => void) | null>(null)
   const collabChatScrollRef = useRef<HTMLDivElement | null>(null)
+  const autosaveNoticeTimerRef = useRef<number | null>(null)
 
   const [stats, setStats] = useState({ words: 0, chars: 0, lines: 1 })
 
@@ -400,13 +405,19 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         presentationSlides,
       })
       const now = new Date()
-      setLastSavedTime(
-        `${now.getHours().toString().padStart(2, '0')}:${now
-          .getMinutes()
-          .toString()
-          .padStart(2, '0')}`,
-      )
+      const hhmm = `${now.getHours().toString().padStart(2, '0')}:${now
+        .getMinutes()
+        .toString()
+        .padStart(2, '0')}`
+      setLastSavedTime(hhmm)
       setSaveStatus('saved')
+      // Notificação discreta do autosave com a hora do último salvamento
+      setShowAutosaveNotice(true)
+      if (autosaveNoticeTimerRef.current) window.clearTimeout(autosaveNoticeTimerRef.current)
+      autosaveNoticeTimerRef.current = window.setTimeout(() => {
+        setShowAutosaveNotice(false)
+        autosaveNoticeTimerRef.current = null
+      }, 3000)
       return res
     } catch (err) {
       console.warn('[AdvancedEditorPage] Erro ao persistir documento:', err)
@@ -478,26 +489,30 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
 
     manager.updateLocalSpace(activeSpace)
     manager.logAction('session_join', `${currentUserName} entrou no documento`)
-    void manager.subscribeToActions((rec) => {
-      if (!active) return
-      setCollabActions((prev) => {
-        if (prev.some((a) => a.id === rec.id)) return prev
-        return [rec, ...prev].slice(0, 30)
+    void manager
+      .subscribeToActions((rec) => {
+        if (!active) return
+        setCollabActions((prev) => {
+          if (prev.some((a) => a.id === rec.id)) return prev
+          return [rec, ...prev].slice(0, 30)
+        })
       })
-    }).then((unsub) => {
-      if (active) collabActionsUnsubRef.current = unsub
-      else void unsub()
-    })
-    void manager.subscribeToMessages((rec) => {
-      if (!active) return
-      setCollabMessages((prev) => {
-        if (prev.some((m) => m.id === rec.id)) return prev
-        return [...prev, rec].slice(-100)
+      .then((unsub) => {
+        if (active) collabActionsUnsubRef.current = unsub
+        else void unsub()
       })
-    }).then((unsub) => {
-      if (active) collabMessagesUnsubRef.current = unsub
-      else void unsub()
-    })
+    void manager
+      .subscribeToMessages((rec) => {
+        if (!active) return
+        setCollabMessages((prev) => {
+          if (prev.some((m) => m.id === rec.id)) return prev
+          return [...prev, rec].slice(-100)
+        })
+      })
+      .then((unsub) => {
+        if (active) collabMessagesUnsubRef.current = unsub
+        else void unsub()
+      })
     manager.setOnRemoteUpdate((payload: CollabSessionPayload) => {
       if (!active) return
       setRemoteUpdateAlert(`Alteração recebida de ${payload.authorName || 'um colaborador'}`)
@@ -810,6 +825,28 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
 
   const findInDoc = () => setShowFind((v) => !v)
 
+  // ── Chat da colaboração ───────────────────────────────────────────────────
+  const handleSendChatMessage = async () => {
+    const text = collabChatDraft.trim()
+    if (!text || !collabManager) return
+    setCollabChatDraft('')
+    const rec = await collabManager.sendMessage(text)
+    if (rec) {
+      setCollabMessages((prev) =>
+        prev.some((m) => m.id === rec.id) ? prev : [...prev, rec].slice(-100),
+      )
+    } else {
+      toast.error('Não foi possível enviar a mensagem do chat.')
+    }
+  }
+
+  // Auto-scroll do chat para a mensagem mais recente
+  useEffect(() => {
+    if (!collabChatOpen) return
+    const el = collabChatScrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [collabMessages, collabChatOpen])
+
   const insertTable = () => {
     const rows = 3
     const cols = 3
@@ -986,6 +1023,11 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               { label: 'Portal', icon: <ExternalLink className="w-4 h-4" />, run: goPortal },
               { label: 'Compartilhar', icon: <Share2 className="w-4 h-4" />, run: shareLink },
               {
+                label: 'Chat',
+                icon: <MessageSquare className="w-4 h-4" />,
+                run: () => setCollabChatOpen((v) => !v),
+              },
+              {
                 label: 'Histórico',
                 icon: <History className="w-4 h-4" />,
                 run: () => setShowHistoryPanel((v) => !v),
@@ -1007,7 +1049,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 onClick={item.run}
                 className={cn(
                   'h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap',
-                  item.label === 'Histórico' && showHistoryPanel
+                  (item.label === 'Histórico' && showHistoryPanel) ||
+                    (item.label === 'Chat' && collabChatOpen)
                     ? 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-200'
                     : 'text-neutral-600 dark:text-neutral-300 hover:bg-violet-100 dark:hover:bg-violet-900/40 hover:text-violet-700 dark:hover:text-violet-200',
                 )}
@@ -1117,6 +1160,98 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 })}
               </ul>
             )}
+          </div>
+        )}
+
+        {/* ══ PAINEL DO CHAT DA COLABORAÇÃO ══════════════════════════════════ */}
+        {collabChatOpen && (
+          <div className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-4 py-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5">
+                <MessageSquare className="w-3.5 h-3.5 text-violet-600" />
+                Chat da colaboração
+                <span className="text-[10px] font-bold normal-case text-emerald-600 dark:text-emerald-400">
+                  tempo real
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setCollabChatOpen(false)}
+                className="text-[11px] font-bold text-neutral-500 hover:text-violet-600"
+              >
+                Fechar ✕
+              </button>
+            </div>
+
+            {collabMessages.length === 0 ? (
+              <p className="text-xs text-neutral-500 py-2">
+                Nenhuma mensagem ainda. Envie a primeira para os colaboradores deste documento.
+              </p>
+            ) : (
+              <div ref={collabChatScrollRef} className="max-h-64 overflow-y-auto space-y-2 pr-1">
+                {collabMessages.map((m) => {
+                  const color = collabColorFor(m.user_id)
+                  const d = new Date(m.created)
+                  return (
+                    <div
+                      key={m.id}
+                      className={cn(
+                        'flex items-start gap-2 max-w-xl',
+                        color.soft,
+                        'rounded-xl px-3 py-2 border',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'w-6 h-6 rounded-full text-white text-[10px] font-black flex items-center justify-center ring-2 shrink-0 mt-0.5',
+                          color.bg,
+                          color.ring,
+                        )}
+                      >
+                        {initialsFor(m.user_name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-black truncate">{m.user_name}</span>
+                          <span className="text-[10px] opacity-70 font-mono shrink-0">
+                            {d.getHours().toString().padStart(2, '0')}:
+                            {d.getMinutes().toString().padStart(2, '0')}
+                          </span>
+                        </div>
+                        <p className="text-xs whitespace-pre-wrap break-words">{m.message}</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                type="text"
+                value={collabChatDraft}
+                onChange={(e) => setCollabChatDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    void handleSendChatMessage()
+                  }
+                }}
+                placeholder="Escreva uma mensagem para os colaboradores…"
+                maxLength={2000}
+                className="h-9 flex-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 text-xs text-neutral-800 dark:text-neutral-100 outline-none focus:ring-2 focus:ring-violet-400"
+              />
+              <button
+                type="button"
+                onClick={() => void handleSendChatMessage()}
+                disabled={!collabChatDraft.trim() || !collabManager}
+                title="Enviar mensagem"
+                className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Enviar</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -1851,6 +1986,20 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       />
       <input ref={wordModelInputRef} type="file" className="hidden" tabIndex={-1} aria-hidden />
       <input ref={htmlImportInputRef} type="file" className="hidden" tabIndex={-1} aria-hidden />
+
+      {/* ══ NOTIFICAÇÃO DISCRETA DO AUTOSAVE (hora do último salvamento) ════ */}
+      {showAutosaveNotice && lastSavedTime && (
+        <div
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-emerald-200 dark:border-emerald-800 bg-white/95 dark:bg-neutral-900/95 px-3.5 py-2 shadow-lg animate-in fade-in slide-in-from-bottom-2"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            Salvo automaticamente às {lastSavedTime}
+          </span>
+        </div>
+      )}
     </div>
   )
 }

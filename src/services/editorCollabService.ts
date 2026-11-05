@@ -334,9 +334,7 @@ export class EditorCollabManager {
   }
 
   /** Assina novas mensagens do chat em tempo real. Retorna a função de cancelamento. */
-  public async subscribeToMessages(
-    cb: (record: CollabMessageRecord) => void,
-  ): Promise<() => void> {
+  public async subscribeToMessages(cb: (record: CollabMessageRecord) => void): Promise<() => void> {
     try {
       return await pb.collection('editor_collab_messages').subscribe<CollabMessageRecord>(
         '*',
