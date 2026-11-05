@@ -268,10 +268,10 @@ export function ChatAttachmentPreviewModal({
 
               <div>
                 <h4 className="text-base font-semibold text-slate-800 dark:text-slate-200 break-all">
-                  {attachment.name}
+                  {currentItem.name}
                 </h4>
                 <p className="text-xs text-slate-500 mt-1">
-                  {attachment.type || 'Tipo não especificado'} • {formatSize(attachment.size)}
+                  {currentItem.type || 'Tipo não especificado'} • {formatSize(currentItem.size)}
                 </p>
               </div>
 
@@ -288,10 +288,10 @@ export function ChatAttachmentPreviewModal({
                   <Download className="w-3.5 h-3.5" />
                   Baixar agora
                 </Button>
-                {attachment.url && (
+                {currentItem.url && (
                   <Button
                     variant="outline"
-                    onClick={() => window.open(attachment.url, '_blank')}
+                    onClick={() => window.open(currentItem.url, '_blank')}
                     className="text-xs gap-1.5"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />

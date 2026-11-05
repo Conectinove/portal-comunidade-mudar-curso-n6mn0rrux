@@ -1003,10 +1003,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       ? {
           id: replyingToMessage.id,
           user: replyingToMessage.user_name || 'Usuário',
-          text: (replyingToMessage.message || replyingToMessage.attachment_name || '').slice(
-            0,
-            80,
-          ),
+          text: (replyingToMessage.message || replyingToMessage.attachment_name || '').slice(0, 80),
         }
       : undefined
 
@@ -1566,7 +1563,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                           setReplyingToMessage(msg)
                           setEditingMessage(null)
                         }}
-                        onToggleReaction={(messageId, emoji) => void handleToggleReaction(messageId, emoji)}
+                        onToggleReaction={(messageId, emoji) =>
+                          void handleToggleReaction(messageId, emoji)
+                        }
                         onEdit={(messageId, currentText) => {
                           setEditingMessage(m)
                           setReplyingToMessage(null)

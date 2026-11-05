@@ -173,7 +173,10 @@ export async function scheduleDocumentReviewEvent(
     let crmStatus: { success: boolean; warning?: string } | undefined = undefined
     try {
       const { pb } = await import('@/lib/pocketbase/client')
-      const settingsRec = await pb.collection('app_settings').getFirstListItem('key = "crm_webhook_url"').catch(() => null)
+      const settingsRec = await pb
+        .collection('app_settings')
+        .getFirstListItem('key = "crm_webhook_url"')
+        .catch(() => null)
       const crmWebhookUrl = (settingsRec?.value || '').trim()
 
       if (!crmWebhookUrl || crmWebhookUrl.toLowerCase().includes('exemplo')) {
