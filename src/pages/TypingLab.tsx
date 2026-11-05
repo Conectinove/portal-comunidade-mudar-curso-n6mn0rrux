@@ -3577,12 +3577,12 @@ export default function TypingLabPage() {
                   durationSeconds: lastSavedSession.durationSeconds,
                   lessonTitle: lastSavedSession.licao || currentMaterial?.title,
                 }
-              : currentMetrics.wpm > 0 || currentMetrics.totalChars > 0
+              : currentMetrics.wpm > 0 || typedText.length > 0
                 ? {
                     wpm: currentMetrics.wpm,
                     accuracy: currentMetrics.accuracy,
                     errors: currentMetrics.errors,
-                    durationSeconds: Math.max(1, currentMetrics.duration),
+                    durationSeconds: Math.max(1, elapsedSeconds),
                     lessonTitle: currentMaterial?.title || 'Prática Livre',
                   }
                 : null

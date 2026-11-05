@@ -56,6 +56,7 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
   activeTab = 'praticar',
   onTabChange,
   onOpenAdvancedEdit,
+  onOpenAiStudio,
   onOpenConfig,
   className = '',
   defaultCollapsed = false,
