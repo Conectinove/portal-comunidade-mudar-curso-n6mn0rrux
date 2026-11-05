@@ -375,6 +375,119 @@ Responda ESTRITAMENTE em formato JSON válido:
   $apis.requireAuth(),
 )
 
+// Feedback avançado de IA pós-sessão de treino (disponível para TODO aluno logado)
+// Análise da sessão: pontos fortes, teclas críticas que atrapalharam e micro-exercício prático imediato
+routerAdd(
+  'POST',
+  '/backend/v1/typing-lab/session-feedback',
+  (e) => {
+    const authRecord = e.auth
+    if (!authRecord) {
+      return e.json(401, { error: 'Autenticação requerida' })
+    }
+
+    const body = e.requestInfo().body || {}
+    const wpm = Number(body.wpm) || 0
+    const accuracy = Number(body.accuracy) || 0
+    const errorsCount = Number(body.errors_count) || 0
+    const durationSeconds = Number(body.duration_seconds) || 60
+    const weakKeys = Array.isArray(body.weak_keys) ? body.weak_keys.filter(Boolean) : []
+    const lessonTitle = body.lesson_title || 'Treino de Digitação'
+    const tone = body.tone || 'motivador' // 'motivador' | 'tecnico' | 'desafiador'
+
+    // Fallback inteligente caso a IA externa não responda ou demore
+    const topKeys = weakKeys.slice(0, 3)
+    const fallbackTopKeysStr = topKeys.length > 0 ? topKeys.join(', ') : 'transições de pontuação'
+    const fallbackDrill = `Treino focado em precisão para: ${fallbackTopKeysStr}. Repita com cadência calma e sem olhar para o teclado mantendo os polegares relaxados sobre a barra de espaço.`
+
+    const systemPrompt = `Você é o Treinador Pessoal de Digitação da Comunidade Mudar Curso.
+O aluno acabou de concluir uma sessão prática. Analise o desempenho fornecido e entregue:
+1. "strengths": 1 a 2 frases curtas elogiando o que o aluno fez bem (ex.: boa precisão sustentada, ritmo constante, persistência).
+2. "problematic_keys": Array com 2 a 3 teclas padrão que mais atrapalharam nesta sessão (ex.: ["c", "p", "vírgula"]), com uma dica de 1 frase para a digitação de cada uma.
+3. "summary_advice": Orientação rápida (2 linhas) com tom ${tone}.
+4. "micro_drill": Um texto de micro-exercício curto (entre 90 e 150 caracteres) contendo palavras reais com as teclas problemáticas, perfeito para o aluno praticar IMEDIATAMENTE e sanar o vício motor.
+
+Responda ESTRITAMENTE em formato JSON:
+{
+  "strengths": "Texto dos pontos fortes...",
+  "problematic_keys": [
+    { "key": "c", "tip": "Use o dedo médio da mão esquerda sem deslocar o punho." }
+  ],
+  "summary_advice": "Dica executiva...",
+  "micro_drill_title": "Micro-treino de Recuperação",
+  "micro_drill_text": "Texto do micro exercício..."
+}`
+
+    const userPrompt = `Dados da Sessão Recém-Concluída:
+- Lição: "${lessonTitle}"
+- Velocidade: ${wpm} WPM (~${wpm * 5} PPM)
+- Precisão: ${accuracy}%
+- Erros cometidos: ${errorsCount}
+- Duração: ${durationSeconds} segundos
+- Teclas com mais erros registrados: ${topKeys.join(', ') || 'nenhuma tecla específica detectada'}`
+
+    try {
+      const aiRes = $ai.chat({
+        model: 'fast',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.6,
+      })
+
+      const rawContent =
+        (aiRes.choices &&
+          aiRes.choices[0] &&
+          aiRes.choices[0].message &&
+          aiRes.choices[0].message.content) ||
+        '{}'
+
+      let parsed
+      try {
+        const cleaned = rawContent
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/```\s*$/i, '')
+          .trim()
+        parsed = JSON.parse(cleaned)
+      } catch (_parseErr) {
+        parsed = {
+          strengths: `Excelente conclusão do treino com velocidade de ${wpm} WPM e precisão de ${accuracy}%. Sua dedicação em concluir a lição demonstra comprometimento motor.`,
+          problematic_keys: topKeys.map((k) => ({
+            key: k,
+            tip: `Mantenha a ponta do dedo curvada suavemente para acionar '${k}' sem tensionar a mão.`,
+          })),
+          summary_advice: `Concentre-se em manter a cadência rítmica sem pressa nos trechos com as teclas desafiadoras.`,
+          micro_drill_title: `Micro-treino Focado em ${topKeys.join(', ') || 'Precisão'}`,
+          micro_drill_text: fallbackDrill,
+        }
+      }
+
+      return e.json(200, {
+        success: true,
+        data: parsed,
+      })
+    } catch (err) {
+      // Retorna fallback pedagógico gracioso sem falhar o fluxo
+      return e.json(200, {
+        success: true,
+        data: {
+          strengths: `Você concluiu a sessão com ${wpm} WPM e ${accuracy}% de precisão. O ritmo de prática diária é o fator decisivo para a automatização dos dedos.`,
+          problematic_keys: topKeys.map((k) => ({
+            key: k,
+            tip: `Foque no retorno imediato dos dedos para as teclas guias (F e J) após digitar '${k}'.`,
+          })),
+          summary_advice: `Pratique este micro-exercício curto para reprogramar a memória muscular antes da próxima sessão completa.`,
+          micro_drill_title: `Micro-treino de Recuperação: ${topKeys.join(', ') || 'Ritmo'}`,
+          micro_drill_text: fallbackDrill,
+        },
+      })
+    }
+  },
+  $apis.requireAuth(),
+)
+
 // Feedback do usuário sobre sugestões da IA (reforço / histórico de qualidade)
 routerAdd(
   'POST',

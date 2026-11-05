@@ -144,6 +144,14 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
       href: '/typing-lab',
     },
     {
+      id: 'nivelamento',
+      label: 'Nivelamento (3 Trilhas)',
+      icon: Compass,
+      tabKey: 'nivelamento',
+      href: '/typing-lab',
+      badge: 'Trilhas',
+    },
+    {
       id: 'curso-30-dias',
       label: 'Curso 30 Dias',
       icon: GraduationCap,

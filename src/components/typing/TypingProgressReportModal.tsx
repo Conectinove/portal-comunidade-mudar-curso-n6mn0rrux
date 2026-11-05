@@ -41,6 +41,11 @@ import {
   Legend,
 } from 'recharts'
 import { fetchTypingSessions, type ProgressReportTypingSession } from '@/services/labTypingSessions'
+import {
+  computeExtendedReportStats,
+  ExtendedReportSections,
+  type ExtendedReportStats,
+} from './TypingExtendedReportSection'
 
 export interface TypingProgressReportModalProps {
   open: boolean
@@ -179,6 +184,11 @@ export function TypingProgressReportModal({
     }
   }, [sessions])
 
+  // Estatísticas analíticas aprofundadas (Teclas problemáticas, cadência dia/hora, consistência, tipos de exercício, streak)
+  const extendedStats = useMemo<ExtendedReportStats>(() => {
+    return computeExtendedReportStats(filteredSessions)
+  }, [filteredSessions])
+
   // Dados para o Gráfico Cronológico (ordenado da mais antiga para a mais recente)
   const chartData = useMemo(() => {
     const sorted = [...filteredSessions].sort(
@@ -210,25 +220,54 @@ export function TypingProgressReportModal({
     const headers = [
       'ID',
       'Data/Hora',
+      'Dia da Semana',
       'Título da Lição',
+      'Tipo de Exercício',
       'WPM',
       'PPM (estimado)',
       'Precisão (%)',
       'Erros',
       'Duração (s)',
     ]
-    const rows = filteredSessions.map((s) => [
-      s.id,
-      new Date(s.created).toLocaleString('pt-BR'),
-      `"${(s.lesson_title || 'Prática').replace(/"/g, '""')}"`,
-      s.wpm,
-      s.wpm * 5,
-      s.accuracy,
-      s.errors_count,
-      s.duration_seconds || 0,
-    ])
+    const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+    const rows = filteredSessions.map((s) => {
+      const d = new Date(s.created)
+      const title = (s.lesson_title || 'Prática').toLowerCase()
+      let typeLabel = 'Normal'
+      if (title.includes('código') || title.includes('code') || title.includes('program'))
+        typeLabel = 'Código'
+      else if (title.includes('ditado') || title.includes('áudio')) typeLabel = 'Ditado'
+      else if (title.includes('transcri')) typeLabel = 'Transcrição'
+      else if (title.includes('pontua') || title.includes('símbolo')) typeLabel = 'Pontuação'
 
-    const csvContent = [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\n')
+      return [
+        s.id,
+        d.toLocaleString('pt-BR'),
+        dayNames[d.getDay()],
+        `"${(s.lesson_title || 'Prática').replace(/"/g, '""')}"`,
+        typeLabel,
+        s.wpm,
+        s.wpm * 5,
+        s.accuracy,
+        s.errors_count,
+        s.duration_seconds || 0,
+      ]
+    })
+
+    // Adiciona bloco analítico de resumo no topo do CSV
+    const summaryLines = [
+      `RELATÓRIO OFICIAL DE PROGRESSO - TYPING LAB`,
+      `Aluno:;${userName};Período:;${filterPeriod === 'all' ? 'Todo o Histórico' : filterPeriod};Data de Emissão:;${new Date().toLocaleDateString('pt-BR')}`,
+      `Ofensiva Atual:;${extendedStats.streakDays} dias consecutivos;Índice de Estabilidade:;${extendedStats.consistency.consistencyScore}/100 (Desvio: ±${extendedStats.consistency.stdDev} WPM);Recorde WPM:;${extendedStats.records.maxWpm} WPM`,
+      `Top Teclas Mais Erradas:;${extendedStats.topKeys.map((k) => `${k.key} (${k.count} erros)`).join(' | ') || 'Nenhuma'}`,
+      ``,
+    ]
+
+    const csvContent = [
+      summaryLines.join('\n'),
+      headers.join(';'),
+      ...rows.map((r) => r.join(';')),
+    ].join('\n')
     const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -321,13 +360,52 @@ export function TypingProgressReportModal({
         y + 22,
       )
 
-      y += 36
+      y += 34
+
+      // Seção 2: Métricas Analíticas Avançadas (Ofensiva, Estabilidade, Teclas Problemáticas)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(11)
+      doc.setTextColor(30, 27, 75)
+      doc.text('2. Métricas Avançadas & Diagnóstico de Teclado', margin, y)
+      y += 5
+
+      doc.setFillColor(245, 243, 255)
+      doc.roundedRect(margin, y, pageWidth - margin * 2, 22, 2.5, 2.5, 'F')
+
+      doc.setFontSize(8.5)
+      doc.setTextColor(70, 60, 95)
+      doc.text(`Ofensiva Atual: ${extendedStats.streakDays} dias consecutivos`, margin + 5, y + 6)
+      doc.text(
+        `Recorde Máximo: ${extendedStats.records.maxWpm} WPM (~${extendedStats.records.maxWpm * 5} PPM)`,
+        margin + 5,
+        y + 12,
+      )
+      doc.text(`Precisão Máxima: ${extendedStats.records.maxAccuracy}%`, margin + 5, y + 18)
+
+      doc.text(
+        `Índice de Estabilidade: ${extendedStats.consistency.consistencyScore}/100`,
+        margin + 70,
+        y + 6,
+      )
+      doc.text(
+        `Desvio Padrão: ±${extendedStats.consistency.stdDev} WPM (${extendedStats.consistency.stabilityLabel})`,
+        margin + 70,
+        y + 12,
+      )
+      const topKeysStr =
+        extendedStats.topKeys
+          .slice(0, 5)
+          .map((k) => `${k.key} (${k.count})`)
+          .join(', ') || 'Nenhuma'
+      doc.text(`Top Teclas Críticas: ${topKeysStr}`, margin + 70, y + 18)
+
+      y += 28
 
       // Tabela de Sessões Recentes
       doc.setFont('helvetica', 'bold')
-      doc.setFontSize(12)
+      doc.setFontSize(11)
       doc.setTextColor(30, 27, 75)
-      doc.text('2. Histórico Detalhado das Sessões de Prática', margin, y)
+      doc.text('3. Histórico Detalhado das Sessões de Prática', margin, y)
       y += 6
 
       // Cabeçalho da Tabela
@@ -583,6 +661,9 @@ export function TypingProgressReportModal({
               </p>
             </div>
           </div>
+
+          {/* BLOCOS NOVOS APROFUNDADOS: OFENSIVA, RECORDES, TOP TECLAS ERRADAS, CONSISTÊNCIA, CADÊNCIA & MODALIDADES */}
+          <ExtendedReportSections stats={extendedStats} />
 
           {/* COMPARATIVO DE PERÍODO: 7 DIAS VS 30 DIAS */}
           <div className="p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/40 space-y-3">

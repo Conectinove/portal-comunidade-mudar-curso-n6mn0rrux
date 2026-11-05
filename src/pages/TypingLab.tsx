@@ -103,6 +103,9 @@ import { LabSidebar } from '@/components/typing/LabSidebar'
 import { useLabMechanics } from '@/hooks/useLabMechanics'
 import { LabQuickStartBlock } from '@/components/typing/LabQuickStartBlock'
 import { useLabQuickStart } from '@/hooks/useLabQuickStart'
+import { TypingWeeklyGoalCard } from '@/components/typing/TypingWeeklyGoalCard'
+import { TypingLevelingTracksView } from '@/components/typing/TypingLevelingTracksView'
+import { SessionAiFeedbackPanel } from '@/components/typing/SessionAiFeedbackPanel'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
@@ -1940,6 +1943,41 @@ export default function TypingLabPage() {
             </div>
           )}
 
+          {/* Aba Nivelamento quando selecionada */}
+          {activeTab === 'nivelamento' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTab('praticar')}
+                  className="text-xs font-bold gap-1.5 text-violet-600 hover:text-violet-700"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Voltar à Prática Livre</span>
+                </Button>
+                <Badge className="bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 text-[10px] font-bold">
+                  3 Trilhas de Nivelamento
+                </Badge>
+              </div>
+              <TypingLevelingTracksView
+                userId={user?.id}
+                onStartExercise={(exercise) => {
+                  setTargetText(exercise.text)
+                  setSelectedCategory(exercise.trackTitle)
+                  setSelectedModule(exercise.stageTitle)
+                  setOriginalMaterialText(exercise.text)
+                  setActiveTab('praticar')
+                  resetPractice()
+                  toast.success(`Exercício de nivelamento carregado: ${exercise.stageTitle}`, {
+                    description: `Meta mínima: ${exercise.minWpm} PPM e ${exercise.minAccuracy}% de precisão.`,
+                  })
+                }}
+              />
+            </div>
+          )}
+
           {/* HERO / CABEÇALHO PADRÃO ADMIN MASTER */}
           <div className="rounded-[20px] border border-violet-100 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 sm:p-7 shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -2102,6 +2140,16 @@ export default function TypingLabPage() {
                   Cada 100 XP sobe 1 nível. Total acumulado: {userXp} XP.
                 </div>
               </div>
+            </div>
+
+            {/* Metas Semanais de Treino */}
+            <div className="pt-2">
+              <TypingWeeklyGoalCard
+                userId={user?.id}
+                onGoalMet={() => {
+                  refreshStats()
+                }}
+              />
             </div>
           </div>
 
@@ -2647,61 +2695,91 @@ export default function TypingLabPage() {
 
           {/* SE A SESSÃO FOI FINALIZADA: TELA FINAL PÓS-SESSÃO COM MÉTRICAS E BADGE HONESTO */}
           {isFinished && lastSavedSession ? (
-            <LabSessionResultScreen
-              session={{
-                id: lastSavedSession.id,
-                dateStr: lastSavedSession.dateStr,
-                aluno: lastSavedSession.aluno,
-                turma: lastSavedSession.turma,
-                programa: lastSavedSession.programa,
-                modulo: lastSavedSession.modulo,
-                licao: lastSavedSession.licao,
-                wpm: lastSavedSession.wpm,
-                wpmPeak: lastSavedSession.wpmPeak,
-                accuracy: lastSavedSession.accuracy,
-                errors: lastSavedSession.errors,
-                correctChars: lastSavedSession.correctChars,
-                totalChars: lastSavedSession.totalChars,
-                durationSeconds: lastSavedSession.durationSeconds,
-                typedText: lastSavedSession.typedText,
-                isPersonalBest: lastSavedSession.isPersonalBest,
-                xpEarned: lastSavedSession.xpEarned || 35,
-                backspacesCount: lastSavedSession.backspacesCount ?? backspacesCount,
-                speedTimeline: lastSavedSession.speedTimeline || speedTimeline,
-                reason: lastSavedSession.reason || 'concluido',
-              }}
-              syncStatus={syncStatus}
-              syncError={syncError}
-              isRetryingSync={isRetryingSync}
-              lastSavedRecord={lastSavedRecord}
-              userXp={userXp}
-              bestWpm={bestWpm}
-              streakDays={dailyGoals?.currentStreakDays ?? 0}
-              achillesHeelEnabled={mechanics.achillesHeelEnabled}
-              onRetrySync={handleRetrySync}
-              onNewSession={resetPractice}
-              onOpenPreview={() => setShowPreviewModal(true)}
-              hasNextLesson={(() => {
-                const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
-                return curIdx >= 0 && curIdx < materials.length - 1
-              })()}
-              nextLessonTitle={(() => {
-                const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
-                if (curIdx >= 0 && curIdx < materials.length - 1) {
-                  return materials[curIdx + 1]?.title
-                }
-                return undefined
-              })()}
-              onNextLesson={() => {
-                const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
-                if (curIdx >= 0 && curIdx < materials.length - 1) {
-                  const nextMat = materials[curIdx + 1]
-                  handleSelectMaterial(nextMat.id)
+            <div className="space-y-6">
+              <LabSessionResultScreen
+                session={{
+                  id: lastSavedSession.id,
+                  dateStr: lastSavedSession.dateStr,
+                  aluno: lastSavedSession.aluno,
+                  turma: lastSavedSession.turma,
+                  programa: lastSavedSession.programa,
+                  modulo: lastSavedSession.modulo,
+                  licao: lastSavedSession.licao,
+                  wpm: lastSavedSession.wpm,
+                  wpmPeak: lastSavedSession.wpmPeak,
+                  accuracy: lastSavedSession.accuracy,
+                  errors: lastSavedSession.errors,
+                  correctChars: lastSavedSession.correctChars,
+                  totalChars: lastSavedSession.totalChars,
+                  durationSeconds: lastSavedSession.durationSeconds,
+                  typedText: lastSavedSession.typedText,
+                  isPersonalBest: lastSavedSession.isPersonalBest,
+                  xpEarned: lastSavedSession.xpEarned || 35,
+                  backspacesCount: lastSavedSession.backspacesCount ?? backspacesCount,
+                  speedTimeline: lastSavedSession.speedTimeline || speedTimeline,
+                  reason: lastSavedSession.reason || 'concluido',
+                }}
+                syncStatus={syncStatus}
+                syncError={syncError}
+                isRetryingSync={isRetryingSync}
+                lastSavedRecord={lastSavedRecord}
+                userXp={userXp}
+                bestWpm={bestWpm}
+                streakDays={dailyGoals?.currentStreakDays ?? 0}
+                achillesHeelEnabled={mechanics.achillesHeelEnabled}
+                onRetrySync={handleRetrySync}
+                onNewSession={resetPractice}
+                onOpenPreview={() => setShowPreviewModal(true)}
+                hasNextLesson={(() => {
+                  const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
+                  return curIdx >= 0 && curIdx < materials.length - 1
+                })()}
+                nextLessonTitle={(() => {
+                  const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
+                  if (curIdx >= 0 && curIdx < materials.length - 1) {
+                    return materials[curIdx + 1]?.title
+                  }
+                  return undefined
+                })()}
+                onNextLesson={() => {
+                  const curIdx = materials.findIndex((m) => m.id === selectedMaterialId)
+                  if (curIdx >= 0 && curIdx < materials.length - 1) {
+                    const nextMat = materials[curIdx + 1]
+                    handleSelectMaterial(nextMat.id)
+                    resetPractice()
+                    toast.success(`Carregando lição: ${nextMat.title}`)
+                  }
+                }}
+              />
+
+              {/* PAINEL DE FEEDBACK AVANÇADO DA IA PARA QUALQUER ALUNO LOGADO */}
+              <SessionAiFeedbackPanel
+                sessionData={{
+                  wpm: lastSavedSession.wpm,
+                  accuracy: lastSavedSession.accuracy,
+                  errors: lastSavedSession.errors,
+                  durationSeconds: lastSavedSession.durationSeconds,
+                  totalChars: lastSavedSession.totalChars,
+                  correctChars: lastSavedSession.correctChars,
+                  targetText: targetText,
+                  typedText: lastSavedSession.typedText,
+                  backspacesCount: lastSavedSession.backspacesCount ?? backspacesCount,
+                  lessonTitle: lastSavedSession.licao || currentMaterial?.title || 'Exercício',
+                  category: selectedCategory,
+                }}
+                isAdminMaster={isAdminMaster}
+                onPracticeDrill={(drillText, drillTitle) => {
+                  setTargetText(drillText)
+                  setOriginalMaterialText(drillText)
+                  setSelectedCategory('Reforço da IA')
+                  setSelectedModule(drillTitle)
                   resetPractice()
-                  toast.success(`Carregando lição: ${nextMat.title}`)
-                }
-              }}
-            />
+                  toast.success(`Micro-exercício carregado: ${drillTitle}`, {
+                    description: 'Pratique com foco na eliminação das teclas problemáticas!',
+                  })
+                }}
+              />
+            </div>
           ) : (
             <>
               {/* HUD DOS MECÂNICOS NA TELA DE TREINO (Combo, Vidas, Metrônomo, Pressão) */}
