@@ -41,6 +41,7 @@ import {
   Rows3,
   MessageSquare,
   Send,
+  Calendar,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -1418,7 +1419,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                       </span>
                       <span className="truncate flex-1 min-w-0">
                         <span className="font-bold">{a.user_name}</span>{' '}
-                        <span className="opacity-80">{a.description}</span>
+                        <span className="opacity-80">{a.details || a.action_type}</span>
                       </span>
                       <span className="text-[10px] opacity-70 shrink-0 font-mono">
                         {d.getHours().toString().padStart(2, '0')}:

@@ -72,7 +72,7 @@ export function GoogleCalendarPanelModal({
     setLoadingStatus(true)
     try {
       if (isAuth) {
-        const connected = await checkCalendarConnectorStatus()
+        const connected = await checkGoogleCalendarConnected()
         setIsConnected(connected)
       } else {
         setIsConnected(false)
@@ -88,8 +88,11 @@ export function GoogleCalendarPanelModal({
     if (!isConnected) return
     setLoadingEvents(true)
     try {
-      const list = await listUpcomingCalendarEvents(10)
-      setEvents(list)
+      const result = await listUpcomingCalendarEvents(10)
+      if (result.error) {
+        toast.error(result.error)
+      }
+      setEvents(result.events || [])
     } catch (err: any) {
       console.warn('[GoogleCalendar] Erro ao carregar eventos:', err)
       toast.error('Não foi possível carregar seus compromissos da Google Agenda.')
@@ -131,10 +134,9 @@ export function GoogleCalendarPanelModal({
 
       const res = await scheduleDocumentReviewEvent({
         title: eventTitle,
-        startIso: startDateTimeIso,
+        startDateTime: startDateTimeIso,
         durationMinutes: durationMinutes || 45,
-        documentTitle: currentTitle || 'Documento Typing Lab',
-        documentUrl: docLink,
+        documentLink: docLink,
       })
 
       if (!res.success) {
@@ -376,9 +378,9 @@ export function GoogleCalendarPanelModal({
                           </p>
                           <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
                             <span>
-                              {formatEventDate(ev.start?.dateTime || ev.start?.date)}
-                              {ev.end?.dateTime &&
-                                ` até ${new Date(ev.end.dateTime).toLocaleTimeString('pt-BR', {
+                              {formatEventDate(ev.start)}
+                              {ev.end &&
+                                ` até ${new Date(ev.end).toLocaleTimeString('pt-BR', {
                                   hour: '2-digit',
                                   minute: '2-digit',
                                 })}`}

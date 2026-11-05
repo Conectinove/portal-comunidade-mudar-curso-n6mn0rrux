@@ -413,8 +413,8 @@ export class EditorCollabManager {
   /**
    * Atualiza permissão de edição para um convidado na sessão.
    */
-  async updateUserPermission(targetUserId: string, canEdit: boolean) {
-    if (!this.sessionId || !pb.authStore.isValid) return
+  async updateUserPermission(targetUserId: string, canEdit: boolean): Promise<boolean> {
+    if (!this.sessionId || !pb.authStore.isValid) return false
     try {
       const rec = await pb.collection('editor_collab_sessions').getOne(this.sessionId)
       const list: CollabUserPresence[] = Array.isArray(rec.participants) ? rec.participants : []
@@ -423,9 +423,10 @@ export class EditorCollabManager {
         list[idx].canEdit = canEdit
         await pb.collection('editor_collab_sessions').update(this.sessionId, { participants: list })
       }
+      return true
     } catch (err) {
       console.warn('[Collab] Falha ao atualizar permissão:', err)
-      throw err
+      return false
     }
   }
 
