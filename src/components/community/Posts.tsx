@@ -495,9 +495,13 @@ export function PostCard({
         })
 
         // Se o post tiver contexto de CTA ou conversão, dispara evento de comentário em post de CTA para o CRM
+        const postAny = post as unknown as Record<string, unknown>
         const hasCtaContext = Boolean(
-          post.post_type === 'cta' ||
-          post.tags?.some((t: string) => /cta|venda|matricula|curso|oferta/i.test(t)) ||
+          post.lead_capture_enabled ||
+          (Array.isArray(postAny.tags) &&
+            postAny.tags.some(
+              (t: unknown) => typeof t === 'string' && /cta|venda|matricula|curso|oferta/i.test(t),
+            )) ||
           /matr[ií]cula|inscri[çc]|desconto|cupom|garanta|clique/i.test(post.content || ''),
         )
 

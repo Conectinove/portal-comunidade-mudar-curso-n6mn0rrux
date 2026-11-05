@@ -60,6 +60,7 @@ import {
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { useAuth } from '@/contexts/AuthContext'
+import pb from '@/lib/pocketbase/client'
 import { getUserPermissions } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import {

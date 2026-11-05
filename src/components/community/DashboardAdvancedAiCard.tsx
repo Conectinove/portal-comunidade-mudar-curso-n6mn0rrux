@@ -23,6 +23,7 @@ import {
   Megaphone,
   DollarSign,
   Share2,
+  MessageSquare,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
