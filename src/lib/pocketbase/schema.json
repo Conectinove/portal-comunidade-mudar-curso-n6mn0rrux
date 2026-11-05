@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T12:52:48.535Z",
+  "generatedAt": "2026-11-05T13:40:20.500Z",
   "collections": [
     {
       "name": "users",
@@ -3167,9 +3167,84 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "external_source_key",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_catalog_index",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "original_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "proposed_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "suggested_catalog_area",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "level",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration_display",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "instructor_display",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_price_display",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_price_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "import_status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "imported_at",
+          "type": "date",
+          "required": false,
+          "system": false
         }
       ],
-      "indexes": ["CREATE UNIQUE INDEX idx_courses_slug ON courses (slug)"]
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_courses_slug ON courses (slug)",
+        "CREATE INDEX IF NOT EXISTS idx_courses_external_source_key ON courses (external_source_key)"
+      ]
     },
     {
       "name": "course_classes",
@@ -8204,6 +8279,50 @@
         },
         {
           "name": "post_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "submission_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "allow_public_sharing",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sharing_consent_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visibility",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["private", "public", "unlisted"]
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "approval_status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["pending", "approved", "rejected"]
+        },
+        {
+          "name": "stage_code",
           "type": "text",
           "required": false,
           "system": false
