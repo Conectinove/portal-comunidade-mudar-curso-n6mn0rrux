@@ -190,7 +190,7 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
       id: 'ranking-wpm',
       label: 'Ranking de WPM',
       icon: Trophy,
-      href: '/ranking',
+      href: '/comunidade/ranking',
     },
     {
       id: 'tutor-ia',

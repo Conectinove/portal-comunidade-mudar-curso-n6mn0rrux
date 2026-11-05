@@ -377,7 +377,7 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     label: 'Configurações Globais',
     category: 'crescimento',
     icon: Settings,
-    isDirectLink: '/configuracoes',
+    isDirectLink: '/comunidade/configuracoes',
     description: 'Parâmetros institucionais, logos, cores de tema e provedores',
   },
   {
@@ -446,7 +446,7 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     label: 'Dashboard do Aluno',
     category: 'matriculas',
     icon: GraduationCap,
-    isDirectLink: '/comunidade/dashboard',
+    isDirectLink: '/dashboard',
     description: 'Visão do aluno com aulas recentes e progresso de certificados',
   },
   {
@@ -717,7 +717,7 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     label: 'Suri AI — WhatsApp',
     category: 'configuracoes',
     icon: MessageSquare,
-    isDirectLink: '/configuracoes#suri-whatsapp',
+    isDirectLink: '/comunidade/configuracoes#suri-whatsapp',
     description: 'Gateway Cloud API Suri AI (cb11960664), Token, Webhook e Disparos',
   },
   {
@@ -725,7 +725,7 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     label: 'Configurações do Portal',
     category: 'configuracoes',
     icon: Settings,
-    isDirectLink: '/configuracoes',
+    isDirectLink: '/comunidade/configuracoes',
     description: 'Integrações Asaas, PocketBase, E-mails e parâmetros globais',
   },
 ]
@@ -1312,7 +1312,7 @@ export function GestaoUnifiedNav({
                     if (firstItem) handleItemClick(firstItem)
                   }}
                   className={cn(
-                    'flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all shrink-0',
+                    'flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all duration-150 ease-out shrink-0',
                     hasActiveChild
                       ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-xs'
                       : 'bg-white/60 dark:bg-card/60 text-muted-foreground hover:text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/30 border border-violet-100/60 dark:border-violet-900/30',
@@ -1330,7 +1330,7 @@ export function GestaoUnifiedNav({
             {badges.matriculasPendentes > 0 && (
               <span
                 onClick={() => onSelectTab('matriculas', 'matriculas-pendentes')}
-                className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition duration-150 ease-out dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
                 title="Matrículas aguardando pagamento ou documentação"
               >
                 <Clock className="h-3 w-3" />
@@ -1340,7 +1340,7 @@ export function GestaoUnifiedNav({
             {badges.contratosPendentes > 0 && (
               <span
                 onClick={() => onSelectTab('matriculas', 'contratos')}
-                className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
+                className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition duration-150 ease-out dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
                 title="Contratos aguardando assinatura"
               >
                 <FileCheck className="h-3 w-3" />
@@ -1350,7 +1350,7 @@ export function GestaoUnifiedNav({
             {badges.inadimplentes > 0 && (
               <span
                 onClick={() => onSelectTab('financeiro')}
-                className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition duration-150 ease-out dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
                 title="Parcelas com vencimento ultrapassado"
               >
                 <AlertTriangle className="h-3 w-3" />
@@ -1522,7 +1522,7 @@ export function GestaoUnifiedNav({
                         type="button"
                         onClick={() => handleItemClick(item)}
                         className={cn(
-                          'flex w-full items-center justify-between p-2.5 rounded-2xl text-xs font-bold transition text-left',
+                          'flex w-full items-center justify-between p-2.5 rounded-2xl text-xs font-bold transition duration-150 ease-out text-left',
                           active
                             ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-xs'
                             : 'hover:bg-violet-50 dark:hover:bg-violet-950/40 text-foreground',

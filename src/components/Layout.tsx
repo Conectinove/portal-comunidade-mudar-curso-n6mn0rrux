@@ -528,7 +528,7 @@ export default function Layout() {
                     key={item.label}
                     to={item.path}
                     className={cn(
-                      'snap-start flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition whitespace-nowrap touch-manipulation',
+                      'snap-start flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition duration-150 ease-out whitespace-nowrap touch-manipulation',
                       active
                         ? 'bg-violet-600 text-white shadow-xs'
                         : 'bg-white/80 text-muted-foreground hover:bg-white hover:text-foreground border border-violet-100/70 dark:border-violet-900/40 dark:bg-card/80 dark:hover:bg-card',
@@ -547,7 +547,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-violet-50 dark:bg-white/5 border border-violet-200/70 dark:border-violet-900/40 text-xs font-bold text-muted-foreground hover:text-foreground hover:border-violet-400 transition shadow-2xs"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-violet-50 dark:bg-white/5 border border-violet-200/70 dark:border-violet-900/40 text-xs font-bold text-muted-foreground hover:text-foreground hover:border-violet-400 transition duration-150 ease-out shadow-2xs"
               title="Abrir busca e comandos (Ctrl+K)"
               aria-label="Abrir busca e comandos (Ctrl+K)"
             >
@@ -580,7 +580,7 @@ export default function Layout() {
                 <PopoverTrigger asChild>
                   <button
                     className={cn(
-                      'icon-button relative transition-all',
+                      'icon-button relative transition-all duration-150 ease-out',
                       unread > 0 &&
                         'text-violet-600 dark:text-violet-400 ring-2 ring-violet-400/40 bg-violet-50/80 dark:bg-violet-950/40',
                     )}
@@ -754,7 +754,7 @@ export default function Layout() {
             {user && (
               <button
                 onClick={() => setConvidarModalOpen(true)}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black shadow-xs hover:opacity-95 transition"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 text-white text-xs font-black shadow-xs hover:opacity-95 transition duration-150 ease-out"
                 title="Convidar amigos e compartilhar seu código"
               >
                 <Gift className="h-3.5 w-3.5 text-amber-300" />
@@ -1085,7 +1085,7 @@ export default function Layout() {
         <div className="flex w-full items-start gap-0 sm:gap-3">
           {/* Tablet (641px–1024px): rail lateral compacto somente com ícones que expande no hover/toque com rótulos */}
           <aside
-            className="group/rail hidden sm:flex lg:hidden flex-col w-14 hover:w-56 shrink-0 sticky top-20 self-start p-2 mr-2 rounded-2xl border border-violet-100 bg-white/95 shadow-md transition-all duration-300 ease-in-out z-30 dark:border-[#2e285d] dark:bg-[#1E1B4B]/95 overflow-hidden"
+            className="group/rail hidden sm:flex lg:hidden flex-col w-14 hover:w-56 shrink-0 sticky top-20 self-start p-2 mr-2 rounded-2xl border border-violet-100 bg-white/95 shadow-md transition-all duration-200 ease-out z-30 dark:border-[#2e285d] dark:bg-[#1E1B4B]/95 overflow-hidden"
             aria-label="Rail lateral tablet"
           >
             <div className="flex flex-col gap-1 max-h-[calc(100vh-140px)] overflow-y-auto scrollbar-none">
@@ -1098,7 +1098,7 @@ export default function Layout() {
                     key={item.label}
                     href={item.path}
                     className={cn(
-                      'flex items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-bold transition whitespace-nowrap',
+                      'flex items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-bold transition duration-150 ease-out whitespace-nowrap',
                       'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
                     )}
                     title={item.label}
@@ -1113,7 +1113,7 @@ export default function Layout() {
                     key={item.label}
                     to={item.path}
                     className={cn(
-                      'flex items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-bold transition whitespace-nowrap',
+                      'flex items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-bold transition duration-150 ease-out whitespace-nowrap',
                       active
                         ? 'bg-violet-600 text-white shadow-xs font-black'
                         : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
@@ -1147,7 +1147,7 @@ export default function Layout() {
                     key={item.label}
                     href={item.path}
                     className={cn(
-                      'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-extrabold transition',
+                      'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-extrabold transition duration-150 ease-out',
                       'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
                     )}
                   >
@@ -1159,7 +1159,7 @@ export default function Layout() {
                     key={item.label}
                     to={item.path}
                     className={cn(
-                      'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-extrabold transition',
+                      'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-extrabold transition duration-150 ease-out',
                       active
                         ? 'bg-violet-600 text-white shadow-xs font-black'
                         : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
