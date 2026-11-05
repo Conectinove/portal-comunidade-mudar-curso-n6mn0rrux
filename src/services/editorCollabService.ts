@@ -10,6 +10,7 @@ export interface CollabUserPresence {
   name: string
   email?: string
   avatar?: string
+  space?: string
   lastPing: number
 }
 
@@ -47,6 +48,7 @@ export class EditorCollabManager {
   private localAuthorName: string
   private onRemoteUpdateCallback: ((payload: CollabSessionPayload) => void) | null = null
   private onPresenceChangeCallback: ((editors: CollabUserPresence[]) => void) | null = null
+  private currentSpace: string = 'word'
 
   constructor(documentKey: string, authorId: string, authorName: string) {
     this.documentKey = documentKey
@@ -60,6 +62,39 @@ export class EditorCollabManager {
 
   public setOnPresenceChange(cb: (editors: CollabUserPresence[]) => void) {
     this.onPresenceChangeCallback = cb
+  }
+
+  /** Atualiza a presença local com o espaço ativo informado. */
+  public updateLocalSpace(space: string) {
+    this.currentSpace = space
+  }
+
+  /** Define o espaço ativo deste editor (exibido nos chips dos participantes). */
+  public setActiveSpace(space: string) {
+    this.currentSpace = space
+    if (!this.currentRecordId || !pb.authStore.isValid) return
+    void (async () => {
+      try {
+        const rec = await pb
+          .collection('editor_collab_sessions')
+          .getOne<CollabSessionRecord>(this.currentRecordId!, { requestKey: null })
+        const currentList = Array.isArray(rec.active_editors) ? rec.active_editors : []
+        const updatedList = currentList.filter(
+          (u) => u.id !== this.localAuthorId && Date.now() - (u.lastPing || 0) < 45000,
+        )
+        updatedList.push({
+          id: this.localAuthorId,
+          name: this.localAuthorName,
+          space,
+          lastPing: Date.now(),
+        })
+        await pb
+          .collection('editor_collab_sessions')
+          .update(this.currentRecordId!, { active_editors: updatedList }, { requestKey: null })
+      } catch {
+        /* ignore */
+      }
+    })()
   }
 
   /** Inicia a sincronização e escuta em tempo real. */
@@ -82,6 +117,7 @@ export class EditorCollabManager {
       const me: CollabUserPresence = {
         id: this.localAuthorId,
         name: this.localAuthorName || 'Usuário',
+        space: initialPayload?.space || 'word',
         lastPing: Date.now(),
       }
 
@@ -168,6 +204,7 @@ export class EditorCollabManager {
           updatedList.push({
             id: this.localAuthorId,
             name: this.localAuthorName,
+            space: this.currentSpace,
             lastPing: Date.now(),
           })
           await pb.collection('editor_collab_sessions').update(
@@ -203,6 +240,7 @@ export class EditorCollabManager {
     }
 
     try {
+      this.currentSpace = fullPayload.space
       await pb.collection('editor_collab_sessions').update(
         this.currentRecordId,
         {

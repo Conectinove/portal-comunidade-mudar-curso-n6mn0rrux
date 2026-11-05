@@ -112,6 +112,70 @@ const PRESENTATION_STORAGE_KEY = 'ctlabs_editor_v2_presentation_slides'
 const SPACE_STORAGE_KEY = 'ctlabs_editor_v2_active_space'
 const COLLAB_DOC_KEY = 'typing_lab_editor_doc_shared'
 
+// Cores determinísticas por participante (hash do id → paleta viva)
+const COLLAB_CHIP_COLORS = [
+  {
+    bg: 'bg-violet-500',
+    ring: 'ring-violet-300',
+    text: 'text-violet-700',
+    soft: 'bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300',
+  },
+  {
+    bg: 'bg-blue-500',
+    ring: 'ring-blue-300',
+    text: 'text-blue-700',
+    soft: 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300',
+  },
+  {
+    bg: 'bg-emerald-500',
+    ring: 'ring-emerald-300',
+    text: 'text-emerald-700',
+    soft: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300',
+  },
+  {
+    bg: 'bg-amber-500',
+    ring: 'ring-amber-300',
+    text: 'text-amber-700',
+    soft: 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300',
+  },
+  {
+    bg: 'bg-rose-500',
+    ring: 'ring-rose-300',
+    text: 'text-rose-700',
+    soft: 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300',
+  },
+  {
+    bg: 'bg-cyan-500',
+    ring: 'ring-cyan-300',
+    text: 'text-cyan-700',
+    soft: 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-200 dark:border-cyan-800 text-cyan-700 dark:text-cyan-300',
+  },
+  {
+    bg: 'bg-pink-500',
+    ring: 'ring-pink-300',
+    text: 'text-pink-700',
+    soft: 'bg-pink-50 dark:bg-pink-950/40 border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-300',
+  },
+]
+
+function collabColorFor(id: string) {
+  let hash = 0
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0
+  return COLLAB_CHIP_COLORS[hash % COLLAB_CHIP_COLORS.length]
+}
+
+function initialsFor(name: string) {
+  const parts = name.trim().split(/\s+/)
+  if (parts.length === 0 || !parts[0]) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
+function spaceLabelFor(spaceId: string | undefined, fallback: string) {
+  const sp = WORKSPACE_SPACES.find((s) => s.id === (spaceId || fallback))
+  return sp ? `${sp.emoji} ${sp.label}` : '📄 Documento'
+}
+
 function ToolbarButton({
   onClick,
   title,
@@ -399,6 +463,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       setCollabActive(editors.length > 0)
     })
 
+    manager.updateLocalSpace(activeSpace)
     manager.setOnRemoteUpdate((payload: CollabSessionPayload) => {
       if (!active) return
       setRemoteUpdateAlert(`Alteração recebida de ${payload.authorName || 'um colaborador'}`)
@@ -797,25 +862,47 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           </div>
 
           <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto">
-            {/* Indicador de presença / participantes em tempo real */}
+            {/* Chips/avatares coloridos dos participantes + espaço ativo de cada um */}
             {collabActive && (
-              <div
-                className="h-8 px-2.5 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300 shrink-0"
-                title={
-                  collabEditors.length > 0
-                    ? `Participantes online: ${collabEditors.map((e) => e.name).join(', ')}`
-                    : 'Colaboração em tempo real ativa'
-                }
-              >
+              <div className="flex items-center gap-1.5 shrink-0">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                 </span>
-                <Users className="w-3.5 h-3.5" />
-                <span className="text-[11px]">
-                  {collabEditors.length > 0 ? collabEditors.length : 1}{' '}
-                  {collabEditors.length === 1 ? 'online' : 'online'}
-                </span>
+                {collabEditors.slice(0, 5).map((e) => {
+                  const color = collabColorFor(e.id)
+                  return (
+                    <div
+                      key={e.id}
+                      className={cn(
+                        'h-8 pl-1 pr-2 rounded-full border flex items-center gap-1.5 text-xs font-semibold max-w-44',
+                        color.soft,
+                      )}
+                      title={`${e.name} — editando ${spaceLabelFor(e.space, activeSpace)}`}
+                    >
+                      <span
+                        className={cn(
+                          'w-6 h-6 rounded-full text-white text-[10px] font-black flex items-center justify-center ring-2 shrink-0',
+                          color.bg,
+                          color.ring,
+                        )}
+                      >
+                        {initialsFor(e.name)}
+                      </span>
+                      <span className="flex flex-col leading-none min-w-0">
+                        <span className="truncate max-w-20 text-[11px]">{e.name}</span>
+                        <span className="truncate max-w-24 text-[9px] opacity-80 font-bold">
+                          {spaceLabelFor(e.space, activeSpace)}
+                        </span>
+                      </span>
+                    </div>
+                  )
+                })}
+                {collabEditors.length > 5 && (
+                  <span className="text-[11px] font-bold text-neutral-500">
+                    +{collabEditors.length - 5}
+                  </span>
+                )}
               </div>
             )}
 
