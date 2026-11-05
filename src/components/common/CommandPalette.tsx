@@ -32,7 +32,15 @@ import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import pb from '@/lib/pocketbase/client'
 
-export type FilterChip = 'tudo' | 'posts' | 'eventos' | 'grupos' | 'cursos' | 'membros'
+export type FilterChip =
+  | 'tudo'
+  | 'cursos'
+  | 'aulas'
+  | 'posts'
+  | 'eventos'
+  | 'grupos'
+  | 'membros'
+  | 'rotas'
 
 interface CommandItem {
   id: string
@@ -41,6 +49,7 @@ interface CommandItem {
   category:
     | 'Rotas do Portal'
     | 'Cursos & Programas'
+    | 'Aulas (Classroom)'
     | 'Turmas'
     | 'Ações Rápidas'
     | 'Posts'
@@ -74,9 +83,13 @@ export function CommandPalette({
   const [query, setQuery] = useState('')
   const [activeChip, setActiveChip] = useState<FilterChip>('tudo')
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const [loading, setLoading] = useState(false)
   const [courses, setCourses] = useState<Array<{ id: string; title: string; category?: string }>>(
     [],
   )
+  const [lessons, setLessons] = useState<
+    Array<{ id: string; title: string; courseId?: string; track?: string; description?: string }>
+  >([])
   const [classes, setClasses] = useState<Array<{ id: string; name: string; courseName?: string }>>(
     [],
   )
@@ -89,7 +102,7 @@ export function CommandPalette({
   >([])
   const [members, setMembers] = useState<Array<{ id: string; name: string; role?: string }>>([])
 
-  // Busca cursos, turmas, posts, eventos, comunidades e membros reais quando o modal é aberto
+  // Busca cursos, aulas (classroom_lessons), turmas, posts, eventos, comunidades e membros reais quando o modal é aberto
   useEffect(() => {
     if (!open) {
       setQuery('')
@@ -100,31 +113,36 @@ export function CommandPalette({
 
     let isMounted = true
     const fetchData = async () => {
+      setLoading(true)
       try {
-        const [cList, clsList, pList, eList, commList, mList] = await Promise.allSettled([
-          pb.collection('courses').getList(1, 20, {
+        const [cList, lList, clsList, pList, eList, commList, mList] = await Promise.allSettled([
+          pb.collection('courses').getList(1, 50, {
             fields: 'id,title,category,published',
             sort: 'title',
           }),
-          pb.collection('course_classes').getList(1, 20, {
+          pb.collection('classroom_lessons').getList(1, 50, {
+            fields: 'id,title,course_id,track,description',
+            sort: '-created',
+          }),
+          pb.collection('course_classes').getList(1, 30, {
             fields: 'id,name,course,expand.course.title',
             expand: 'course',
             sort: '-created',
           }),
-          pb.collection('posts').getList(1, 15, {
+          pb.collection('posts').getList(1, 30, {
             fields: 'id,title,expand.community.display_name',
             expand: 'community',
             sort: '-created',
           }),
-          pb.collection('events').getList(1, 10, {
+          pb.collection('events').getList(1, 20, {
             fields: 'id,title,event_date',
             sort: '-created',
           }),
-          pb.collection('communities').getList(1, 10, {
+          pb.collection('communities').getList(1, 20, {
             fields: 'id,display_name,slug',
             sort: 'display_name',
           }),
-          pb.collection('users').getList(1, 15, {
+          pb.collection('users').getList(1, 30, {
             fields: 'id,name,role',
             sort: '-created',
           }),
@@ -138,6 +156,18 @@ export function CommandPalette({
               id: c.id,
               title: c.title || 'Curso sem título',
               category: c.category || 'Geral',
+            })),
+          )
+        }
+
+        if (lList.status === 'fulfilled') {
+          setLessons(
+            lList.value.items.map((l) => ({
+              id: l.id,
+              title: l.title || 'Aula sem título',
+              courseId: l.course_id || '',
+              track: l.track || '',
+              description: l.description || '',
             })),
           )
         }
@@ -199,6 +229,8 @@ export function CommandPalette({
         }
       } catch (err) {
         console.warn('CommandPalette: Erro ao carregar dados complementares:', err)
+      } finally {
+        if (isMounted) setLoading(false)
       }
     }
 
@@ -396,12 +428,37 @@ export function CommandPalette({
       list.push({
         id: `course-${c.id}`,
         title: c.title,
-        subtitle: `Curso · Trilha ${c.category || 'Geral'}`,
+        subtitle: `Curso · ${c.category || 'Geral'}`,
         category: 'Cursos & Programas',
         itemType: 'cursos',
         icon: BookOpen,
-        keywords: [c.title, c.category || '', 'curso', 'catalogo', 'programa'],
+        keywords: [c.title, c.category || '', 'curso', 'formacao', 'programa', 'trilha', 'redacao'],
         action: () => navigate(`/comunidade/sala-de-aula?courseId=${c.id}`),
+      })
+    }
+
+    // 3.1. AULAS DO CLASSROOM (classroom_lessons)
+    for (const l of lessons) {
+      list.push({
+        id: `lesson-${l.id}`,
+        title: l.title,
+        subtitle: `Aula · ${l.track || 'Classroom'}`,
+        category: 'Aulas (Classroom)',
+        itemType: 'aulas',
+        icon: GraduationCap,
+        keywords: [
+          l.title,
+          l.track || '',
+          l.description || '',
+          'aula',
+          'licao',
+          'conteudo',
+          'classroom',
+        ],
+        action: () =>
+          l.courseId
+            ? navigate(`/comunidade/sala-de-aula?courseId=${l.courseId}&lessonId=${l.id}`)
+            : navigate(`/comunidade/sala-de-aula?lessonId=${l.id}`),
       })
     }
 
@@ -481,6 +538,7 @@ export function CommandPalette({
   }, [
     navigate,
     courses,
+    lessons,
     classes,
     posts,
     events,
@@ -490,6 +548,28 @@ export function CommandPalette({
     isDark,
     permissions.isAdminMaster,
   ])
+
+  // Função auxiliar para destacar o termo buscado
+  const highlightMatch = useCallback((text: string, currentQuery: string) => {
+    const q = currentQuery.trim()
+    if (!q || !text) return text
+
+    const regex = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
+    const parts = text.split(regex)
+
+    return parts.map((part, index) =>
+      part.toLowerCase() === q.toLowerCase() ? (
+        <mark
+          key={index}
+          className="bg-amber-300/80 dark:bg-amber-400/40 text-foreground rounded-xs px-0.5 font-black not-italic"
+        >
+          {part}
+        </mark>
+      ) : (
+        part
+      ),
+    )
+  }, [])
 
   // Filtragem fuzzy simples sobre títulos, subtítulos e palavras-chave + filtro por chip ativo
   const filteredCommands = useMemo(() => {
@@ -513,8 +593,14 @@ export function CommandPalette({
             item.category === 'Turmas'
           )
         }
+        if (activeChip === 'aulas') {
+          return item.itemType === 'aulas' || item.category === 'Aulas (Classroom)'
+        }
         if (activeChip === 'membros') {
           return item.itemType === 'membros' || item.category === 'Membros'
+        }
+        if (activeChip === 'rotas') {
+          return item.category === 'Rotas do Portal' || item.category === 'Ações Rápidas'
         }
         return true
       })
@@ -613,11 +699,13 @@ export function CommandPalette({
           {(
             [
               { id: 'tudo', label: 'Tudo', icon: Search },
+              { id: 'cursos', label: 'Cursos', icon: BookOpen },
+              { id: 'aulas', label: 'Aulas', icon: GraduationCap },
               { id: 'posts', label: 'Posts', icon: MessageSquare },
               { id: 'eventos', label: 'Eventos', icon: Calendar },
               { id: 'grupos', label: 'Grupos', icon: Users },
-              { id: 'cursos', label: 'Cursos', icon: BookOpen },
               { id: 'membros', label: 'Membros', icon: Compass },
+              { id: 'rotas', label: 'Páginas/Ações', icon: Layers },
             ] as const
           ).map((chip) => {
             const isActive = activeChip === chip.id
@@ -642,13 +730,20 @@ export function CommandPalette({
 
         {/* Lista de Resultados Agrupados */}
         <div className="max-h-[380px] overflow-y-auto p-2 space-y-3.5 scrollbar-thin">
-          {filteredCommands.length === 0 ? (
+          {loading ? (
+            <div className="py-12 text-center text-muted-foreground space-y-3">
+              <div className="h-6 w-6 border-2 border-violet-600 border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-xs font-semibold">
+                Buscando em cursos, aulas, posts, eventos e membros...
+              </p>
+            </div>
+          ) : filteredCommands.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground space-y-2">
               <Search className="h-8 w-8 mx-auto text-violet-400 opacity-60" />
               <p className="text-sm font-bold text-foreground">Nenhum resultado para "{query}"</p>
               <p className="text-xs">
-                Tente buscar por termos como "Turma", "CRM", "Simulado", "Playbook" ou "Sala de
-                Aula".
+                Tente buscar por termos como "Redação", "Turma", "CRM", "Simulado", "Playbook" ou
+                "Sala de Aula".
               </p>
             </div>
           ) : (
@@ -691,7 +786,7 @@ export function CommandPalette({
                               isSelected ? 'text-white' : 'text-foreground'
                             }`}
                           >
-                            {item.title}
+                            {highlightMatch(item.title, query)}
                           </p>
                           {item.subtitle && (
                             <p
@@ -699,7 +794,7 @@ export function CommandPalette({
                                 isSelected ? 'text-white/80' : 'text-muted-foreground'
                               }`}
                             >
-                              {item.subtitle}
+                              {highlightMatch(item.subtitle, query)}
                             </p>
                           )}
                         </div>
