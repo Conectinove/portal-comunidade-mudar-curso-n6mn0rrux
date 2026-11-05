@@ -1890,7 +1890,6 @@ export default function TypingLabPage() {
           </Link>
         </div>
       </header>
-
       {/* Layout Principal */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* 1. SIDEBAR ESQUERDA (3 Grupos padronizados: Praticar Digitação, Pedagógico e Admin Master) */}
@@ -3500,7 +3499,6 @@ export default function TypingLabPage() {
           </div>
         </aside>
       </div>
-
       {/* Modal 1: Gerenciador de Conteúdo do Lab (Trilhas, Módulos e Lições) */}
       {showContentManagerModal && (
         <LabContentManagerModal
@@ -3513,7 +3511,6 @@ export default function TypingLabPage() {
           }}
         />
       )}
-
       {/* Modal 1.1: Configuração Avançada do Laboratório */}
       {showConfigModal && (
         <LabPracticalConfigModal
@@ -3525,7 +3522,6 @@ export default function TypingLabPage() {
           }}
         />
       )}
-
       {/* Modal 2: Editor Avançado v2.0 (Com Modelos Word e Retorno ao Lab) */}
       {showAdvancedEditorModal && (
         <LabAdvancedEditorV2Modal
@@ -3550,7 +3546,6 @@ export default function TypingLabPage() {
           }}
         />
       )}
-
       {/* Modal 3: Preview da Sessão com branding MudarCurso (Fiel à Captura 2) */}
       {showPreviewModal && lastSavedSession && (
         <LabSessionPreviewModal
@@ -3559,7 +3554,6 @@ export default function TypingLabPage() {
           session={lastSavedSession}
         />
       )}
-
       {/* Modal 4: Studio de IA Avançada do Typing Lab (Apenas admin_master) */}
       {isAdminMaster && showAiStudioModal && (
         <TypingLabAiStudioModal
@@ -3592,7 +3586,6 @@ export default function TypingLabPage() {
           }
         />
       )}
-
       {/* Modal 5: Edição Avançada Master do Typing Lab */}
       {isAdminMaster && showMasterEditModal && (
         <EdicaoAvancadaTypingLabModal
@@ -3607,16 +3600,16 @@ export default function TypingLabPage() {
           }}
         />
       )}
-
       {/* Modal 6: Relatório de Progresso Completo de Digitação */}
       {showProgressReportModal && (
         <TypingProgressReportModal
           open={showProgressReportModal}
+          onOpenChange={setShowProgressReportModal}
           onClose={() => setShowProgressReportModal(false)}
           currentWpm={currentMetrics.wpm || lastSavedSession?.wpm || bestWpm}
-          currentAccuracy={currentMetrics.accuracy || lastSavedSession?.accuracy || bestAccuracy}
+          currentAccuracy={currentMetrics.accuracy || lastSavedSession?.accuracy || 0}
         />
-      )}
+      )}{' '}
     </div>
   )
 }

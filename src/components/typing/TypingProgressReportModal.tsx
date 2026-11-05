@@ -44,12 +44,15 @@ import { fetchTypingSessions, type ProgressReportTypingSession } from '@/service
 
 export interface TypingProgressReportModalProps {
   open: boolean
-  onClose: () => void
+  onClose?: () => void
+  onOpenChange?: (open: boolean) => void
   userId?: string
   userName?: string
   isAdminMaster?: boolean
   currentWpm?: number
   currentAccuracy?: number
+  report?: any
+  loading?: boolean
 }
 
 interface PeriodComparison {
@@ -66,12 +69,19 @@ interface PeriodComparison {
 export function TypingProgressReportModal({
   open,
   onClose,
+  onOpenChange,
   userId,
   userName = 'Aluno',
   isAdminMaster = false,
   currentWpm,
   currentAccuracy,
+  report: _externalReport,
+  loading: _externalLoading,
 }: TypingProgressReportModalProps) {
+  const handleClose = () => {
+    if (onClose) onClose()
+    if (onOpenChange) onOpenChange(false)
+  }
   const [sessions, setSessions] = useState<ProgressReportTypingSession[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [metricView, setMetricView] = useState<'wpm' | 'accuracy' | 'both'>('both')
@@ -388,7 +398,7 @@ export function TypingProgressReportModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && handleClose()}>
       <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto p-0 bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-neutral-100 rounded-2xl">
         {/* Top Header */}
         <div className="bg-gradient-to-r from-violet-700 via-indigo-700 to-purple-800 p-6 text-white rounded-t-2xl relative">

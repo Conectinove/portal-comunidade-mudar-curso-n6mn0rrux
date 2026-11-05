@@ -529,7 +529,7 @@ export type ProgressReportTypingSession = TypingSessionRecord & {
  */
 export async function fetchTypingSessions(
   optionsOrUserId?: string | FetchTypingSessionsOptions,
-  limitArg?: number
+  limitArg?: number,
 ): Promise<ProgressReportTypingSession[]> {
   const options: FetchTypingSessionsOptions =
     typeof optionsOrUserId === 'string'
