@@ -733,36 +733,42 @@ export default function TypingLabPage() {
       d.recursos?.teclado_virtual?.layout || d.geral?.keyboard_layout || d.layout || 'ABNT2'
     setKeyboardLayout(String(rawLayout).toUpperCase().includes('US') ? 'US' : 'ABNT2')
 
-    // 2. Tempo da sessão (segundos, padrão 60)
+    // 2. Tempo da sessão (segundos, padrão 60) — o painel Admin Master salva geral.timer_seconds
     const rawDuration =
+      Number(d.geral?.timer_seconds) ||
       Number(d.geral?.session_duration_seconds) ||
       Number(d.regras_pedagogicas?.tempo_limite_sessao_segundos) ||
       Number(d.tempo_sessao_segundos) ||
       60
     setSessionDurationSeconds(rawDuration > 0 ? rawDuration : 60)
 
-    // 3. Volume dos sons (%)
+    // 3. Volume dos sons (%) e som ativo (painel salva geral.sound_volume / geral.sound_effects)
     const rawVolume = d.geral?.sound_volume ?? d.recursos?.sons_audio?.volume ?? 70
     setSoundVolume(typeof rawVolume === 'number' ? Math.max(0, Math.min(100, rawVolume)) : 70)
-    setSoundEnabled(d.recursos?.sons_audio?.enabled !== false)
+    setSoundEnabled(d.geral?.sound_effects !== false && d.recursos?.sons_audio?.enabled !== false)
 
-    // 4. Exibir/ocultar teclado virtual
-    const kbVisible = d.recursos?.teclado_virtual?.enabled !== false
+    // 4. Exibir/ocultar teclado virtual (painel salva geral.virtual_keyboard_visible)
+    const kbVisible =
+      d.geral?.virtual_keyboard_visible !== false && d.recursos?.teclado_virtual?.enabled !== false
     setShowKeyboard(kbVisible)
 
-    // 5. Destacar próxima tecla
+    // 5. Destacar próxima tecla (painel salva geral.highlight_key)
     const highlight =
+      d.geral?.highlight_key !== false &&
       d.recursos?.teclado_virtual?.highlight_next_key !== false &&
       d.recursos?.destacar_proxima_tecla !== false
     setHighlightKey(highlight)
 
-    // 6. WPM em tempo real on/off
+    // 6. WPM em tempo real on/off (painel salva geral.live_wpm)
     const liveWpm =
-      d.recursos?.medicao_tempo_real?.enabled !== false && d.recursos?.wpm_tempo_real !== false
+      d.geral?.live_wpm !== false &&
+      d.recursos?.medicao_tempo_real?.enabled !== false &&
+      d.recursos?.wpm_tempo_real !== false
     setLiveWpmEnabled(liveWpm)
 
-    // 7. Penalidade de backspace on/off
+    // 7. Penalidade de backspace on/off (painel salva geral.backspace_penalty)
     const backspacePen =
+      d.geral?.backspace_penalty !== false &&
       d.regras_pedagogicas?.penalidade_backspace !== false &&
       d.recursos?.penalidade_backspace !== false
     setBackspacePenaltyEnabled(backspacePen)
