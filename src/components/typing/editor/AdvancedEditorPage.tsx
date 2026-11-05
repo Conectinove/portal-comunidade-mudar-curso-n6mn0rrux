@@ -288,6 +288,12 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [remoteUpdateAlert, setRemoteUpdateAlert] = useState<string | null>(null)
   const [showHistoryPanel, setShowHistoryPanel] = useState(false)
   const [collabActions, setCollabActions] = useState<CollabActionRecord[]>([])
+  const [collabMessages, setCollabMessages] = useState<CollabMessageRecord[]>([])
+  const [collabChatOpen, setCollabChatOpen] = useState(false)
+  const [collabChatDraft, setCollabChatDraft] = useState('')
+  const collabActionsUnsubRef = useRef<(() => void) | null>(null)
+  const collabMessagesUnsubRef = useRef<(() => void) | null>(null)
+  const collabChatScrollRef = useRef<HTMLDivElement | null>(null)
 
   const [stats, setStats] = useState({ words: 0, chars: 0, lines: 1 })
 
@@ -478,6 +484,19 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         if (prev.some((a) => a.id === rec.id)) return prev
         return [rec, ...prev].slice(0, 30)
       })
+    }).then((unsub) => {
+      if (active) collabActionsUnsubRef.current = unsub
+      else void unsub()
+    })
+    void manager.subscribeToMessages((rec) => {
+      if (!active) return
+      setCollabMessages((prev) => {
+        if (prev.some((m) => m.id === rec.id)) return prev
+        return [...prev, rec].slice(-100)
+      })
+    }).then((unsub) => {
+      if (active) collabMessagesUnsubRef.current = unsub
+      else void unsub()
     })
     manager.setOnRemoteUpdate((payload: CollabSessionPayload) => {
       if (!active) return
@@ -513,8 +532,14 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         if (active && record) {
           setCollabManager(manager)
           setCollabActive(true)
-          const recent = await manager.loadRecentActions(30)
-          if (active) setCollabActions(recent)
+          const [recent, recentMsgs] = await Promise.all([
+            manager.loadRecentActions(30),
+            manager.loadRecentMessages(50),
+          ])
+          if (active) {
+            setCollabActions(recent)
+            setCollabMessages(recentMsgs)
+          }
         }
       } catch (err) {
         console.warn('[Collab] Falha na inicialização da sessão:', err)
@@ -524,6 +549,10 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     return () => {
       active = false
       setCollabManager(null)
+      collabActionsUnsubRef.current?.()
+      collabActionsUnsubRef.current = null
+      collabMessagesUnsubRef.current?.()
+      collabMessagesUnsubRef.current = null
       void manager.destroy()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -26,6 +26,15 @@ export interface CollabSessionPayload {
   updatedAt: string
 }
 
+export interface CollabMessageRecord {
+  id: string
+  document_key: string
+  user_id: string
+  user_name: string
+  message: string
+  created: string
+}
+
 export interface CollabActionRecord {
   id: string
   document_key: string
@@ -58,6 +67,8 @@ export class EditorCollabManager {
   private localAuthorName: string
   private onRemoteUpdateCallback: ((payload: CollabSessionPayload) => void) | null = null
   private onPresenceChangeCallback: ((editors: CollabUserPresence[]) => void) | null = null
+  private messagesUnsubFn: (() => void) | null = null
+  private actionsUnsubFn: (() => void) | null = null
   private currentSpace: string = 'word'
 
   constructor(documentKey: string, authorId: string, authorName: string) {
@@ -286,6 +297,63 @@ export class EditorCollabManager {
     }
   }
 
+  /** Envia uma mensagem no chat da colaboração (coleção editor_collab_messages). */
+  public async sendMessage(message: string): Promise<CollabMessageRecord | null> {
+    if (!pb.authStore.isValid || !this.localAuthorId || !message.trim()) return null
+    try {
+      return await pb.collection('editor_collab_messages').create<CollabMessageRecord>(
+        {
+          document_key: this.documentKey,
+          user_id: this.localAuthorId,
+          user_name: this.localAuthorName,
+          message: message.trim().slice(0, 2000),
+        },
+        { requestKey: null },
+      )
+    } catch (err) {
+      console.warn('[Collab] Falha ao enviar mensagem do chat:', err)
+      return null
+    }
+  }
+
+  /** Carrega as últimas mensagens do chat do documento (mais recentes por último). */
+  public async loadRecentMessages(limit = 50): Promise<CollabMessageRecord[]> {
+    try {
+      const res = await pb
+        .collection('editor_collab_messages')
+        .getList<CollabMessageRecord>(1, limit, {
+          filter: `document_key = "${this.documentKey}"`,
+          sort: '-created',
+          requestKey: null,
+        })
+      return res.items.reverse()
+    } catch (err) {
+      console.warn('[Collab] Falha ao carregar chat:', err)
+      return []
+    }
+  }
+
+  /** Assina novas mensagens do chat em tempo real. Retorna a função de cancelamento. */
+  public async subscribeToMessages(
+    cb: (record: CollabMessageRecord) => void,
+  ): Promise<() => void> {
+    try {
+      return await pb.collection('editor_collab_messages').subscribe<CollabMessageRecord>(
+        '*',
+        (e) => {
+          if (e.action === 'create' && e.record) {
+            const rec = e.record as unknown as CollabMessageRecord
+            if (rec.document_key === this.documentKey) cb(rec)
+          }
+        },
+        { filter: `document_key = "${this.documentKey}"` },
+      )
+    } catch (err) {
+      console.warn('[Collab] Falha ao assinar chat:', err)
+      return () => {}
+    }
+  }
+
   /** Carrega as últimas ações do documento (mais recentes primeiro). */
   public async loadRecentActions(limit = 30): Promise<CollabActionRecord[]> {
     try {
@@ -335,6 +403,22 @@ export class EditorCollabManager {
         /* ignore */
       }
       this.unsubscribeFn = null
+    }
+    if (this.messagesUnsubFn) {
+      try {
+        this.messagesUnsubFn()
+      } catch {
+        /* ignore */
+      }
+      this.messagesUnsubFn = null
+    }
+    if (this.actionsUnsubFn) {
+      try {
+        this.actionsUnsubFn()
+      } catch {
+        /* ignore */
+      }
+      this.actionsUnsubFn = null
     }
     if (this.currentRecordId && pb.authStore.isValid) {
       try {
