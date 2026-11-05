@@ -1408,9 +1408,14 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                         {m.message && (
                           <p className="text-xs whitespace-pre-wrap break-words">{m.message}</p>
                         )}
-                        {m.attachment && (
+                        {m.attachment_url && (
                           <div className="mt-1.5">
-                            <ChatAttachmentBadge attachment={m.attachment} />
+                            <ChatAttachmentBadge
+                              url={m.attachment_url}
+                              name={m.attachment_name || 'anexo'}
+                              type={m.attachment_type || 'application/octet-stream'}
+                              size={m.attachment_size}
+                            />
                           </div>
                         )}
                       </div>
@@ -2247,28 +2252,22 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       <DocumentVersionsModal
         open={showVersionsModal}
         onOpenChange={setShowVersionsModal}
+        collabManager={collabManager}
         currentHtml={canvasRef.current?.innerHTML || ''}
         currentTitle={docTitle}
         activeSpace={activeSpace}
-        excelGrid={excelGrid}
-        codeFiles={codeFiles}
-        presentationSlides={presentationSlides}
-        onRestoreVersion={(restored) => {
+        onRestoreVersion={(restoredHtml, title) => {
           const el = canvasRef.current
-          if (el && typeof restored.html === 'string') {
-            el.innerHTML = restored.html
+          if (el && typeof restoredHtml === 'string') {
+            el.innerHTML = restoredHtml
           }
-          if (restored.title) setDocTitle(restored.title)
-          if (restored.active_space) setActiveSpace(restored.active_space)
-          if (restored.excel_grid) setExcelGrid(restored.excel_grid)
-          if (restored.code_files) setCodeFiles(restored.code_files)
-          if (restored.presentation_slides) setPresentationSlides(restored.presentation_slides)
+          if (title) setDocTitle(title)
           recalcStats()
           void persistDoc()
           if (collabManager && pb.authStore.isValid) {
             void collabManager.logAction(
               'version_restore',
-              `restaurou o documento para a versão "${restored.label || restored.title || 'snapshot'}"`,
+              `restaurou o documento para uma versão anterior`,
             )
           }
         }}

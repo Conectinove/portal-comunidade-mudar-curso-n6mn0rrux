@@ -578,7 +578,7 @@ export function PainelPresencaTab({ classes }: PainelPresencaTabProps) {
             color: black !important;
             font-size: 12pt !important;
           }
-          nav, header, aside, .print\\:hidden, button, [role="tablist"] {
+          nav, header, aside, [hidden], button, [role="tablist"] {
             display: none !important;
           }
           .surface, div, table {
