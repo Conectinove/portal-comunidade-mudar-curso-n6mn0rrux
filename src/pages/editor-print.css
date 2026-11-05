@@ -3,6 +3,16 @@
    página (id ctlabs-editor-v2-print-root), escondendo todo o resto do portal. */
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm 15mm 15mm 15mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   body > #root {
     display: none !important;
   }
@@ -10,6 +20,7 @@
     display: block !important;
     position: static !important;
     background: #ffffff !important;
+    color: #111827 !important;
   }
   #ctlabs-editor-v2-print-root header,
   #ctlabs-editor-v2-print-root main ~ * {
@@ -21,11 +32,26 @@
   }
   #ctlabs-editor-v2-print-root .editor-v2-canvas {
     min-height: auto !important;
-    padding: 24px !important;
+    padding: 16px 0 !important;
     border: none !important;
     box-shadow: none !important;
   }
+  #ctlabs-editor-v2-print-root .editor-v2-doc-header,
   #ctlabs-editor-v2-print-root .editor-v2-doc-footer {
     display: flex !important;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+  p,
+  li,
+  blockquote,
+  pre {
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 }
