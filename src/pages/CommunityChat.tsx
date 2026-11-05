@@ -12,24 +12,43 @@ import {
   GraduationCap,
   Layers,
   ChevronRight,
-  Smile,
+  Plus,
+  Power,
+  HelpCircle,
+  Briefcase,
+  Trophy,
+  Radio,
+  FolderPlus,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { listCourses } from '@/services/community'
-import type { ChatMessageRecord, CourseRecord } from '@/types/community'
+import type { ChatMessageRecord, ChatRoomRecord, CourseRecord } from '@/types/community'
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 
 interface ChatRoom {
   id: string
   name: string
   description: string
-  icon: 'general' | 'track' | 'course'
+  icon: 'general' | 'track' | 'course' | 'custom' | 'help-circle' | 'briefcase' | 'trophy' | 'radio'
   color?: string
+  active?: boolean
+  order?: number
+  isCustom?: boolean
 }
 
 const DEFAULT_ROOMS: ChatRoom[] = [
@@ -39,6 +58,7 @@ const DEFAULT_ROOMS: ChatRoom[] = [
     description: 'Papo livre, boas-vindas e networking da comunidade',
     icon: 'general',
     color: 'from-violet-500 to-indigo-600',
+    active: true,
   },
   {
     id: 'trilha-marketing',
@@ -46,6 +66,7 @@ const DEFAULT_ROOMS: ChatRoom[] = [
     description: 'Anúncios, campanhas, SEO, copywriting e vendas',
     icon: 'track',
     color: 'from-pink-500 to-rose-600',
+    active: true,
   },
   {
     id: 'trilha-informatica',
@@ -53,6 +74,7 @@ const DEFAULT_ROOMS: ChatRoom[] = [
     description: 'Digitação, Excel, sistemas e produtividade',
     icon: 'track',
     color: 'from-indigo-500 to-blue-600',
+    active: true,
   },
   {
     id: 'trilha-redacao',
@@ -60,6 +82,7 @@ const DEFAULT_ROOMS: ChatRoom[] = [
     description: 'Estrutura, argumentos, redação nota 1000 e gramática',
     icon: 'track',
     color: 'from-amber-500 to-orange-600',
+    active: true,
   },
   {
     id: 'trilha-concursos',
@@ -67,18 +90,28 @@ const DEFAULT_ROOMS: ChatRoom[] = [
     description: 'Editais, rotina de estudos, questões e posse',
     icon: 'track',
     color: 'from-sky-500 to-cyan-600',
+    active: true,
   },
 ]
 
 export default function CommunityChat() {
   const { user } = useAuth()
   const [courses, setCourses] = useState<CourseRecord[]>([])
+  const [dbRooms, setDbRooms] = useState<ChatRoomRecord[]>([])
   const [activeRoomId, setActiveRoomId] = useState<string>('geral')
   const [messages, setMessages] = useState<ChatMessageRecord[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [sending, setSending] = useState<boolean>(false)
   const [inputText, setInputText] = useState<string>('')
   const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  // Estado do Modal de Criação de Sala (admin_master)
+  const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
+  const [newRoomName, setNewRoomName] = useState('')
+  const [newRoomDescription, setNewRoomDescription] = useState('')
+  const [newRoomIcon, setNewRoomIcon] = useState('custom')
+  const [savingRoom, setSavingRoom] = useState(false)
+  const [roomActionLoadingId, setRoomActionLoadingId] = useState<string | null>(null)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -101,8 +134,42 @@ export default function CommunityChat() {
     }
   }, [])
 
-  // Gera lista consolidada de salas: Padrão + Cursos ativos reais
+  // Carrega salas da coleção chat_rooms do PocketBase
+  const fetchDbRooms = async () => {
+    try {
+      const records = await pb.collection<ChatRoomRecord>('chat_rooms').getFullList({
+        sort: 'order',
+        requestKey: null,
+      })
+      setDbRooms(records)
+    } catch (err) {
+      console.warn('Não foi possível listar chat_rooms do PocketBase:', err)
+    }
+  }
+
+  useEffect(() => {
+    void fetchDbRooms()
+  }, [])
+
+  // Gera lista consolidada de salas
   const allRooms: ChatRoom[] = useMemo(() => {
+    // 1. Salas vindas do banco de dados (chat_rooms)
+    const formattedDbRooms: ChatRoom[] = dbRooms.map((r) => ({
+      id: r.id,
+      name: r.name,
+      description: r.description || '',
+      icon: (r.icon as any) || 'custom',
+      active: r.active ?? true,
+      order: r.order,
+      isCustom: true,
+    }))
+
+    // Se o usuário NÃO for admin_master, filtra apenas salas ativas
+    const visibleDbRooms = isAdminMaster
+      ? formattedDbRooms
+      : formattedDbRooms.filter((r) => r.active !== false)
+
+    // 2. Salas de Cursos reais
     const courseRooms: ChatRoom[] = courses
       .filter((c) => c.title && c.title.trim().length > 0)
       .slice(0, 10)
@@ -114,11 +181,12 @@ export default function CommunityChat() {
           description: desc,
           icon: 'course' as const,
           color: 'from-purple-500 to-pink-600',
+          active: true,
         }
       })
 
-    return [...DEFAULT_ROOMS, ...courseRooms]
-  }, [courses])
+    return [...DEFAULT_ROOMS, ...visibleDbRooms, ...courseRooms]
+  }, [courses, dbRooms, isAdminMaster])
 
   const activeRoom = useMemo(() => {
     return allRooms.find((r) => r.id === activeRoomId) || allRooms[0]
@@ -304,6 +372,96 @@ export default function CommunityChat() {
     }
   }
 
+  // Ações de Salas Personalizadas (apenas admin_master)
+  const handleCreateRoom = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!isAdminMaster) return
+    const name = newRoomName.trim()
+    if (!name) {
+      toast.error('Informe o nome da sala.')
+      return
+    }
+
+    setSavingRoom(true)
+    try {
+      const highestOrder = dbRooms.reduce((max, r) => Math.max(max, r.order || 0), 4)
+      const newRecord = await pb.collection<ChatRoomRecord>('chat_rooms').create({
+        name,
+        description: newRoomDescription.trim(),
+        icon: newRoomIcon || 'custom',
+        active: true,
+        order: highestOrder + 1,
+      })
+
+      setDbRooms((prev) => [...prev, newRecord])
+      setActiveRoomId(newRecord.id)
+      setIsCreateRoomOpen(false)
+      setNewRoomName('')
+      setNewRoomDescription('')
+      setNewRoomIcon('custom')
+      toast.success('Nova sala criada com sucesso!')
+    } catch (err) {
+      console.error('Erro ao criar sala:', err)
+      toast.error('Não foi possível criar a sala.')
+    } finally {
+      setSavingRoom(false)
+    }
+  }
+
+  const handleToggleRoomActive = async (roomId: string, currentActive: boolean) => {
+    if (!isAdminMaster) return
+    setRoomActionLoadingId(roomId)
+    try {
+      const updated = await pb.collection<ChatRoomRecord>('chat_rooms').update(roomId, {
+        active: !currentActive,
+      })
+      setDbRooms((prev) => prev.map((r) => (r.id === roomId ? updated : r)))
+      toast.success(!currentActive ? 'Sala ativada com sucesso.' : 'Sala desativada para alunos.')
+    } catch (err) {
+      console.error('Erro ao alternar status da sala:', err)
+      toast.error('Falha ao atualizar status da sala.')
+    } finally {
+      setRoomActionLoadingId(null)
+    }
+  }
+
+  const handleDeleteRoom = async (roomId: string, roomName: string) => {
+    if (!isAdminMaster) return
+    if (!confirm(`Deseja realmente excluir a sala "${roomName}"?`)) return
+
+    setRoomActionLoadingId(roomId)
+    try {
+      await pb.collection('chat_rooms').delete(roomId)
+      setDbRooms((prev) => prev.filter((r) => r.id !== roomId))
+      if (activeRoomId === roomId) {
+        setActiveRoomId('geral')
+      }
+      toast.success('Sala excluída com sucesso.')
+    } catch (err) {
+      console.error('Erro ao excluir sala:', err)
+      toast.error('Não foi possível excluir a sala.')
+    } finally {
+      setRoomActionLoadingId(null)
+    }
+  }
+
+  const renderRoomIcon = (iconName: string) => {
+    switch (iconName) {
+      case 'help-circle':
+        return <HelpCircle className="w-4 h-4" />
+      case 'briefcase':
+        return <Briefcase className="w-4 h-4" />
+      case 'trophy':
+        return <Trophy className="w-4 h-4" />
+      case 'radio':
+        return <Radio className="w-4 h-4" />
+      case 'course':
+        return <GraduationCap className="w-4 h-4" />
+      default:
+        return <Hash className="w-4 h-4" />
+    }
+  }
+
   // Exclusão de mensagem (Admin Master pode excluir qualquer uma; usuário a sua própria)
   const handleDeleteMessage = async (msgId: string) => {
     if (!user) return
@@ -373,97 +531,229 @@ export default function CommunityChat() {
           <div className="p-3 border-b flex items-center justify-between bg-muted/40">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5" />
-              Salas Disponíveis ({allRooms.length})
+              Salas ({allRooms.length})
             </span>
+            {isAdminMaster && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setIsCreateRoomOpen(true)}
+                className="h-7 text-xs px-2 gap-1 rounded-lg border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Nova sala
+              </Button>
+            )}
           </div>
 
           <div className="overflow-y-auto flex-1 p-2 space-y-1">
+            {/* Seção 1: Salas Temáticas & Fixas do Banco */}
+            {allRooms.filter((r) => r.isCustom).length > 0 && (
+              <div className="mb-2">
+                <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center justify-between">
+                  <span>Salas Temáticas</span>
+                  {isAdminMaster && (
+                    <span className="text-[10px] lowercase text-violet-600">gerenciar</span>
+                  )}
+                </div>
+                {allRooms
+                  .filter((r) => r.isCustom)
+                  .map((room) => {
+                    const isActive = room.id === activeRoomId
+                    const isRoomActive = room.active !== false
+                    return (
+                      <div
+                        key={room.id}
+                        className={`group relative rounded-xl transition-all ${
+                          isActive
+                            ? 'bg-primary text-primary-foreground shadow-sm'
+                            : 'hover:bg-muted text-foreground'
+                        }`}
+                      >
+                        <button
+                          onClick={() => setActiveRoomId(room.id)}
+                          type="button"
+                          className="w-full text-left p-2.5 flex items-start gap-2.5"
+                        >
+                          <div
+                            className={`p-2 rounded-lg shrink-0 ${
+                              isActive
+                                ? 'bg-primary-foreground/20 text-primary-foreground'
+                                : 'bg-muted text-muted-foreground group-hover:text-foreground'
+                            }`}
+                          >
+                            {renderRoomIcon(room.icon)}
+                          </div>
+                          <div className="flex-1 min-w-0 pr-12">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-xs truncate">{room.name}</span>
+                              {!isRoomActive && (
+                                <Badge
+                                  variant="secondary"
+                                  className="text-[9px] px-1 py-0 h-4 bg-muted text-muted-foreground"
+                                >
+                                  Inativa
+                                </Badge>
+                              )}
+                              {isActive && (
+                                <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                              )}
+                            </div>
+                            <p
+                              className={`text-[11px] truncate mt-0.5 ${
+                                isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                              }`}
+                            >
+                              {room.description}
+                            </p>
+                          </div>
+                        </button>
+
+                        {/* Controles de admin_master: toggle ativo e excluir */}
+                        {isAdminMaster && (
+                          <div className="absolute right-2 top-2.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                void handleToggleRoomActive(room.id, isRoomActive)
+                              }}
+                              disabled={roomActionLoadingId === room.id}
+                              className={`p-1 rounded-md text-xs transition-colors ${
+                                isRoomActive
+                                  ? isActive
+                                    ? 'hover:bg-white/20 text-emerald-200'
+                                    : 'hover:bg-emerald-50 text-emerald-600'
+                                  : isActive
+                                    ? 'hover:bg-white/20 text-amber-200'
+                                    : 'hover:bg-amber-50 text-amber-600'
+                              }`}
+                              title={
+                                isRoomActive
+                                  ? 'Desativar sala para alunos'
+                                  : 'Ativar sala para alunos'
+                              }
+                            >
+                              <Power className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                void handleDeleteRoom(room.id, room.name)
+                              }}
+                              disabled={roomActionLoadingId === room.id}
+                              className={`p-1 rounded-md text-xs transition-colors ${
+                                isActive
+                                  ? 'hover:bg-white/20 text-rose-200'
+                                  : 'hover:bg-rose-50 text-rose-600'
+                              }`}
+                              title="Excluir sala personalizada"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+              </div>
+            )}
+
+            {/* Seção 2: Canais Principais */}
             <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Canais Principais
             </div>
-            {allRooms.slice(0, 5).map((room) => {
-              const isActive = room.id === activeRoomId
-              return (
-                <button
-                  key={room.id}
-                  onClick={() => setActiveRoomId(room.id)}
-                  type="button"
-                  className={`w-full text-left p-2.5 rounded-xl transition-all flex items-start gap-2.5 group ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'hover:bg-muted text-foreground'
-                  }`}
-                >
-                  <div
-                    className={`p-2 rounded-lg shrink-0 ${
+            {allRooms
+              .filter((r) => !r.isCustom && r.icon !== 'course')
+              .map((room) => {
+                const isActive = room.id === activeRoomId
+                return (
+                  <button
+                    key={room.id}
+                    onClick={() => setActiveRoomId(room.id)}
+                    type="button"
+                    className={`w-full text-left p-2.5 rounded-xl transition-all flex items-start gap-2.5 group ${
                       isActive
-                        ? 'bg-primary-foreground/20 text-primary-foreground'
-                        : 'bg-muted text-muted-foreground group-hover:text-foreground'
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'hover:bg-muted text-foreground'
                     }`}
                   >
-                    <Hash className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-semibold text-xs truncate">{room.name}</span>
-                      {isActive && <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />}
-                    </div>
-                    <p
-                      className={`text-[11px] truncate mt-0.5 ${
-                        isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                    <div
+                      className={`p-2 rounded-lg shrink-0 ${
+                        isActive
+                          ? 'bg-primary-foreground/20 text-primary-foreground'
+                          : 'bg-muted text-muted-foreground group-hover:text-foreground'
                       }`}
                     >
-                      {room.description}
-                    </p>
-                  </div>
-                </button>
-              )
-            })}
+                      <Hash className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-semibold text-xs truncate">{room.name}</span>
+                        {isActive && <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />}
+                      </div>
+                      <p
+                        className={`text-[11px] truncate mt-0.5 ${
+                          isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                        }`}
+                      >
+                        {room.description}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
 
-            {allRooms.length > 5 && (
+            {/* Seção 3: Salas dos Cursos */}
+            {allRooms.filter((r) => r.icon === 'course').length > 0 && (
               <>
                 <div className="px-2 pt-3 pb-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
                   <GraduationCap className="w-3.5 h-3.5" />
                   Salas dos Cursos
                 </div>
-                {allRooms.slice(5).map((room) => {
-                  const isActive = room.id === activeRoomId
-                  return (
-                    <button
-                      key={room.id}
-                      onClick={() => setActiveRoomId(room.id)}
-                      type="button"
-                      className={`w-full text-left p-2.5 rounded-xl transition-all flex items-start gap-2.5 group ${
-                        isActive
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'hover:bg-muted text-foreground'
-                      }`}
-                    >
-                      <div
-                        className={`p-2 rounded-lg shrink-0 ${
+                {allRooms
+                  .filter((r) => r.icon === 'course')
+                  .map((room) => {
+                    const isActive = room.id === activeRoomId
+                    return (
+                      <button
+                        key={room.id}
+                        onClick={() => setActiveRoomId(room.id)}
+                        type="button"
+                        className={`w-full text-left p-2.5 rounded-xl transition-all flex items-start gap-2.5 group ${
                           isActive
-                            ? 'bg-primary-foreground/20 text-primary-foreground'
-                            : 'bg-muted text-muted-foreground group-hover:text-foreground'
+                            ? 'bg-primary text-primary-foreground shadow-sm'
+                            : 'hover:bg-muted text-foreground'
                         }`}
                       >
-                        <GraduationCap className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-semibold text-xs truncate">{room.name}</span>
-                          {isActive && <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />}
-                        </div>
-                        <p
-                          className={`text-[11px] truncate mt-0.5 ${
-                            isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                        <div
+                          className={`p-2 rounded-lg shrink-0 ${
+                            isActive
+                              ? 'bg-primary-foreground/20 text-primary-foreground'
+                              : 'bg-muted text-muted-foreground group-hover:text-foreground'
                           }`}
                         >
-                          {room.description}
-                        </p>
-                      </div>
-                    </button>
-                  )
-                })}
+                          <GraduationCap className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-semibold text-xs truncate">{room.name}</span>
+                            {isActive && (
+                              <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                            )}
+                          </div>
+                          <p
+                            className={`text-[11px] truncate mt-0.5 ${
+                              isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                            }`}
+                          >
+                            {room.description}
+                          </p>
+                        </div>
+                      </button>
+                    )
+                  })}
               </>
             )}
           </div>
@@ -660,6 +950,111 @@ export default function CommunityChat() {
           </div>
         </div>
       </div>
+
+      {/* Modal de Criação de Sala (admin_master) */}
+      <Dialog open={isCreateRoomOpen} onOpenChange={setIsCreateRoomOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FolderPlus className="w-5 h-5 text-violet-600" />
+              Criar Nova Sala no Chat
+            </DialogTitle>
+            <DialogDescription>
+              Adicione uma sala temática personalizada. As salas criadas ficam ativas imediatamente
+              para todos os membros da comunidade.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCreateRoom} className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="room-name" className="text-xs font-semibold">
+                Nome da Sala *
+              </Label>
+              <Input
+                id="room-name"
+                placeholder="Ex: Dúvidas de Redação, Parcerias, Projetos..."
+                value={newRoomName}
+                onChange={(e) => setNewRoomName(e.target.value)}
+                maxLength={60}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="room-desc" className="text-xs font-semibold">
+                Descrição do Canal
+              </Label>
+              <Textarea
+                id="room-desc"
+                placeholder="Explique o propósito deste canal para os alunos..."
+                value={newRoomDescription}
+                onChange={(e) => setNewRoomDescription(e.target.value)}
+                rows={3}
+                maxLength={200}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Ícone da Sala</Label>
+              <div className="grid grid-cols-5 gap-2">
+                {[
+                  { id: 'custom', label: 'Canal', icon: Hash },
+                  { id: 'help-circle', label: 'Dúvidas', icon: HelpCircle },
+                  { id: 'briefcase', label: 'Vagas', icon: Briefcase },
+                  { id: 'trophy', label: 'Sucesso', icon: Trophy },
+                  { id: 'radio', label: 'Ao Vivo', icon: Radio },
+                ].map((item) => {
+                  const IconComp = item.icon
+                  const selected = newRoomIcon === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setNewRoomIcon(item.id)}
+                      className={`flex flex-col items-center justify-center p-2 rounded-xl border text-xs gap-1 transition-all ${
+                        selected
+                          ? 'border-violet-600 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold ring-2 ring-violet-500/20'
+                          : 'border-border hover:bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      <IconComp className="w-4 h-4" />
+                      <span className="text-[10px]">{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setIsCreateRoomOpen(false)}
+                disabled={savingRoom}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingRoom || !newRoomName.trim()}
+                className="bg-violet-600 hover:bg-violet-700 text-white"
+              >
+                {savingRoom ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Criando...
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4 mr-1.5" />
+                    Criar Sala
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

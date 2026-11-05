@@ -11,12 +11,15 @@ import {
 } from '@/components/ui/dialog'
 import type { AiSummaryVersion } from './DashboardAdvancedAiCard'
 
+import { ThumbsUp, ThumbsDown } from 'lucide-react'
+
 interface AiVersionComparisonModalProps {
   isOpen: boolean
   onClose: () => void
   versionA: AiSummaryVersion | null
   versionB: AiSummaryVersion | null
   onRestore: (version: AiSummaryVersion) => void
+  onFeedback?: (versionId: string, feedback: 'useful' | 'not_useful') => void
 }
 
 export const AiVersionComparisonModal: React.FC<AiVersionComparisonModalProps> = ({
@@ -25,6 +28,7 @@ export const AiVersionComparisonModal: React.FC<AiVersionComparisonModalProps> =
   versionA,
   versionB,
   onRestore,
+  onFeedback,
 }) => {
   if (!versionA || !versionB) return null
 
@@ -56,24 +60,59 @@ export const AiVersionComparisonModal: React.FC<AiVersionComparisonModalProps> =
             <div className="flex items-center justify-between pb-2 border-b border-border/60">
               <div>
                 <span className="text-xs font-bold text-violet-700 dark:text-violet-300">
-                  Versão A
+                  Versão A{' '}
+                  {versionA.feedback === 'useful'
+                    ? '👍'
+                    : versionA.feedback === 'not_useful'
+                      ? '👎'
+                      : ''}
                 </span>
                 <p className="text-[11px] text-muted-foreground">
                   {new Date(versionA.timestamp).toLocaleDateString('pt-BR')} às{' '}
                   {versionA.formattedTime} ({versionA.periodLabel})
                 </p>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-[11px] rounded-lg border-violet-300"
-                onClick={() => {
-                  onRestore(versionA)
-                  onClose()
-                }}
-              >
-                Ativar esta versão
-              </Button>
+              <div className="flex items-center gap-1.5">
+                {onFeedback && (
+                  <div className="flex items-center border rounded-lg p-0.5 bg-background">
+                    <button
+                      type="button"
+                      onClick={() => onFeedback(versionA.id, 'useful')}
+                      className={`p-1 rounded text-xs transition ${
+                        versionA.feedback === 'useful'
+                          ? 'bg-emerald-100 text-emerald-700 font-bold dark:bg-emerald-950 dark:text-emerald-300'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      title="Útil"
+                    >
+                      <ThumbsUp className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onFeedback(versionA.id, 'not_useful')}
+                      className={`p-1 rounded text-xs transition ${
+                        versionA.feedback === 'not_useful'
+                          ? 'bg-rose-100 text-rose-700 font-bold dark:bg-rose-950 dark:text-rose-300'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      title="Não útil"
+                    >
+                      <ThumbsDown className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-[11px] rounded-lg border-violet-300"
+                  onClick={() => {
+                    onRestore(versionA)
+                    onClose()
+                  }}
+                >
+                  Ativar
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-2 text-xs">
@@ -117,23 +156,60 @@ export const AiVersionComparisonModal: React.FC<AiVersionComparisonModalProps> =
           <div className="p-4 rounded-2xl border border-border bg-muted/20 space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-border/60">
               <div>
-                <span className="text-xs font-bold text-foreground">Versão B</span>
+                <span className="text-xs font-bold text-foreground">
+                  Versão B{' '}
+                  {versionB.feedback === 'useful'
+                    ? '👍'
+                    : versionB.feedback === 'not_useful'
+                      ? '👎'
+                      : ''}
+                </span>
                 <p className="text-[11px] text-muted-foreground">
                   {new Date(versionB.timestamp).toLocaleDateString('pt-BR')} às{' '}
                   {versionB.formattedTime} ({versionB.periodLabel})
                 </p>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-[11px] rounded-lg"
-                onClick={() => {
-                  onRestore(versionB)
-                  onClose()
-                }}
-              >
-                Ativar esta versão
-              </Button>
+              <div className="flex items-center gap-1.5">
+                {onFeedback && (
+                  <div className="flex items-center border rounded-lg p-0.5 bg-background">
+                    <button
+                      type="button"
+                      onClick={() => onFeedback(versionB.id, 'useful')}
+                      className={`p-1 rounded text-xs transition ${
+                        versionB.feedback === 'useful'
+                          ? 'bg-emerald-100 text-emerald-700 font-bold dark:bg-emerald-950 dark:text-emerald-300'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      title="Útil"
+                    >
+                      <ThumbsUp className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onFeedback(versionB.id, 'not_useful')}
+                      className={`p-1 rounded text-xs transition ${
+                        versionB.feedback === 'not_useful'
+                          ? 'bg-rose-100 text-rose-700 font-bold dark:bg-rose-950 dark:text-rose-300'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      title="Não útil"
+                    >
+                      <ThumbsDown className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-[11px] rounded-lg"
+                  onClick={() => {
+                    onRestore(versionB)
+                    onClose()
+                  }}
+                >
+                  Ativar
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-2 text-xs">

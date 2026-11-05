@@ -707,6 +707,14 @@ export type NotificationRecord = RecordModel & {
   read: boolean
 }
 
+export type ChatRoomRecord = RecordModel & {
+  name: string
+  description?: string
+  icon?: string
+  active?: boolean
+  order?: number
+}
+
 export type ChatMessageRecord = RecordModel & {
   user: string
   role?: 'user' | 'assistant'

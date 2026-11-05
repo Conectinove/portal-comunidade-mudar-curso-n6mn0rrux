@@ -38,7 +38,9 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
+import { AiVersionComparisonModal } from '@/components/community/AiVersionComparisonModal'
 import pb from '@/lib/pocketbase/client'
+import { ThumbsUp, ThumbsDown, ArrowLeftRight } from 'lucide-react'
 import type { GoogleAdsFunnelSummary } from '@/services/googleAdsFunnelService'
 import { fetchSalesReport, type SalesReportSummary } from '@/services/salesReportService'
 import {
@@ -94,6 +96,7 @@ export interface AiSummaryVersion {
   periodLabel: string
   fullText: string
   sections: AiSummarySections
+  feedback?: 'useful' | 'not_useful'
   contextMetrics?: {
     totalRevenue?: number
     retentionRate?: number
@@ -453,6 +456,12 @@ export function DashboardAdvancedAiCard({
   const [previewHook, setPreviewHook] = useState('')
   const [previewBody, setPreviewBody] = useState('')
   const [showFeedComposer, setShowFeedComposer] = useState(false)
+
+  // Comparação Lado a Lado
+  const [comparisonOpen, setComparisonOpen] = useState(false)
+  const [compareVersionA, setCompareVersionA] = useState<AiSummaryVersion | null>(null)
+  const [compareVersionB, setCompareVersionB] = useState<AiSummaryVersion | null>(null)
+
   // Salva no histórico local e tenta persistir em app_settings se disponível
   const persistVersion = (
     text: string,
@@ -484,6 +493,41 @@ export function DashboardAdvancedAiCard({
       }
       return updated
     })
+  }
+
+  // Atualiza feedback de uma versão (útil / não útil)
+  const handleFeedback = (versionId: string, feedback: 'useful' | 'not_useful') => {
+    setHistory((prev) => {
+      const updated = prev.map((v) => (v.id === versionId ? { ...v, feedback } : v))
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+      } catch {
+        // quota
+      }
+      return updated
+    })
+
+    // Atualiza nos estados de comparação se estiverem abertos
+    setCompareVersionA((prev) => (prev?.id === versionId ? { ...prev, feedback } : prev))
+    setCompareVersionB((prev) => (prev?.id === versionId ? { ...prev, feedback } : prev))
+
+    toast.success(
+      feedback === 'useful'
+        ? 'Feedback registrado: Resumo útil 👍'
+        : 'Feedback registrado: Não útil 👎',
+    )
+  }
+
+  // Iniciar comparação entre a versão mais recente e uma selecionada
+  const handleOpenComparison = (version: AiSummaryVersion) => {
+    if (history.length < 2) {
+      toast.info('É necessário ter ao menos duas versões geradas para comparar.')
+      return
+    }
+    const currentActiveVersion = history.find((v) => v.fullText === executiveSummary) || history[0]
+    setCompareVersionA(currentActiveVersion)
+    setCompareVersionB(version)
+    setComparisonOpen(true)
   }
 
   // Restaurar versão anterior
@@ -553,8 +597,29 @@ export function DashboardAdvancedAiCard({
               .join(' | ')
           : 'Plataformas de anúncios: Google, Meta, TikTok, LinkedIn, Pinterest e X monitoradas.'
 
+      // Memória de sessão contextual: resgata o histórico recente de interações e feedbacks para dar continuidade e aprendizado
+      const historyContext = history
+        .slice(0, 3)
+        .map((v, i) => {
+          const feedbackStr = v.feedback
+            ? `(Feedback: ${v.feedback === 'useful' ? 'ÚTIL 👍' : 'NÃO ÚTIL 👎'})`
+            : ''
+          return `[Versão #${history.length - i} de ${v.formattedTime} - ${v.periodLabel} ${feedbackStr}]:
+Visão anterior: ${v.sections.visaoGeral?.slice(0, 150) || 'N/A'}
+Tendência anterior: ${v.sections.tendencias?.slice(0, 120) || 'N/A'}`
+        })
+        .join('\n\n')
+
       const promptPayload = `
-Você é a IA Executiva e Estrategista de Marketing Mudar Curso. Analise os seguintes números de desempenho e gere um RESUMO EXECUTIVO rigorosamente estruturado com foco em Marketing para a liderança:
+Você é a IA Executiva e Estrategista de Marketing Mudar Curso. Analise os seguintes números de desempenho e gere um RESUMO EXECUTIVO rigorosamente estruturado com foco em Marketing para a liderança.
+
+${
+  historyContext
+    ? `MEMÓRIA DE SESSÃO / HISTÓRICO DE ANÁLISES ANTERIORES DA PLATAFORMA:
+${historyContext}
+(Instrução de contexto: Considere o histórico acima para avaliar evolução, destacar se métricas subiram ou desceram em relação às versões anteriores e priorizar abordagens que receberam feedback positivo/útil).`
+    : ''
+}
 
 DADOS CONSOLIDADOS DO PERÍODO (${periodLabel}):
 - Conteúdo da Comunidade: ${metrics.totalPosts} posts publicados, ${metrics.totalViews} visualizações, ${metrics.totalLikes} curtidas, ${metrics.totalComments} comentários, ${metrics.totalSaved} salvamentos. Taxa média de engajamento: ${metrics.engagementRate}%.
@@ -882,7 +947,7 @@ Escreva em português brasileiro direto, profissional e acionável.
                   }`}
                 >
                   <div className="space-y-0.5 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <Badge variant="outline" className="text-[10px] font-semibold">
                         Versão #{history.length - idx}
                       </Badge>
@@ -892,12 +957,64 @@ Escreva em português brasileiro direto, profissional e acionável.
                       {isCurrent && (
                         <Badge className="bg-emerald-600 text-white text-[9px] h-4">Ativa</Badge>
                       )}
+                      {ver.feedback === 'useful' && (
+                        <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[9px] h-4 border-emerald-300">
+                          👍 Útil
+                        </Badge>
+                      )}
+                      {ver.feedback === 'not_useful' && (
+                        <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[9px] h-4 border-rose-300">
+                          👎 Não útil
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-[11px] text-muted-foreground line-clamp-1 truncate">
                       {ver.sections.visaoGeral || ver.fullText.slice(0, 90)}...
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {/* Feedback Útil / Não Útil */}
+                    <div className="flex items-center border rounded-md p-0.5 bg-background">
+                      <button
+                        type="button"
+                        onClick={() => handleFeedback(ver.id, 'useful')}
+                        className={`p-1 rounded text-xs transition ${
+                          ver.feedback === 'useful'
+                            ? 'bg-emerald-100 text-emerald-700 font-bold dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                        title="Marcar como útil"
+                      >
+                        <ThumbsUp className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleFeedback(ver.id, 'not_useful')}
+                        className={`p-1 rounded text-xs transition ${
+                          ver.feedback === 'not_useful'
+                            ? 'bg-rose-100 text-rose-700 font-bold dark:bg-rose-950 dark:text-rose-300'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                        title="Marcar como não útil"
+                      >
+                        <ThumbsDown className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    {history.length > 1 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleOpenComparison(ver)}
+                        className="h-7 text-[11px] px-2 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-950/50"
+                        title="Comparar com versão ativa"
+                      >
+                        <ArrowLeftRight className="h-3 w-3 mr-1" />
+                        Comparar
+                      </Button>
+                    )}
+
                     <Button
                       type="button"
                       size="sm"
@@ -1469,6 +1586,16 @@ Escreva em português brasileiro direto, profissional e acionável.
           }
         />
       )}
+
+      {/* Modal de Comparação Lado a Lado de Versões */}
+      <AiVersionComparisonModal
+        isOpen={comparisonOpen}
+        onClose={() => setComparisonOpen(false)}
+        versionA={compareVersionA}
+        versionB={compareVersionB}
+        onRestore={handleRestoreVersion}
+        onFeedback={handleFeedback}
+      />
     </div>
   )
 }
