@@ -33,6 +33,10 @@ export interface CreateReviewEventResult {
   notConnected?: boolean
   error?: string
   event?: CalendarEventItem
+  crmStatus?: {
+    success: boolean
+    warning?: string
+  }
 }
 
 /**
@@ -164,6 +168,42 @@ export async function scheduleDocumentReviewEvent(
     }
 
     const eventData = (res.data as any)?.response_data || (res.data as any) || {}
+
+    // Envio do agendamento para o CRM via webhook configurado em app_settings
+    let crmStatus: { success: boolean; warning?: string } | undefined = undefined
+    try {
+      const { pb } = await import('@/lib/pocketbase/client')
+      const settingsRec = await pb.collection('app_settings').getFirstListItem('key = "crm_webhook_url"').catch(() => null)
+      const crmWebhookUrl = (settingsRec?.value || '').trim()
+
+      if (!crmWebhookUrl || crmWebhookUrl.toLowerCase().includes('exemplo')) {
+        crmStatus = {
+          success: false,
+          warning: 'Configure a URL do CRM em Admin > Integrações',
+        }
+      } else {
+        await fetch(crmWebhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'document_review_scheduled',
+            title: params.title,
+            startDateTime: start.toISOString(),
+            durationMinutes: duration,
+            documentLink: params.documentLink,
+            scheduledAt: new Date().toISOString(),
+          }),
+        })
+        crmStatus = { success: true }
+      }
+    } catch (crmErr) {
+      console.warn('[editorCalendarService] Falha ao enviar para o CRM:', crmErr)
+      crmStatus = {
+        success: false,
+        warning: 'Configure a URL do CRM em Admin > Integrações',
+      }
+    }
+
     return {
       success: true,
       event: {
@@ -174,6 +214,7 @@ export async function scheduleDocumentReviewEvent(
         end: end.toISOString(),
         htmlLink: eventData.htmlLink,
       },
+      crmStatus,
     }
   } catch (err: any) {
     console.warn('[editorCalendarService] Erro ao criar evento de revisão:', err)

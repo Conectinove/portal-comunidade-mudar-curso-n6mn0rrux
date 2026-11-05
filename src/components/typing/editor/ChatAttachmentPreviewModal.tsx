@@ -3,7 +3,7 @@
 // - Imagens: visualização em alta resolução com zoom (fit/original), download e detalhes
 // - Documentos (PDF, planilhas, DOCX, ZIP, etc.): card rico com ícone do tipo, nome, tamanho, tipo MIME e download direto.
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -17,45 +17,81 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
+  RotateCw,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
 } from 'lucide-react'
+
+export interface ChatAttachmentItem {
+  name: string
+  url: string
+  type?: string
+  size?: number
+}
 
 export interface ChatAttachmentPreviewModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  attachment: {
-    name: string
-    url?: string
-    type?: string
-    size?: number
-  } | null
+  attachment?: ChatAttachmentItem | null
+  playlist?: ChatAttachmentItem[]
 }
 
 export function ChatAttachmentPreviewModal({
   open,
   onOpenChange,
   attachment,
+  playlist,
 }: ChatAttachmentPreviewModalProps) {
   const [zoomLevel, setZoomLevel] = useState<number>(1)
+  const [rotation, setRotation] = useState<number>(0)
 
-  if (!attachment) return null
+  // Lista agregada de anexos para navegação anterior/próximo
+  const items: ChatAttachmentItem[] = useMemo(() => {
+    if (playlist && playlist.length > 0) return playlist
+    return attachment ? [attachment] : []
+  }, [playlist, attachment])
+
+  const [currentIndex, setCurrentIndex] = useState(0)
+
+  // Sincroniza índice quando o anexo ativo muda
+  useEffect(() => {
+    if (attachment && items.length > 0) {
+      const idx = items.findIndex((it) => it.url === attachment.url)
+      if (idx >= 0) {
+        setCurrentIndex(idx)
+      } else {
+        setCurrentIndex(0)
+      }
+    }
+  }, [attachment, items])
+
+  const currentItem = items[currentIndex] || attachment
+
+  // Reseta zoom e rotação ao trocar de anexo
+  useEffect(() => {
+    setZoomLevel(1)
+    setRotation(0)
+  }, [currentIndex, currentItem?.url])
+
+  if (!currentItem) return null
 
   const isImage =
-    attachment.type?.startsWith('image/') ||
-    /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(attachment.name || '')
-  const isPdf = attachment.type === 'application/pdf' || /\.pdf$/i.test(attachment.name || '')
+    currentItem.type?.startsWith('image/') ||
+    /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(currentItem.name || '')
+  const isPdf = currentItem.type === 'application/pdf' || /\.pdf$/i.test(currentItem.name || '')
   const isSheet =
-    attachment.type?.includes('sheet') ||
-    attachment.type?.includes('excel') ||
-    /\.(xlsx|xls|csv)$/i.test(attachment.name || '')
+    currentItem.type?.includes('sheet') ||
+    currentItem.type?.includes('excel') ||
+    /\.(xlsx|xls|csv)$/i.test(currentItem.name || '')
   const isDoc =
-    attachment.type?.includes('word') ||
-    attachment.type?.includes('officedocument') ||
-    /\.(docx|doc|odt|rtf|txt)$/i.test(attachment.name || '')
+    currentItem.type?.includes('word') ||
+    currentItem.type?.includes('officedocument') ||
+    /\.(docx|doc|odt|rtf|txt)$/i.test(currentItem.name || '')
   const isZip =
-    attachment.type?.includes('zip') ||
-    attachment.type?.includes('compressed') ||
-    /\.(zip|rar|7z|tar|gz)$/i.test(attachment.name || '')
+    currentItem.type?.includes('zip') ||
+    currentItem.type?.includes('compressed') ||
+    /\.(zip|rar|7z|tar|gz)$/i.test(currentItem.name || '')
 
   const formatSize = (bytes?: number) => {
     if (!bytes || bytes <= 0) return 'Tamanho desconhecido'
@@ -65,29 +101,55 @@ export function ChatAttachmentPreviewModal({
   }
 
   const handleDownload = () => {
-    if (!attachment.url) return
+    if (!currentItem.url) return
     const a = document.createElement('a')
-    a.href = attachment.url
-    a.download = attachment.name || 'anexo'
+    a.href = currentItem.url
+    a.download = currentItem.name || 'anexo'
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
   }
 
+  const handlePrev = () => {
+    if (currentIndex > 0) {
+      setCurrentIndex((i) => i - 1)
+    }
+  }
+
+  const handleNext = () => {
+    if (currentIndex < items.length - 1) {
+      setCurrentIndex((i) => i + 1)
+    }
+  }
+
+  const handleRotate = () => {
+    setRotation((r) => (r + 90) % 360)
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+      <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
         <DialogHeader className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 flex flex-row items-center justify-between space-y-0">
           <div className="min-w-0 pr-4">
-            <DialogTitle className="text-sm font-semibold truncate text-slate-900 dark:text-white">
-              {attachment.name}
-            </DialogTitle>
+            <div className="flex items-center gap-2">
+              <DialogTitle className="text-sm font-semibold truncate text-slate-900 dark:text-white">
+                {currentItem.name}
+              </DialogTitle>
+              {items.length > 1 && (
+                <Badge
+                  variant="secondary"
+                  className="text-[11px] font-bold text-violet-700 bg-violet-100 dark:bg-violet-950/60 dark:text-violet-300"
+                >
+                  {currentIndex + 1} de {items.length}
+                </Badge>
+              )}
+            </div>
             <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
               <Badge variant="outline" className="text-[10px] font-normal uppercase py-0 px-1.5">
-                {attachment.type || 'arquivo'}
+                {currentItem.type || 'arquivo'}
               </Badge>
               <span>•</span>
-              <span>{formatSize(attachment.size)}</span>
+              <span>{formatSize(currentItem.size)}</span>
             </div>
           </div>
 
@@ -98,8 +160,8 @@ export function ChatAttachmentPreviewModal({
                   variant="outline"
                   size="sm"
                   className="h-8 px-2 text-xs"
-                  onClick={() => setZoomLevel((z) => Math.max(0.5, z - 0.25))}
-                  title="Diminuir zoom"
+                  onClick={() => setZoomLevel((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}
+                  title="Diminuir zoom (-)"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </Button>
@@ -110,16 +172,28 @@ export function ChatAttachmentPreviewModal({
                   variant="outline"
                   size="sm"
                   className="h-8 px-2 text-xs"
-                  onClick={() => setZoomLevel((z) => Math.min(3, z + 0.25))}
-                  title="Aumentar zoom"
+                  onClick={() => setZoomLevel((z) => Math.min(3, +(z + 0.25).toFixed(2)))}
+                  title="Aumentar zoom (+)"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 px-2 text-xs"
+                  onClick={handleRotate}
+                  title="Girar 90°"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="h-8 px-2 text-xs"
-                  onClick={() => setZoomLevel(1)}
+                  onClick={() => {
+                    setZoomLevel(1)
+                    setRotation(0)
+                  }}
                   title="Ajustar 100%"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
@@ -138,14 +212,42 @@ export function ChatAttachmentPreviewModal({
           </div>
         </DialogHeader>
 
-        <div className="p-6 overflow-auto flex-1 flex items-center justify-center bg-slate-100/60 dark:bg-slate-950/60 min-h-[320px]">
+        <div className="relative p-6 overflow-hidden flex-1 flex items-center justify-center bg-slate-100/60 dark:bg-slate-950/60 min-h-[360px]">
+          {/* Navegação anterior/próximo com botões laterais */}
+          {items.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={handlePrev}
+                disabled={currentIndex === 0}
+                className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-md disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 z-20 transition-all"
+                title="Anexo anterior"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                disabled={currentIndex === items.length - 1}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-md disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 z-20 transition-all"
+                title="Próximo anexo"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </>
+          )}
+
           {isImage ? (
-            <div className="overflow-auto max-h-[65vh] max-w-full flex items-center justify-center p-2">
+            <div className="overflow-auto max-h-[68vh] max-w-full flex items-center justify-center p-2">
               <img
-                src={attachment.url}
-                alt={attachment.name}
-                style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'center center' }}
-                className="max-h-[60vh] max-w-full object-contain rounded shadow transition-transform duration-150"
+                src={currentItem.url}
+                alt={currentItem.name}
+                style={{
+                  transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
+                  transformOrigin: 'center center',
+                  transition: 'transform 0.15s ease-out',
+                }}
+                className="max-h-[62vh] max-w-full object-contain rounded shadow select-none"
               />
             </div>
           ) : (

@@ -24,6 +24,7 @@ export interface ChatAttachmentBadgeProps {
   size?: number
   className?: string
   onDownload?: () => void
+  playlist?: Array<{ name: string; url: string; type?: string; size?: number }>
 }
 
 export function ChatAttachmentBadge({
@@ -34,6 +35,7 @@ export function ChatAttachmentBadge({
   size,
   className = '',
   onDownload,
+  playlist,
 }: ChatAttachmentBadgeProps) {
   const [showPreview, setShowPreview] = useState(false)
   const effectiveUrl = url || dataUrl || ''
@@ -144,6 +146,7 @@ export function ChatAttachmentBadge({
           type,
           size,
         }}
+        playlist={playlist}
       />
     </>
   )

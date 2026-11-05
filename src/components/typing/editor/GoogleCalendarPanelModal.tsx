@@ -149,6 +149,14 @@ export function GoogleCalendarPanelModal({
         ).toLocaleDateString('pt-BR')} às ${scheduleTime}.`,
       })
 
+      if (res.crmStatus?.warning) {
+        toast.info(res.crmStatus.warning, {
+          duration: 5000,
+        })
+      } else if (res.crmStatus?.success) {
+        toast.success('Agendamento sincronizado com o CRM! 🚀')
+      }
+
       // Recarrega os eventos da lista
       await loadEvents()
     } catch (err: any) {

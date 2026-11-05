@@ -96,6 +96,7 @@ import {
   type CollabMessageAttachment,
 } from '@/services/editorCollabService'
 import { ChatAttachmentBadge } from './ChatAttachmentBadge'
+import { ChatMessageBubble } from './ChatMessageBubble'
 import { DocumentVersionsModal } from './DocumentVersionsModal'
 import { uploadEditorDocumentToDrive } from '@/services/editorDriveUploadService'
 import pb from '@/lib/pocketbase/client'
@@ -322,6 +323,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [driveQuickStatus, setDriveQuickStatus] = useState<string | null>(null)
   const [unreadChatCount, setUnreadChatCount] = useState(0)
   const [typingUsers, setTypingUsers] = useState<{ id: string; name: string }[]>([])
+  const [replyingToMessage, setReplyingToMessage] = useState<CollabMessageRecord | null>(null)
+  const [editingMessage, setEditingMessage] = useState<CollabMessageRecord | null>(null)
   const chatFileInputRef = useRef<HTMLInputElement | null>(null)
   const collabActionsUnsubRef = useRef<(() => void) | null>(null)
   const collabMessagesUnsubRef = useRef<(() => void) | null>(null)
@@ -541,14 +544,22 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         else void unsub()
       })
     void manager
-      .subscribeToMessages((rec) => {
+      .subscribeToMessages((action, rec) => {
         if (!active) return
         setCollabMessages((prev) => {
-          if (prev.some((m) => m.id === rec.id)) return prev
+          if (action === 'delete') {
+            return prev.filter((m) => m.id !== rec.id)
+          }
+          if (action === 'update') {
+            return prev.map((m) => (m.id === rec.id ? rec : m))
+          }
+          if (prev.some((m) => m.id === rec.id)) {
+            return prev.map((m) => (m.id === rec.id ? rec : m))
+          }
           return [...prev, rec].slice(-100)
         })
         // Incrementa não lidas se o chat estiver fechado e não for mensagem do próprio usuário
-        if (!collabChatOpen && rec.user_id !== manager.userId) {
+        if (action === 'create' && !collabChatOpen && rec.user_id !== manager.userId) {
           setUnreadChatCount((count) => count + 1)
         }
       })
@@ -962,18 +973,77 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   // ── Chat da colaboração ───────────────────────────────────────────────────
   const handleSendChatMessage = async () => {
     const text = collabChatDraft.trim()
-    if ((!text && !chatAttachment) || !collabManager) return
+    if (!collabManager) return
+
+    // Se estiver editando mensagem existente
+    if (editingMessage) {
+      if (!text) {
+        toast.warning('A mensagem editada não pode ficar vazia.')
+        return
+      }
+      const success = await collabManager.editMessage(editingMessage.id, text)
+      if (success) {
+        setCollabMessages((prev) =>
+          prev.map((m) =>
+            m.id === editingMessage.id ? { ...m, message: text, is_edited: true } : m,
+          ),
+        )
+        setEditingMessage(null)
+        setCollabChatDraft('')
+        toast.success('Mensagem editada com sucesso! ✏️')
+      } else {
+        toast.error('Não foi possível editar a mensagem.')
+      }
+      return
+    }
+
+    if (!text && !chatAttachment) return
     const attachmentToSend = chatAttachment || undefined
+    const replyMeta = replyingToMessage
+      ? {
+          id: replyingToMessage.id,
+          user: replyingToMessage.user_name || 'Usuário',
+          text: (replyingToMessage.message || replyingToMessage.attachment_name || '').slice(
+            0,
+            80,
+          ),
+        }
+      : undefined
+
     setCollabChatDraft('')
     setChatAttachment(null)
+    setReplyingToMessage(null)
 
-    const rec = await collabManager.sendMessage(text, attachmentToSend)
+    const rec = await collabManager.sendMessage(text, attachmentToSend, replyMeta)
     if (rec) {
       setCollabMessages((prev) =>
         prev.some((m) => m.id === rec.id) ? prev : [...prev, rec].slice(-100),
       )
     } else {
       toast.error('Não foi possível enviar a mensagem do chat.')
+    }
+  }
+
+  const handleToggleReaction = async (messageId: string, emoji: string) => {
+    if (!collabManager) return
+    const updated = await collabManager.reactToMessage(messageId, emoji)
+    if (updated) {
+      setCollabMessages((prev) => prev.map((m) => (m.id === messageId ? updated : m)))
+    }
+  }
+
+  const handleDeleteChatMessage = async (messageId: string) => {
+    if (!collabManager) return
+    const success = await collabManager.deleteMessage(messageId)
+    if (success) {
+      setCollabMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId ? { ...m, is_deleted: true, message: 'Mensagem apagada' } : m,
+        ),
+      )
+      toast.success('Mensagem apagada.')
+    } else {
+      toast.error('Não foi possível apagar a mensagem.')
     }
   }
 
@@ -996,6 +1066,18 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       void collabManager.notifyTyping(false)
     }, 2500)
   }
+
+  // Playlist de todos os anexos do chat para navegação anterior/próximo
+  const chatAttachmentsPlaylist = useMemo(() => {
+    return collabMessages
+      .filter((m) => !m.is_deleted && m.attachment_url)
+      .map((m) => ({
+        name: m.attachment_name || 'anexo',
+        url: m.attachment_url || '',
+        type: m.attachment_type || 'application/octet-stream',
+        size: m.attachment_size,
+      }))
+  }, [collabMessages])
 
   // Agrupa mensagens do chat por dia (Hoje, Ontem, ou data completa)
   const formatMessageDayHeader = (isoDate: string) => {
@@ -1458,10 +1540,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 Nenhuma mensagem ainda. Envie a primeira para os colaboradores deste documento.
               </p>
             ) : (
-              <div ref={collabChatScrollRef} className="max-h-64 overflow-y-auto space-y-2 pr-1">
+              <div ref={collabChatScrollRef} className="max-h-80 overflow-y-auto space-y-2 pr-1">
                 {collabMessages.map((m, idx) => {
-                  const color = collabColorFor(m.user_id)
-                  const d = new Date(m.created)
                   const prevM = collabMessages[idx - 1]
                   const showDayHeader =
                     !prevM ||
@@ -1476,45 +1556,24 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                           </span>
                         </div>
                       )}
-                      <div
-                        className={cn(
-                          'flex items-start gap-2 max-w-xl',
-                          color.soft,
-                          'rounded-xl px-3 py-2 border',
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            'w-6 h-6 rounded-full text-white text-[10px] font-black flex items-center justify-center ring-2 shrink-0 mt-0.5',
-                            color.bg,
-                            color.ring,
-                          )}
-                        >
-                          {initialsFor(m.user_name)}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-black truncate">{m.user_name}</span>
-                            <span className="text-[10px] opacity-70 font-mono shrink-0">
-                              {d.getHours().toString().padStart(2, '0')}:
-                              {d.getMinutes().toString().padStart(2, '0')}
-                            </span>
-                          </div>
-                          {m.message && (
-                            <p className="text-xs whitespace-pre-wrap break-words">{m.message}</p>
-                          )}
-                          {m.attachment_url && (
-                            <div className="mt-1.5">
-                              <ChatAttachmentBadge
-                                url={m.attachment_url}
-                                name={m.attachment_name || 'anexo'}
-                                type={m.attachment_type || 'application/octet-stream'}
-                                size={m.attachment_size}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                      <ChatMessageBubble
+                        key={m.id}
+                        message={m}
+                        isMine={m.user_id === collabManager?.userId}
+                        currentUserId={collabManager?.userId || ''}
+                        allAttachmentsInChat={chatAttachmentsPlaylist}
+                        onReply={(msg) => {
+                          setReplyingToMessage(msg)
+                          setEditingMessage(null)
+                        }}
+                        onToggleReaction={(messageId, emoji) => void handleToggleReaction(messageId, emoji)}
+                        onEdit={(messageId, currentText) => {
+                          setEditingMessage(m)
+                          setReplyingToMessage(null)
+                          setCollabChatDraft(currentText)
+                        }}
+                        onDelete={(messageId) => void handleDeleteChatMessage(messageId)}
+                      />
                     </React.Fragment>
                   )
                 })}
@@ -1533,6 +1592,51 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                   {typingUsers.map((u) => u.name).join(', ')}{' '}
                   {typingUsers.length === 1 ? 'está digitando…' : 'estão digitando…'}
                 </span>
+              </div>
+            )}
+
+            {/* Aviso de resposta com citação */}
+            {replyingToMessage && (
+              <div className="mt-2 flex items-center justify-between gap-2 p-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs animate-in fade-in-50">
+                <div className="min-w-0 flex-1 border-l-2 border-blue-500 pl-2">
+                  <p className="text-[11px] font-bold text-blue-700 dark:text-blue-300">
+                    Respondendo a {replyingToMessage.user_name}
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                    {replyingToMessage.message || replyingToMessage.attachment_name || 'anexo'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReplyingToMessage(null)}
+                  className="text-[11px] font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 shrink-0 px-1"
+                >
+                  Cancelar ✕
+                </button>
+              </div>
+            )}
+
+            {/* Aviso de modo de edição */}
+            {editingMessage && (
+              <div className="mt-2 flex items-center justify-between gap-2 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs animate-in fade-in-50">
+                <div className="min-w-0 flex-1 border-l-2 border-amber-500 pl-2">
+                  <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                    Editando mensagem
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                    Pressione Enter para salvar as alterações
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingMessage(null)
+                    setCollabChatDraft('')
+                  }}
+                  className="text-[11px] font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 shrink-0 px-1"
+                >
+                  Cancelar ✕
+                </button>
               </div>
             )}
 
@@ -1567,10 +1671,19 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               <button
                 type="button"
                 onClick={() => chatFileInputRef.current?.click()}
-                title="Anexar imagem, PDF ou documento (máx 2 MB)"
+                title="Anexar imagem, PDF ou documento local (máx 2 MB)"
                 className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-violet-100 hover:text-violet-700 transition-colors"
               >
                 <Paperclip className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGoogleDrive(true)}
+                title="Anexar do Google Drive (selecionar arquivo da sua conta)"
+                className="h-9 px-2.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-xs font-semibold transition-colors shrink-0"
+              >
+                <HardDrive className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="hidden sm:inline">Anexar do Drive</span>
               </button>
               <input
                 type="text"
@@ -1583,9 +1696,11 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                   }
                 }}
                 placeholder={
-                  chatAttachment
-                    ? 'Legenda para o anexo (opcional)…'
-                    : 'Escreva uma mensagem para os colaboradores…'
+                  editingMessage
+                    ? 'Editar mensagem…'
+                    : chatAttachment
+                      ? 'Legenda para o anexo (opcional)…'
+                      : 'Escreva uma mensagem para os colaboradores…'
                 }
                 maxLength={2000}
                 className="h-9 flex-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 text-xs text-neutral-800 dark:text-neutral-100 outline-none focus:ring-2 focus:ring-violet-400"
@@ -1593,12 +1708,23 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               <button
                 type="button"
                 onClick={() => void handleSendChatMessage()}
-                disabled={(!collabChatDraft.trim() && !chatAttachment) || !collabManager}
-                title="Enviar mensagem"
+                disabled={
+                  (!collabChatDraft.trim() && !chatAttachment && !editingMessage) || !collabManager
+                }
+                title={editingMessage ? 'Salvar edição' : 'Enviar mensagem'}
                 className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                <Send className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Enviar</span>
+                {editingMessage ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Salvar</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Enviar</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -2300,6 +2426,16 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           if (title) setDocTitle(title)
           setActiveSpace('presentation')
           void persistDoc()
+        }}
+        onAttachFile={(file) => {
+          setChatAttachment({
+            name: file.name,
+            url: file.url,
+            type: file.type || 'application/octet-stream',
+            size: file.size,
+          })
+          setCollabChatOpen(true)
+          toast.success(`Arquivo "${file.name}" anexado do Google Drive ao chat!`)
         }}
       />
 

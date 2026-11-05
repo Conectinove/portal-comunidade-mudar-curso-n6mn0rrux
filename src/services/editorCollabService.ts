@@ -60,7 +60,15 @@ export interface CollabMessageRecord {
   attachment_url?: string
   attachment_type?: string
   attachment_size?: number
+  reactions?: Record<string, string[]>
+  reply_to_id?: string
+  reply_to_user?: string
+  reply_to_text?: string
+  is_edited?: boolean
+  edited_at?: string
+  is_deleted?: boolean
   created: string
+  updated?: string
 }
 
 export type DocVersionOrigin = 'manual' | 'auto' | 'restoration'
@@ -352,6 +360,7 @@ export class EditorCollabManager {
   async sendMessage(
     text: string,
     attachment?: CollabMessageAttachment,
+    replyTo?: { id: string; user: string; text: string },
   ): Promise<CollabMessageRecord | null> {
     if (!this.sessionId || !pb.authStore.isValid) return null
     try {
@@ -360,12 +369,20 @@ export class EditorCollabManager {
         user_id: this.userId,
         user_name: this.userName,
         message: text || '',
+        reactions: {},
+        is_edited: false,
+        is_deleted: false,
       }
       if (attachment) {
         data.attachment_name = attachment.name
         data.attachment_url = attachment.url
         data.attachment_type = attachment.type
         data.attachment_size = attachment.size || 0
+      }
+      if (replyTo) {
+        data.reply_to_id = replyTo.id
+        data.reply_to_user = replyTo.user
+        data.reply_to_text = replyTo.text.slice(0, 160)
       }
       const rec = await pb.collection('editor_collab_messages').create(data)
       // Cancela indicador de digitação após envio
@@ -374,6 +391,108 @@ export class EditorCollabManager {
     } catch (err) {
       console.warn('[Collab] Erro ao enviar mensagem de chat:', err)
       return null
+    }
+  }
+
+  /**
+   * Alterna reação por emoji em uma mensagem (adiciona se não tiver, remove se tiver).
+   */
+  async reactToMessage(messageId: string, emoji: string): Promise<CollabMessageRecord | null> {
+    if (!pb.authStore.isValid || !messageId || !emoji) return null
+    try {
+      const rec = await pb.collection('editor_collab_messages').getOne(messageId)
+      const rawReactions = rec.reactions && typeof rec.reactions === 'object' ? rec.reactions : {}
+      const reactions: Record<string, string[]> = { ...rawReactions }
+      const currentList: string[] = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : []
+      const idx = currentList.indexOf(this.userId)
+      if (idx >= 0) {
+        currentList.splice(idx, 1)
+      } else {
+        currentList.push(this.userId)
+      }
+
+      if (currentList.length === 0) {
+        delete reactions[emoji]
+      } else {
+        reactions[emoji] = currentList
+      }
+
+      const updated = await pb.collection('editor_collab_messages').update(messageId, {
+        reactions,
+      })
+      return updated as unknown as CollabMessageRecord
+    } catch (err) {
+      console.warn('[Collab] Erro ao alternar reação:', err)
+      return null
+    }
+  }
+
+  async toggleReaction(messageId: string, emoji: string): Promise<boolean> {
+    if (!pb.authStore.isValid || !messageId || !emoji) return false
+    try {
+      const rec = await pb.collection('editor_collab_messages').getOne(messageId)
+      const rawReactions = rec.reactions && typeof rec.reactions === 'object' ? rec.reactions : {}
+      const reactions: Record<string, string[]> = { ...rawReactions }
+      const currentList: string[] = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : []
+      const idx = currentList.indexOf(this.userId)
+      if (idx >= 0) {
+        currentList.splice(idx, 1)
+      } else {
+        currentList.push(this.userId)
+      }
+
+      if (currentList.length === 0) {
+        delete reactions[emoji]
+      } else {
+        reactions[emoji] = currentList
+      }
+
+      await pb.collection('editor_collab_messages').update(messageId, {
+        reactions,
+      })
+      return true
+    } catch (err) {
+      console.warn('[Collab] Erro ao alternar reação:', err)
+      return false
+    }
+  }
+
+  /**
+   * Edita o conteúdo de texto da mensagem.
+   */
+  async editMessage(messageId: string, newText: string): Promise<boolean> {
+    if (!pb.authStore.isValid || !messageId || !newText.trim()) return false
+    try {
+      await pb.collection('editor_collab_messages').update(messageId, {
+        message: newText.trim(),
+        is_edited: true,
+        edited_at: new Date().toISOString(),
+      })
+      return true
+    } catch (err) {
+      console.warn('[Collab] Erro ao editar mensagem:', err)
+      return false
+    }
+  }
+
+  /**
+   * Exclui suavemente (soft delete) a mensagem.
+   */
+  async deleteMessage(messageId: string): Promise<boolean> {
+    if (!pb.authStore.isValid || !messageId) return false
+    try {
+      await pb.collection('editor_collab_messages').update(messageId, {
+        is_deleted: true,
+        message: 'Esta mensagem foi apagada.',
+        attachment_name: '',
+        attachment_url: '',
+        attachment_type: '',
+        attachment_size: 0,
+      })
+      return true
+    } catch (err) {
+      console.warn('[Collab] Erro ao excluir mensagem:', err)
+      return false
     }
   }
 
@@ -394,14 +513,17 @@ export class EditorCollabManager {
   }
 
   /**
-   * Assina mensagens do chat em tempo real com auto-reconectar.
+   * Assina mensagens do chat em tempo real com auto-reconectar (create, update, delete).
    */
-  async subscribeToMessages(cb: (msg: CollabMessageRecord) => void): Promise<() => void> {
+  async subscribeToMessages(
+    cb: (action: 'create' | 'update' | 'delete', msg: CollabMessageRecord) => void,
+  ): Promise<() => void> {
     if (!this.sessionId) return () => {}
     try {
       const unsub = await pb.collection('editor_collab_messages').subscribe('*', (e) => {
-        if (e.action === 'create' && e.record && e.record.session_id === this.sessionId) {
-          cb(e.record as unknown as CollabMessageRecord)
+        if (e.record && e.record.session_id === this.sessionId) {
+          const action = (e.action as 'create' | 'update' | 'delete') || 'create'
+          cb(action, e.record as unknown as CollabMessageRecord)
         }
       })
       return unsub

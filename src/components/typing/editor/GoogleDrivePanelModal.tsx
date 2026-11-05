@@ -51,6 +51,7 @@ export interface GoogleDrivePanelModalProps {
   onImportWord: (html: string, title?: string) => void
   onImportExcel: (grid: Record<string, any>, title?: string) => void
   onImportPresentation?: (slides: any[], title?: string) => void
+  onAttachFile?: (attachment: { name: string; url: string; type?: string; size?: number }) => void
 }
 
 export interface DriveFileItem {
@@ -76,6 +77,7 @@ export function GoogleDrivePanelModal({
   onImportWord,
   onImportExcel,
   onImportPresentation,
+  onAttachFile,
 }: GoogleDrivePanelModalProps) {
   const [configured, setConfigured] = useState(false)
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -786,6 +788,32 @@ export function GoogleDrivePanelModal({
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </a>
+                            )}
+                            {onAttachFile && (
+                              <Button
+                                size="sm"
+                                variant="default"
+                                className="h-7 text-[11px] gap-1 px-2.5 bg-violet-600 hover:bg-violet-700 text-white"
+                                onClick={() => {
+                                  const name = file.name || 'Arquivo do Drive'
+                                  const url =
+                                    file.webViewLink ||
+                                    (file.id
+                                      ? `https://drive.google.com/file/d/${file.id}/view`
+                                      : '#')
+                                  const type = file.mimeType || 'application/octet-stream'
+                                  const sizeNum = file.size ? Number(file.size) : undefined
+                                  onAttachFile({
+                                    name,
+                                    url,
+                                    type,
+                                    size: Number.isFinite(sizeNum) ? sizeNum : undefined,
+                                  })
+                                  onOpenChange(false)
+                                }}
+                              >
+                                Anexar
+                              </Button>
                             )}
                             <Button
                               size="sm"
