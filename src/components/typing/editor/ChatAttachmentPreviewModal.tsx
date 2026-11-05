@@ -1,5 +1,5 @@
 // src/components/typing/editor/ChatAttachmentPreviewModal.tsx
-// Modal de prévia avançada de anexos do chat da colaboração:
+// Modal de prévia avançada de anexos do chat da colaboração (v0.0.632):
 // - Imagens: visualização em alta resolução com zoom (fit/original), download e detalhes
 // - Documentos (PDF, planilhas, DOCX, ZIP, etc.): card rico com ícone do tipo, nome, tamanho, tipo MIME e download direto.
 

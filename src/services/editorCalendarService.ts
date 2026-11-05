@@ -2,6 +2,7 @@
 // Serviço de integração com o Google Agenda usando skipConnectors (googlecalendar)
 // Cada usuário conecta sua própria conta do Google Calendar.
 
+import pb from '@/lib/pocketbase/client'
 import { execute, listConnectors, type ConnectorState } from '@/lib/skipConnectors'
 
 export interface CalendarEventItem {
@@ -172,7 +173,6 @@ export async function scheduleDocumentReviewEvent(
     // Envio do agendamento para o CRM via webhook configurado em app_settings
     let crmStatus: { success: boolean; warning?: string } | undefined = undefined
     try {
-      const { pb } = await import('@/lib/pocketbase/client')
       const settingsRec = await pb
         .collection('app_settings')
         .getFirstListItem('key = "crm_webhook_url"')
