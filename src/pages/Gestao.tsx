@@ -79,6 +79,7 @@ import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
+import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
 import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
@@ -1143,6 +1144,8 @@ export default function Gestao() {
       list.push({ label: 'Central de Notificações Multicanal', active: true })
     } else if (activeTab === 'metricas-engajamento') {
       list.push({ label: 'Métricas de Engajamento', active: true })
+    } else if (activeTab === 'metricas-uso') {
+      list.push({ label: 'Métricas de Uso da Plataforma', active: true })
     } else if (activeTab === 'trilhas') {
       list.push({ label: 'Trilhas & Carreiras Consolidadas', active: true })
     } else if (activeTab === 'asaas') {
@@ -2835,6 +2838,15 @@ export default function Gestao() {
         {isAdminMaster && (
           <TabsContent value="metricas-engajamento" className="space-y-6">
             <AdminEngagementMetricsTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA MÉTRICAS DE USO (CONSOLIDAÇÃO REAL, SVG 30D E TOP 10) */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor || isProfessor) && (
+          <TabsContent value="metricas-uso" className="space-y-6">
+            <AdminMetricasUsoTab />
           </TabsContent>
         )}
 

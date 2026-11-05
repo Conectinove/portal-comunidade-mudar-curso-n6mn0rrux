@@ -40,6 +40,7 @@ import {
   Gift,
   Target,
   Mail,
+  Activity,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -220,6 +221,15 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     icon: TrendingUp,
     badgeColor: 'violet',
     description: 'DAU/WAU, interações sociais, conclusão de aulas e alunos em risco',
+  },
+  {
+    id: 'metricas-uso',
+    label: 'Métricas de Uso',
+    category: 'visao-geral',
+    icon: Activity,
+    badgeColor: 'violet',
+    description:
+      'Consolidação real: usuários ativos, posts, chats, digitação, gráfico 30d e top 10',
   },
   {
     id: 'perfis-usuarios',
