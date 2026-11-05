@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T23:10:28.156Z",
+  "generatedAt": "2026-11-05T23:21:55.981Z",
   "collections": [
     {
       "name": "users",
@@ -1198,7 +1198,7 @@
       "apiRules": {
         "list": "@request.auth.id != '' && user = @request.auth.id",
         "view": "@request.auth.id != '' && user = @request.auth.id",
-        "create": null,
+        "create": "@request.auth.id != \"\"",
         "update": "@request.auth.id != '' && user = @request.auth.id",
         "delete": "@request.auth.id != '' && user = @request.auth.id"
       },
@@ -1241,6 +1241,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "link",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

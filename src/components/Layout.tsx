@@ -405,6 +405,13 @@ export default function Layout() {
       }
     }
 
+    // Se a notificação tiver campo link direto (ou no body com [origem:...]), navega até o destino
+    const directLink = (item as unknown as { link?: string }).link
+    if (directLink) {
+      navigate(directLink)
+      return
+    }
+
     // Extrai origem se existir [origem:/caminho] e redireciona
     const match = item.body?.match(/\[origem:([^\]]+)\]/)
     if (match && match[1]) {
@@ -692,14 +699,14 @@ export default function Layout() {
                     )}
                   </div>
                   <div className="max-h-80 overflow-auto p-2">
-                    <div className="p-2 border-b border-violet-100/60 dark:border-violet-900/40">
+                    <div className="p-2 border-b border-violet-100/60 dark:border-violet-900/40 flex items-center justify-between gap-1">
                       <Link
                         to="/comunidade/notificacoes"
-                        className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-xs font-black text-violet-700 dark:text-violet-300 hover:bg-violet-100 transition"
+                        className="flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-xs font-black text-violet-700 dark:text-violet-300 hover:bg-violet-100 transition"
                       >
                         <span className="flex items-center gap-1.5">
                           <Bell className="h-3.5 w-3.5" />
-                          Gerenciar tipos de notificações
+                          Ver todas e preferências
                         </span>
                         <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
                       </Link>

@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   ExternalLink,
   ShieldAlert,
+  ChevronRight,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -139,7 +140,7 @@ export function groupNotificationsByDate(items: NotificationRecord[]) {
 export default function Notificacoes() {
   const { user } = useAuth()
   const [activeTab, setActiveTab] = useState<'central' | 'preferencias'>('central')
-  const [filterType, setFilterType] = useState<NotificationFilterType>('todos')
+  const [filterType, setFilterType] = useState<NotificationFilterType | 'nao_lidas'>('todos')
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [loadingNotifications, setLoadingNotifications] = useState(true)
 
@@ -263,13 +264,15 @@ export default function Notificacoes() {
   // Filtragem
   const filteredNotifications = useMemo(() => {
     if (filterType === 'todos') return notifications
+    if (filterType === 'nao_lidas') return notifications.filter((n) => !n.read)
     return notifications.filter((n) => detectNotificationType(n) === filterType)
   }, [notifications, filterType])
 
   // Contagens por tipo
   const countsByType = useMemo(() => {
-    const counts: Record<NotificationFilterType, number> = {
+    const counts: Record<string, number> = {
       todos: notifications.length,
+      nao_lidas: notifications.filter((n) => !n.read).length,
       feed: 0,
       cursos: 0,
       desafios: 0,
@@ -390,6 +393,24 @@ export default function Notificacoes() {
 
         {/* Ações da notificação */}
         <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0 pt-2 sm:pt-0">
+          {(() => {
+            const directLink = (item as unknown as { link?: string }).link
+            const originMatch = item.body?.match(/\[origem:([^\]]+)\]/)
+            const target = directLink || (originMatch ? originMatch[1] : null)
+            if (!target) return null
+            return (
+              <Link
+                to={target}
+                onClick={() => {
+                  if (isUnread) void handleMarkAsRead(item.id)
+                }}
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl text-xs font-bold bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300 transition"
+              >
+                <span>Acessar</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            )
+          })()}
           {isUnread && (
             <Button
               type="button"
@@ -476,6 +497,7 @@ export default function Notificacoes() {
             {(
               [
                 { id: 'todos', label: 'Todas' },
+                { id: 'nao_lidas', label: 'Não lidas' },
                 { id: 'feed', label: 'Feed & Comunidade' },
                 { id: 'cursos', label: 'Cursos & Aulas' },
                 { id: 'desafios', label: 'Desafios & XP' },
@@ -484,7 +506,7 @@ export default function Notificacoes() {
               ] as const
             ).map((cat) => {
               const active = filterType === cat.id
-              const count = countsByType[cat.id]
+              const count = countsByType[cat.id] || 0
               return (
                 <button
                   key={cat.id}
