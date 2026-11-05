@@ -1,9 +1,11 @@
 // src/components/typing/editor/GoogleDrivePanelModal.tsx
 // Painel / Modal de Integração com Google Drive (Conta Própria de Cada Usuário).
 // Utiliza enable_app_connectors ('googledrive') + ConnectorButton / skipConnectors.
-// Permite listar arquivos do Drive, importar conteúdo para Word/Excel e salvar o documento atual.
+// Permite listar arquivos do Drive com busca por nome, filtro por tipo (docx/xlsx/pptx/todos),
+// ordenação, paginação/carregar mais, ícones por tipo, importação no espaço certo
+// e mensagens claras em português para arquivos incompatíveis, com toasts e estados de loading/vazio.
 
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -22,10 +24,16 @@ import {
   FolderOpen,
   FileText,
   FileSpreadsheet,
+  Presentation,
+  FileCode,
+  FileQuestion,
   CheckCircle2,
   AlertCircle,
   HardDrive,
   ExternalLink,
+  ArrowUpDown,
+  Filter,
+  Check,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -42,9 +50,10 @@ export interface GoogleDrivePanelModalProps {
   currentCodeFiles?: { html: string; css: string; js: string }
   onImportWord: (html: string, title?: string) => void
   onImportExcel: (grid: Record<string, any>, title?: string) => void
+  onImportPresentation?: (slides: any[], title?: string) => void
 }
 
-interface DriveFileItem {
+export interface DriveFileItem {
   id?: string
   name?: string
   mimeType?: string
@@ -52,6 +61,9 @@ interface DriveFileItem {
   modifiedTime?: string
   webViewLink?: string
 }
+
+export type DriveFileTypeFilter = 'all' | 'docx' | 'xlsx' | 'pptx'
+export type DriveSortOption = 'name_asc' | 'name_desc' | 'modified_desc' | 'modified_asc'
 
 export function GoogleDrivePanelModal({
   open,
@@ -63,14 +75,20 @@ export function GoogleDrivePanelModal({
   currentCodeFiles,
   onImportWord,
   onImportExcel,
+  onImportPresentation,
 }: GoogleDrivePanelModalProps) {
   const [configured, setConfigured] = useState(false)
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [loadingStatus, setLoadingStatus] = useState(true)
 
   const [files, setFiles] = useState<DriveFileItem[]>([])
+  const [nextPageToken, setNextPageToken] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [typeFilter, setTypeFilter] = useState<DriveFileTypeFilter>('all')
+  const [sortOption, setSortOption] = useState<DriveSortOption>('modified_desc')
+
   const [loadingFiles, setLoadingFiles] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [importingFileId, setImportingFileId] = useState<string | null>(null)
   const [exportFileName, setExportFileName] = useState(currentTitle || 'Documento Typing Lab')
@@ -107,18 +125,31 @@ export function GoogleDrivePanelModal({
 
   // Busca de arquivos no Google Drive
   const loadDriveFiles = useCallback(
-    async (query: string = '') => {
+    async (query: string = '', pageTokenParam?: string) => {
       if (!isConnected) return
-      setLoadingFiles(true)
+      const isPaginating = Boolean(pageTokenParam)
+      if (isPaginating) {
+        setLoadingMore(true)
+      } else {
+        setLoadingFiles(true)
+      }
+
       try {
         const args: Record<string, unknown> = {
           pageSize: 20,
         }
-        if (query.trim()) {
-          args.q = `name contains '${query.replace(/'/g, "\\'")}' and trashed = false`
-        } else {
-          args.q = 'trashed = false'
+
+        if (pageTokenParam) {
+          args.pageToken = pageTokenParam
         }
+
+        // Monta query base
+        const qParts: string[] = ['trashed = false']
+        if (query.trim()) {
+          qParts.push(`name contains '${query.replace(/'/g, "\\'")}'`)
+        }
+
+        args.q = qParts.join(' and ')
 
         const res = await execute('GOOGLEDRIVE_LIST_FILES', args)
         if (!res.successful) {
@@ -135,12 +166,26 @@ export function GoogleDrivePanelModal({
               ? dataObj.result
               : []
 
-        setFiles(rawFiles as DriveFileItem[])
+        const token =
+          typeof dataObj.nextPageToken === 'string'
+            ? dataObj.nextPageToken
+            : typeof dataObj.next_page_token === 'string'
+              ? dataObj.next_page_token
+              : null
+
+        setNextPageToken(token)
+
+        if (isPaginating) {
+          setFiles((prev) => [...prev, ...(rawFiles as DriveFileItem[])])
+        } else {
+          setFiles(rawFiles as DriveFileItem[])
+        }
       } catch (err: any) {
         console.warn('[GoogleDrive] Erro ao listar arquivos:', err)
         toast.error(err?.message || 'Não foi possível carregar os arquivos do Google Drive.')
       } finally {
         setLoadingFiles(false)
+        setLoadingMore(false)
       }
     },
     [isConnected],
@@ -151,6 +196,84 @@ export function GoogleDrivePanelModal({
       loadDriveFiles(searchQuery)
     }
   }, [open, isConnected])
+
+  // Identificação do tipo de arquivo
+  const getFileType = (file: DriveFileItem): 'docx' | 'xlsx' | 'pptx' | 'code' | 'other' => {
+    const name = (file.name || '').toLowerCase()
+    const mime = (file.mimeType || '').toLowerCase()
+
+    if (
+      name.endsWith('.docx') ||
+      name.endsWith('.doc') ||
+      mime.includes('wordprocessingml') ||
+      mime.includes('application/msword') ||
+      mime.includes('vnd.google-apps.document')
+    ) {
+      return 'docx'
+    }
+    if (
+      name.endsWith('.xlsx') ||
+      name.endsWith('.xls') ||
+      name.endsWith('.csv') ||
+      mime.includes('spreadsheet') ||
+      mime.includes('excel') ||
+      mime.includes('vnd.google-apps.spreadsheet')
+    ) {
+      return 'xlsx'
+    }
+    if (
+      name.endsWith('.pptx') ||
+      name.endsWith('.ppt') ||
+      mime.includes('presentation') ||
+      mime.includes('powerpoint') ||
+      mime.includes('vnd.google-apps.presentation')
+    ) {
+      return 'pptx'
+    }
+    if (
+      name.endsWith('.json') ||
+      name.endsWith('.js') ||
+      name.endsWith('.ts') ||
+      name.endsWith('.html') ||
+      name.endsWith('.css')
+    ) {
+      return 'code'
+    }
+    return 'other'
+  }
+
+  // Filtragem e ordenação local da listagem
+  const filteredAndSortedFiles = useMemo(() => {
+    let result = [...files]
+
+    // Filtro por tipo
+    if (typeFilter !== 'all') {
+      result = result.filter((f) => getFileType(f) === typeFilter)
+    }
+
+    // Ordenação
+    result.sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase()
+      const nameB = (b.name || '').toLowerCase()
+      const dateA = a.modifiedTime ? new Date(a.modifiedTime).getTime() : 0
+      const dateB = b.modifiedTime ? new Date(b.modifiedTime).getTime() : 0
+
+      switch (sortOption) {
+        case 'name_asc':
+          return nameA.localeCompare(nameB)
+        case 'name_desc':
+          return nameB.localeCompare(nameA)
+        case 'modified_desc':
+          return dateB - dateA
+        case 'modified_asc':
+          return dateA - dateB
+        default:
+          return 0
+      }
+    })
+
+    return result
+  }, [files, typeFilter, sortOption])
 
   // Exporta / Salva o documento atual no Google Drive do usuário
   const handleExportToDrive = async () => {
@@ -173,7 +296,6 @@ export function GoogleDrivePanelModal({
         // Converte grade Excel para CSV
         const rows: string[] = []
         if (currentExcelGrid) {
-          // Detecta dimensões máximas
           let maxR = 1
           let maxC = 1
           Object.keys(currentExcelGrid).forEach((k) => {
@@ -183,9 +305,9 @@ export function GoogleDrivePanelModal({
             if (rowNum > maxR) maxR = rowNum
             if (colNum > maxC) maxC = colNum
           })
-          for (let r = 1; r <= Math.min(maxR, 30); r++) {
+          for (let r = 1; r <= Math.min(maxR, 40); r++) {
             const line: string[] = []
-            for (let c = 1; c <= Math.min(maxC, 15); c++) {
+            for (let c = 1; c <= Math.min(maxC, 20); c++) {
               const key = `${String.fromCharCode(64 + c)}${r}`
               const val = currentExcelGrid[key]?.value || ''
               line.push(`"${String(val).replace(/"/g, '""')}"`)
@@ -233,11 +355,59 @@ export function GoogleDrivePanelModal({
   // Importa conteúdo de um arquivo do Drive para o editor
   const handleImportFile = async (file: DriveFileItem) => {
     if (!file.id) return
+    const fileType = getFileType(file)
+
+    // Validação de compatibilidade com mensagem clara em português
+    const fileName = file.name || 'Arquivo selecionado'
+    const isBinaryPptx =
+      fileType === 'pptx' && !file.mimeType?.includes('vnd.google-apps.presentation')
+    const isBinaryDocx = fileType === 'docx' && !file.mimeType?.includes('vnd.google-apps.document')
+    const isBinaryXlsx =
+      fileType === 'xlsx' &&
+      !file.mimeType?.includes('vnd.google-apps.spreadsheet') &&
+      !fileName.toLowerCase().endsWith('.csv')
+
+    // Se for arquivo de imagem/áudio/vídeo/executável não suportado
+    const unsupportedMimes = [
+      'image/',
+      'video/',
+      'audio/',
+      'application/pdf',
+      'application/zip',
+      'application/x-',
+    ]
+    if (unsupportedMimes.some((m) => file.mimeType?.startsWith(m))) {
+      toast.error(
+        `O formato do arquivo "${fileName}" não é suportado para edição textual no Typing Lab. Escolha um documento de texto (Word/Google Docs), planilha (Excel/CSV) ou apresentação (PowerPoint/Slides).`,
+        { duration: 6000 },
+      )
+      return
+    }
+
     setImportingFileId(file.id)
     try {
-      const res = await execute('GOOGLEDRIVE_DOWNLOAD_FILE', {
-        fileId: file.id,
-      })
+      // Para Google Docs/Sheets/Slides, utiliza exportação para formato de texto/HTML/CSV
+      let res
+      if (file.mimeType?.includes('vnd.google-apps.document')) {
+        res = await execute('GOOGLEDRIVE_EXPORT_GOOGLE_WORKSPACE_FILE', {
+          fileId: file.id,
+          mimeType: 'text/html',
+        })
+      } else if (file.mimeType?.includes('vnd.google-apps.spreadsheet')) {
+        res = await execute('GOOGLEDRIVE_EXPORT_GOOGLE_WORKSPACE_FILE', {
+          fileId: file.id,
+          mimeType: 'text/csv',
+        })
+      } else if (file.mimeType?.includes('vnd.google-apps.presentation')) {
+        res = await execute('GOOGLEDRIVE_EXPORT_GOOGLE_WORKSPACE_FILE', {
+          fileId: file.id,
+          mimeType: 'text/plain',
+        })
+      } else {
+        res = await execute('GOOGLEDRIVE_DOWNLOAD_FILE', {
+          fileId: file.id,
+        })
+      }
 
       if (!res.successful) {
         throw new Error(res.error || 'Falha ao baixar arquivo do Drive')
@@ -251,23 +421,30 @@ export function GoogleDrivePanelModal({
         (dataObj.text as string) ||
         (typeof res.data === 'string' ? res.data : '')
 
-      if (!raw) {
-        toast.info('Arquivo importado, porém sem conteúdo textual legível.')
+      if (!raw && (isBinaryPptx || isBinaryDocx || isBinaryXlsx)) {
+        toast.warning(
+          `O arquivo "${fileName}" é um binário Office proprietário e não contém texto simples direto. Para abri-lo, converta-o para Google Docs/Planilhas/Apresentações no seu Drive ou salve como CSV/HTML/TXT antes de importar.`,
+          { duration: 7000 },
+        )
         return
       }
 
-      const isCsv =
-        (file.name || '').toLowerCase().endsWith('.csv') || file.mimeType?.includes('csv')
+      if (!raw) {
+        toast.info(
+          `Arquivo "${fileName}" importado, porém sem conteúdo textual legível encontrado.`,
+        )
+        return
+      }
 
-      if (isCsv || activeSpace === 'excel') {
-        // Converte CSV para grid simples
+      // Roteamento para o espaço certo
+      if (fileType === 'xlsx') {
         const lines = raw.split(/\r?\n/)
         const grid: Record<string, any> = {}
         lines.forEach((line: string, rIdx: number) => {
-          if (rIdx >= 25) return
+          if (rIdx >= 35) return
           const cells = line.split(line.includes(';') ? ';' : ',')
           cells.forEach((val: string, cIdx: number) => {
-            if (cIdx >= 10) return
+            if (cIdx >= 15) return
             const colLetter = String.fromCharCode(65 + cIdx)
             const cleanVal = val.replace(/^["']|["']$/g, '').trim()
             if (cleanVal) {
@@ -279,34 +456,114 @@ export function GoogleDrivePanelModal({
             }
           })
         })
-        onImportExcel(grid, file.name)
-        toast.success(`Planilha "${file.name}" importada com sucesso no espaço Excel!`)
+        onImportExcel(grid, fileName)
+        toast.success(`Planilha "${fileName}" importada com sucesso no espaço Excel! 📊`)
+      } else if (fileType === 'pptx') {
+        // Gera slides simples com o texto extraído
+        const paragraphs = raw.split(/\n\n+/).filter((p) => p.trim())
+        const slides = paragraphs.slice(0, 10).map((p, idx) => ({
+          id: `imported-slide-${idx + 1}`,
+          title: `Slide ${idx + 1}`,
+          content: p.trim(),
+          notes: `Importado de ${fileName}`,
+        }))
+
+        if (onImportPresentation && slides.length > 0) {
+          onImportPresentation(slides, fileName)
+          toast.success(
+            `Apresentação "${fileName}" importada com sucesso no espaço Apresentações! 📽️`,
+          )
+        } else {
+          // Fallback para espaço Word
+          const safeHtml =
+            `<h2>${fileName}</h2>` +
+            slides.map((s) => `<p><strong>${s.title}:</strong> ${s.content}</p>`).join('')
+          onImportWord(safeHtml, fileName)
+          toast.success(`Slides de "${fileName}" importados no espaço Word! 📄`)
+        }
       } else {
-        // Importa para o Word em formato HTML
+        // Importa para o espaço Word
         const safeHtml =
-          raw.includes('<p>') || raw.includes('<div>')
+          raw.includes('<p>') || raw.includes('<div>') || raw.includes('<h')
             ? raw
             : raw
                 .split(/\n\n+/)
                 .map((p: string) => `<p>${p.replace(/\n/g, '<br/>')}</p>`)
                 .join('')
 
-        onImportWord(safeHtml, file.name)
-        toast.success(`Documento "${file.name}" importado no espaço Word!`)
+        onImportWord(safeHtml, fileName)
+        toast.success(`Documento "${fileName}" importado com sucesso no espaço Word! 📄`)
       }
 
       onOpenChange(false)
     } catch (err: any) {
       console.error('[GoogleDrive] Erro ao importar:', err)
-      toast.error(err?.message || 'Falha ao ler conteúdo do arquivo no Drive.')
+      toast.error(
+        err?.message ||
+          `Não foi possível ler o arquivo "${fileName}". Verifique as permissões de acesso da sua conta Google.`,
+      )
     } finally {
       setImportingFileId(null)
     }
   }
 
+  // Renderiza ícone com base no tipo
+  const renderFileIcon = (file: DriveFileItem) => {
+    const type = getFileType(file)
+    switch (type) {
+      case 'xlsx':
+        return <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+      case 'pptx':
+        return <Presentation className="w-4 h-4 text-amber-600 shrink-0" />
+      case 'code':
+        return <FileCode className="w-4 h-4 text-indigo-600 shrink-0" />
+      case 'docx':
+        return <FileText className="w-4 h-4 text-blue-600 shrink-0" />
+      default:
+        return <FileQuestion className="w-4 h-4 text-slate-400 shrink-0" />
+    }
+  }
+
+  // Badge do tipo
+  const renderFileTypeBadge = (file: DriveFileItem) => {
+    const type = getFileType(file)
+    switch (type) {
+      case 'xlsx':
+        return (
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 font-semibold border border-emerald-200 dark:border-emerald-800">
+            Excel / CSV
+          </span>
+        )
+      case 'pptx':
+        return (
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 font-semibold border border-amber-200 dark:border-amber-800">
+            PowerPoint
+          </span>
+        )
+      case 'docx':
+        return (
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 font-semibold border border-blue-200 dark:border-blue-800">
+            Word / Doc
+          </span>
+        )
+      case 'code':
+        return (
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 font-semibold border border-indigo-200 dark:border-indigo-800">
+            Código
+          </span>
+        )
+      default:
+        return (
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 font-normal">
+            Outro
+          </span>
+        )
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+      <DialogContent className="max-w-2xl max-h-[88vh] flex flex-col p-0 gap-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
         <DialogHeader className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -326,8 +583,8 @@ export function GoogleDrivePanelModal({
                   )}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-                  Conecte sua própria conta Google para listar, importar e salvar seus documentos na
-                  nuvem.
+                  Conecte sua conta do Google Drive para gerenciar, importar para o espaço correto e
+                  salvar seus documentos na nuvem.
                 </DialogDescription>
               </div>
             </div>
@@ -417,53 +674,105 @@ export function GoogleDrivePanelModal({
                   </Button>
                 </div>
 
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value)
-                      loadDriveFiles(e.target.value)
-                    }}
-                    placeholder="Buscar arquivos por nome no seu Drive..."
-                    className="pl-8 h-8 text-xs"
-                  />
+                {/* Filtros e Busca */}
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value)
+                        loadDriveFiles(e.target.value)
+                      }}
+                      placeholder="Buscar arquivos por nome no seu Google Drive..."
+                      className="pl-8 h-8 text-xs"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {/* Filtro por tipo: Todos, docx, xlsx, pptx */}
+                    <div className="flex items-center gap-1 text-[11px]">
+                      <Filter className="w-3 h-3 text-slate-400 mr-1" />
+                      <span className="text-slate-500 mr-1">Tipo:</span>
+                      {(
+                        [
+                          { id: 'all', label: 'Todos' },
+                          { id: 'docx', label: 'Word (docx)' },
+                          { id: 'xlsx', label: 'Excel (xlsx)' },
+                          { id: 'pptx', label: 'PowerPoint (pptx)' },
+                        ] as const
+                      ).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setTypeFilter(item.id)}
+                          className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
+                            typeFilter === item.id
+                              ? 'bg-violet-600 text-white shadow-xs'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Ordenação */}
+                    <div className="flex items-center gap-1.5 text-[11px]">
+                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                      <select
+                        value={sortOption}
+                        onChange={(e) => setSortOption(e.target.value as DriveSortOption)}
+                        className="h-6 px-1.5 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[11px] focus:outline-hidden"
+                      >
+                        <option value="modified_desc">Mais recentes</option>
+                        <option value="modified_asc">Mais antigos</option>
+                        <option value="name_asc">Nome (A-Z)</option>
+                        <option value="name_desc">Nome (Z-A)</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
                 {loadingFiles ? (
-                  <div className="py-8 text-center text-xs text-slate-400">
+                  <div className="py-10 text-center text-xs text-slate-400 border border-slate-100 dark:border-slate-800 rounded-lg">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-violet-500" />
                     Consultando seu Google Drive...
                   </div>
-                ) : files.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-400 border border-slate-100 dark:border-slate-800 rounded-lg">
-                    Nenhum arquivo encontrado no Google Drive com os critérios informados.
+                ) : filteredAndSortedFiles.length === 0 ? (
+                  <div className="py-10 px-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg space-y-1">
+                    <FolderOpen className="w-6 h-6 mx-auto mb-1 text-slate-300 dark:text-slate-600" />
+                    <p className="font-medium text-slate-600 dark:text-slate-300">
+                      Nenhum arquivo encontrado
+                    </p>
+                    <p className="text-[11px]">
+                      {searchQuery || typeFilter !== 'all'
+                        ? 'Tente ajustar os filtros ou a busca por nome.'
+                        : 'Não há arquivos correspondentes na raiz do seu Drive.'}
+                    </p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg max-h-56 overflow-y-auto">
-                    {files.map((file, idx) => {
-                      const isSpreadsheet =
-                        file.mimeType?.includes('sheet') ||
-                        (file.name || '').endsWith('.csv') ||
-                        (file.name || '').endsWith('.xlsx')
-                      return (
+                  <div className="space-y-2">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg max-h-64 overflow-y-auto">
+                      {filteredAndSortedFiles.map((file, idx) => (
                         <div
                           key={file.id || idx}
                           className="p-2.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-xs"
                         >
-                          <div className="flex items-center gap-2 min-w-0 pr-2">
-                            {isSpreadsheet ? (
-                              <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
-                            ) : (
-                              <FileText className="w-4 h-4 text-blue-600 shrink-0" />
-                            )}
+                          <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                            {renderFileIcon(file)}
                             <div className="truncate">
                               <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
                                 {file.name || 'Arquivo sem nome'}
                               </p>
-                              <span className="text-[10px] text-slate-400">
-                                {file.mimeType || 'Arquivo'}
-                              </span>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                {renderFileTypeBadge(file)}
+                                {file.modifiedTime && (
+                                  <span className="text-[10px] text-slate-400">
+                                    {new Date(file.modifiedTime).toLocaleDateString('pt-BR')}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -494,8 +803,30 @@ export function GoogleDrivePanelModal({
                             </Button>
                           </div>
                         </div>
-                      )
-                    })}
+                      ))}
+                    </div>
+
+                    {/* Paginação / Carregar Mais */}
+                    {nextPageToken && (
+                      <div className="text-center pt-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs font-semibold text-slate-600 dark:text-slate-300"
+                          onClick={() => loadDriveFiles(searchQuery, nextPageToken)}
+                          disabled={loadingMore}
+                        >
+                          {loadingMore ? (
+                            <>
+                              <RefreshCw className="w-3 h-3 mr-1.5 animate-spin" />
+                              Carregando mais...
+                            </>
+                          ) : (
+                            'Carregar mais arquivos...'
+                          )}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

@@ -1565,6 +1565,12 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           setActiveSpace('excel')
           void persistDoc()
         }}
+        onImportPresentation={(slides, title) => {
+          setPresentationSlides(slides)
+          if (title) setDocTitle(title)
+          setActiveSpace('presentation')
+          void persistDoc()
+        }}
       />
 
       {/* ══ GAVETA/MODAL DOS 20 MODELOS WORD COMPLETOS ════════════════════════ */}
