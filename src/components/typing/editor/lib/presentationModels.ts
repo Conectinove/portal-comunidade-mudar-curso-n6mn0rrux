@@ -15,6 +15,8 @@ export interface PresentationSlide {
   accentColor?: string
 }
 
+export type PresentationModel = PresentationDeck
+
 export interface PresentationDeck {
   id: string
   title: string

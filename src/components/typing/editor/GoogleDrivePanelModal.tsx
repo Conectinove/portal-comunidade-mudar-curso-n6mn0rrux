@@ -30,12 +30,7 @@ import {
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
-import {
-  isConnectorConfigured,
-  getConnectorStatus,
-  executeToolkitTool,
-  type ConnectorStatus,
-} from '@/lib/skipConnectors'
+import { listConnectors, execute, type ConnectorStatus } from '@/lib/skipConnectors'
 
 export interface GoogleDrivePanelModalProps {
   open: boolean
@@ -85,12 +80,13 @@ export function GoogleDrivePanelModal({
   const refreshStatus = useCallback(async () => {
     setLoadingStatus(true)
     try {
-      const isConf = await isConnectorConfigured('googledrive')
-      setConfigured(isConf)
       if (isAuth) {
-        const st = await getConnectorStatus('googledrive')
-        setStatus(st)
+        const all = await listConnectors()
+        const drive = all.find((c) => c.toolkit === 'googledrive')
+        setConfigured(!!drive)
+        setStatus(drive ? drive.status : 'not_connected')
       } else {
+        setConfigured(false)
         setStatus(null)
       }
     } catch (err) {
@@ -107,14 +103,15 @@ export function GoogleDrivePanelModal({
     }
   }, [open, currentTitle, refreshStatus])
 
+  const isConnected = status === 'connected'
+
   // Busca de arquivos no Google Drive
   const loadDriveFiles = useCallback(
     async (query: string = '') => {
-      if (!status?.connected) return
+      if (!isConnected) return
       setLoadingFiles(true)
       try {
-        // Chama executeToolkitTool do conector do usuário logado
-        const args: Record<string, any> = {
+        const args: Record<string, unknown> = {
           pageSize: 20,
         }
         if (query.trim()) {
@@ -123,23 +120,22 @@ export function GoogleDrivePanelModal({
           args.q = 'trashed = false'
         }
 
-        // Tenta ferramentas padrão do toolkit googledrive
-        const res = await executeToolkitTool<{ files?: DriveFileItem[]; result?: any }>(
-          'googledrive',
-          'list_files',
-          args,
-        ).catch(async () => {
-          // Fallback para get_files ou search_files caso slug varie
-          return await executeToolkitTool<{ files?: DriveFileItem[]; result?: any }>(
-            'googledrive',
-            'search_files',
-            args,
-          )
-        })
+        const res = await execute('GOOGLEDRIVE_LIST_FILES', args)
+        if (!res.successful) {
+          throw new Error(res.error || 'Erro ao consultar Google Drive')
+        }
 
-        const list =
-          res?.files || (Array.isArray(res?.result) ? res.result : (res as any)?.items || [])
-        setFiles(list)
+        const dataObj =
+          res.data && typeof res.data === 'object' ? (res.data as Record<string, unknown>) : {}
+        const rawFiles = Array.isArray(dataObj.files)
+          ? dataObj.files
+          : Array.isArray(dataObj.items)
+            ? dataObj.items
+            : Array.isArray(dataObj.result)
+              ? dataObj.result
+              : []
+
+        setFiles(rawFiles as DriveFileItem[])
       } catch (err: any) {
         console.warn('[GoogleDrive] Erro ao listar arquivos:', err)
         toast.error(err?.message || 'Não foi possível carregar os arquivos do Google Drive.')
@@ -147,18 +143,18 @@ export function GoogleDrivePanelModal({
         setLoadingFiles(false)
       }
     },
-    [status?.connected],
+    [isConnected],
   )
 
   useEffect(() => {
-    if (open && status?.connected) {
+    if (open && isConnected) {
       loadDriveFiles(searchQuery)
     }
-  }, [open, status?.connected])
+  }, [open, isConnected])
 
   // Exporta / Salva o documento atual no Google Drive do usuário
   const handleExportToDrive = async () => {
-    if (!status?.connected) {
+    if (!isConnected) {
       toast.error('Conecte sua conta do Google Drive primeiro.')
       return
     }
@@ -214,16 +210,15 @@ export function GoogleDrivePanelModal({
         ? exportFileName.trim()
         : `${exportFileName.trim()}${extension}`
 
-      await executeToolkitTool('googledrive', 'create_file', {
-        name: finalName,
-        mimeType,
-        content,
-      }).catch(async () => {
-        return await executeToolkitTool('googledrive', 'upload_file', {
-          name: finalName,
-          content,
-        })
+      const res = await execute('GOOGLEDRIVE_CREATE_FILE_FROM_TEXT', {
+        file_name: finalName,
+        text_content: content,
+        mime_type: mimeType,
       })
+
+      if (!res.successful) {
+        throw new Error(res.error || 'Falha ao salvar no Google Drive')
+      }
 
       toast.success(`Arquivo "${finalName}" salvo com sucesso no seu Google Drive!`)
       loadDriveFiles(searchQuery)
@@ -240,19 +235,21 @@ export function GoogleDrivePanelModal({
     if (!file.id) return
     setImportingFileId(file.id)
     try {
-      const res = await executeToolkitTool<{ content?: string; text?: string; data?: any }>(
-        'googledrive',
-        'get_file_content',
-        { fileId: file.id },
-      ).catch(async () => {
-        return await executeToolkitTool<{ content?: string; text?: string }>(
-          'googledrive',
-          'download_file',
-          { fileId: file.id },
-        )
+      const res = await execute('GOOGLEDRIVE_DOWNLOAD_FILE', {
+        fileId: file.id,
       })
 
-      const raw = res?.content || res?.text || (typeof res === 'string' ? res : '')
+      if (!res.successful) {
+        throw new Error(res.error || 'Falha ao baixar arquivo do Drive')
+      }
+
+      const dataObj =
+        res.data && typeof res.data === 'object' ? (res.data as Record<string, unknown>) : {}
+      const raw =
+        (dataObj.downloaded_file_content as string) ||
+        (dataObj.content as string) ||
+        (dataObj.text as string) ||
+        (typeof res.data === 'string' ? res.data : '')
 
       if (!raw) {
         toast.info('Arquivo importado, porém sem conteúdo textual legível.')
@@ -319,7 +316,7 @@ export function GoogleDrivePanelModal({
               <div>
                 <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   Google Drive Pessoal
-                  {status?.connected && (
+                  {isConnected && (
                     <Badge
                       variant="outline"
                       className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300"
@@ -336,14 +333,7 @@ export function GoogleDrivePanelModal({
             </div>
             {/* Botão de conexão injetado */}
             <div>
-              <ConnectorButton
-                toolkit="googledrive"
-                label="Conectar Google Drive"
-                connectedLabel="Conta Vinculada"
-                variant="outline"
-                size="sm"
-                onStatusChange={refreshStatus}
-              />
+              <ConnectorButton toolkit="googledrive" name="Google Drive" />
             </div>
           </div>
         </DialogHeader>
@@ -359,7 +349,7 @@ export function GoogleDrivePanelModal({
                 autenticado no sistema.
               </div>
             </div>
-          ) : !status?.connected ? (
+          ) : !isConnected ? (
             <div className="text-center py-8 px-4 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-950/20">
               <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center mb-3">
                 <HardDrive className="w-6 h-6" />
