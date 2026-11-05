@@ -23,6 +23,7 @@ export interface EditorDocumentState {
     }
   >
   codeFiles?: { html: string; css: string; js: string }
+  presentationSlides?: any[]
   updatedAt: string
 }
 
@@ -81,6 +82,7 @@ export async function loadEditorDocumentState(
           activeSpace: json.activeSpace || 'word',
           excelGrid: json.excelGrid || undefined,
           codeFiles: json.codeFiles || undefined,
+          presentationSlides: json.presentationSlides || undefined,
           updatedAt: rec.updated || new Date().toISOString(),
         }
       }

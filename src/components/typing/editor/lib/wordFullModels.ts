@@ -1102,4 +1102,286 @@ export const WORD_FULL_MODELS: WordFullModel[] = [
   Docente Responsável: <strong>Prof. Anderson Figueiredo de Oliveira</strong> • Aprovado pela Coordenação Pedagógica.
 </p>`,
   },
+  {
+    id: 'word-email-formal',
+    title: 'E-mail Formal Corporativo',
+    icon: '✉️',
+    category: 'Comunicação Empresarial',
+    summary:
+      'Estrutura formal de correspondência eletrônica com cabeçalho, saudação, justificativa e assinatura corporativa.',
+    html: `<div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:20px; font-family:Inter, sans-serif;">
+  <div style="border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:16px; font-size:13px; color:#334155; line-height:1.8;">
+    <div><strong>De:</strong> diretoria.academica@mudarcurso.com.br</div>
+    <div><strong>Para:</strong> coordenacao.pedagogica@mudarcurso.com.br</div>
+    <div><strong>Cc:</strong> professores@mudarcurso.com.br</div>
+    <div><strong>Assunto:</strong> [Oficial] Alinhamento do Novo Ciclo de Simulados e Laboratório Avançado 2026</div>
+  </div>
+
+  <p style="font-size:13.5px; color:#0f172a; margin-bottom:14px;">Prezados Coordenadores e Docentes,</p>
+
+  <p style="font-size:13px; line-height:1.7; color:#334155; text-align:justify; margin-bottom:14px;">
+    Escrevo para formalizar as diretrizes do início do 4º ciclo letivo de 2026. Com a entrega do Editor Avançado v2.0 e dos simuladores interativos de teclado, todas as turmas de formação técnica passarão a realizar as avaliações práticas diretamente na plataforma integrada.
+  </p>
+
+  <p style="font-size:13px; line-height:1.7; color:#334155; text-align:justify; margin-bottom:14px;">
+    Pedimos especial atenção aos seguintes pontos operacionais:
+  </p>
+
+  <ul style="margin:0 0 16px 20px; font-size:13px; color:#334155; line-height:1.7;">
+    <li>Confirmação da presença dos alunos no sistema até 15 minutos após o início da sessão;</li>
+    <li>Aplicação do exame cronometrado de proficiência de 50 WPM para liberação de certificado;</li>
+    <li>Registro dos feedbacks pedagógicos na aba de acompanhamento da turma.</li>
+  </ul>
+
+  <p style="font-size:13px; line-height:1.7; color:#334155; text-align:justify; margin-bottom:20px;">
+    Permanecemos à disposição para dirimir eventuais dúvidas na reunião pedagógica de sexta-feira, às 17h.
+  </p>
+
+  <p style="font-size:13px; color:#334155; margin-bottom:18px;">Atenciosamente,</p>
+
+  <div style="border-top:1px solid #cbd5e1; padding-top:8px; font-size:12.5px; color:#0f172a;">
+    <strong>Prof. Marcos Vinícius Mendonça</strong><br>
+    <span style="color:#64748b;">Diretor Acadêmico & Inovação Educacional</span><br>
+    <span style="color:#7c3aed; font-weight:bold;">Portal Comunidade MudarCurso</span> · (69) 3224-8800
+  </div>
+</div>`,
+  },
+  {
+    id: 'word-cronograma-gantt-textual',
+    title: 'Cronograma Executivo (Gantt Textual)',
+    icon: '📊',
+    category: 'Gestão de Projetos',
+    summary:
+      'Linha do tempo estruturada por fases, marcos críticos, entregáveis e responsáveis com status visual.',
+    html: `<div style="border-bottom:2px solid #3b82f6; padding-bottom:12px; margin-bottom:20px;">
+  <span style="font-size:11px; font-weight:bold; color:#2563eb; text-transform:uppercase;">Planejamento de Entregas & Prazos</span>
+  <h1 style="margin:4px 0 0; font-size:20px; color:#1e3a8a;">Cronograma Geral de Implantação — Projeto CtLabs v2</h1>
+  <p style="margin:4px 0 0; font-size:12px; color:#64748b;">Período: Outubro a Dezembro de 2026 · Metodologia Ágil por Sprints</p>
+</div>
+
+<table style="width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:20px;">
+  <thead>
+    <tr style="background:#eff6ff; border-bottom:2px solid #bfdbfe; color:#1e40af;">
+      <th style="padding:8px 10px; text-align:left;">Fase / Atividade</th>
+      <th style="padding:8px 10px; text-align:center; width:90px;">Início</th>
+      <th style="padding:8px 10px; text-align:center; width:90px;">Término</th>
+      <th style="padding:8px 10px; text-align:center; width:100px;">Responsável</th>
+      <th style="padding:8px 10px; text-align:center; width:90px;">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr style="border-bottom:1px solid #e2e8f0; background:#f8fafc;">
+      <td style="padding:8px 10px; font-weight:bold;">Fase 1: Diagnóstico e Compra de Equipamentos</td>
+      <td style="padding:8px 10px; text-align:center;">01/10</td>
+      <td style="padding:8px 10px; text-align:center;">10/10</td>
+      <td style="padding:8px 10px; text-align:center;">Adm. Carlos</td>
+      <td style="padding:8px 10px; text-align:center;"><span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:bold; padding:2px 6px; rounded:4px;">CONCLUÍDO</span></td>
+    </tr>
+    <tr style="border-bottom:1px solid #e2e8f0;">
+      <td style="padding:8px 10px; font-weight:bold;">Fase 2: Instalação de Rede & Teclados Mecânicos</td>
+      <td style="padding:8px 10px; text-align:center;">11/10</td>
+      <td style="padding:8px 10px; text-align:center;">22/10</td>
+      <td style="padding:8px 10px; text-align:center;">Eng. Rodrigo</td>
+      <td style="padding:8px 10px; text-align:center;"><span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:bold; padding:2px 6px; rounded:4px;">CONCLUÍDO</span></td>
+    </tr>
+    <tr style="border-bottom:1px solid #e2e8f0; background:#f8fafc;">
+      <td style="padding:8px 10px; font-weight:bold;">Fase 3: Calibração dos Modelos Word e Excel</td>
+      <td style="padding:8px 10px; text-align:center;">23/10</td>
+      <td style="padding:8px 10px; text-align:center;">31/10</td>
+      <td style="padding:8px 10px; text-align:center;">Profª. Janete</td>
+      <td style="padding:8px 10px; text-align:center;"><span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:bold; padding:2px 6px; rounded:4px;">EM CURSO</span></td>
+    </tr>
+    <tr style="border-bottom:1px solid #e2e8f0;">
+      <td style="padding:8px 10px; font-weight:bold;">Fase 4: Integração de Nuvem e Apresentações</td>
+      <td style="padding:8px 10px; text-align:center;">01/11</td>
+      <td style="padding:8px 10px; text-align:center;">15/11</td>
+      <td style="padding:8px 10px; text-align:center;">Dev Lead</td>
+      <td style="padding:8px 10px; text-align:center;"><span style="background:#f1f5f9; color:#475569; font-size:10px; font-weight:bold; padding:2px 6px; rounded:4px;">A INICIAR</span></td>
+    </tr>
+    <tr style="border-bottom:1px solid #e2e8f0; background:#f8fafc;">
+      <td style="padding:8px 10px; font-weight:bold;">Fase 5: Formação dos Alunos e Cerimônia</td>
+      <td style="padding:8px 10px; text-align:center;">16/11</td>
+      <td style="padding:8px 10px; text-align:center;">10/12</td>
+      <td style="padding:8px 10px; text-align:center;">Diretoria</td>
+      <td style="padding:8px 10px; text-align:center;"><span style="background:#f1f5f9; color:#475569; font-size:10px; font-weight:bold; padding:2px 6px; rounded:4px;">PLANEJADO</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<div style="background:#eff6ff; border:1px solid #bfdbfe; padding:12px; border-radius:6px; font-size:12px; color:#1e40af;">
+  <strong>Nota de Governança:</strong> As alterações de cronograma superiores a 5 dias úteis exigem aprovação formal da Coordenação de Projetos.
+</div>`,
+  },
+  {
+    id: 'word-quadro-de-aviso',
+    title: 'Quadro de Avisos & Comunicado Interno',
+    icon: '📢',
+    category: 'Comunicação Empresarial',
+    summary:
+      'Aviso visual para mural físico ou intranet sobre regras de horário, feriado ou manutenção.',
+    html: `<div style="border:3px solid #7c3aed; border-radius:10px; padding:24px; background:#faf5ff; font-family:Inter, sans-serif;">
+  <div style="text-align:center; border-bottom:2px dashed #c084fc; padding-bottom:14px; margin-bottom:18px;">
+    <span style="background:#7c3aed; color:#ffffff; font-size:11px; font-weight:900; padding:4px 10px; border-radius:12px; text-transform:uppercase; letter-spacing:1px;">COMUNICADO OFICIAL</span>
+    <h1 style="margin:10px 0 0; font-size:24px; color:#581c87; text-transform:uppercase;">Horário Especial dos Laboratórios de Prática</h1>
+    <p style="margin:4px 0 0; font-size:12.5px; color:#7e22ce;">Válido para o Período de Avaliações Semestrais · Novembro/2026</p>
+  </div>
+
+  <p style="font-size:13.5px; line-height:1.7; color:#3b0764; text-align:justify; margin-bottom:16px;">
+    Informamos a toda a comunidade discente e docente que, a fim de viabilizar a conclusão dos projetos práticos e o alcance das metas de digitação rápida, os laboratórios CtLabs operarão em <strong>regime estendido de plantão</strong> nas seguintes condições:
+  </p>
+
+  <div style="background:#ffffff; border:1px solid #e9d5ff; border-radius:8px; padding:14px; margin-bottom:18px;">
+    <div style="font-size:13px; color:#581c87; margin-bottom:8px;">
+      ⏰ <strong>De Segunda a Sexta:</strong> das 07h30 às 22h00 ininterruptamente.
+    </div>
+    <div style="font-size:13px; color:#581c87; margin-bottom:8px;">
+      ⏰ <strong>Aos Sábados:</strong> das 08h00 às 17h00 com apoio de 3 monitores credenciados.
+    </div>
+    <div style="font-size:13px; color:#581c87;">
+      🎯 <strong>Simulados Livres:</strong> liberação sem fila para exames acima de 45 WPM.
+    </div>
+  </div>
+
+  <p style="font-size:12.5px; line-height:1.6; color:#6b21a8; margin-bottom:20px;">
+    Lembramos que é obrigatório o uso de crachá de identificação e o respeito às normas de silêncio e conservação do espaço.
+  </p>
+
+  <div style="text-align:center; font-size:12px; color:#9333ea; border-top:1px solid #e9d5ff; padding-top:10px;">
+    Porto Velho/RO, 26 de Outubro de 2026 · Coordenação de Atendimento ao Aluno MudarCurso
+  </div>
+</div>`,
+  },
+  {
+    id: 'word-convite-oficial',
+    title: 'Convite Oficial para Cerimônia',
+    icon: '💌',
+    category: 'Eventos & Solenidades',
+    summary:
+      'Convite solene para formatura, colação de grau ou inauguração de laboratório com RSVP.',
+    html: `<div style="border:2px double #b45309; padding:28px; background:#fffbeb; border-radius:12px; text-align:center; font-family:Georgia, serif;">
+  <p style="font-size:12px; text-transform:uppercase; letter-spacing:2px; color:#92400e; margin:0 0 8px 0;">INSTITUTO MUDARCURSO</p>
+  <h1 style="font-size:26px; color:#78350f; font-weight:normal; margin:0 0 16px 0;">Solenidade Oficial de Certificação</h1>
+  <p style="font-size:14px; color:#b45309; margin:0 0 24px 0; font-style:italic;">Turma Pioneira de Formação Prática em Digitação & Produtividade Digital</p>
+
+  <div style="width:60px; height:2px; background:#d97706; margin:0 auto 24px;"></div>
+
+  <p style="font-size:14px; line-height:1.8; color:#451a03; max-width:540px; margin:0 auto 24px; text-align:justify;">
+    A Diretoria Geral e o Corpo Docente do Instituto MudarCurso têm a honra de convidar Vossa Senhoria e digníssima família para a Cerimônia de Entrega dos Certificados de Proficiência Profissional, a realizar-se no dia <strong>12 de Dezembro de 2026</strong>, às <strong>19 horas e 30 minutos</strong>.
+  </p>
+
+  <div style="background:#ffffff; border:1px solid #fde68a; border-radius:8px; padding:14px; max-width:440px; margin:0 auto 24px; font-family:Inter, sans-serif; font-size:12.5px; color:#78350f;">
+    📍 <strong>Local:</strong> Auditório Nobre MudarCurso — Av. Calama, 2.450 — Porto Velho/RO<br>
+    👔 <strong>Traje:</strong> Passeio Completo / Social<br>
+    📩 <strong>Confirmação de Presença (RSVP):</strong> eventos@mudarcurso.com.br até 05/12
+  </div>
+
+  <p style="font-size:12px; color:#92400e; font-style:italic; margin:0;">
+    Sua presença será motivo de grande honra e júbilo para os formandos.
+  </p>
+</div>`,
+  },
+  {
+    id: 'word-instrucao-pop',
+    title: 'Procedimento Operacional Padrão (POP)',
+    icon: '📘',
+    category: 'Regulatório & Compliance',
+    summary:
+      'Instrução normalizada ISO/ABNT com objetivo, escopo, materiais, passo a passo e controle de revisão.',
+    html: `<div style="border:1px solid #0284c7; border-radius:6px; overflow:hidden; font-family:Inter, sans-serif;">
+  <div style="background:#0284c7; color:#ffffff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <h2 style="margin:0; font-size:16px; font-weight:bold;">POP Nº 014 — PROCEDIMENTO OPERACIONAL PADRÃO</h2>
+      <p style="margin:2px 0 0; font-size:11px; opacity:0.9;">Processo: Calibração e Higienização de Teclados Mecânicos</p>
+    </div>
+    <div style="text-align:right; font-size:11px;">
+      <div>Versão: 2.1</div>
+      <div>Revisão: Out/2026</div>
+    </div>
+  </div>
+
+  <div style="padding:16px; background:#ffffff;">
+    <h3 style="font-size:13px; color:#0369a1; text-transform:uppercase; margin:0 0 6px 0;">1. Objetivo</h3>
+    <p style="font-size:12.5px; line-height:1.6; color:#334155; margin-bottom:14px;">
+      Padronizar a rotina de manutenção preventiva, troca de switches defeituosos e sanitização dos periféricos de digitação em todos os laboratórios da instituição.
+    </p>
+
+    <h3 style="font-size:13px; color:#0369a1; text-transform:uppercase; margin:0 0 6px 0;">2. Materiais Necessários</h3>
+    <ul style="margin:0 0 14px 20px; font-size:12.5px; color:#334155; line-height:1.6;">
+      <li>Pincel antiestático ESD de cerdas macias;</li>
+      <li>Álcool isopropílico 99.8% com pulverizador controlado;</li>
+      <li>Extrator de keycaps e pinça de extração de switches hotswap;</li>
+      <li>Flanela de microfibra estéril e ar comprimido seco.</li>
+    </ul>
+
+    <h3 style="font-size:13px; color:#0369a1; text-transform:uppercase; margin:0 0 6px 0;">3. Execução Passo a Passo</h3>
+    <ol style="margin:0 0 14px 20px; font-size:12.5px; color:#334155; line-height:1.7;">
+      <li>Desconectar o cabo USB do computador e sinalizar a estação como "Em Manutenção";</li>
+      <li>Remover cuidadosamente as teclas das linhas A, S, D, F, J, K, L e Ç com o extrator;</li>
+      <li>Aplicar jato de ar comprimido a 45º para expelir partículas sólidas do prato metálico;</li>
+      <li>Testar acionamento elétrico de cada switch via software testador de digitação;</li>
+      <li>Finalizar com pano umedecido em álcool isopropílico e reconectar a porta de dados.</li>
+    </ol>
+
+    <div style="background:#f0f9ff; border:1px solid #bae6fd; padding:10px; border-radius:4px; font-size:11.5px; color:#0369a1;">
+      <strong>Responsável Técnico:</strong> Mon. Juliano Resende · Registro de Qualidade QA-088.
+    </div>
+  </div>
+</div>`,
+  },
+  {
+    id: 'word-ata-de-eleicao',
+    title: 'Ata de Eleição & Posse',
+    icon: '🗳️',
+    category: 'Setor Público & Oficial',
+    summary:
+      'Ata formal de votação, apuração de votos, proclamação de chapa eleita e termo de posse dos membros.',
+    html: `<div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:18px;">
+  <h2 style="margin:0; font-size:17px; color:#0f172a; text-transform:uppercase;">ATA DA ASSEMBLEIA GERAL ORDINÁRIA DE ELEIÇÃO E POSSE</h2>
+  <p style="margin:4px 0 0; font-size:12px; color:#64748b;">Comissão Eleitoral Discente • Mandato Biênio 2026/2028</p>
+</div>
+
+<p style="font-size:12.5px; line-height:1.7; text-align:justify; margin-bottom:12px; text-indent:30px;">
+  Aos vinte e quatro dias do mês de outubro do ano de dois mil e vinte e seis, às dezenove horas, no auditório central da instituição situado na Av. Calama, 2.450, em Porto Velho/RO, reuniu-se a Assembleia Geral de Alunos e Monitores para eleição da Diretoria do Grêmio Estudantil de Tecnologia e Produtividade. A mesa diretora dos trabalhos foi presidida pelo Prof. Marcelo Bittencourt, tendo como secretária a aluna Fabiana Alencar.
+</p>
+
+<p style="font-size:12.5px; line-height:1.7; text-align:justify; margin-bottom:12px; text-indent:30px;">
+  Instalada a sessão, constatou-se a presença de 142 (cento e quarenta e dois) estudantes aptos a votar. Procedeu-se à votação nominal por escrutínio eletrônico através dos terminais do laboratório. Encerrada a coleta de votos às 20h45, a comissão apurou o seguinte resultado oficial:
+</p>
+
+<table style="width:100%; border-collapse:collapse; margin-bottom:14px; font-size:12.5px;">
+  <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1;">
+    <td style="padding:6px 10px; font-weight:bold;">Chapa 1 — "Inovação & Prática Conectada"</td>
+    <td style="padding:6px 10px; text-align:right; font-weight:bold; color:#15803d;">98 votos (69,0%)</td>
+  </tr>
+  <tr style="border-bottom:1px solid #cbd5e1;">
+    <td style="padding:6px 10px;">Chapa 2 — "Voz Ativa dos Estudantes"</td>
+    <td style="padding:6px 10px; text-align:right;">39 votos (27,5%)</td>
+  </tr>
+  <tr style="border-bottom:1px solid #cbd5e1;">
+    <td style="padding:6px 10px;">Votos Brancos e Nulos</td>
+    <td style="padding:6px 10px; text-align:right;">5 votos (3,5%)</td>
+  </tr>
+</table>
+
+<p style="font-size:12.5px; line-height:1.7; text-align:justify; margin-bottom:24px; text-indent:30px;">
+  Diante do resultado apurado, o Presidente proclamou eleita a Chapa 1 e deu posse imediata à Presidente Eleita, Srta. <strong>Renata Albuquerque de Souza</strong>, que prestou o compromisso solene de cumprir o estatuto. Nada mais havendo a tratar, lavrou-se a presente ata que vai assinada pelos membros da mesa e eleitos.
+</p>
+
+<table style="width:100%; border:none; font-size:12px;">
+  <tr>
+    <td style="width:50%; text-align:center; padding:8px;">
+      <div style="border-top:1px solid #475569; width:80%; margin:0 auto; padding-top:4px;">
+        <strong>Prof. Marcelo Bittencourt</strong><br>
+        <span style="color:#64748b;">Presidente da Mesa</span>
+      </div>
+    </td>
+    <td style="width:50%; text-align:center; padding:8px;">
+      <div style="border-top:1px solid #475569; width:80%; margin:0 auto; padding-top:4px;">
+        <strong>Renata Albuquerque</strong><br>
+        <span style="color:#64748b;">Presidente Eleita empossada</span>
+      </div>
+    </td>
+  </tr>
+</table>`,
+  },
 ]

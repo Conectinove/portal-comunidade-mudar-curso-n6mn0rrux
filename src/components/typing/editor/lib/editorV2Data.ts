@@ -70,7 +70,7 @@ export const WORKSPACE_SPACES: WorkspaceSpace[] = [
   },
   {
     id: 'powerpoint',
-    label: 'PowerPoint',
+    label: 'Apresentações',
     emoji: '📊',
     color: 'bg-orange-100 dark:bg-orange-950/40',
     accentColor: 'text-orange-700 dark:text-orange-300',

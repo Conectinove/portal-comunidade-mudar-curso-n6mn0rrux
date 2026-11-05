@@ -72,7 +72,22 @@ import { WORD_FULL_MODELS, type WordFullModel } from './lib/wordFullModels'
 import { EXCEL_FULL_MODELS, type ExcelFullModel, type ExcelCellData } from './lib/excelFullModels'
 import { ExcelWorkspace } from './ExcelWorkspace'
 import { CodeWorkspace } from './CodeWorkspace'
+import { PresentationWorkspace } from './PresentationWorkspace'
+import {
+  PRESENTATION_MODELS,
+  type PresentationModel,
+  type PresentationSlide,
+} from './lib/presentationModels'
+import { GoogleDrivePanelModal } from './GoogleDrivePanelModal'
+import { CodeTemplateSelectorModal } from './CodeTemplateSelectorModal'
 import { WordModelSelectorModal } from './WordModelSelectorModal'
+import { CODE_TEMPLATES, type CodeTemplate } from './lib/codeTemplates'
+import {
+  EditorCollabManager,
+  type CollabUserPresence,
+  type CollabSessionPayload,
+} from '@/services/editorCollabService'
+import pb from '@/lib/pocketbase/client'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -81,7 +96,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { FileSpreadsheet, Plus } from 'lucide-react'
+import { FileSpreadsheet, Plus, HardDrive, Users, Radio } from 'lucide-react'
 
 interface AdvancedEditorPageProps {
   /** Slug do lab de origem (ex.: "digitacao"); usado no voltar ao Portal. */
@@ -92,7 +107,9 @@ const DOC_STORAGE_KEY = 'ctlabs_editor_v2_doc'
 const DOC_TITLE_KEY = 'ctlabs_editor_v2_doc_title'
 const EXCEL_STORAGE_KEY = 'ctlabs_editor_v2_excel_grid'
 const CODE_STORAGE_KEY = 'ctlabs_editor_v2_code_files'
+const PRESENTATION_STORAGE_KEY = 'ctlabs_editor_v2_presentation_slides'
 const SPACE_STORAGE_KEY = 'ctlabs_editor_v2_active_space'
+const COLLAB_DOC_KEY = 'typing_lab_editor_doc_shared'
 
 function ToolbarButton({
   onClick,
@@ -182,6 +199,27 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       js: `let clicks = 0;\nfunction handleClick() {\n  clicks++;\n  const out = document.getElementById('output');\n  out.innerText = 'Você clicou ' + clicks + ' vez' + (clicks > 1 ? 'es' : '') + ' com sucesso! 🎉';\n}`,
     }
   })
+
+  // Estado do espaço Apresentações (Slides)
+  const [presentationSlides, setPresentationSlides] = useState<PresentationSlide[]>(() => {
+    try {
+      const saved = localStorage.getItem(PRESENTATION_STORAGE_KEY)
+      if (saved) return JSON.parse(saved)
+    } catch {
+      /* ignore */
+    }
+    return PRESENTATION_MODELS[0].slides
+  })
+
+  // Modais de Google Drive e Templates de Código
+  const [showGoogleDrive, setShowGoogleDrive] = useState(false)
+  const [showCodeTemplates, setShowCodeTemplates] = useState(false)
+
+  // Colaboração em tempo real (PocketBase Realtime)
+  const [collabActive, setCollabActive] = useState(false)
+  const [collabEditors, setCollabEditors] = useState<CollabUserPresence[]>([])
+  const [collabManager, setCollabManager] = useState<EditorCollabManager | null>(null)
+  const [remoteUpdateAlert, setRemoteUpdateAlert] = useState<string | null>(null)
 
   const [stats, setStats] = useState({ words: 0, chars: 0, lines: 1 })
 
