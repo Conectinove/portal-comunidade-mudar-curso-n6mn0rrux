@@ -348,13 +348,104 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   ])
 
   // Debounce automático de 1000ms após qualquer digitação/alteração de estatísticas
+  // e broadcast de alterações na sessão colaborativa
   useEffect(() => {
     setSaveStatus('saving')
     const t = window.setTimeout(() => {
       void persistDoc()
+      if (collabManager && pb.authStore.isValid) {
+        collabManager.broadcastContent({
+          space: activeSpace,
+          title: docTitle,
+          html: canvasRef.current?.innerHTML || '',
+          excelGrid,
+          codeFiles,
+          presentationSlides,
+        })
+      }
     }, 1000)
     return () => window.clearTimeout(t)
-  }, [stats, docTitle, activeSpace, excelGrid, codeFiles, presentationSlides, persistDoc])
+  }, [
+    stats,
+    docTitle,
+    activeSpace,
+    excelGrid,
+    codeFiles,
+    presentationSlides,
+    persistDoc,
+    collabManager,
+  ])
+
+  // Inicialização da Colaboração em tempo real (PocketBase Realtime)
+  useEffect(() => {
+    let active = true
+    if (!pb.authStore.isValid || !pb.authStore.model?.id) {
+      setCollabActive(false)
+      return
+    }
+
+    const currentUserId = pb.authStore.model.id
+    const currentUserName =
+      pb.authStore.model.name ||
+      pb.authStore.model.username ||
+      pb.authStore.model.email ||
+      'Usuário'
+
+    const manager = new EditorCollabManager(COLLAB_DOC_KEY, currentUserId, currentUserName)
+
+    manager.setOnPresenceChange((editors) => {
+      if (!active) return
+      setCollabEditors(editors)
+      setCollabActive(editors.length > 0)
+    })
+
+    manager.setOnRemoteUpdate((payload: CollabSessionPayload) => {
+      if (!active) return
+      setRemoteUpdateAlert(`Alteração recebida de ${payload.authorName || 'um colaborador'}`)
+      toast.info(`Atualização remota recebida de ${payload.authorName || 'outro editor'}`, {
+        description: `Documento: ${payload.title || 'Sem título'}`,
+      })
+
+      // Atualiza os estados locais preservando integridade
+      if (payload.title) setDocTitle(payload.title)
+      if (payload.space) setActiveSpace(payload.space)
+      if (payload.html !== undefined && canvasRef.current) {
+        canvasRef.current.innerHTML = payload.html
+        setStats(computeStats(htmlToText(payload.html)))
+      }
+      if (payload.excelGrid) setExcelGrid(payload.excelGrid)
+      if (payload.codeFiles) setCodeFiles(payload.codeFiles)
+      if (payload.presentationSlides && Array.isArray(payload.presentationSlides)) {
+        setPresentationSlides(payload.presentationSlides)
+      }
+    })
+
+    void (async () => {
+      try {
+        const record = await manager.initSession({
+          space: activeSpace,
+          title: docTitle,
+          html: canvasRef.current?.innerHTML || '',
+          excelGrid,
+          codeFiles,
+          presentationSlides,
+        })
+        if (active && record) {
+          setCollabManager(manager)
+          setCollabActive(true)
+        }
+      } catch (err) {
+        console.warn('[Collab] Falha na inicialização da sessão:', err)
+      }
+    })()
+
+    return () => {
+      active = false
+      setCollabManager(null)
+      void manager.destroy()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Estado ativo de negrito/itálico etc. conforme a seleção.
   const refreshFormatState = useCallback(() => {
@@ -706,6 +797,39 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           </div>
 
           <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto">
+            {/* Indicador de presença / participantes em tempo real */}
+            {collabActive && (
+              <div
+                className="h-8 px-2.5 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-violet-300 shrink-0"
+                title={
+                  collabEditors.length > 0
+                    ? `Participantes online: ${collabEditors.map((e) => e.name).join(', ')}`
+                    : 'Colaboração em tempo real ativa'
+                }
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+                <Users className="w-3.5 h-3.5" />
+                <span className="text-[11px]">
+                  {collabEditors.length > 0 ? collabEditors.length : 1}{' '}
+                  {collabEditors.length === 1 ? 'online' : 'online'}
+                </span>
+              </div>
+            )}
+
+            {/* Botão Google Drive */}
+            <button
+              type="button"
+              onClick={() => setShowGoogleDrive(true)}
+              className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors whitespace-nowrap"
+              title="Conectar ou gerenciar arquivos no Google Drive"
+            >
+              <HardDrive className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span className="hidden sm:inline">Google Drive</span>
+            </button>
+
             {[
               { label: 'Portal', icon: <ExternalLink className="w-4 h-4" />, run: goPortal },
               { label: 'Compartilhar', icon: <Share2 className="w-4 h-4" />, run: shareLink },
@@ -1314,6 +1438,30 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
             onNotify={(msg) => toast.info(msg)}
           />
         </main>
+      ) : activeSpace === 'powerpoint' ? (
+        /* ESPAÇO DE APRESENTAÇÕES (SLIDES) COMPLETO */
+        <main className="flex-1 overflow-hidden flex flex-col bg-neutral-950 text-white">
+          <PresentationWorkspace
+            deck={{
+              id: 'current-deck',
+              title: docTitle,
+              description: '',
+              category: 'Negócios',
+              slides: presentationSlides,
+              theme: {
+                primary: '#7c3aed',
+                secondary: '#ec4899',
+                bg: '',
+                font: fontFamily,
+              },
+            }}
+            onChangeDeck={(deck) => {
+              setPresentationSlides(deck.slides)
+              void persistDoc()
+            }}
+            onNotify={(msg) => toast.info(msg)}
+          />
+        </main>
       ) : (
         /* ESPAÇO WORD E PADRÃO (Captura 2) */
         <main className="flex-1 overflow-y-auto px-3 sm:px-6 py-6">
@@ -1391,6 +1539,33 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           </p>
         </main>
       )}
+
+      {/* ══ PAINEL / MODAL DO GOOGLE DRIVE (CONTA PRÓPRIA DO USUÁRIO) ════════ */}
+      <GoogleDrivePanelModal
+        open={showGoogleDrive}
+        onOpenChange={setShowGoogleDrive}
+        activeSpace={activeSpace}
+        currentTitle={docTitle}
+        currentHtml={canvasRef.current?.innerHTML || ''}
+        currentExcelGrid={excelGrid}
+        currentCodeFiles={codeFiles}
+        onImportWord={(html, title) => {
+          const el = canvasRef.current
+          if (el) {
+            el.innerHTML = html
+          }
+          if (title) setDocTitle(title)
+          setActiveSpace('word')
+          recalcStats()
+          void persistDoc()
+        }}
+        onImportExcel={(grid, title) => {
+          setExcelGrid(grid)
+          if (title) setDocTitle(title)
+          setActiveSpace('excel')
+          void persistDoc()
+        }}
+      />
 
       {/* ══ GAVETA/MODAL DOS 20 MODELOS WORD COMPLETOS ════════════════════════ */}
       <WordModelSelectorModal
