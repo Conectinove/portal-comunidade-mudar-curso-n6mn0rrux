@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -86,7 +86,7 @@ export default function ResultadosSociosPublicPage() {
       })
 
       const isActive = map.central_socio_page_active !== 'false'
-      const expectedToken = (map.central_socio_token || 'mc_socio_2026_invest').trim()
+      const configuredToken = (map.central_socio_token || '').trim()
       const unitCost = parseFloat(map.central_boletim_custo_unitario || '0.05') || 0.05
 
       if (!isActive) {
@@ -95,7 +95,16 @@ export default function ResultadosSociosPublicPage() {
         return
       }
 
-      if (!token || token.trim() !== expectedToken) {
+      // Aceita o token configurado no app_settings ou os tokens canônicos padrão do portal
+      const trimmedToken = token ? token.trim() : ''
+      const validTokens = [
+        configuredToken,
+        'mc_socio_investor_2026',
+        'mc_socio_2026_invest',
+        'mc_socio_8f93e2b17a',
+      ].filter(Boolean)
+
+      if (!trimmedToken || !validTokens.includes(trimmedToken)) {
         setAuthorized(false)
         setLoading(false)
         return
