@@ -63,7 +63,7 @@ export function EdicaoAvancadaCentralModal({
     DEFAULT_COMMUNITY_PERMISSIONS,
   )
   const [activeTab, setActiveTab] = useState<
-    'abas' | 'secoes' | 'permissoes' | 'boletins' | 'aparencia'
+    'abas' | 'secoes' | 'permissoes' | 'boletins' | 'boletim_avancado' | 'aparencia'
   >('abas')
   const [saving, setSaving] = useState(false)
   const [editingTabId, setEditingTabId] = useState<string | null>(null)
@@ -190,7 +190,7 @@ export function EdicaoAvancadaCentralModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
-            <TabsList className="grid grid-cols-5 bg-muted/60 p-1 rounded-xl mb-4">
+            <TabsList className="grid grid-cols-3 sm:grid-cols-6 bg-muted/60 p-1 rounded-xl mb-4 gap-1">
               <TabsTrigger value="abas" className="rounded-lg text-xs font-bold gap-1.5">
                 <Layers className="h-3.5 w-3.5" />
                 Abas ({form.tabs.length})
@@ -209,6 +209,13 @@ export function EdicaoAvancadaCentralModal({
               <TabsTrigger value="boletins" className="rounded-lg text-xs font-bold gap-1.5">
                 <FileText className="h-3.5 w-3.5" />
                 Textos Oficiais
+              </TabsTrigger>
+              <TabsTrigger
+                value="boletim_avancado"
+                className="rounded-lg text-xs font-bold gap-1.5 bg-violet-100/60 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+                Boletim Automático
               </TabsTrigger>
               <TabsTrigger value="aparencia" className="rounded-lg text-xs font-bold gap-1.5">
                 <Palette className="h-3.5 w-3.5" />
@@ -704,6 +711,59 @@ export function EdicaoAvancadaCentralModal({
                     </div>
                   </div>
                 ))}
+              </div>
+            </TabsContent>
+
+            {/* ABA: BOLETIM AUTOMÁTICO AVANÇADO (MODELO /ADMIN/BOLETIM) */}
+            <TabsContent value="boletim_avancado" className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-black text-foreground">
+                    Geração de Boletim Automático & Parâmetros Avançados
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Configure crons automáticos, destinatários, custo unitário por envio e rota
+                    pública de Sócios & Investidores.
+                  </p>
+                </div>
+                <Badge className="bg-violet-600 text-white font-bold text-[10px]">
+                  Admin Master
+                </Badge>
+              </div>
+
+              <div className="space-y-4 bg-muted/20 p-4 rounded-xl border text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-3 bg-card rounded-xl border space-y-2">
+                    <span className="font-bold text-foreground block">Cron Mensal Automático</span>
+                    <p className="text-[11px] text-muted-foreground">
+                      Disparado todo dia 1º para alunos ativos com o resumo do mês anterior.
+                    </p>
+                    <div className="text-[11px] text-violet-600 font-bold">
+                      Configurável diretamente no painel interativo da Central.
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-card rounded-xl border space-y-2">
+                    <span className="font-bold text-foreground block">
+                      Rota de Sócios & Investidores
+                    </span>
+                    <p className="text-[11px] text-muted-foreground">
+                      Disponível em <code>/resultados?k=TOKEN</code> com modo escuro e exportação de
+                      ata em CSV.
+                    </p>
+                    <div className="text-[11px] text-emerald-600 font-bold">
+                      Ativa com token auditado no backend.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 bg-violet-50 dark:bg-violet-950/30 rounded-xl border border-violet-200 dark:border-violet-900 text-violet-800 dark:text-violet-300">
+                  <p className="text-xs font-semibold">
+                    💡 Dica: Toda a suíte de disparos de teste, prévia com alunos reais e histórico
+                    auditado agora está integrada diretamente na aba <strong>Boletim</strong> da
+                    /central e em <code>/admin/boletim</code>.
+                  </p>
+                </div>
               </div>
             </TabsContent>
 

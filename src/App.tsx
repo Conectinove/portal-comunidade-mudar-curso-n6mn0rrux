@@ -80,6 +80,7 @@ const LandingVendaCursos = lazy(() => import('@/pages/LandingVendaCursos'))
 const Portais = lazy(() => import('@/pages/Portais'))
 const Perfil = lazy(() => import('@/pages/Perfil'))
 const Notificacoes = lazy(() => import('@/pages/Notificacoes'))
+const ResultadosSociosPublicPage = lazy(() => import('@/pages/ResultadosSociosPublicPage'))
 
 import { getPageSeoOverrides } from '@/services/marketingSeoService'
 import { trackPageView } from '@/services/portalAnalyticsService'
@@ -288,6 +289,7 @@ export default function App() {
                 <Route path="/robots" element={<RobotsTxtView />} />
                 <Route path="/robots.txt" element={<RobotsTxtView />} />
                 <Route path="/pesquisa/:id" element={<PesquisaPublicaView />} />
+                <Route path="/resultados" element={<ResultadosSociosPublicPage />} />
                 <Route path="/p/:slug" element={<PostPublicView />} />
                 <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
                 <Route path="/typing-lab" element={<TypingLabPage />} />
