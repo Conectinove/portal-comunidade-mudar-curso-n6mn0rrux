@@ -43,6 +43,7 @@ import { FeedGoogleAdsSection } from './FeedGoogleAdsSection'
 import { FeedTikTokAdsSection } from './FeedTikTokAdsSection'
 import { FeedLinkedInAdsSection } from './FeedLinkedInAdsSection'
 import { FeedUnifiedAdsComparison } from './FeedUnifiedAdsComparison'
+import { ConsolidatedMarketingReportSection } from './ConsolidatedMarketingReportSection'
 import { AudienceSegmentationBlock } from './AudienceSegmentationBlock'
 import type { SegmentItem } from '@/services/audienceSegmentationService'
 import {
@@ -595,7 +596,16 @@ export function FeedAnalyticsDashboard() {
         )}
       </div>
 
-      {/* Bloco 0: Visão Unificada Comparativa de Todos os Anúncios */}
+      {/* Bloco 0A: Relatório Consolidado de Marketing (Visão Unificada Orgânico vs Pago + Matriz de Funil + Exportação) */}
+      <ConsolidatedMarketingReportSection
+        days={dateFilter.daysCount || 30}
+        periodLabel={dateFilter.label}
+        organicPostsCount={filteredMetricsData.metrics.totalPosts}
+        organicViews={filteredMetricsData.metrics.totalViews}
+        organicEngagementRate={filteredMetricsData.metrics.engagementRate}
+      />
+
+      {/* Bloco 0B: Visão Unificada Comparativa de Todos os Anúncios */}
       <FeedUnifiedAdsComparison
         days={dateFilter.daysCount}
         dateLabel={dateFilter.label}

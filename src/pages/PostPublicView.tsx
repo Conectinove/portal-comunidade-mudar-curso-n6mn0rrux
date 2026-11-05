@@ -162,13 +162,31 @@ export default function PostPublicView() {
     }
   }
 
-  const handleLeadCapture = (e: React.FormEvent) => {
+  const handleLeadCapture = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!leadEmail.trim() || !leadEmail.includes('@')) {
       toast.error('Informe um e-mail válido.')
       return
     }
     setLeadCaptured(true)
+
+    // Disparo no backend (hook) para integração ao CRM ativo (com registro em crm_logs)
+    try {
+      await pb.send('/backend/v1/crm/feed-event', {
+        method: 'POST',
+        body: {
+          action_type: 'cta_lead',
+          post_id: post.id,
+          post_title: post.title || post.content.slice(0, 60),
+          email: leadEmail.trim(),
+          nome: user?.name || 'Leitor do Feed',
+          user_id: user?.id || '',
+        },
+      })
+    } catch (crmErr) {
+      console.warn('[PostPublicView] Falha silenciosa no envio ao CRM:', crmErr)
+    }
+
     toast.success('Inscrição confirmada com sucesso! ✨', {
       description: 'Você receberá os novos artigos e resumos direto no seu e-mail.',
     })

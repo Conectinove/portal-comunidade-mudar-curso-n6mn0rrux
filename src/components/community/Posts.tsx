@@ -368,6 +368,23 @@ export function PostCard({
           postTitle: post.title,
           targetAuthorId: post.author,
         })
+
+        // Se usuário interagiu, notifica o CRM via hook de backend (engajamento de memória quente)
+        void pb
+          .send('/backend/v1/crm/feed-event', {
+            method: 'POST',
+            body: {
+              action_type: 'engajamento_reativacao',
+              post_id: post.id,
+              post_title: post.title,
+              email: user?.email || '',
+              nome: user?.name || 'Membro do Feed',
+              user_id: user?.id || '',
+            },
+          })
+          .catch(() => {
+            /* falha silenciosa */
+          })
       }
       if (!previous.liked && post.post_type === 'certificate') {
         toast.success('Parabéns enviados com sucesso!')
