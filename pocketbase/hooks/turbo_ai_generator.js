@@ -335,18 +335,14 @@ routerAdd(
         '- Gerar thumbnails e ilustrações: ' +
         (generateThumbnails ? 'Sim, sugira paleta e estilo visual' : 'Não') +
         '\n\n' +
-        'DIRETRIZ PEDAGÓGICA OBRIGATÓRIA DA SEQUÊNCIA DOS MÓDULOS:\n' +
-        'Os módulos DEVEM seguir rigorosamente a sequência lógica de aprendizagem:\n' +
-        '1) Módulo 1 (order 1): "Introdução ao ' +
-        title +
-        '" (visão panorâmica, objetivos e nivelamento)\n' +
-        '2) Módulo 2 (order 2): "Fundamentos e Estratégia de ' +
-        title +
-        '" (bases conceituais e estruturação)\n' +
-        '3) Módulos 3 até N-3 (order 3..N-3): Tópicos especializados em ordem crescente de complexidade técnica e prática\n' +
-        '4) Módulo N-2 (order N-2): "Atividades Práticas" (laboratórios, exercícios aplicados e criação de artefatos de portfólio)\n' +
-        '5) Módulo N-1 (order N-1): "Vídeos Recomendados" (curadoria de referências, estudos de caso e aprofundamento audiovisual)\n' +
-        '6) Módulo N (order N): "Conclusão" (revisão integrada, síntese e próximos passos na carreira)\n\n' +
+        'DIRETRIZ PEDAGÓGICA OBRIGATÓRIA DO MODELO TURBO (4 MÓDULOS x 3 AULAS = 12 AULAS):\n' +
+        'O curso DEVE ter exatamente 4 módulos lógicos com 3 aulas cada (progressão: M1 Fundamentos/Interface, M2 Prática & Aplicação Comercial, M3 Recursos Avançados & IA, M4 Projeto Final & Portfólio).\n' +
+        'Duração do curso: 6 semanas.\n' +
+        'Além dos módulos, o curso DEVE ter:\n' +
+        '1) "final_delivery": título "Mini Portfólio" com checklist de 5 itens concretos de entrega para o portfólio do aluno e a frase de "positioning" do aluno entre aspas.\n' +
+        '2) "weekly_pace": sprints semanais "sprint_1" (Habilidade, 45 min) e "sprint_2" (Comercial, 45 min), mais lista "weekly_goals" com exatamente 3 metas práticas.\n' +
+        '3) "positioning": declaração de posicionamento profissional do aluno.\n' +
+        '4) "duration_weeks": "6 semanas".\n\n' +
         'IMPORTANTE: Responda APENAS com um objeto JSON válido (sem texto introdutório nem markdown em volta) com a seguinte estrutura:\n' +
         '{\n' +
         '  "title": "' +
@@ -355,40 +351,57 @@ routerAdd(
         '  "slug": "slug-amigavel",\n' +
         '  "description": "Texto descritivo completo do curso",\n' +
         '  "tagline": "Frase de impacto curta",\n' +
-        '  "total_hours": "10h",\n' +
+        '  "total_hours": "12h",\n' +
+        '  "duration_weeks": "6 semanas",\n' +
+        '  "positioning": "Transformo conhecimento em soluções práticas para profissionais e empresas.",\n' +
+        '  "final_delivery": {\n' +
+        '    "title": "Mini Portfólio",\n' +
+        '    "positioning": "Transformo conhecimento em soluções práticas para profissionais e empresas.",\n' +
+        '    "items": [\n' +
+        '      "1 Apresentação profissional do tema",\n' +
+        '      "2 Guia PDF com funções essenciais",\n' +
+        '      "3 Proposta de serviço editável",\n' +
+        '      "4 Vídeo pitch 60s",\n' +
+        '      "5 Case \'antes/depois\'"\n' +
+        '    ]\n' +
+        '  },\n' +
+        '  "weekly_pace": {\n' +
+        '    "sprint_1": {\n' +
+        '      "title": "Sprint 1: Habilidade (45 min)",\n' +
+        '      "description": "Estudar + praticar os conceitos técnicos"\n' +
+        '    },\n' +
+        '    "sprint_2": {\n' +
+        '      "title": "Sprint 2: Comercial (45 min)",\n' +
+        '      "description": "Publicar + ofertar + fazer 5 abordagens diretas"\n' +
+        '    },\n' +
+        '    "weekly_goals": [\n' +
+        '      "1 ativo novo no portfólio",\n' +
+        '      "1 oferta publicada",\n' +
+        '      "5 abordagens diretas (WhatsApp/direct)"\n' +
+        '    ]\n' +
+        '  },\n' +
         '  "modules": [\n' +
         '    {\n' +
         '      "order": 1,\n' +
-        '      "title": "Introdução ao ' +
-        title +
-        '",\n' +
+        '      "title": "Módulo 1: Fundamentos e Interface",\n' +
         '      "icon": "🚀",\n' +
         '      "badge_label": "Módulo 1",\n' +
-        '      "description": "Visão geral e nivelamento",\n' +
-        '      "tecnica_text": "Ação prática com protocolos",\n' +
-        '      "mercado_text": "Aplicação de mercado e captação",\n' +
-        '      "portfolio_text": "Artefato produzido pelo aluno",\n' +
+        '      "description": "Visão geral, interface e nivelamento",\n' +
+        '      "tecnica_text": "Prints de protocolos + checklist diário.",\n' +
+        '      "mercado_text": "PDF-isca estratégico de captação.",\n' +
+        '      "portfolio_text": "Apresentação executiva pronta em PDF.",\n' +
         '      "lessons": [\n' +
-        '        {\n' +
-        '          "order": 1,\n' +
-        '          "title": "Nome da Aula",\n' +
-        '          "description": "Resumo pedagógico",\n' +
-        '          "duration_minutes": 15,\n' +
-        '          "script": "Roteiro da videoaula com introdução, desenvolvimento e conclusão"\n' +
-        '        }\n' +
+        '        { "order": 1, "title": "Aula 1", "description": "Resumo", "duration_minutes": 15, "script": "Roteiro" },\n' +
+        '        { "order": 2, "title": "Aula 2", "description": "Resumo", "duration_minutes": 15, "script": "Roteiro" },\n' +
+        '        { "order": 3, "title": "Aula 3", "description": "Resumo", "duration_minutes": 15, "script": "Roteiro" }\n' +
         '      ],\n' +
         '      "exam": [\n' +
-        '        {\n' +
-        '          "statement": "Enunciado da questão",\n' +
-        '          "options": [{"id": "a", "text": "Opção A"}, {"id": "b", "text": "Opção B"}, {"id": "c", "text": "Opção C"}, {"id": "d", "text": "Opção D"}],\n' +
-        '          "correct_option": "c",\n' +
-        '          "explanation": "Explicação detalhada da resposta"\n' +
-        '        }\n' +
+        '        { "statement": "Questão", "options": [{"id":"a","text":"A"},{"id":"b","text":"B"}], "correct_option": "a", "explanation": "Explicação" }\n' +
         '      ]\n' +
         '    }\n' +
         '  ]\n' +
         '}\n' +
-        'Gere exatamente entre 6 e 10 módulos numerados de 1 a N de forma estritamente sequencial (order 1..N), cada módulo com 3 a 4 aulas e prova.'
+        'Gere exatamente 4 módulos (order 1..4), cada um com 3 aulas temáticas e prova.'
 
       let resContent = ''
       try {
@@ -412,8 +425,510 @@ routerAdd(
 
       let courseData = extractRobustJson(resContent)
 
-      // Função auxiliar para estruturar a sequência lógica pedagógica rigorosa
+      // Função auxiliar para estruturar o modelo turbo padrão (4 módulos x 3 aulas = 12 aulas)
       function buildPedagogicalFallbackModules(courseTitle) {
+        const isCanva = /canva/i.test(courseTitle)
+        if (isCanva) {
+          return [
+            {
+              order: 1,
+              title: 'Módulo 1: Fundamentos e Interface',
+              icon: '🎨',
+              badge_label: 'Módulo 1',
+              description:
+                'Navegação, ferramentas essenciais, configuração de paletas e tipografia profissional.',
+              tecnica_text: 'Grid, alinhamento, paleta de cores e atalhos de produtividade.',
+              mercado_text: 'Identidade visual padronizada para marcas e clientes.',
+              portfolio_text: 'Moodboard e guia de estilo da marca em PDF.',
+              lessons: [
+                {
+                  order: 1,
+                  title: 'Primeiros Passos no Canva e Visão Geral da Interface',
+                  description:
+                    'Estrutura da interface, ferramentas essenciais e atalhos para acelerar seu fluxo criativo.',
+                  duration_minutes: 15,
+                  script:
+                    'Apresentação da ferramenta, navegação rápida, menus essenciais e configurações de tela.',
+                },
+                {
+                  order: 2,
+                  title: 'Hierarquia Visual, Tipografia e Cores Estratégicas',
+                  description:
+                    'Como combinar fontes, criar contraste e estruturar informações que retêm a atenção visual.',
+                  duration_minutes: 18,
+                  script:
+                    'Regras de contraste, círculo cromático, escolha de fontes e aplicação de grids limpos.',
+                },
+                {
+                  order: 3,
+                  title: 'Organização de Pastas, Brand Kit e Ativos da Marca',
+                  description:
+                    'Crie seu Brand Kit com paletas, logotipos e tipografias oficiais para produzir com velocidade.',
+                  duration_minutes: 15,
+                  script:
+                    'Criação do kit de marca, upload de fontes e logos, e padronização da biblioteca de trabalho.',
+                },
+              ],
+              exam: [
+                {
+                  statement: 'Qual o papel primordial do Brand Kit na rotina de design?',
+                  options: [
+                    { id: 'a', text: 'Garantir consistência visual ágil sem recomeçar do zero' },
+                    { id: 'b', text: 'Apenas armazenar fotos aleatórias' },
+                    { id: 'c', text: 'Substituir a necessidade de planejar conteúdos' },
+                    { id: 'd', text: 'Reduzir a qualidade final dos arquivos exportados' },
+                  ],
+                  correct_option: 'a',
+                  explanation:
+                    'O Brand Kit unifica as cores, fontes e logos oficiais, acelerando a produção com padrão.',
+                },
+              ],
+            },
+            {
+              order: 2,
+              title: 'Módulo 2: Criação de Conteúdo para Redes Sociais',
+              icon: '📱',
+              badge_label: 'Módulo 2',
+              description:
+                'Formatos para Instagram, carrosséis magnéticos, posts institucionais e capas para reels.',
+              tecnica_text: 'Grids de corte para carrossel contínuo e micro-animações.',
+              mercado_text: 'Peças com foco em retenção e taxa de compartilhamento.',
+              portfolio_text: 'Carrossel infinito de 5 telas pronto para publicação.',
+              lessons: [
+                {
+                  order: 1,
+                  title: 'Carrosséis Magnéticos: Estrutura Infinita e Retenção',
+                  description:
+                    'Técnica de corte contínuo, elementos de transição e storytelling visual em múltiplas lâminas.',
+                  duration_minutes: 20,
+                  script:
+                    'Passo a passo da régua e linhas guias para criar carrosséis perfeitos com efeito seamless.',
+                },
+                {
+                  order: 2,
+                  title: 'Posts Únicos e Capas de Vídeo de Alta Conversão',
+                  description:
+                    'Design focado em títulos fortes, miniaturas para Reels/YouTube e pontos focais magnéticos.',
+                  duration_minutes: 18,
+                  script:
+                    'Uso de sombras, máscaras de recorte, tipografia destacada e layouts para telas mobile.',
+                },
+                {
+                  order: 3,
+                  title: 'Animações Dinâmicas e Stories Interativos',
+                  description:
+                    'Como adicionar transições sutis e criar stickers e layouts de interação que geram respostas.',
+                  duration_minutes: 16,
+                  script:
+                    'Linha do tempo de animação, timing de entrada de textos e exportação no formato ideal.',
+                },
+              ],
+              exam: [
+                {
+                  statement: 'Qual a principal estratégia para reter leitores em carrosséis?',
+                  options: [
+                    {
+                      id: 'a',
+                      text: 'Elementos visuais cortados entre as páginas guiando o deslize',
+                    },
+                    { id: 'b', text: 'Colocar textos minúsculos em blocos densos' },
+                    { id: 'c', text: 'Usar fontes sem legibilidade' },
+                    { id: 'd', text: 'Deixar a primeira página vazia' },
+                  ],
+                  correct_option: 'a',
+                  explanation:
+                    'Elementos que cruzam as lâminas criam continuidade e estimulam o deslize até a última tela.',
+                },
+              ],
+            },
+            {
+              order: 3,
+              title: 'Módulo 3: Recursos Avançados e IA no Canva',
+              icon: '✨',
+              badge_label: 'Módulo 3',
+              description:
+                'Estúdio Mágico, remoção e edição com IA, criação em lote e mockups realistas de impacto.',
+              tecnica_text: 'Ferramentas mágicas, expansão com IA e automação via CSV.',
+              mercado_text: 'Produção em escala de dezenas de criativos em minutos.',
+              portfolio_text: 'Coleção de 30 criativos gerados em lote e mockup 3D.',
+              lessons: [
+                {
+                  order: 1,
+                  title: 'Estúdio Mágico: Edição, Expansão e Borracha com IA',
+                  description:
+                    'Use o poder da inteligência artificial para remover fundos, expandir fotos e substituir objetos.',
+                  duration_minutes: 22,
+                  script:
+                    'Demonstração dos recursos de IA generativa do Canva para fotos profissionais em segundos.',
+                },
+                {
+                  order: 2,
+                  title: 'Criação em Lote: Produza 30 Posts em Menos de 5 Minutos',
+                  description:
+                    'Conecte planilhas de dados para gerar dezenas de variações de criativos automaticamente.',
+                  duration_minutes: 20,
+                  script:
+                    'Como importar tabelas CSV e vincular variáveis de texto e imagem para produção massiva.',
+                },
+                {
+                  order: 3,
+                  title: 'Smartmockups e Apresentações Comerciais 3D',
+                  description:
+                    'Insira suas peças em telas de smartphones, laptops, livros e peças físicas para clientes.',
+                  duration_minutes: 18,
+                  script:
+                    'Aplicação prática de mockups de alta resolução e composição de portfólios comerciais.',
+                },
+              ],
+              exam: [
+                {
+                  statement: 'Para que serve a ferramenta de Criação em Lote (Bulk Create)?',
+                  options: [
+                    {
+                      id: 'a',
+                      text: 'Gerar dezenas de peças visuais unindo um template a uma planilha de dados',
+                    },
+                    { id: 'b', text: 'Apagar designs antigos' },
+                    { id: 'c', text: 'Somente para envio de e-mails' },
+                    { id: 'd', text: 'Comprimir imagens sem controle' },
+                  ],
+                  correct_option: 'a',
+                  explanation:
+                    'A criação em lote automatiza a geração de múltiplos criativos com textos e fotos personalizados.',
+                },
+              ],
+            },
+            {
+              order: 4,
+              title: 'Módulo 4: Projeto Final e Portfólio',
+              icon: '🚀',
+              badge_label: 'Módulo 4',
+              description:
+                'Consolidação de mini portfólio, proposta comercial editável, apresentação e pitch em vídeo.',
+              tecnica_text: 'Fechamento de arquivos, exportação para impressão e web.',
+              mercado_text: 'Oferta ativa de serviços de design e captação de clientes.',
+              portfolio_text: 'Mini Portfólio com 5 entregáveis reais e proposta de serviço.',
+              lessons: [
+                {
+                  order: 1,
+                  title: 'Montagem do Mini Portfólio Profissional no Canva Sites',
+                  description:
+                    'Reúna seus melhores trabalhos em um site responsivo e público publicado gratuitamente no Canva.',
+                  duration_minutes: 25,
+                  script:
+                    'Estruturação da página de portfólio, links para contato e prova visual de competência.',
+                },
+                {
+                  order: 2,
+                  title: 'Proposta Comercial Irrecusável e Guia de Serviços',
+                  description:
+                    'Crie uma proposta de orçamento elegante e persuasiva pronta para ser enviada a potenciais clientes.',
+                  duration_minutes: 20,
+                  script:
+                    'Estrutura dos 3 pacotes de serviço, termos de contratação e apresentação de valores.',
+                },
+                {
+                  order: 3,
+                  title: 'Gravação do Pitch de 60s e Estratégia de Prospecção Ativa',
+                  description:
+                    'Como apresentar suas soluções em vídeo curto e executar suas 5 abordagens diretas semanais.',
+                  duration_minutes: 18,
+                  script:
+                    'Roteiro de pitch rápido de 60 segundos com case antes/depois para fechar novos clientes.',
+                },
+              ],
+              exam: [
+                {
+                  statement:
+                    'Qual o papel do Mini Portfólio e da Proposta Comercial ao concluir o curso?',
+                  options: [
+                    {
+                      id: 'a',
+                      text: 'Validar imediatamente a capacidade de gerar valor e fechar contratos comerciais',
+                    },
+                    { id: 'b', text: 'Apenas cumprir um requisito formal sem uso prático' },
+                    { id: 'c', text: 'Arquivar no computador sem mostrar para ninguém' },
+                    { id: 'd', text: 'Substituir a prática dos módulos anteriores' },
+                  ],
+                  correct_option: 'a',
+                  explanation:
+                    'O portfólio e a proposta de serviço são os ativos comerciais que convertem aprendizado em renda.',
+                },
+              ],
+            },
+          ]
+        }
+
+        return [
+          {
+            order: 1,
+            title: 'Módulo 1: Fundamentos e Interface',
+            icon: '🚀',
+            badge_label: 'Módulo 1',
+            description:
+              'Visão panorâmica, interface operacional, nivelamento de conceitos e primeiros passos práticos.',
+            tecnica_text: 'Prints de protocolos + checklist operacional diário.',
+            mercado_text: 'Alinhamento do método com as demandas reais do mercado.',
+            portfolio_text: 'Diagnóstico inicial e mapa de fundamentos em PDF.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Boas-vindas, Mentalidade e Estrutura do Método',
+                description:
+                  'Visão geral do curso, objetivos de aprendizagem e direcionamento metodológico.',
+                duration_minutes: 15,
+                script:
+                  'Boas-vindas, apresentação da trilha prática e alinhamento de expectativas para o curso.',
+              },
+              {
+                order: 2,
+                title: 'Conceitos Fundamentais e Nivelamento Técnico',
+                description:
+                  'Exploração dos pilares conceituais essenciais com linguagem acessível e exemplos práticos.',
+                duration_minutes: 18,
+                script:
+                  'Conceituação básica, vocabulário técnico e princípios operacionais do setor.',
+              },
+              {
+                order: 3,
+                title: 'Configuração do Ambiente e Ferramentas Essenciais',
+                description: 'Configuração da rotina de trabalho e domínio da interface principal.',
+                duration_minutes: 15,
+                script:
+                  'Passo a passo para preparar o ecossistema de trabalho e recursos necessários.',
+              },
+            ],
+            exam: [
+              {
+                statement: 'Qual é o principal foco da etapa de Fundamentos e Interface?',
+                options: [
+                  {
+                    id: 'a',
+                    text: 'Nivelar conceitos e alinhar a trilha com foco em prática sustentável',
+                  },
+                  {
+                    id: 'b',
+                    text: 'Pular diretamente para projetos complexos sem base conceitual',
+                  },
+                  { id: 'c', text: 'Apenas memorizar teorias sem executar comandos' },
+                  { id: 'd', text: 'Ignorar as ferramentas recomendadas' },
+                ],
+                correct_option: 'a',
+                explanation:
+                  'A introdução sólida garante que o aluno consiga avançar com autonomia nos módulos práticos.',
+              },
+            ],
+          },
+          {
+            order: 2,
+            title: 'Módulo 2: Criação de Conteúdo e Aplicação Prática',
+            icon: '🎯',
+            badge_label: 'Módulo 2',
+            description:
+              'Execução orientada a resultados, modelos de fluxo contínuo e resolução de problemas comuns.',
+            tecnica_text: 'Frameworks estruturados de execução e templates reutilizáveis.',
+            mercado_text: 'Desenvolvimento de soluções com valor perceptível imediato.',
+            portfolio_text: 'Ativo prático funcional e validado pronto para uso.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Fluxos de Trabalho Práticos do Dia a Dia',
+                description:
+                  'Como estruturar processos ágeis e evitar os gargalos operacionais mais comuns.',
+                duration_minutes: 18,
+                script:
+                  'Estruturação do fluxo diário de produção com foco em agilidade e consistência.',
+              },
+              {
+                order: 2,
+                title: 'Desenvolvimento Guiado da Primeira Entrega Real',
+                description: 'Execução passo a passo de um ativo prático completo.',
+                duration_minutes: 20,
+                script: 'Mão na massa: construindo a peça ou solução técnica do início ao fim.',
+              },
+              {
+                order: 3,
+                title: 'Refinamento, Padronização e Boas Práticas',
+                description: 'Critérios de qualidade, revisão técnica e conformidade profissional.',
+                duration_minutes: 16,
+                script:
+                  'Checklist de revisão e acabamento profissional para elevar o nível da entrega.',
+              },
+            ],
+            exam: [
+              {
+                statement: 'Por que a padronização e os templates aceleram os resultados?',
+                options: [
+                  {
+                    id: 'a',
+                    text: 'Porque evitam recomeçar do zero e garantem consistência profissional',
+                  },
+                  { id: 'b', text: 'Porque eliminam a criatividade do profissional' },
+                  { id: 'c', text: 'Não trazem benefícios práticos' },
+                  { id: 'd', text: 'Apenas para fins burocráticos' },
+                ],
+                correct_option: 'a',
+                explanation:
+                  'Padrões testados economizam tempo de execução e elevam a percepção de qualidade do cliente.',
+              },
+            ],
+          },
+          {
+            order: 3,
+            title: 'Módulo 3: Recursos Avançados e IA no ' + courseTitle,
+            icon: '⚡',
+            badge_label: 'Módulo 3',
+            description:
+              'Uso de inteligência artificial, automações, técnicas de escala e otimização avançada.',
+            tecnica_text: 'Prompts estratégicos, automação e ferramentas modernas integradas.',
+            mercado_text: 'Diferenciação competitiva no mercado por produtividade multiplicada.',
+            portfolio_text: 'Fluxo automatizado e otimizado com ferramentas de IA.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Inteligência Artificial Aplicada ao Nicho',
+                description:
+                  'Como usar IA para acelerar pesquisas, redações e ideias operacionais.',
+                duration_minutes: 20,
+                script:
+                  'Apresentação prática de modelos de IA e prompts orientados a resultados do nicho.',
+              },
+              {
+                order: 2,
+                title: 'Técnicas de Escala, Automação e Produtividade',
+                description:
+                  'Ferramentas de lote, reaproveitamento de ativos e automação de etapas repetitivas.',
+                duration_minutes: 20,
+                script:
+                  'Como multiplicar a produção sem perder qualidade usando fluxos inteligentes.',
+              },
+              {
+                order: 3,
+                title: 'Solução de Casos Complexos e Diagnóstico Rápido',
+                description:
+                  'Identificação e resolução de desafios avançados com segurança técnica.',
+                duration_minutes: 18,
+                script:
+                  'Estudo de problemas reais e metodologia para diagnosticar e corrigir com rapidez.',
+              },
+            ],
+            exam: [
+              {
+                statement: 'Qual o papel da IA na rotina do profissional moderno?',
+                options: [
+                  {
+                    id: 'a',
+                    text: 'Atuar como copiloto acelerador, multiplicando capacidade e foco criativo',
+                  },
+                  {
+                    id: 'b',
+                    text: 'Substituir completamente a necessidade de validação técnica humana',
+                  },
+                  { id: 'c', text: 'Tornar o trabalho mais lento e genérico' },
+                  { id: 'd', text: 'Apenas curiosidade tecnológica sem utilidade real' },
+                ],
+                correct_option: 'a',
+                explanation:
+                  'A IA potencializa o especialista, liberando tempo mecânico para foco estratégico.',
+              },
+            ],
+          },
+          {
+            order: 4,
+            title: 'Módulo 4: Projeto Final e Portfólio',
+            icon: '🏆',
+            badge_label: 'Módulo 4',
+            description:
+              'Mini portfólio comercial com 5 itens de entrega, proposta de serviço e estratégia de abordagem direta.',
+            tecnica_text: 'Consolidação de cases, documentação técnica e proposta comercial.',
+            mercado_text: 'Prospecção ativa semanal e fechamento de novos projetos.',
+            portfolio_text: 'Mini Portfólio completo com 5 entregas + proposta editável.',
+            lessons: [
+              {
+                order: 1,
+                title: 'Estruturação do Mini Portfólio Profissional',
+                description:
+                  'Organização dos 5 ativos principais da entrega final com visual executivo.',
+                duration_minutes: 22,
+                script:
+                  'Como expor seus resultados práticos de forma que converta visitantes em clientes.',
+              },
+              {
+                order: 2,
+                title: 'Elaboração da Proposta de Serviço Editável',
+                description:
+                  'Estruturação dos pacotes de serviço, precificação e modelo de contrato enxuto.',
+                duration_minutes: 18,
+                script:
+                  'Modelo de proposta comercial de alta conversão para apresentar orçamentos com autoridade.',
+              },
+              {
+                order: 3,
+                title: 'Pitch em Vídeo de 60s e Abordagens Comerciais Diretas',
+                description:
+                  'Como gravar seu pitch de 60 segundos com case antes/depois e abordar 5 clientes na semana.',
+                duration_minutes: 20,
+                script:
+                  'Roteiro de prospecção ativa para WhatsApp e direct, superando objeções comuns.',
+              },
+            ],
+            exam: [
+              {
+                statement:
+                  'Por que o ritmo semanal inclui abordagem comercial ativa junto com o estudo?',
+                options: [
+                  {
+                    id: 'a',
+                    text: 'Para que o conhecimento gere retorno financeiro rápido e validação no mercado real',
+                  },
+                  { id: 'b', text: 'Apenas para ocupar mais tempo do aluno' },
+                  { id: 'c', text: 'Não há relação entre técnica e mercado' },
+                  { id: 'd', text: 'Para evitar a prática de novos exercícios' },
+                ],
+                correct_option: 'a',
+                explanation:
+                  'A combinação de sprint de habilidade com sprint comercial transforma conhecimento em renda ativa.',
+              },
+            ],
+          },
+        ]
+      }
+
+      function buildCanonicalFinalDelivery(courseTitle, pos) {
+        const defaultPositioning =
+          pos || 'Transformo conhecimento em soluções práticas para profissionais e empresas.'
+        return {
+          title: 'Mini Portfólio',
+          positioning: defaultPositioning,
+          items: [
+            '1 Apresentação profissional do tema',
+            '2 Guia PDF com funções essenciais',
+            '3 Proposta de serviço editável',
+            '4 Vídeo pitch 60s',
+            "5 Case 'antes/depois'",
+          ],
+        }
+      }
+
+      function buildCanonicalWeeklyPace() {
+        return {
+          sprint_1: {
+            title: 'Sprint 1: Habilidade (45 min)',
+            description: 'Estudar + praticar os conceitos técnicos',
+          },
+          sprint_2: {
+            title: 'Sprint 2: Comercial (45 min)',
+            description: 'Publicar + ofertar + fazer 5 abordagens diretas',
+          },
+          weekly_goals: [
+            '1 ativo novo no portfólio',
+            '1 oferta publicada',
+            '5 abordagens diretas (WhatsApp/direct)',
+          ],
+        }
+      }
+
+      function buildOldPedagogicalFallbackModules(courseTitle) {
         return [
           {
             order: 1,
@@ -711,7 +1226,6 @@ routerAdd(
       }
 
       if (!courseData || !Array.isArray(courseData.modules) || courseData.modules.length === 0) {
-        // Fallback pedagógico na sequência estrita
         const baseSlug = title
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
@@ -724,8 +1238,52 @@ routerAdd(
             'Formação completa com estrutura e roteiros gerados via IA Turbo na sequência lógica pedagógica.',
           tagline: 'Domine ' + title + ' do zero ao avançado com metodologia prática.',
           total_hours: '10h',
+          duration_weeks: 6,
           modules: buildPedagogicalFallbackModules(title),
+          final_delivery: buildCanonicalFinalDelivery(title),
+          positioning:
+            'Transformo conhecimento em soluções práticas para profissionais e empresas.',
+          weekly_pace: buildCanonicalWeeklyPace(),
+          weekly_goals: [
+            '1 ativo novo no portfólio',
+            '1 oferta publicada',
+            '5 abordagens diretas (WhatsApp/direct)',
+          ],
         }
+      }
+
+      // Garante presença e coerência de todos os campos do modelo turbo
+      if (!courseData.duration_weeks) {
+        courseData.duration_weeks = 6
+      }
+      if (!courseData.positioning) {
+        courseData.positioning =
+          (courseData.final_delivery && courseData.final_delivery.positioning) ||
+          'Transformo conhecimento em soluções práticas para profissionais e empresas.'
+      }
+      if (!courseData.final_delivery || !Array.isArray(courseData.final_delivery.items)) {
+        courseData.final_delivery = buildCanonicalFinalDelivery(
+          courseData.title || title,
+          courseData.positioning,
+        )
+      } else {
+        if (!courseData.final_delivery.positioning) {
+          courseData.final_delivery.positioning = courseData.positioning
+        }
+        if (!courseData.final_delivery.title) {
+          courseData.final_delivery.title = 'Mini Portfólio'
+        }
+      }
+      if (!courseData.weekly_pace || !courseData.weekly_pace.sprint_1) {
+        courseData.weekly_pace = buildCanonicalWeeklyPace()
+      }
+      if (!Array.isArray(courseData.weekly_goals) || courseData.weekly_goals.length === 0) {
+        courseData.weekly_goals = (courseData.weekly_pace &&
+          courseData.weekly_pace.weekly_goals) || [
+          '1 ativo novo no portfólio',
+          '1 oferta publicada',
+          '5 abordagens diretas (WhatsApp/direct)',
+        ]
       }
 
       // Normaliza rigorosamente o campo order (1..N) e as aulas de cada módulo
@@ -767,6 +1325,37 @@ routerAdd(
           courseRec.set('description', courseData.description || description)
           courseRec.set('price', 249.99)
           courseRec.set('active', true)
+
+          // Persistir campos específicos do modelo Turbo gerado
+          try {
+            courseRec.set('duration_weeks', Number(courseData.duration_weeks) || 6)
+          } catch (_) {}
+          try {
+            courseRec.set('positioning', String(courseData.positioning || ''))
+          } catch (_) {}
+          try {
+            courseRec.set('final_delivery', courseData.final_delivery)
+          } catch (_) {}
+          try {
+            courseRec.set('weekly_pace', courseData.weekly_pace)
+          } catch (_) {}
+          try {
+            courseRec.set('weekly_goals', courseData.weekly_goals)
+          } catch (_) {}
+          try {
+            courseRec.set('turbo_metadata', {
+              generated_at: new Date().toISOString(),
+              generator_version: '2.0.0',
+              model: 'turbo-4x3-model',
+              total_modules: Array.isArray(courseData.modules) ? courseData.modules.length : 0,
+              total_lessons: Array.isArray(courseData.modules)
+                ? courseData.modules.reduce(function (acc, cur) {
+                    return acc + (Array.isArray(cur.lessons) ? cur.lessons.length : 0)
+                  }, 0)
+                : 0,
+            })
+          } catch (_) {}
+
           $app.save(courseRec)
           createdCourseId = courseRec.id
 
@@ -910,45 +1499,20 @@ routerAdd(
         course: {
           title: safeTitle,
           slug: 'curso-' + Date.now(),
-          description: 'Estrutura pedagógica prática gerada no modo de contingência Conectinove.',
-          tagline: 'Domine as competências essenciais com método focado em mercado.',
-          total_hours: '6h',
-          modules: [
-            {
-              order: 1,
-              title: 'M1: Fundamentos Práticos',
-              icon: '🔍',
-              badge_label: 'Módulo 1',
-              description: 'Bases fundamentais e conceitos operacionais essenciais.',
-              tecnica_text: 'Prints de protocolos + checklist diário.',
-              mercado_text: 'PDF-isca para captação de clientes.',
-              portfolio_text: 'Apresentação executiva pronta em PDF.',
-              lessons: [
-                {
-                  order: 1,
-                  title: 'Introdução e Primeiros Passos',
-                  description: 'Visão geral prática do conteúdo com Método Conectinove.',
-                  duration_minutes: 15,
-                },
-                {
-                  order: 2,
-                  title: 'Configuração do Ambiente e Ferramentas',
-                  description: 'Como preparar os recursos necessários.',
-                  duration_minutes: 12,
-                },
-              ],
-              exam: [
-                {
-                  statement: 'Qual é o primeiro passo para o sucesso prático?',
-                  options: [
-                    { id: 'a', text: 'Dominar os fundamentos e checklist operacional' },
-                    { id: 'b', text: 'Pular a execução dos exercícios' },
-                  ],
-                  correct_option: 'a',
-                  explanation: 'A fixação prática orientada garante a aprendizagem sólida.',
-                },
-              ],
-            },
+          description:
+            'Estrutura pedagógica prática e completa com 4 módulos de 3 aulas gerada no padrão turbo.',
+          tagline: 'Domine ' + safeTitle + ' do zero ao avançado com metodologia prática.',
+          total_hours: '10h',
+          duration_weeks: 6,
+          modules: buildPedagogicalFallbackModules(safeTitle),
+          final_delivery: buildCanonicalFinalDelivery(safeTitle),
+          positioning:
+            'Transformo conhecimento em soluções práticas para profissionais e empresas.',
+          weekly_pace: buildCanonicalWeeklyPace(),
+          weekly_goals: [
+            '1 ativo novo no portfólio',
+            '1 oferta publicada',
+            '5 abordagens diretas (WhatsApp/direct)',
           ],
         },
       })

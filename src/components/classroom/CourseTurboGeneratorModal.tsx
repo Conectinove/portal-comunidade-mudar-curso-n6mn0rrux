@@ -20,6 +20,15 @@ import {
   Network,
   Home,
   Zap,
+  MoreVertical,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  Trash2,
+  Edit2,
+  Quote,
+  Target,
+  FileText,
 } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -31,12 +40,21 @@ import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
   fetchTurboAiSuggestions,
   generateTurboCourse,
+  generateTurboExtraModule,
   saveCourseHeaderSettings,
   type TurboSuggestionItem,
   type TurboGeneratedCourse,
+  type TurboGeneratedModule,
 } from '@/services/community'
+import { pb } from '@/lib/pocketbase/client'
 import { detectTrackForCourse } from './StandardizeCatalogModal'
 import { cn } from '@/lib/utils'
 
@@ -111,6 +129,7 @@ export function CourseTurboGeneratorModal({
   // Estados de Geração, Erro e Sucesso/Continuidade Pós-Geração
   const [generating, setGenerating] = useState(false)
   const [previewCourse, setPreviewCourse] = useState<TurboGeneratedCourse | null>(null)
+  const [savedCourseId, setSavedCourseId] = useState<string | undefined>(undefined)
   const [savingCourse, setSavingCourse] = useState(false)
   const [isGeneratedFallback, setIsGeneratedFallback] = useState(false)
   const [generatedSuccessData, setGeneratedSuccessData] = useState<{
@@ -261,7 +280,7 @@ export function CourseTurboGeneratorModal({
       category: category.trim(),
       generate_thumbnails: generateThumbnails,
       generate_scripts: generateScripts,
-      save: false, // Primeiro gera a estrutura para preview
+      save: true, // Salva diretamente no banco para suportar preview completo com IDs e edição
     }
     try {
       const result = await generateTurboCourse(currentParams)
@@ -276,141 +295,17 @@ export function CourseTurboGeneratorModal({
         result.course.modules.length > 0
       ) {
         setPreviewCourse(result.course)
+        if (result.course_id) {
+          setSavedCourseId(result.course_id)
+        }
+        onCourseCreated?.()
         if (result.fallback) {
-          toast.success('Estrutura do curso gerada com sucesso (modo reserva Conectinove)!')
+          toast.success('Curso gerado com sucesso (modo reserva estruturado)!')
         } else {
-          toast.success('Estrutura completa do curso gerada com sucesso! Veja o preview.')
+          toast.success('Curso completo gerado e salvo com sucesso!')
         }
       } else {
-        // Fallback garantido localmente na sequência pedagógica oficial
-        const cTitle = courseName.trim() || 'Curso Prático Conectinove'
-        const fallbackCourse = {
-          title: cTitle,
-          slug: 'curso-' + Date.now(),
-          description:
-            description.trim() ||
-            'Formação completa com metodologia prática na sequência pedagógica.',
-          tagline: 'Domine a prática com o Método Conectinove.',
-          total_hours: '10h',
-          modules: [
-            {
-              order: 1,
-              title: `Introdução ao ${cTitle}`,
-              icon: '🚀',
-              badge_label: 'Módulo 1',
-              description: 'Visão geral panorâmica, nivelamento e objetivos da formação.',
-              tecnica_text: 'Prints de protocolos + checklist operacional diário.',
-              mercado_text: 'PDF-isca para captação de clientes.',
-              portfolio_text: 'Apresentação executiva pronta em PDF.',
-              lessons: [
-                {
-                  order: 1,
-                  title: 'Boas-vindas e Visão Geral',
-                  description: 'Visão panorâmica do curso e metodologia.',
-                  duration_minutes: 12,
-                },
-                {
-                  order: 2,
-                  title: 'Nivelamento e Conceitos Essenciais',
-                  description: 'Conceitos centrais com aplicação prática imediata.',
-                  duration_minutes: 15,
-                },
-              ],
-              exam: [
-                {
-                  statement: `Qual o objetivo principal do Módulo 1 em ${cTitle}?`,
-                  options: [
-                    { id: 'a', text: 'Nivelar os fundamentos e alinhar a trilha de aprendizado' },
-                    { id: 'b', text: 'Pular para projetos avançados' },
-                  ],
-                  correct_option: 'a',
-                  explanation: 'O alinhamento pedagógico constrói a base sólida.',
-                },
-              ],
-            },
-            {
-              order: 2,
-              title: `Fundamentos e Estratégia de ${cTitle}`,
-              icon: '🎯',
-              badge_label: 'Módulo 2',
-              description: 'Bases teóricas consolidadas, estratégias e padrões executivos.',
-              tecnica_text: 'Templates estratégicos e documentação de processos.',
-              mercado_text: 'Mapeamento de demandas e posicionamento.',
-              portfolio_text: 'Planejamento estratégico estruturado.',
-              lessons: [
-                {
-                  order: 1,
-                  title: 'Pilares Estratégicos Fundamentais',
-                  description: 'Compreensão aprofundada dos pilares do setor.',
-                  duration_minutes: 15,
-                },
-                {
-                  order: 2,
-                  title: 'Modelos de Execução Prática',
-                  description: 'Como estruturar fluxos de alto impacto.',
-                  duration_minutes: 18,
-                },
-              ],
-            },
-            {
-              order: 3,
-              title: 'Atividades Práticas',
-              icon: '🛠️',
-              badge_label: 'Módulo 3',
-              description: 'Laboratórios práticos, exercícios aplicados e geração de portfólio.',
-              tecnica_text: 'Guia de laboratório com checklist passo a passo.',
-              mercado_text: 'Estudos de caso reais com feedback de mercado.',
-              portfolio_text: 'Projeto prático para o portfólio do aluno.',
-              lessons: [
-                {
-                  order: 1,
-                  title: 'Laboratório Prático Guiado',
-                  description: 'Execução passo a passo de projeto real.',
-                  duration_minutes: 25,
-                },
-              ],
-            },
-            {
-              order: 4,
-              title: 'Vídeos Recomendados',
-              icon: '🎬',
-              badge_label: 'Módulo 4',
-              description: 'Curadoria de referências, palestras e aprofundamento audiovisual.',
-              tecnica_text: 'Roteiros de análise de cases reais gravados.',
-              mercado_text: 'Tendências comentadas por profissionais de ponta.',
-              portfolio_text: 'Ficha de síntese e insights aplicados.',
-              lessons: [
-                {
-                  order: 1,
-                  title: 'Análise de Cases Audiovisuais',
-                  description: 'Curadoria de palestras e referências comentadas.',
-                  duration_minutes: 20,
-                },
-              ],
-            },
-            {
-              order: 5,
-              title: 'Conclusão',
-              icon: '🏆',
-              badge_label: 'Módulo 5',
-              description: 'Síntese das competências adquiridas, validação e próximos passos.',
-              tecnica_text: 'Checklist final de validação profissional.',
-              mercado_text: 'Plano de posicionamento de carreira.',
-              portfolio_text: 'Portfólio consolidado e certificação.',
-              lessons: [
-                {
-                  order: 1,
-                  title: 'Síntese Final e Próximos Passos',
-                  description: 'Consolidação das habilidades e emissão do certificado.',
-                  duration_minutes: 15,
-                },
-              ],
-            },
-          ],
-        }
-        setIsGeneratedFallback(true)
-        setPreviewCourse(fallbackCourse)
-        toast.success('Estrutura do curso gerada com sucesso!')
+        toast.error('Não foi possível gerar a estrutura do curso. Tente novamente.')
       }
     } catch (err: any) {
       const rawMsg = err.message || 'Erro ao gerar curso com IA Turbo.'

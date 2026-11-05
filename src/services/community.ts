@@ -8239,12 +8239,36 @@ export interface TurboGeneratedModule {
   exam?: TurboGeneratedQuestion[]
 }
 
+export interface TurboCourseFinalDelivery {
+  title?: string
+  positioning?: string
+  items?: string[]
+}
+
+export interface TurboCourseWeeklyPace {
+  sprint_1?: {
+    title: string
+    description: string
+  }
+  sprint_2?: {
+    title: string
+    description: string
+  }
+  weekly_goals?: string[]
+}
+
 export interface TurboGeneratedCourse {
+  id?: string
   title: string
   slug?: string
   description: string
   tagline?: string
   total_hours?: string
+  duration_weeks?: number
+  positioning?: string
+  final_delivery?: TurboCourseFinalDelivery
+  weekly_pace?: TurboCourseWeeklyPace
+  weekly_goals?: string[]
   modules: TurboGeneratedModule[]
 }
 
@@ -8301,7 +8325,7 @@ export async function generateTurboCourse(params: {
     )
   }
 
-  // Fallback de contingência local estruturado Método Conectinove
+  // Fallback de contingência local estruturado com o modelo canônico 4x3 (12 aulas)
   const title = (params.title || 'Curso Prático Conectinove').trim()
   const baseSlug = title
     .toLowerCase()
@@ -8316,117 +8340,176 @@ export async function generateTurboCourse(params: {
       slug: baseSlug || 'curso-turbo-' + Date.now(),
       description:
         params.description ||
-        'Formação estruturada com Método Conectinove conectando técnica, mercado e portfólio.',
+        'Este curso capacita alunos e profissionais a dominarem as habilidades essenciais para criar peças e soluções de alto impacto com agilidade e estética apurada.',
       tagline: 'Domine ' + title + ' do zero ao avançado com metodologia prática.',
-      total_hours: '6h',
+      total_hours: '10h',
+      duration_weeks: 6,
+      positioning: 'Transformo conhecimento em soluções práticas para profissionais e empresas.',
+      final_delivery: {
+        title: 'Mini Portfólio',
+        positioning: 'Transformo conhecimento em soluções práticas para profissionais e empresas.',
+        items: [
+          '1 Apresentação profissional do tema',
+          '2 Guia PDF com funções essenciais',
+          '3 Proposta de serviço editável',
+          '4 Vídeo pitch 60s',
+          "5 Case 'antes/depois'",
+        ],
+      },
+      weekly_pace: {
+        sprint_1: {
+          title: 'Sprint 1: Habilidade (45 min)',
+          description: 'Estudar + praticar os conceitos técnicos',
+        },
+        sprint_2: {
+          title: 'Sprint 2: Comercial (45 min)',
+          description: 'Publicar + ofertar + fazer 5 abordagens diretas',
+        },
+        weekly_goals: [
+          '1 ativo novo no portfólio',
+          '1 oferta publicada',
+          '5 abordagens diretas (WhatsApp/direct)',
+        ],
+      },
+      weekly_goals: [
+        '1 ativo novo no portfólio',
+        '1 oferta publicada',
+        '5 abordagens diretas (WhatsApp/direct)',
+      ],
       modules: [
         {
           order: 1,
-          title: 'M1: Fundamentos de ' + title,
-          icon: '🔍',
+          title: 'Módulo 1: Fundamentos e Interface',
+          icon: '🎨',
           badge_label: 'Módulo 1',
-          description: 'Bases fundamentais e conceitos operacionais essenciais.',
-          tecnica_text: 'Prints de protocolos + checklist operacional diário.',
-          mercado_text: 'PDF-isca para captação de clientes e primeiros contatos.',
-          portfolio_text: 'Apresentação executiva pronta em PDF e mockup.',
+          description:
+            'Navegação, ferramentas essenciais, configuração de paletas e tipografia profissional.',
+          tecnica_text: 'Grid, alinhamento, paleta de cores e atalhos de produtividade.',
+          mercado_text: 'Identidade visual padronizada para marcas e clientes.',
+          portfolio_text: 'Moodboard e guia de estilo da marca em PDF.',
           lessons: [
             {
               order: 1,
-              title: 'Introdução e Conceitos Chave',
-              description: 'Visão geral prática do conteúdo com Método Conectinove.',
+              title: 'Primeiros Passos no ' + title + ' e Visão Geral da Interface',
+              description:
+                'Estrutura da interface, ferramentas essenciais e atalhos para acelerar seu fluxo criativo.',
               duration_minutes: 15,
-              script:
-                'Gancho inicial de 30 segundos, contextualização do mercado e aplicação do primeiro protocolo prático.',
             },
             {
               order: 2,
-              title: 'Ferramentas e Métodos Operacionais',
-              description: 'Como configurar o ambiente de trabalho e arquivos essenciais.',
-              duration_minutes: 12,
-              script:
-                'Passo a passo detalhado na ferramenta com demonstração de tela e melhores práticas.',
+              title: 'Hierarquia Visual, Tipografia e Cores Estratégicas',
+              description:
+                'Como combinar fontes, criar contraste e estruturar informações que retêm a atenção visual.',
+              duration_minutes: 18,
             },
             {
               order: 3,
-              title: 'Rotinas e Boas Práticas',
-              description: 'Protocolos de qualidade, agilidade e prevenção de erros.',
-              duration_minutes: 18,
-              script:
-                'Checklist de validação, atalhos eficientes e dicas de produtividade profissional.',
-            },
-            {
-              order: 4,
-              title: 'Primeiro Projeto Prático',
-              description: 'Aplicação imediata com passos guiados e artefato final.',
-              duration_minutes: 10,
-              script:
-                'Execução do projeto do módulo com critérios para inclusão direta no portfólio do aluno.',
-            },
-          ],
-          exam: [
-            {
-              statement: 'Qual é o primeiro passo essencial para dominar ' + title + '?',
-              options: [
-                { id: 'a', text: 'Pular a etapa teórica' },
-                { id: 'b', text: 'Dominar os fundamentos e checklist prático' },
-                { id: 'c', text: 'Terceirizar a execução sem conhecer' },
-                { id: 'd', text: 'Apenas ler sem praticar' },
-              ],
-              correct_option: 'b',
-              explanation:
-                'Os fundamentos aliados à repetição prática diária constroem a base do aprendizado sólido no Método Conectinove.',
-            },
-            {
-              statement: 'Como o tripé Conectinove é aplicado neste módulo?',
-              options: [
-                {
-                  id: 'a',
-                  text: 'Técnica (protocolos), Mercado (captação) e Portfólio (artefato entregável)',
-                },
-                { id: 'b', text: 'Apenas leitura de slides sem exercícios' },
-                { id: 'c', text: 'Somente aulas gravadas sem materiais de apoio' },
-                { id: 'd', text: 'Foco exclusivo em provas sem projeto real' },
-              ],
-              correct_option: 'a',
-              explanation:
-                'O Método Conectinove conecta cada aula a protocolos técnicos, demandas reais de mercado e entrega de portfólio.',
+              title: 'Organização de Pastas, Brand Kit e Ativos da Marca',
+              description:
+                'Crie seu Brand Kit com paletas, logotipos e tipografias oficiais para produzir com velocidade.',
+              duration_minutes: 15,
             },
           ],
         },
         {
           order: 2,
-          title: 'M2: Aplicação Avançada e Otimização',
-          icon: '⚡',
+          title: 'Módulo 2: Criação de Conteúdo para Redes Sociais',
+          icon: '📱',
           badge_label: 'Módulo 2',
-          description: 'Técnicas intermediárias e automação de processos.',
-          tecnica_text: 'Modelos prontos e planilhas dinâmicas.',
-          mercado_text: 'Proposta comercial estruturada para clientes.',
-          portfolio_text: 'Case documentado de melhoria de eficiência.',
+          description:
+            'Formatos para Instagram, carrosséis magnéticos, posts institucionais e capas para reels.',
+          tecnica_text: 'Grids de corte para carrossel contínuo e micro-animações.',
+          mercado_text: 'Peças com foco em retenção e taxa de compartilhamento.',
+          portfolio_text: 'Carrossel infinito de 5 telas pronto para publicação.',
           lessons: [
             {
               order: 1,
-              title: 'Otimização de Fluxos de Trabalho',
-              description: 'Técnicas para dobrar a velocidade de entrega.',
-              duration_minutes: 15,
+              title: 'Carrosséis Magnéticos: Estrutura Infinita e Retenção',
+              description:
+                'Técnica de corte contínuo, elementos de transição e storytelling visual em múltiplas lâminas.',
+              duration_minutes: 20,
             },
             {
               order: 2,
-              title: 'Casos Reais e Resolução de Problemas',
-              description: 'Como lidar com exceções e desafios práticos.',
-              duration_minutes: 20,
+              title: 'Posts Únicos e Capas de Vídeo de Alta Conversão',
+              description:
+                'Design focado em títulos fortes, miniaturas para Reels/YouTube e pontos focais magnéticos.',
+              duration_minutes: 18,
+            },
+            {
+              order: 3,
+              title: 'Animações Dinâmicas e Stories Interativos',
+              description:
+                'Como adicionar transições sutis e criar stickers e layouts de interação que geram respostas.',
+              duration_minutes: 16,
             },
           ],
-          exam: [
+        },
+        {
+          order: 3,
+          title: 'Módulo 3: Recursos Avançados e IA no ' + title,
+          icon: '✨',
+          badge_label: 'Módulo 3',
+          description:
+            'Estúdio Mágico, remoção e edição com IA, criação em lote e mockups realistas de impacto.',
+          tecnica_text: 'Ferramentas mágicas, expansão com IA e automação via CSV.',
+          mercado_text: 'Produção em escala de dezenas de criativos em minutos.',
+          portfolio_text: 'Coleção de 30 criativos gerados em lote e mockup 3D.',
+          lessons: [
             {
-              statement: 'Qual o principal benefício da otimização de fluxos?',
-              options: [
-                { id: 'a', text: 'Aumento de retrabalho' },
-                { id: 'b', text: 'Agilidade com precisão técnica' },
-                { id: 'c', text: 'Diminuição da qualidade' },
-                { id: 'd', text: 'Ignorar padrões de mercado' },
-              ],
-              correct_option: 'b',
-              explanation: 'Processos padronizados garantem agilidade sem perda de qualidade.',
+              order: 1,
+              title: 'Estúdio Mágico: Edição, Expansão e Borracha com IA',
+              description:
+                'Use o poder da inteligência artificial para remover fundos, expandir fotos e substituir objetos.',
+              duration_minutes: 22,
+            },
+            {
+              order: 2,
+              title: 'Criação em Lote: Produza 30 Posts em Menos de 5 Minutos',
+              description:
+                'Conecte planilhas de dados para gerar dezenas de variações de criativos automaticamente.',
+              duration_minutes: 20,
+            },
+            {
+              order: 3,
+              title: 'Smartmockups e Apresentações Comerciais 3D',
+              description:
+                'Insira suas peças em telas de smartphones, laptops, livros e peças físicas para clientes.',
+              duration_minutes: 18,
+            },
+          ],
+        },
+        {
+          order: 4,
+          title: 'Módulo 4: Projeto Final e Portfólio',
+          icon: '🚀',
+          badge_label: 'Módulo 4',
+          description:
+            'Consolidação de mini portfólio, proposta comercial editável, apresentação e pitch em vídeo.',
+          tecnica_text: 'Fechamento de arquivos, exportação para impressão e web.',
+          mercado_text: 'Oferta ativa de serviços de design e captação de clientes.',
+          portfolio_text: 'Mini Portfólio com 5 entregáveis reais e proposta de serviço.',
+          lessons: [
+            {
+              order: 1,
+              title: 'Montagem do Mini Portfólio Profissional no Canva Sites',
+              description:
+                'Reúna seus melhores trabalhos em um site responsivo e público publicado gratuitamente no Canva.',
+              duration_minutes: 25,
+            },
+            {
+              order: 2,
+              title: 'Proposta Comercial Irrecusável e Guia de Serviços',
+              description:
+                'Crie uma proposta de orçamento elegante e persuasiva pronta para ser enviada a potenciais clientes.',
+              duration_minutes: 20,
+            },
+            {
+              order: 3,
+              title: 'Gravação do Pitch de 60s e Estratégia de Prospecção Ativa',
+              description:
+                'Como apresentar suas soluções em vídeo curto e executar suas 5 abordagens diretas semanais.',
+              duration_minutes: 18,
             },
           ],
         },
@@ -8629,6 +8712,79 @@ export async function saveClassroomLabHistory(data: {
   } catch (err) {
     console.warn('Erro ao persistir histórico do lab:', err)
     return null
+  }
+}
+
+export async function generateTurboExtraModule(params: {
+  course_id?: string
+  course_title: string
+  existing_modules_count?: number
+  topic?: string
+  save?: boolean
+}): Promise<{
+  success: boolean
+  module: TurboGeneratedModule
+  module_id?: string
+}> {
+  try {
+    const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/generate-extra-module`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: pb.authStore.token,
+      },
+      body: JSON.stringify(params),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data && data.module) {
+        return data
+      }
+    }
+  } catch (err) {
+    console.warn('Erro ao chamar backend generate-extra-module:', err)
+  }
+
+  const nextOrder = (params.existing_modules_count || 4) + 1
+  const modTitle = params.topic
+    ? `Módulo ${nextOrder}: ${params.topic}`
+    : `Módulo ${nextOrder}: Aprofundamento Prático`
+
+  return {
+    success: true,
+    module: {
+      order: nextOrder,
+      title: modTitle,
+      icon: '💡',
+      badge_label: `Módulo ${nextOrder}`,
+      description: `Módulo adicional focado em expansão técnica e novas competências para ${params.course_title}.`,
+      tecnica_text: 'Protocolos avançados e checklists operacionais específicos.',
+      mercado_text: 'Aplicação direta em novas oportunidades de prestação de serviço.',
+      portfolio_text: 'Artefato prático complementar para o portfólio.',
+      lessons: [
+        {
+          order: 1,
+          title: `Fundamentos Práticos: ${params.topic || 'Conceitos Chave'}`,
+          description: 'Visão aprofundada com aplicação prática imediata.',
+          duration_minutes: 18,
+          script: 'Apresentação do novo recurso com exemplos reais de aplicação.',
+        },
+        {
+          order: 2,
+          title: `Execução Passo a Passo: ${params.topic || 'Fluxo Operacional'}`,
+          description: 'Construção orientada na ferramenta com melhores práticas.',
+          duration_minutes: 20,
+          script: 'Tutorial tela a tela para fixação de comandos e atalhos.',
+        },
+        {
+          order: 3,
+          title: 'Entrega Prática e Validação Comercial',
+          description: 'Fechamento do ativo com checklist e critérios de qualidade.',
+          duration_minutes: 15,
+          script: 'Como embalar o resultado para clientes e prospecção direta.',
+        },
+      ],
+    },
   }
 }
 
