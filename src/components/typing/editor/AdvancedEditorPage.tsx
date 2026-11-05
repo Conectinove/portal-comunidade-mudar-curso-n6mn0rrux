@@ -87,6 +87,7 @@ import {
   EditorCollabManager,
   type CollabUserPresence,
   type CollabSessionPayload,
+  type CollabActionRecord,
 } from '@/services/editorCollabService'
 import pb from '@/lib/pocketbase/client'
 import {
@@ -97,7 +98,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { FileSpreadsheet, Plus, HardDrive, Users, Radio } from 'lucide-react'
+import { FileSpreadsheet, Plus, HardDrive, Users, Radio, History } from 'lucide-react'
 
 interface AdvancedEditorPageProps {
   /** Slug do lab de origem (ex.: "digitacao"); usado no voltar ao Portal. */
@@ -285,6 +286,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [collabEditors, setCollabEditors] = useState<CollabUserPresence[]>([])
   const [collabManager, setCollabManager] = useState<EditorCollabManager | null>(null)
   const [remoteUpdateAlert, setRemoteUpdateAlert] = useState<string | null>(null)
+  const [showHistoryPanel, setShowHistoryPanel] = useState(false)
+  const [collabActions, setCollabActions] = useState<CollabActionRecord[]>([])
 
   const [stats, setStats] = useState({ words: 0, chars: 0, lines: 1 })
 
@@ -376,6 +379,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
 
     setSaveStatus('saving')
     try {
+      if (collabManager && pb.authStore.isValid) {
+        void collabManager.logAction('document_save', `salvou alterações no documento`)
+      }
       const res = await saveEditorDocumentState({
         html,
         title: docTitle,
@@ -409,6 +415,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     excelGrid,
     codeFiles,
     presentationSlides,
+    collabManager,
   ])
 
   // Debounce automático de 1000ms após qualquer digitação/alteração de estatísticas
@@ -464,6 +471,14 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     })
 
     manager.updateLocalSpace(activeSpace)
+    manager.logAction('session_join', `${currentUserName} entrou no documento`)
+    void manager.subscribeToActions((rec) => {
+      if (!active) return
+      setCollabActions((prev) => {
+        if (prev.some((a) => a.id === rec.id)) return prev
+        return [rec, ...prev].slice(0, 30)
+      })
+    })
     manager.setOnRemoteUpdate((payload: CollabSessionPayload) => {
       if (!active) return
       setRemoteUpdateAlert(`Alteração recebida de ${payload.authorName || 'um colaborador'}`)
@@ -498,6 +513,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         if (active && record) {
           setCollabManager(manager)
           setCollabActive(true)
+          const recent = await manager.loadRecentActions(30)
+          if (active) setCollabActions(recent)
         }
       } catch (err) {
         console.warn('[Collab] Falha na inicialização da sessão:', err)
@@ -940,6 +957,11 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               { label: 'Portal', icon: <ExternalLink className="w-4 h-4" />, run: goPortal },
               { label: 'Compartilhar', icon: <Share2 className="w-4 h-4" />, run: shareLink },
               {
+                label: 'Histórico',
+                icon: <History className="w-4 h-4" />,
+                run: () => setShowHistoryPanel((v) => !v),
+              },
+              {
                 label: 'Exportar',
                 icon: <FileDown className="w-4 h-4" />,
                 run: () => exportDocument('pdf'),
@@ -954,7 +976,12 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 key={item.label}
                 type="button"
                 onClick={item.run}
-                className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-violet-100 dark:hover:bg-violet-900/40 hover:text-violet-700 dark:hover:text-violet-200 transition-colors whitespace-nowrap"
+                className={cn(
+                  'h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap',
+                  item.label === 'Histórico' && showHistoryPanel
+                    ? 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-200'
+                    : 'text-neutral-600 dark:text-neutral-300 hover:bg-violet-100 dark:hover:bg-violet-900/40 hover:text-violet-700 dark:hover:text-violet-200',
+                )}
               >
                 {item.icon}
                 <span className="hidden sm:inline">{item.label}</span>
@@ -983,6 +1010,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 onClick={() => {
                   setActiveSpace(sp.id)
                   setFontFamily(sp.fontFamily)
+                  if (collabManager && pb.authStore.isValid) {
+                    void collabManager.logAction('space_switch', `mudou para o espaço ${sp.label}`)
+                  }
                   toast.info(`Espaço "${sp.label}" ativado.`, {
                     description: 'Fonte padrão do espaço aplicada ao documento.',
                   })
@@ -1002,6 +1032,64 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
             ))}
           </div>
         </div>
+
+        {/* ══ PAINEL DE HISTÓRICO DAS ÚLTIMAS AÇÕES ══════════════════════════ */}
+        {showHistoryPanel && (
+          <div className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-4 py-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-neutral-700 dark:text-neutral-200 flex items-center gap-1.5">
+                <History className="w-3.5 h-3.5 text-violet-600" />
+                Histórico de ações do documento
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowHistoryPanel(false)}
+                className="text-[11px] font-bold text-neutral-500 hover:text-violet-600"
+              >
+                Fechar ✕
+              </button>
+            </div>
+            {collabActions.length === 0 ? (
+              <p className="text-xs text-neutral-500 py-2">
+                Nenhuma ação registrada ainda. As edições, trocas de espaço e entradas na sessão
+                aparecem aqui.
+              </p>
+            ) : (
+              <ul className="max-h-48 overflow-y-auto space-y-1 pr-1">
+                {collabActions.map((a) => {
+                  const color = collabColorFor(a.user_id)
+                  const d = new Date(a.created)
+                  return (
+                    <li
+                      key={a.id}
+                      className={cn(
+                        'flex items-center gap-2 text-xs px-2 py-1.5 rounded-lg border',
+                        color.soft,
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'w-5 h-5 rounded-full text-white text-[9px] font-black flex items-center justify-center shrink-0',
+                          color.bg,
+                        )}
+                      >
+                        {initialsFor(a.user_name)}
+                      </span>
+                      <span className="truncate flex-1 min-w-0">
+                        <span className="font-bold">{a.user_name}</span>{' '}
+                        <span className="opacity-80">{a.description}</span>
+                      </span>
+                      <span className="text-[10px] opacity-70 shrink-0 font-mono">
+                        {d.getHours().toString().padStart(2, '0')}:
+                        {d.getMinutes().toString().padStart(2, '0')}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )}
 
         {/* ══ BARRA DE FERRAMENTAS ══════════════════════════════════════════ */}
         <div className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 relative">

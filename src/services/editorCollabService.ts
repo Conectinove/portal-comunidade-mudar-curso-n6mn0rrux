@@ -26,6 +26,16 @@ export interface CollabSessionPayload {
   updatedAt: string
 }
 
+export interface CollabActionRecord {
+  id: string
+  document_key: string
+  user_id: string
+  user_name: string
+  action_type: string
+  description: string
+  created: string
+}
+
 export interface CollabSessionRecord {
   id: string
   document_key: string
@@ -254,6 +264,61 @@ export class EditorCollabManager {
       )
     } catch (err) {
       console.warn('[Collab] Falha ao transmitir broadcast:', err)
+    }
+  }
+
+  /** Registra uma ação no histórico do documento (coleção editor_collab_actions). */
+  public async logAction(actionType: string, description: string) {
+    if (!pb.authStore.isValid || !this.localAuthorId) return
+    try {
+      await pb.collection('editor_collab_actions').create(
+        {
+          document_key: this.documentKey,
+          user_id: this.localAuthorId,
+          user_name: this.localAuthorName,
+          action_type: actionType,
+          description,
+        },
+        { requestKey: null },
+      )
+    } catch (err) {
+      console.warn('[Collab] Falha ao registrar ação no histórico:', err)
+    }
+  }
+
+  /** Carrega as últimas ações do documento (mais recentes primeiro). */
+  public async loadRecentActions(limit = 30): Promise<CollabActionRecord[]> {
+    try {
+      const res = await pb
+        .collection('editor_collab_actions')
+        .getList<CollabActionRecord>(1, limit, {
+          filter: `document_key = "${this.documentKey}"`,
+          sort: '-created',
+          requestKey: null,
+        })
+      return res.items
+    } catch (err) {
+      console.warn('[Collab] Falha ao carregar histórico:', err)
+      return []
+    }
+  }
+
+  /** Assina novas ações do documento em tempo real. Retorna a função de cancelamento. */
+  public async subscribeToActions(cb: (record: CollabActionRecord) => void): Promise<() => void> {
+    try {
+      return await pb.collection('editor_collab_actions').subscribe<CollabActionRecord>(
+        '*',
+        (e) => {
+          if ((e.action === 'create' || e.action === 'update') && e.record) {
+            const rec = e.record as unknown as CollabActionRecord
+            if (rec.document_key === this.documentKey) cb(rec)
+          }
+        },
+        { filter: `document_key = "${this.documentKey}"` },
+      )
+    } catch (err) {
+      console.warn('[Collab] Falha ao assinar histórico:', err)
+      return () => {}
     }
   }
 
