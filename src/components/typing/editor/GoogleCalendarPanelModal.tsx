@@ -1,5 +1,5 @@
 // src/components/typing/editor/GoogleCalendarPanelModal.tsx
-// Painel / Modal de Integração com Google Agenda (Conta Própria de Cada Usuário).
+// Painel e modal de integração com Google Agenda (conta individual do usuário).
 // Utiliza enable_app_connectors ('googlecalendar') + ConnectorButton / skipConnectors.
 // Permite listar próximos compromissos e agendar revisão do documento com título, data/hora e link.
 
