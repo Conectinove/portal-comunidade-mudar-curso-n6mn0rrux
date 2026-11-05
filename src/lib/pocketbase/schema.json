@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T03:45:58.243Z",
+  "generatedAt": "2026-11-05T11:40:58.087Z",
   "collections": [
     {
       "name": "users",
@@ -3140,6 +3140,30 @@
         },
         {
           "name": "installments_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "turbo_metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "final_delivery",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "weekly_pace",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration_weeks",
           "type": "text",
           "required": false,
           "system": false
