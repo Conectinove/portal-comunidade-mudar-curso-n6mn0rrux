@@ -1,0 +1,31 @@
+/* src/pages/editor-print.css
+   Impressão/PDF do Editor Avançado v2.0: imprime somente o root dedicado da
+   página (id ctlabs-editor-v2-print-root), escondendo todo o resto do portal. */
+
+@media print {
+  body > #root {
+    display: none !important;
+  }
+  #ctlabs-editor-v2-print-root {
+    display: block !important;
+    position: static !important;
+    background: #ffffff !important;
+  }
+  #ctlabs-editor-v2-print-root header,
+  #ctlabs-editor-v2-print-root main ~ * {
+    display: none !important;
+  }
+  #ctlabs-editor-v2-print-root main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  #ctlabs-editor-v2-print-root .editor-v2-canvas {
+    min-height: auto !important;
+    padding: 24px !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  #ctlabs-editor-v2-print-root .editor-v2-doc-footer {
+    display: flex !important;
+  }
+}

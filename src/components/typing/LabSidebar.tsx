@@ -13,6 +13,7 @@ import {
   BookOpen,
   FolderOpen,
   Palette as PaletteIcon,
+  PenLine,
   Sparkles,
   Flame,
   Layers,
@@ -163,6 +164,13 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
       label: 'Textos & Exercícios',
       icon: FileText,
       href: '/typing-lab/textos-exercicios',
+    },
+    {
+      id: 'editor-avancado',
+      label: 'Editor Avançado v2.0',
+      icon: PenLine,
+      href: '/typing-lab/editor-avancado',
+      badge: 'v2.0',
     },
     {
       id: 'modo-corrida-60s',
