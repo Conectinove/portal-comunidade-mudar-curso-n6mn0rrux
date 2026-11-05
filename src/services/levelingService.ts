@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export interface LevelingStep {
   id: string
@@ -7,6 +7,7 @@ export interface LevelingStep {
   targetWpm: number
   targetAccuracy: number
   sampleText: string
+  exerciseText?: string
   order: number
 }
 
@@ -16,6 +17,10 @@ export interface LevelingTrack {
   subtitle: string
   badge: string
   color: string
+  level?: string
+  description?: string
+  recommendedWpm?: number
+  recommendedAccuracy?: number
   steps: LevelingStep[]
 }
 
@@ -38,8 +43,12 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
     id: 'fundamentos',
     title: 'Fundamentos do Teclado',
     subtitle: 'Domínio da linha guia, postura e teclas básicas sem olhar para as mãos',
+    description: 'Domínio da linha guia, postura e teclas básicas sem olhar para as mãos',
     badge: 'Iniciante ao Essencial',
+    level: 'Iniciante',
     color: 'emerald',
+    recommendedWpm: 30,
+    recommendedAccuracy: 94,
     steps: [
       {
         id: 'fund-1',
@@ -48,6 +57,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetWpm: 20,
         targetAccuracy: 95,
         sampleText:
+          'asdf jklç asdf jklç fa da la sa ka ja asdf jklç fa da la sa ka ja fadada salada calada falada alada.',
+        exerciseText:
           'asdf jklç asdf jklç fa da la sa ka ja asdf jklç fa da la sa ka ja fadada salada calada falada alada.',
         order: 1,
       },
@@ -59,6 +70,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetAccuracy: 94,
         sampleText:
           'gaga haha gado gola hoje hora halo folha galho filha gado gola haje gaha gado fadas jogadas folhas.',
+        exerciseText:
+          'gaga haha gado gola hoje hora halo folha galho filha gado gola haje gaha gado fadas jogadas folhas.',
         order: 2,
       },
       {
@@ -68,6 +81,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetWpm: 28,
         targetAccuracy: 93,
         sampleText:
+          'quero quatro queijo quarto porta perto prato preto praia torre terra tempo teoria texto teclado toque.',
+        exerciseText:
           'quero quatro queijo quarto porta perto prato preto praia torre terra tempo teoria texto teclado toque.',
         order: 3,
       },
@@ -79,6 +94,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetAccuracy: 92,
         sampleText:
           'zebra zero zona caixa cada caso vidro vida vale bolo bola bom bem mundo muito modo marca vento voz.',
+        exerciseText:
+          'zebra zero zona caixa cada caso vidro vida vale bolo bola bom bem mundo muito modo marca vento voz.',
         order: 4,
       },
       {
@@ -89,6 +106,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetAccuracy: 94,
         sampleText:
           'o vento suave soprava sobre o vale verde enquanto os barcos navegavam calmos pelo rio tranquilo.',
+        exerciseText:
+          'o vento suave soprava sobre o vale verde enquanto os barcos navegavam calmos pelo rio tranquilo.',
         order: 5,
       },
     ],
@@ -97,8 +116,12 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
     id: 'velocidade',
     title: 'Velocidade Intermediária',
     subtitle: 'Aceleração contínua, n-gramas frequentes e ritmo sustentado acima de 40 WPM',
+    description: 'Aceleração contínua, n-gramas frequentes e ritmo sustentado acima de 40 WPM',
     badge: 'Intermediário Fluente',
+    level: 'Intermediário',
     color: 'violet',
+    recommendedWpm: 45,
+    recommendedAccuracy: 95,
     steps: [
       {
         id: 'vel-1',
@@ -107,6 +130,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetWpm: 36,
         targetAccuracy: 94,
         sampleText:
+          'chuva chave cheiro ninho sonho vinho mulher melhor velho carro terra ferro passo nosso osso aquele.',
+        exerciseText:
           'chuva chave cheiro ninho sonho vinho mulher melhor velho carro terra ferro passo nosso osso aquele.',
         order: 1,
       },
@@ -118,6 +143,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetAccuracy: 95,
         sampleText:
           'para com como pelo mais este esta voce onde quando fazer poder dizer saber outro grande novo mesmo.',
+        exerciseText:
+          'para com como pelo mais este esta voce onde quando fazer poder dizer saber outro grande novo mesmo.',
         order: 2,
       },
       {
@@ -127,6 +154,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetWpm: 46,
         targetAccuracy: 94,
         sampleText:
+          'a consistencia na pratica diaria transforma pequenos esforcos em resultados extraordinarios no teclado.',
+        exerciseText:
           'a consistencia na pratica diaria transforma pequenos esforcos em resultados extraordinarios no teclado.',
         order: 3,
       },
@@ -139,6 +168,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetAccuracy: 93,
         sampleText:
           'trabalho continuo produz resultados visiveis quando dedicamos foco paciencia e metodo correto.',
+        exerciseText:
+          'trabalho continuo produz resultados visiveis quando dedicamos foco paciencia e metodo correto.',
         order: 4,
       },
       {
@@ -149,6 +180,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetAccuracy: 92,
         sampleText:
           'desenvolver velocidade exige soltar a tensao dos ombros e confiar plenamente na memoria motora dos dedos.',
+        exerciseText:
+          'desenvolver velocidade exige soltar a tensao dos ombros e confiar plenamente na memoria motora dos dedos.',
         order: 5,
       },
     ],
@@ -157,8 +190,12 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
     id: 'precisao',
     title: 'Precisão Avançada',
     subtitle: 'Pontuação complexa, números, acentuação e código com taxa de acerto acima de 97%',
+    description: 'Pontuação complexa, números, acentuação e código com taxa de acerto acima de 97%',
     badge: 'Avançado de Elite',
+    level: 'Avançado',
     color: 'indigo',
+    recommendedWpm: 50,
+    recommendedAccuracy: 98,
     steps: [
       {
         id: 'prec-1',
@@ -167,6 +204,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetWpm: 38,
         targetAccuracy: 96,
         sampleText:
+          'coração, afeição, maçã, bênção, ação, emoção, história, notícia, família, paciência, dedicação contínua.',
+        exerciseText:
           'coração, afeição, maçã, bênção, ação, emoção, história, notícia, família, paciência, dedicação contínua.',
         order: 1,
       },
@@ -178,6 +217,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetAccuracy: 96,
         sampleText:
           'Você sabia que o sucesso exige método? Sim, disciplina e consistência (diárias!) fazem toda a diferença.',
+        exerciseText:
+          'Você sabia que o sucesso exige método? Sim, disciplina e consistência (diárias!) fazem toda a diferença.',
         order: 2,
       },
       {
@@ -187,6 +228,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetWpm: 35,
         targetAccuracy: 97,
         sampleText:
+          'Pedido nº 1024/2026: R$ 497,00 com 15% de desconto via PIX! Código: #MC-9872 & suporte@mudarcurso.com.br',
+        exerciseText:
           'Pedido nº 1024/2026: R$ 497,00 com 15% de desconto via PIX! Código: #MC-9872 & suporte@mudarcurso.com.br',
         order: 3,
       },
@@ -198,6 +241,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetAccuracy: 97,
         sampleText:
           'const userScore = calculateWpm({ usefulChars: 1250, timeInSeconds: 60 }); return userScore >= 50;',
+        exerciseText:
+          'const userScore = calculateWpm({ usefulChars: 1250, timeInSeconds: 60 }); return userScore >= 50;',
         order: 4,
       },
       {
@@ -207,6 +252,8 @@ export const LEVELING_TRACKS: LevelingTrack[] = [
         targetWpm: 45,
         targetAccuracy: 98,
         sampleText:
+          'A verdadeira maestria na digitação não se mede apenas pela velocidade bruta, mas pela capacidade de escrever com clareza, ritmo impecável e confiança absoluta em cada toque.',
+        exerciseText:
           'A verdadeira maestria na digitação não se mede apenas pela velocidade bruta, mas pela capacidade de escrever com clareza, ritmo impecável e confiança absoluta em cada toque.',
         order: 5,
       },
@@ -359,5 +406,103 @@ export async function recordLevelingAttempt(params: {
   } catch (err) {
     console.warn('[levelingService] Erro ao registrar tentativa:', err)
     return { passed, unlockedNext: false, record: null }
+  }
+}
+
+export interface LevelingTrackProgressInfo {
+  track: LevelingTrack
+  steps: Array<
+    LevelingStep & {
+      status: 'completed' | 'current' | 'locked'
+      bestWpm: number
+      bestAccuracy: number
+      attemptsCount: number
+    }
+  >
+  completedStepsCount: number
+  totalStepsCount: number
+  percentComplete: number
+  isFullyCompleted: boolean
+}
+
+export interface LevelingProgressResponse {
+  tracks: LevelingTrackProgressInfo[]
+  totalCompleted: number
+  totalSteps: number
+  globalPercent: number
+  userRecords: Record<string, UserLevelingProgressRecord>
+}
+
+/**
+ * Busca o progresso de nivelamento combinando LEVELING_TRACKS com os registros do usuário
+ */
+export async function fetchLevelingProgress(userId?: string): Promise<LevelingProgressResponse> {
+  const userRecords = await fetchUserLevelingProgress(userId)
+
+  let totalCompleted = 0
+  let totalSteps = 0
+
+  const tracks: LevelingTrackProgressInfo[] = LEVELING_TRACKS.map((track) => {
+    let completedInTrack = 0
+
+    const steps = track.steps.map((step, index) => {
+      const key = `${track.id}:${step.id}`
+      const record = userRecords[key]
+
+      let status: 'completed' | 'current' | 'locked' = 'locked'
+      if (record?.status === 'completed') {
+        status = 'completed'
+        completedInTrack++
+        totalCompleted++
+      } else if (record?.status === 'current') {
+        status = 'current'
+      } else if (index === 0) {
+        // Primeira etapa de qualquer trilha sempre inicia desbloqueada/atual por padrão
+        status = 'current'
+      } else {
+        // Se a etapa anterior foi concluída, a atual fica 'current'
+        const prevKey = `${track.id}:${track.steps[index - 1].id}`
+        const prevRecord = userRecords[prevKey]
+        if (prevRecord?.status === 'completed') {
+          status = 'current'
+        }
+      }
+
+      totalSteps++
+
+      return {
+        ...step,
+        exerciseText: step.exerciseText || step.sampleText,
+        status,
+        bestWpm: record?.best_wpm || 0,
+        bestAccuracy: record?.best_accuracy || 0,
+        attemptsCount: record?.attempts_count || 0,
+      }
+    })
+
+    const completedStepsCount = completedInTrack
+    const totalStepsCount = track.steps.length
+    const percentComplete =
+      totalStepsCount > 0 ? Math.round((completedStepsCount / totalStepsCount) * 100) : 0
+    const isFullyCompleted = completedStepsCount === totalStepsCount
+
+    return {
+      track,
+      steps,
+      completedStepsCount,
+      totalStepsCount,
+      percentComplete,
+      isFullyCompleted,
+    }
+  })
+
+  const globalPercent = totalSteps > 0 ? Math.round((totalCompleted / totalSteps) * 100) : 0
+
+  return {
+    tracks,
+    totalCompleted,
+    totalSteps,
+    globalPercent,
+    userRecords,
   }
 }

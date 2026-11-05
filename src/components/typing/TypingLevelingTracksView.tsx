@@ -17,7 +17,6 @@ import { Badge } from '@/components/ui/badge'
 import {
   LEVELING_TRACKS,
   fetchLevelingProgress,
-  completeLevelingStep,
   type LevelingTrack,
   type LevelingStep,
 } from '@/services/levelingService'
@@ -25,7 +24,7 @@ import { toast } from 'sonner'
 
 export interface TypingLevelingTracksViewProps {
   userId?: string
-  onStartLevelingExercise: (exercise: {
+  onStartLevelingExercise?: (exercise: {
     trackId: string
     stepId: string
     title: string
@@ -33,12 +32,14 @@ export interface TypingLevelingTracksViewProps {
     targetAccuracy: number
     text: string
   }) => void
+  onStartExercise?: (exercise: any) => void
   className?: string
 }
 
 export function TypingLevelingTracksView({
   userId,
   onStartLevelingExercise,
+  onStartExercise,
   className = '',
 }: TypingLevelingTracksViewProps) {
   const [selectedTrackId, setSelectedTrackId] = useState<string>(LEVELING_TRACKS[0].id)
@@ -48,8 +49,17 @@ export function TypingLevelingTracksView({
   const loadProgress = async () => {
     setLoading(true)
     try {
-      const ids = await fetchLevelingProgress(userId)
-      setCompletedStepIds(ids)
+      const data = await fetchLevelingProgress(userId)
+      // Extrair IDs de todos os steps com status completed
+      const completed: string[] = []
+      data.tracks.forEach((t) => {
+        t.steps.forEach((s) => {
+          if (s.status === 'completed') {
+            completed.push(s.id)
+          }
+        })
+      })
+      setCompletedStepIds(completed)
     } catch (err) {
       console.warn('Erro ao carregar progresso de nivelamento:', err)
     } finally {
@@ -265,7 +275,7 @@ export function TypingLevelingTracksView({
 
                     {/* Preview de Texto do Exercício */}
                     <div className="p-2 rounded-lg bg-white/70 dark:bg-neutral-900/60 border border-neutral-200/60 dark:border-neutral-800 font-mono text-[11px] text-neutral-500 dark:text-neutral-400 line-clamp-1 select-none">
-                      "{step.exerciseText}"
+                      "{step.exerciseText || step.sampleText}"
                     </div>
                   </div>
                 </div>
@@ -299,16 +309,25 @@ export function TypingLevelingTracksView({
                     <Button
                       type="button"
                       size="sm"
-                      onClick={() =>
-                        onStartLevelingExercise({
+                      onClick={() => {
+                        const exercisePayload = {
                           trackId: currentTrack.id,
+                          trackTitle: currentTrack.title,
                           stepId: step.id,
+                          stageTitle: step.title,
                           title: `[${currentTrack.title}] ${step.title}`,
                           targetWpm: step.targetWpm,
+                          minWpm: step.targetWpm,
                           targetAccuracy: step.targetAccuracy,
-                          text: step.exerciseText,
-                        })
-                      }
+                          minAccuracy: step.targetAccuracy,
+                          text: step.exerciseText || step.sampleText,
+                        }
+                        if (onStartLevelingExercise) {
+                          onStartLevelingExercise(exercisePayload)
+                        } else if (onStartExercise) {
+                          onStartExercise(exercisePayload)
+                        }
+                      }}
                       className={`rounded-xl text-xs font-black gap-1.5 shadow-sm ${
                         isCurrent
                           ? 'bg-violet-600 hover:bg-violet-700 text-white'

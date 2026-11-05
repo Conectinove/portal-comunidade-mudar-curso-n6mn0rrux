@@ -18,7 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { toast } from 'sonner'
 
 export interface SessionFeedbackResult {
@@ -29,27 +29,54 @@ export interface SessionFeedbackResult {
   micro_drill_text: string
 }
 
-export interface SessionAiFeedbackPanelProps {
+export interface SessionFeedbackInputData {
   wpm: number
   accuracy: number
-  errorsCount: number
+  errors?: number
+  errorsCount?: number
   durationSeconds: number
+  totalChars?: number
+  correctChars?: number
+  targetText?: string
+  typedText?: string
+  backspacesCount?: number
+  lessonTitle?: string
+  category?: string
+  weakKeys?: string[]
+}
+
+export interface SessionAiFeedbackPanelProps {
+  // Suporte flexível tanto para props diretas quanto para sessionData (usado em TypingLab)
+  sessionData?: SessionFeedbackInputData
+  wpm?: number
+  accuracy?: number
+  errorsCount?: number
+  durationSeconds?: number
   weakKeys?: string[]
   lessonTitle?: string
   isAdminMaster?: boolean
-  onStartMicroDrill: (drill: { title: string; text: string }) => void
+  onStartMicroDrill?: (drill: { title: string; text: string }) => void
+  onPracticeDrill?: (drillText: string, drillTitle: string) => void
 }
 
 export function SessionAiFeedbackPanel({
-  wpm,
-  accuracy,
-  errorsCount,
-  durationSeconds,
-  weakKeys = [],
-  lessonTitle = 'Sessão de Digitação',
+  sessionData,
+  wpm: propWpm,
+  accuracy: propAccuracy,
+  errorsCount: propErrorsCount,
+  durationSeconds: propDurationSeconds,
+  weakKeys: propWeakKeys = [],
+  lessonTitle: propLessonTitle = 'Sessão de Digitação',
   isAdminMaster = false,
   onStartMicroDrill,
+  onPracticeDrill,
 }: SessionAiFeedbackPanelProps) {
+  const wpm = sessionData?.wpm ?? propWpm ?? 0
+  const accuracy = sessionData?.accuracy ?? propAccuracy ?? 0
+  const errorsCount = sessionData?.errorsCount ?? sessionData?.errors ?? propErrorsCount ?? 0
+  const durationSeconds = sessionData?.durationSeconds ?? propDurationSeconds ?? 0
+  const weakKeys = sessionData?.weakKeys ?? propWeakKeys
+  const lessonTitle = sessionData?.lessonTitle ?? propLessonTitle
   const [feedback, setFeedback] = useState<SessionFeedbackResult | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [tone, setTone] = useState<'motivador' | 'tecnico' | 'desafiador'>('motivador')
@@ -94,29 +121,27 @@ export function SessionAiFeedbackPanel({
         return
       }
 
-      const res = await fetch('/backend/v1/typing-lab/session-feedback', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${pb.authStore.token}`,
-        },
-        body: JSON.stringify({
-          wpm,
-          accuracy,
-          errors_count: errorsCount,
-          duration_seconds: durationSeconds,
-          weak_keys: topKeys,
-          lesson_title: lessonTitle,
-          tone: selectedTone,
-        }),
-      })
+      try {
+        const res = await pb.send<any>('/backend/v1/typing-lab/session-feedback', {
+          method: 'POST',
+          body: {
+            wpm,
+            accuracy,
+            errors_count: errorsCount,
+            duration_seconds: durationSeconds,
+            weak_keys: topKeys,
+            lesson_title: lessonTitle,
+            tone: selectedTone,
+          },
+        })
 
-      if (res.ok) {
-        const json = await res.json()
-        if (json.data && json.data.strengths) {
-          setFeedback(json.data)
+        if (res && (res.data?.strengths || res.strengths)) {
+          setFeedback(res.data || res)
           return
         }
+      } catch (sendErr) {
+        // Fallback local se a rota de IA do backend não responder
+        console.warn('[SessionAiFeedbackPanel] pb.send falhou, usando fallback local:', sendErr)
       }
 
       // Se falhar a rota, usa o fallback local enriquecido
@@ -282,12 +307,16 @@ export function SessionAiFeedbackPanel({
               <Button
                 type="button"
                 size="sm"
-                onClick={() =>
-                  onStartMicroDrill({
-                    title: feedback.micro_drill_title,
-                    text: feedback.micro_drill_text,
-                  })
-                }
+                onClick={() => {
+                  if (onPracticeDrill) {
+                    onPracticeDrill(feedback.micro_drill_text, feedback.micro_drill_title)
+                  } else if (onStartMicroDrill) {
+                    onStartMicroDrill({
+                      title: feedback.micro_drill_title,
+                      text: feedback.micro_drill_text,
+                    })
+                  }
+                }}
                 className="bg-white text-violet-800 hover:bg-violet-50 text-xs font-black rounded-xl gap-1.5 shadow-sm h-8 px-3"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />

@@ -452,7 +452,14 @@ export default function TypingLabPage() {
   const [lastSavedRecord, setLastSavedRecord] = useState<TypingSessionRecord | null>(null)
   const [isRetryingSync, setIsRetryingSync] = useState<boolean>(false)
   const [activeTab, setActiveTab] = useState<
-    'praticar' | 'curso' | 'boas_praticas' | 'corrida' | 'progresso' | 'teclado' | 'inicio_rapido'
+    | 'praticar'
+    | 'curso'
+    | 'boas_praticas'
+    | 'corrida'
+    | 'progresso'
+    | 'teclado'
+    | 'inicio_rapido'
+    | 'nivelamento'
   >('praticar')
   const quickStart = useLabQuickStart()
 
@@ -1965,14 +1972,16 @@ export default function TypingLabPage() {
                 userId={user?.id}
                 onStartExercise={(exercise) => {
                   setTargetText(exercise.text)
-                  setSelectedCategory(exercise.trackTitle)
-                  setSelectedModule(exercise.stageTitle)
-                  setOriginalMaterialText(exercise.text)
+                  setSelectedCategory(exercise.trackTitle || 'Nivelamento')
+                  setSelectedModule(exercise.stageTitle || 'Etapa')
                   setActiveTab('praticar')
                   resetPractice()
-                  toast.success(`Exercício de nivelamento carregado: ${exercise.stageTitle}`, {
-                    description: `Meta mínima: ${exercise.minWpm} PPM e ${exercise.minAccuracy}% de precisão.`,
-                  })
+                  toast.success(
+                    `Exercício de nivelamento carregado: ${exercise.stageTitle || exercise.title}`,
+                    {
+                      description: `Meta mínima: ${exercise.minWpm || exercise.targetWpm} PPM e ${exercise.minAccuracy || exercise.targetAccuracy}% de precisão.`,
+                    },
+                  )
                 }}
               />
             </div>
@@ -2770,7 +2779,6 @@ export default function TypingLabPage() {
                 isAdminMaster={isAdminMaster}
                 onPracticeDrill={(drillText, drillTitle) => {
                   setTargetText(drillText)
-                  setOriginalMaterialText(drillText)
                   setSelectedCategory('Reforço da IA')
                   setSelectedModule(drillTitle)
                   resetPractice()

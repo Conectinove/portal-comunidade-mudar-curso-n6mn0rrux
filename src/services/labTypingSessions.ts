@@ -520,6 +520,7 @@ export interface FetchTypingSessionsOptions {
 export type ProgressReportTypingSession = TypingSessionRecord & {
   errors_count: number
   lesson_title: string
+  errors_breakdown?: Record<string, number>
 }
 
 /**

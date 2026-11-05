@@ -31,15 +31,17 @@ import {
   type WeeklyGoalSummary,
 } from '@/services/weeklyGoalsService'
 
-interface TypingWeeklyGoalCardProps {
+export interface TypingWeeklyGoalCardProps {
   userId?: string
   onGoalUpdated?: () => void
+  onGoalMet?: () => void
   className?: string
 }
 
 export function TypingWeeklyGoalCard({
   userId,
   onGoalUpdated,
+  onGoalMet,
   className = '',
 }: TypingWeeklyGoalCardProps) {
   const [summary, setSummary] = useState<WeeklyGoalSummary | null>(null)
@@ -68,6 +70,7 @@ export function TypingWeeklyGoalCard({
         // Se acabou de bater e ainda não celebrou
         if (data.isAchieved && !celebrated) {
           setCelebrated(true)
+          if (onGoalMet) onGoalMet()
         }
       }
     } catch (err) {
