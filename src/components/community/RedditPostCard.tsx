@@ -446,6 +446,26 @@ function RedditPostCardComponent({
     // Também copia o link para a área de transferência no clique do botão principal e abre o menu de redes
     handleCopyLinkDirect()
     setShareModalOpen(true)
+
+    // Gatilho CRM: indicação / convite / compartilhamento originado no feed
+    void pb
+      .send('/backend/v1/crm/feed-event', {
+        method: 'POST',
+        body: {
+          action_type: 'convite_compartilhado',
+          post_id: post.id,
+          post_title: post.title,
+          email: user?.email || '',
+          nome: user?.name || 'Membro do Feed',
+          user_id: user?.id || '',
+          metadata: {
+            shared_to: 'clipboard_or_modal',
+          },
+        },
+      })
+      .catch(() => {
+        /* falha silenciosa */
+      })
   }
 
   const handleCopyLinkDirect = () => {

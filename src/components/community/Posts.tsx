@@ -156,6 +156,26 @@ export function PostComposer({
           comments_count: 0,
         })
         toast.success('Publicação compartilhada! ✨')
+
+        // Disparo para CRM: novo post publicado pelo membro
+        void pb
+          .send('/backend/v1/crm/feed-event', {
+            method: 'POST',
+            body: {
+              action_type: 'post_publicado',
+              post_id: post.id,
+              post_title: post.title || content.trim().slice(0, 60),
+              email: user.email || '',
+              nome: user.name || 'Membro do Feed',
+              user_id: user.id,
+              metadata: {
+                content_length: content.trim().length,
+              },
+            },
+          })
+          .catch(() => {
+            /* falha silenciosa */
+          })
       }
       setContent('')
       setImage(undefined)
@@ -386,6 +406,30 @@ export function PostCard({
           .catch(() => {
             /* falha silenciosa */
           })
+
+        // Gatilho: Post viralizado se ultrapassar limiar de engajamento (ex.: >= 25 curtidas)
+        const nextLikes = (post.likes_count || 0) + 1
+        if (nextLikes >= 25) {
+          void pb
+            .send('/backend/v1/crm/feed-event', {
+              method: 'POST',
+              body: {
+                action_type: 'post_viral',
+                post_id: post.id,
+                post_title: post.title,
+                email: author?.email || '',
+                nome: author?.name || 'Autor do Post',
+                user_id: post.author,
+                metadata: {
+                  likes: nextLikes,
+                  threshold: 25,
+                },
+              },
+            })
+            .catch(() => {
+              /* falha silenciosa */
+            })
+        }
       }
       if (!previous.liked && post.post_type === 'certificate') {
         toast.success('Parabéns enviados com sucesso!')
@@ -449,6 +493,33 @@ export function PostCard({
           postTitle: post.title,
           targetAuthorId: post.author,
         })
+
+        // Se o post tiver contexto de CTA ou conversão, dispara evento de comentário em post de CTA para o CRM
+        const hasCtaContext = Boolean(
+          post.post_type === 'cta' ||
+          post.tags?.some((t: string) => /cta|venda|matricula|curso|oferta/i.test(t)) ||
+          /matr[ií]cula|inscri[çc]|desconto|cupom|garanta|clique/i.test(post.content || ''),
+        )
+
+        void pb
+          .send('/backend/v1/crm/feed-event', {
+            method: 'POST',
+            body: {
+              action_type: hasCtaContext ? 'comentario_cta' : 'engajamento_reativacao',
+              post_id: post.id,
+              post_title: post.title,
+              email: user?.email || '',
+              nome: user?.name || 'Membro do Feed',
+              user_id: user?.id || '',
+              metadata: {
+                comment_snippet: comment.trim().slice(0, 100),
+                is_cta: hasCtaContext,
+              },
+            },
+          })
+          .catch(() => {
+            /* falha silenciosa */
+          })
       }
       setComment('')
     } catch {

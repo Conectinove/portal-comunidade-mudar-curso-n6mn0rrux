@@ -195,6 +195,28 @@ export default function PostPublicView() {
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href)
     toast.success('Link do artigo copiado para a área de transferência!')
+
+    // Gatilho CRM: convite / indicação compartilhada a partir de post público
+    if (post) {
+      void pb
+        .send('/backend/v1/crm/feed-event', {
+          method: 'POST',
+          body: {
+            action_type: 'convite_compartilhado',
+            post_id: post.id,
+            post_title: post.title || post.content.slice(0, 60),
+            email: user?.email || '',
+            nome: user?.name || 'Visitante do Feed',
+            user_id: user?.id || '',
+            metadata: {
+              shared_from: 'public_view',
+            },
+          },
+        })
+        .catch(() => {
+          /* falha silenciosa */
+        })
+    }
   }
 
   if (loading) {

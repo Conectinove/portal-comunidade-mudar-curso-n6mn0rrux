@@ -135,6 +135,36 @@ export const CRM_DEFAULT_EVENTS = [
     desc: 'Ao compartilhar publicação nos canais sociais',
   },
   {
+    key: 'post_viral',
+    label: 'Post Viralizado no Feed (Engajamento Alto)',
+    desc: 'Disparado quando uma publicação ultrapassa o limiar de curtidas/comentários',
+  },
+  {
+    key: 'comentario_cta',
+    label: 'Comentário em Post de CTA / Conversão',
+    desc: 'Quando um membro comenta em post categorizado com chamada para ação comercial',
+  },
+  {
+    key: 'marco_membro',
+    label: 'Membro Atinge Marco (10º post, 100 curtidas)',
+    desc: 'Conquistas de engajamento atingidas pelo aluno no feed da comunidade',
+  },
+  {
+    key: 'perfil_visitado',
+    label: 'Perfil de Membro/Autor Visitado',
+    desc: 'Visualização de perfil público de membro no ecossistema do feed',
+  },
+  {
+    key: 'convite_compartilhado',
+    label: 'Convite / Indicação Compartilhada',
+    desc: 'Compartilhamento de link de indicação ou convite gerado pelo feed',
+  },
+  {
+    key: 'inatividade_detectada',
+    label: 'Inatividade Detectada / Reativação Feed',
+    desc: 'Membro inativo há vários dias que retorna interagindo ou precisa de estímulo',
+  },
+  {
     key: 'segmento_publico_atualizado',
     label: 'Segmentação de Público / Audiência',
     desc: 'Disparado ao classificar ou atualizar o segmento de público do aluno/lead',

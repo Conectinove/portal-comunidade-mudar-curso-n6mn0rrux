@@ -113,6 +113,12 @@ export default function CommunityChat() {
   const [savingRoom, setSavingRoom] = useState(false)
   const [roomActionLoadingId, setRoomActionLoadingId] = useState<string | null>(null)
 
+  // Estado do Modal de Sugestão de Sala (Aluno Comum)
+  const [isSuggestRoomOpen, setIsSuggestRoomOpen] = useState(false)
+  const [suggestName, setSuggestName] = useState('')
+  const [suggestDescription, setSuggestDescription] = useState('')
+  const [suggestingRoom, setSuggestingRoom] = useState(false)
+
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -445,6 +451,47 @@ export default function CommunityChat() {
     }
   }
 
+  // Ação de Sugestão de Sala pelo Aluno
+  const handleSuggestRoom = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!user) {
+      toast.error('Faça login para sugerir uma sala.')
+      return
+    }
+    const name = suggestName.trim()
+    if (!name) {
+      toast.error('Informe o nome da sala sugerida.')
+      return
+    }
+
+    setSuggestingRoom(true)
+    try {
+      const highestOrder = dbRooms.reduce((max, r) => Math.max(max, r.order || 0), 10)
+      const desc = suggestDescription.trim()
+        ? `${suggestDescription.trim()} (Sugerida por ${user.name || user.email})`
+        : `Sugerida pelo membro ${user.name || user.email}`
+
+      const created = await pb.collection<ChatRoomRecord>('chat_rooms').create({
+        name: `[Sugestão] ${name}`,
+        description: desc,
+        icon: 'help-circle',
+        active: false, // Inativa por padrão até aprovação de admin_master
+        order: highestOrder + 1,
+      })
+
+      setDbRooms((prev) => [...prev, created])
+      setIsSuggestRoomOpen(false)
+      setSuggestName('')
+      setSuggestDescription('')
+      toast.success('Sugestão enviada com sucesso! Um administrador irá avaliar para ativá-la.')
+    } catch (err) {
+      console.error('Erro ao sugerir sala:', err)
+      toast.error('Não foi possível enviar a sugestão de sala.')
+    } finally {
+      setSuggestingRoom(false)
+    }
+  }
+
   const renderRoomIcon = (iconName: string) => {
     switch (iconName) {
       case 'help-circle':
@@ -457,6 +504,10 @@ export default function CommunityChat() {
         return <Radio className="w-4 h-4" />
       case 'course':
         return <GraduationCap className="w-4 h-4" />
+      case 'trending-up':
+        return <Sparkles className="w-4 h-4" />
+      case 'crown':
+        return <Shield className="w-4 h-4" />
       default:
         return <Hash className="w-4 h-4" />
     }
@@ -533,17 +584,31 @@ export default function CommunityChat() {
               <Layers className="w-3.5 h-3.5" />
               Salas ({allRooms.length})
             </span>
-            {isAdminMaster && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setIsCreateRoomOpen(true)}
-                className="h-7 text-xs px-2 gap-1 rounded-lg border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Nova sala
-              </Button>
-            )}
+            <div className="flex items-center gap-1">
+              {!isAdminMaster && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsSuggestRoomOpen(true)}
+                  className="h-7 text-xs px-2 gap-1 rounded-lg border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                  title="Sugerir uma nova sala temática para aprovação da moderação"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Sugerir sala
+                </Button>
+              )}
+              {isAdminMaster && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsCreateRoomOpen(true)}
+                  className="h-7 text-xs px-2 gap-1 rounded-lg border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Nova sala
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="overflow-y-auto flex-1 p-2 space-y-1">
@@ -1048,6 +1113,80 @@ export default function CommunityChat() {
                   <>
                     <Plus className="w-4 h-4 mr-1.5" />
                     Criar Sala
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Sugestão de Sala (Alunos) */}
+      <Dialog open={isSuggestRoomOpen} onOpenChange={setIsSuggestRoomOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-violet-600" />
+              Sugerir Nova Sala Temática
+            </DialogTitle>
+            <DialogDescription>
+              Tem uma ideia de tema ou canal que ajudaria seus estudos? Envie sua sugestão para a
+              moderação avaliar e ativar.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSuggestRoom} className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="suggest-name" className="text-xs font-semibold">
+                Nome da Sala Sugerida *
+              </Label>
+              <Input
+                id="suggest-name"
+                placeholder="Ex: Grupo de Estudos OAB, Mentoria de Carreira..."
+                value={suggestName}
+                onChange={(e) => setSuggestName(e.target.value)}
+                maxLength={60}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="suggest-desc" className="text-xs font-semibold">
+                Por que essa sala seria útil? (Opcional)
+              </Label>
+              <Textarea
+                id="suggest-desc"
+                placeholder="Conte o objetivo e o tipo de conversa que você gostaria de ter nesse canal..."
+                value={suggestDescription}
+                onChange={(e) => setSuggestDescription(e.target.value)}
+                rows={3}
+                maxLength={200}
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setIsSuggestRoomOpen(false)}
+                disabled={suggestingRoom}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={suggestingRoom || !suggestName.trim()}
+                className="bg-violet-600 hover:bg-violet-700 text-white"
+              >
+                {suggestingRoom ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Enviando...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 mr-1.5" />
+                    Enviar Sugestão
                   </>
                 )}
               </Button>

@@ -97,6 +97,7 @@ export interface AiSummaryVersion {
   fullText: string
   sections: AiSummarySections
   feedback?: 'useful' | 'not_useful'
+  feedbackComment?: string
   contextMetrics?: {
     totalRevenue?: number
     retentionRate?: number
@@ -495,10 +496,28 @@ export function DashboardAdvancedAiCard({
     })
   }
 
+  // Estado para feedback textual
+  const [feedbackCommentModalOpen, setFeedbackCommentModalOpen] = useState(false)
+  const [commentingVersionId, setCommentingVersionId] = useState<string | null>(null)
+  const [feedbackCommentText, setFeedbackCommentText] = useState('')
+
   // Atualiza feedback de uma versão (útil / não útil)
-  const handleFeedback = (versionId: string, feedback: 'useful' | 'not_useful') => {
+  const handleFeedback = (
+    versionId: string,
+    feedback: 'useful' | 'not_useful',
+    comment?: string,
+  ) => {
     setHistory((prev) => {
-      const updated = prev.map((v) => (v.id === versionId ? { ...v, feedback } : v))
+      const updated = prev.map((v) => {
+        if (v.id === versionId) {
+          return {
+            ...v,
+            feedback,
+            feedbackComment: comment !== undefined ? comment : v.feedbackComment,
+          }
+        }
+        return v
+      })
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
       } catch {
@@ -508,14 +527,57 @@ export function DashboardAdvancedAiCard({
     })
 
     // Atualiza nos estados de comparação se estiverem abertos
-    setCompareVersionA((prev) => (prev?.id === versionId ? { ...prev, feedback } : prev))
-    setCompareVersionB((prev) => (prev?.id === versionId ? { ...prev, feedback } : prev))
+    setCompareVersionA((prev) =>
+      prev?.id === versionId
+        ? {
+            ...prev,
+            feedback,
+            feedbackComment: comment !== undefined ? comment : prev.feedbackComment,
+          }
+        : prev,
+    )
+    setCompareVersionB((prev) =>
+      prev?.id === versionId
+        ? {
+            ...prev,
+            feedback,
+            feedbackComment: comment !== undefined ? comment : prev.feedbackComment,
+          }
+        : prev,
+    )
+
+    // Se marcou como não útil e ainda não abriu o modal de comentário, convida para registrar o que faltou
+    if (feedback === 'not_useful' && comment === undefined) {
+      setCommentingVersionId(versionId)
+      setFeedbackCommentText('')
+      setFeedbackCommentModalOpen(true)
+    }
 
     toast.success(
       feedback === 'useful'
         ? 'Feedback registrado: Resumo útil 👍'
         : 'Feedback registrado: Não útil 👎',
     )
+  }
+
+  const handleSaveFeedbackComment = () => {
+    if (!commentingVersionId) return
+    const text = feedbackCommentText.trim()
+    setHistory((prev) => {
+      const updated = prev.map((v) =>
+        v.id === commentingVersionId ? { ...v, feedbackComment: text } : v,
+      )
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+      } catch {
+        // quota
+      }
+      return updated
+    })
+    toast.success('Comentário salvo! As próximas gerações levarão isso em conta. 🎯')
+    setFeedbackCommentModalOpen(false)
+    setCommentingVersionId(null)
+    setFeedbackCommentText('')
   }
 
   // Iniciar comparação entre a versão mais recente e uma selecionada
@@ -597,12 +659,28 @@ export function DashboardAdvancedAiCard({
               .join(' | ')
           : 'Plataformas de anúncios: Google, Meta, TikTok, LinkedIn, Pinterest e X monitoradas.'
 
-      // Memória de sessão contextual: resgata o histórico recente de interações e feedbacks para dar continuidade e aprendizado
+      // Memória de sessão contextual e aprendizado por feedback:
+      // Se houver versões rejeitadas (não úteis), extrai explicitamente o que foi rejeitado e notas para não repetir
+      const rejectedVersions = history.filter((v) => v.feedback === 'not_useful')
+      const rejectedDirectives =
+        rejectedVersions.length > 0
+          ? `⚠️ ATENÇÃO - DIRETRIZES DE REJEIÇÃO / O QUE NÃO REPETIR:
+O usuário marcou ${rejectedVersions.length} versão(ões) anterior(es) como "NÃO ÚTIL" 👎.
+${rejectedVersions
+  .slice(0, 3)
+  .map(
+    (rv, idx) =>
+      `  - Versão #${history.findIndex((h) => h.id === rv.id) >= 0 ? history.length - history.findIndex((h) => h.id === rv.id) : idx + 1}: ${rv.feedbackComment ? `Motivo/o que faltou: "${rv.feedbackComment}"` : 'Rejeitada por falta de profundidade ou recomendações genéricas'}. Trecho rejeitado: "${rv.sections.visaoGeral?.slice(0, 120) || ''}..."`,
+  )
+  .join('\n')}
+INSTRUÇÃO MANDATÓRIA: Não repita as mesmas conclusões das versões rejeitadas acima. Traga análises mais aprofundadas, dados quantitativos precisos e recomendações práticas e inovadoras que corrijam o que faltou.`
+          : ''
+
       const historyContext = history
         .slice(0, 3)
         .map((v, i) => {
           const feedbackStr = v.feedback
-            ? `(Feedback: ${v.feedback === 'useful' ? 'ÚTIL 👍' : 'NÃO ÚTIL 👎'})`
+            ? `(Feedback: ${v.feedback === 'useful' ? 'ÚTIL 👍' : 'NÃO ÚTIL 👎'}${v.feedbackComment ? ` | Comentário: "${v.feedbackComment}"` : ''})`
             : ''
           return `[Versão #${history.length - i} de ${v.formattedTime} - ${v.periodLabel} ${feedbackStr}]:
 Visão anterior: ${v.sections.visaoGeral?.slice(0, 150) || 'N/A'}
@@ -612,6 +690,8 @@ Tendência anterior: ${v.sections.tendencias?.slice(0, 120) || 'N/A'}`
 
       const promptPayload = `
 Você é a IA Executiva e Estrategista de Marketing Mudar Curso. Analise os seguintes números de desempenho e gere um RESUMO EXECUTIVO rigorosamente estruturado com foco em Marketing para a liderança.
+
+${rejectedDirectives}
 
 ${
   historyContext
@@ -922,16 +1002,54 @@ Escreva em português brasileiro direto, profissional e acionável.
         </div>
       </div>
 
-      {/* Gaveta de Histórico de Versões com Restauração */}
+      {/* Gaveta de Histórico de Versões com Restauração e Resumo de Sentimento Acumulado */}
       {showHistory && history.length > 0 && (
-        <div className="p-3.5 rounded-xl border border-violet-200/80 bg-white/95 dark:bg-card/95 dark:border-violet-900/60 space-y-2.5">
+        <div className="p-3.5 rounded-xl border border-violet-200/80 bg-white/95 dark:bg-card/95 dark:border-violet-900/60 space-y-3">
+          {/* Barra de Sentimento Acumulado */}
+          {(() => {
+            const usefulCount = history.filter((v) => v.feedback === 'useful').length
+            const notUsefulCount = history.filter((v) => v.feedback === 'not_useful').length
+            const unratedCount = history.length - usefulCount - notUsefulCount
+            const ratedTotal = usefulCount + notUsefulCount
+            const satisfactionPct =
+              ratedTotal > 0 ? Math.round((usefulCount / ratedTotal) * 100) : null
+
+            return (
+              <div className="p-2.5 rounded-lg bg-gradient-to-r from-violet-50 to-fuchsia-50 dark:from-violet-950/30 dark:to-fuchsia-950/20 border border-violet-200/60 dark:border-violet-800/40 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                    <History className="h-3.5 w-3.5 text-violet-600" />
+                    Sentimento Acumulado da IA:
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] h-5 border-emerald-300">
+                      👍 {usefulCount} útil{usefulCount === 1 ? '' : 'is'}
+                    </Badge>
+                    <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px] h-5 border-rose-300">
+                      👎 {notUsefulCount} não útil{notUsefulCount === 1 ? '' : 'is'}
+                    </Badge>
+                    {unratedCount > 0 && (
+                      <Badge variant="outline" className="text-[10px] h-5 text-muted-foreground">
+                        {unratedCount} sem avaliação
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+                {satisfactionPct !== null && (
+                  <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                    Aprovação: {satisfactionPct}% ({usefulCount}/{ratedTotal})
+                  </span>
+                )}
+              </div>
+            )
+          })()}
+
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-              <History className="h-3.5 w-3.5 text-violet-600" />
-              Versões Anteriores Salvas
+            <span className="text-xs font-bold text-foreground">
+              Histórico detalhado por versão ({history.length} versões):
             </span>
             <span className="text-[10px] text-muted-foreground">
-              Restaure qualquer versão gerada para editar ou exportar
+              Versões com 👎 alimentam automaticamente as diretrizes de rejeição da próxima geração
             </span>
           </div>
           <div className="grid gap-2 max-h-52 overflow-y-auto pr-1">
@@ -971,10 +1089,15 @@ Escreva em português brasileiro direto, profissional e acionável.
                     <p className="text-[11px] text-muted-foreground line-clamp-1 truncate">
                       {ver.sections.visaoGeral || ver.fullText.slice(0, 90)}...
                     </p>
+                    {ver.feedbackComment && (
+                      <p className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-1 rounded border border-amber-200/60 dark:border-amber-800/40 italic">
+                        💬 &quot;{ver.feedbackComment}&quot;
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {/* Feedback Útil / Não Útil */}
-                    <div className="flex items-center border rounded-md p-0.5 bg-background">
+                    {/* Feedback Útil / Não Útil + Comentário */}
+                    <div className="flex items-center border rounded-md p-0.5 bg-background gap-0.5">
                       <button
                         type="button"
                         onClick={() => handleFeedback(ver.id, 'useful')}
@@ -995,9 +1118,29 @@ Escreva em português brasileiro direto, profissional e acionável.
                             ? 'bg-rose-100 text-rose-700 font-bold dark:bg-rose-950 dark:text-rose-300'
                             : 'text-muted-foreground hover:text-foreground'
                         }`}
-                        title="Marcar como não útil"
+                        title="Marcar como não útil (e explicar o que faltou)"
                       >
                         <ThumbsDown className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCommentingVersionId(ver.id)
+                          setFeedbackCommentText(ver.feedbackComment || '')
+                          setFeedbackCommentModalOpen(true)
+                        }}
+                        className={`p-1 rounded text-xs transition ${
+                          ver.feedbackComment
+                            ? 'text-amber-600 font-bold bg-amber-50 dark:bg-amber-950/50'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                        title={
+                          ver.feedbackComment
+                            ? `Editar comentário: "${ver.feedbackComment}"`
+                            : 'Adicionar comentário sobre o que faltou nesta versão'
+                        }
+                      >
+                        <MessageSquare className="w-3 h-3" />
                       </button>
                     </div>
 
