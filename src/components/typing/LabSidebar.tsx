@@ -35,6 +35,7 @@ export interface LabSidebarProps {
   activeTab?: string
   onTabChange?: (tab: string) => void
   onOpenAdvancedEdit?: () => void
+  onOpenAiStudio?: () => void
   onOpenConfig?: () => void
   className?: string
   defaultCollapsed?: boolean
@@ -444,6 +445,19 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
               </h4>
             )}
 
+            {/* Acesso rápido ao Studio de IA Avançada (restrito a admin_master) */}
+            {isAdminMasterVisible && !collapsed && (
+              <button
+                type="button"
+                onClick={onOpenAiStudio}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-black text-white bg-gradient-to-r from-violet-600 via-indigo-600 to-pink-500 shadow-xs hover:opacity-95 transition mb-1"
+                title="Abrir Studio de IA Avançada"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+                <span>Studio IA Master</span>
+              </button>
+            )}
+
             {/* Acesso rápido ao modal de Edição Avançada se fornecido */}
             {onOpenAdvancedEdit && !collapsed && (
               <button
@@ -452,7 +466,7 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-black text-violet-700 dark:text-violet-300 bg-gradient-to-r from-violet-50 to-pink-50 dark:from-violet-950/40 dark:to-pink-950/40 border border-violet-200 dark:border-violet-900/50 hover:from-violet-100 hover:to-pink-100 transition mb-1"
                 title="Abrir Painel Edição Avançada Master"
               >
-                <Sparkles className="w-3.5 h-3.5 text-violet-600 animate-pulse" />
+                <Sliders className="w-3.5 h-3.5 text-violet-600" />
                 <span>Edição Avançada Master</span>
               </button>
             )}

@@ -85,6 +85,7 @@ import {
 import { LabPracticalConfigModal } from '@/components/classroom/LabPracticalConfigModal'
 import { LabContentManagerModal } from '@/components/classroom/LabContentManagerModal'
 import { EdicaoAvancadaTypingLabModal } from '@/components/classroom/EdicaoAvancadaTypingLabModal'
+import { TypingLabAiStudioModal } from '@/components/typing/TypingLabAiStudioModal'
 import {
   getTypingLabCustomization,
   DEFAULT_TYPING_LAB_CUSTOMIZATION,
@@ -589,6 +590,7 @@ export default function TypingLabPage() {
   const [showContentManagerModal, setShowContentManagerModal] = useState<boolean>(false)
   const [showAdvancedEditorModal, setShowAdvancedEditorModal] = useState<boolean>(false)
   const [showMasterEditModal, setShowMasterEditModal] = useState<boolean>(false)
+  const [showAiStudioModal, setShowAiStudioModal] = useState<boolean>(false)
   const [showGoalModal, setShowGoalModal] = useState<boolean>(false)
   const [showImportModal, setShowImportModal] = useState<boolean>(false)
   const [userGoal, setUserGoal] = useState<TypingGoalData | null>(null)
@@ -1897,6 +1899,7 @@ export default function TypingLabPage() {
             activeTab={activeTab}
             onTabChange={(tab: string) => setActiveTab(tab as any)}
             onOpenAdvancedEdit={() => setShowMasterEditModal(true)}
+            onOpenAiStudio={() => setShowAiStudioModal(true)}
             onOpenConfig={() => setShowConfigModal(true)}
           />
         )}
@@ -1961,10 +1964,20 @@ export default function TypingLabPage() {
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => setShowMasterEditModal(true)}
-                    className="self-start sm:self-center h-10 px-4 rounded-xl text-xs font-black gap-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white shadow-xs transition shrink-0"
+                    onClick={() => setShowAiStudioModal(true)}
+                    className="self-start sm:self-center h-10 px-4 rounded-xl text-xs font-black gap-2 bg-gradient-to-r from-violet-600 via-indigo-600 to-pink-500 hover:opacity-95 text-white shadow-md transition shrink-0"
                   >
-                    <Sparkles className="w-4 h-4" />
+                    <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+                    <span>Studio IA Master</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowMasterEditModal(true)}
+                    className="self-start sm:self-center h-10 px-4 rounded-xl text-xs font-black gap-2 border-violet-200 dark:border-violet-900 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 shrink-0"
+                  >
+                    <Sliders className="w-4 h-4 text-violet-600" />
                     <span>Edição Avançada</span>
                   </Button>
                   <Button
@@ -3541,6 +3554,54 @@ export default function TypingLabPage() {
           open={showPreviewModal}
           onClose={() => setShowPreviewModal(false)}
           session={lastSavedSession}
+        />
+      )}
+
+      {/* Modal 4: Studio de IA Avançada do Typing Lab (Apenas admin_master) */}
+      {isAdminMaster && showAiStudioModal && (
+        <TypingLabAiStudioModal
+          open={showAiStudioModal}
+          onClose={() => setShowAiStudioModal(false)}
+          onApplyExerciseToPractice={(ex) => {
+            setTargetText(ex.content)
+            setSelectedCategory(ex.category || 'Exercício com IA')
+            setSelectedModule('Treino IA')
+            resetPractice()
+          }}
+          lastSessionData={
+            lastSavedSession
+              ? {
+                  wpm: lastSavedSession.wpm,
+                  accuracy: lastSavedSession.accuracy,
+                  errors: lastSavedSession.errors,
+                  durationSeconds: lastSavedSession.durationSeconds,
+                  lessonTitle: lastSavedSession.licao || currentMaterial?.title,
+                }
+              : currentMetrics.wpm > 0 || currentMetrics.totalChars > 0
+                ? {
+                    wpm: currentMetrics.wpm,
+                    accuracy: currentMetrics.accuracy,
+                    errors: currentMetrics.errors,
+                    durationSeconds: Math.max(1, currentMetrics.duration),
+                    lessonTitle: currentMaterial?.title || 'Prática Livre',
+                  }
+                : null
+          }
+        />
+      )}
+
+      {/* Modal 5: Edição Avançada Master do Typing Lab */}
+      {isAdminMaster && showMasterEditModal && (
+        <EdicaoAvancadaTypingLabModal
+          open={showMasterEditModal}
+          onOpenChange={setShowMasterEditModal}
+          config={customizationConfig}
+          materials={materials}
+          onConfigSaved={(updated) => {
+            setCustomizationConfig(updated)
+            loadData()
+            refreshStats()
+          }}
         />
       )}
     </div>
