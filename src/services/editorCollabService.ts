@@ -11,9 +11,10 @@ export interface CollabUserPresence {
   email?: string
   avatar?: string
   space?: string
-  lastPing: number
+  lastPing?: number
+  role?: 'owner' | 'editor' | 'viewer'
+  canEdit?: boolean
 }
-
 export interface CollabSessionPayload {
   space: string
   title: string
@@ -26,12 +27,39 @@ export interface CollabSessionPayload {
   updatedAt: string
 }
 
+export interface CollabMessageAttachment {
+  url: string
+  name: string
+  type: string
+  size?: number
+}
+
 export interface CollabMessageRecord {
   id: string
   document_key: string
   user_id: string
   user_name: string
   message: string
+  attachment_url?: string
+  attachment_name?: string
+  attachment_type?: string
+  attachment_size?: number
+  created: string
+}
+
+export interface DocVersionRecord {
+  id: string
+  document_key: string
+  version_title: string
+  author_id: string
+  author_name: string
+  space_id?: string
+  content_html: string
+  content_text?: string
+  chars_count?: number
+  words_count?: number
+  is_restoration?: boolean
+  restored_from_id?: string
   created: string
 }
 
@@ -135,18 +163,36 @@ export class EditorCollabManager {
 
       let record: CollabSessionRecord
 
+      // Dono é quem criou a sessão originalmente (last_editor_id inicial ou primeiro editor)
+      const isFirstEver = res.items.length === 0
+
       const me: CollabUserPresence = {
         id: this.localAuthorId,
         name: this.localAuthorName || 'Usuário',
         space: initialPayload?.space || 'word',
         lastPing: Date.now(),
+        role: isFirstEver ? 'owner' : 'editor',
+        canEdit: true,
       }
 
       if (res.items.length > 0) {
         record = res.items[0]
         this.currentRecordId = record.id
-        // Atualiza presença
+        // Preserva role e canEdit se já existia na sessão
         const existingEditors = Array.isArray(record.active_editors) ? record.active_editors : []
+        const prevMe = existingEditors.find((u) => u.id === this.localAuthorId)
+        if (prevMe) {
+          me.role = prevMe.role || 'editor'
+          me.canEdit = prevMe.canEdit !== undefined ? prevMe.canEdit : true
+        } else if (record.last_editor_id === this.localAuthorId) {
+          me.role = 'owner'
+          me.canEdit = true
+        } else {
+          // Convidado padrão: entra como viewer caso haja restrição ou editor padrão
+          me.role = 'editor'
+          me.canEdit = true
+        }
+
         const cleanEditors = existingEditors.filter(
           (u) => u.id !== this.localAuthorId && Date.now() - (u.lastPing || 0) < 45000,
         )
@@ -297,22 +343,117 @@ export class EditorCollabManager {
     }
   }
 
-  /** Envia uma mensagem no chat da colaboração (coleção editor_collab_messages). */
-  public async sendMessage(message: string): Promise<CollabMessageRecord | null> {
-    if (!pb.authStore.isValid || !this.localAuthorId || !message.trim()) return null
+  /** Envia uma mensagem no chat da colaboração com suporte opcional a anexo. */
+  public async sendMessage(
+    message: string,
+    attachment?: CollabMessageAttachment,
+  ): Promise<CollabMessageRecord | null> {
+    if (!pb.authStore.isValid || !this.localAuthorId) return null
+    const text = message.trim().slice(0, 2000)
+    if (!text && !attachment) return null
+
     try {
-      return await pb.collection('editor_collab_messages').create<CollabMessageRecord>(
+      const payload: Record<string, any> = {
+        document_key: this.documentKey,
+        user_id: this.localAuthorId,
+        user_name: this.localAuthorName,
+        message: text || (attachment ? `📎 Anexo: ${attachment.name}` : ''),
+      }
+
+      if (attachment) {
+        payload.attachment_url = attachment.url
+        payload.attachment_name = attachment.name
+        payload.attachment_type = attachment.type
+        payload.attachment_size = attachment.size || 0
+      }
+
+      return await pb
+        .collection('editor_collab_messages')
+        .create<CollabMessageRecord>(payload, { requestKey: null })
+    } catch (err) {
+      console.warn('[Collab] Falha ao enviar mensagem do chat:', err)
+      return null
+    }
+  }
+
+  /** Atualiza permissão de edição de um usuário na sessão (apenas dono/editor). */
+  public async updateUserPermission(targetUserId: string, canEdit: boolean): Promise<boolean> {
+    if (!this.currentRecordId || !pb.authStore.isValid) return false
+    try {
+      const rec = await pb
+        .collection('editor_collab_sessions')
+        .getOne<CollabSessionRecord>(this.currentRecordId, { requestKey: null })
+      const currentList = Array.isArray(rec.active_editors) ? rec.active_editors : []
+      const updatedList = currentList.map((u) => {
+        if (u.id === targetUserId) {
+          return {
+            ...u,
+            canEdit,
+            role: canEdit ? ('editor' as const) : ('viewer' as const),
+          }
+        }
+        return u
+      })
+
+      await pb
+        .collection('editor_collab_sessions')
+        .update(this.currentRecordId, { active_editors: updatedList }, { requestKey: null })
+      return true
+    } catch (err) {
+      console.warn('[Collab] Falha ao atualizar permissão:', err)
+      return false
+    }
+  }
+
+  /** Cria uma versão snapshot do documento atual (coleção editor_doc_versions). */
+  public async createVersionSnapshot(params: {
+    title: string
+    contentHtml: string
+    contentText?: string
+    spaceId?: string
+    isRestoration?: boolean
+    restoredFromId?: string
+  }): Promise<DocVersionRecord | null> {
+    if (!pb.authStore.isValid || !this.localAuthorId) return null
+    try {
+      const text = params.contentText || ''
+      const words = text ? text.trim().split(/\s+/).filter(Boolean).length : 0
+      const chars = text ? text.length : 0
+
+      return await pb.collection('editor_doc_versions').create<DocVersionRecord>(
         {
           document_key: this.documentKey,
-          user_id: this.localAuthorId,
-          user_name: this.localAuthorName,
-          message: message.trim().slice(0, 2000),
+          version_title: params.title.trim() || 'Versão do documento',
+          author_id: this.localAuthorId,
+          author_name: this.localAuthorName,
+          space_id: params.spaceId || this.currentSpace,
+          content_html: params.contentHtml,
+          content_text: text,
+          chars_count: chars,
+          words_count: words,
+          is_restoration: Boolean(params.isRestoration),
+          restored_from_id: params.restoredFromId || '',
         },
         { requestKey: null },
       )
     } catch (err) {
-      console.warn('[Collab] Falha ao enviar mensagem do chat:', err)
+      console.warn('[Collab] Falha ao criar versão:', err)
       return null
+    }
+  }
+
+  /** Lista versões salvas do documento atual (mais recentes primeiro). */
+  public async loadVersions(limit = 40): Promise<DocVersionRecord[]> {
+    try {
+      const res = await pb.collection('editor_doc_versions').getList<DocVersionRecord>(1, limit, {
+        filter: `document_key = "${this.documentKey}"`,
+        sort: '-created',
+        requestKey: null,
+      })
+      return res.items
+    } catch (err) {
+      console.warn('[Collab] Falha ao listar versões:', err)
+      return []
     }
   }
 

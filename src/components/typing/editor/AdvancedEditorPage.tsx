@@ -91,7 +91,11 @@ import {
   type CollabSessionPayload,
   type CollabActionRecord,
   type CollabMessageRecord,
+  type CollabMessageAttachment,
 } from '@/services/editorCollabService'
+import { ChatAttachmentBadge } from './ChatAttachmentBadge'
+import { DocumentVersionsModal } from './DocumentVersionsModal'
+import { uploadEditorDocumentToDrive } from '@/services/editorDriveUploadService'
 import pb from '@/lib/pocketbase/client'
 import {
   DropdownMenu,
@@ -101,7 +105,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { FileSpreadsheet, Plus, HardDrive, Users, Radio, History } from 'lucide-react'
+import {
+  FileSpreadsheet,
+  Plus,
+  HardDrive,
+  Users,
+  Radio,
+  History,
+  CloudUpload,
+  Paperclip,
+  ShieldCheck,
+  ShieldAlert,
+  Lock,
+  Layers,
+  Check,
+} from 'lucide-react'
 
 interface AdvancedEditorPageProps {
   /** Slug do lab de origem (ex.: "digitacao"); usado no voltar ao Portal. */
@@ -295,10 +313,21 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [collabChatOpen, setCollabChatOpen] = useState(false)
   const [collabChatDraft, setCollabChatDraft] = useState('')
   const [showAutosaveNotice, setShowAutosaveNotice] = useState(false)
+  const [chatAttachment, setChatAttachment] = useState<CollabMessageAttachment | null>(null)
+  const [showVersionsModal, setShowVersionsModal] = useState(false)
+  const [uploadingToDrive, setUploadingToDrive] = useState(false)
+  const [driveQuickStatus, setDriveQuickStatus] = useState<string | null>(null)
+  const chatFileInputRef = useRef<HTMLInputElement | null>(null)
   const collabActionsUnsubRef = useRef<(() => void) | null>(null)
   const collabMessagesUnsubRef = useRef<(() => void) | null>(null)
   const collabChatScrollRef = useRef<HTMLDivElement | null>(null)
   const autosaveNoticeTimerRef = useRef<number | null>(null)
+
+  // Permissão do usuário local na sessão de colaboração
+  const currentUserId = pb.authStore.model?.id || ''
+  const myPresence = collabEditors.find((e) => e.id === currentUserId)
+  const isOwner = myPresence?.role === 'owner' || (!myPresence && collabEditors.length <= 1)
+  const canEdit = isOwner || myPresence?.canEdit !== false
 
   const [stats, setStats] = useState({ words: 0, chars: 0, lines: 1 })
 
@@ -825,12 +854,106 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
 
   const findInDoc = () => setShowFind((v) => !v)
 
+  // ── Upload para o Google Drive direto da barra superior ───────────────────
+  const handleDirectDriveUpload = async () => {
+    setUploadingToDrive(true)
+    setDriveQuickStatus('Enviando para o Google Drive…')
+    try {
+      const res = await uploadEditorDocumentToDrive({
+        title: docTitle,
+        activeSpace,
+        html: canvasRef.current?.innerHTML || '',
+        excelGrid,
+        codeFiles,
+        presentationSlides,
+      })
+
+      if (res.success) {
+        toast.success(`Arquivo "${res.fileName}" salvo no seu Google Drive com sucesso! ☁️`, {
+          description: 'Documento sincronizado na nuvem do Google.',
+        })
+        if (collabManager && pb.authStore.isValid) {
+          void collabManager.logAction(
+            'drive_upload',
+            `salvou o documento no Google Drive (${res.fileName})`,
+          )
+        }
+      } else if (res.notConnected) {
+        toast.warning('Conecte sua conta do Google Drive para salvar diretamente.', {
+          description: 'Clique em "Google Drive" para conectar a sua conta.',
+        })
+        setShowGoogleDrive(true)
+      } else {
+        toast.error(res.error || 'Falha ao salvar no Google Drive.')
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro inesperado ao salvar no Google Drive.')
+    } finally {
+      setUploadingToDrive(false)
+      setDriveQuickStatus(null)
+    }
+  }
+
+  // ── Alternar permissão de colaborador (somente dono) ─────────────────────
+  const handleToggleEditorPermission = async (
+    targetUserId: string,
+    targetName: string,
+    currentCanEdit: boolean,
+  ) => {
+    if (!collabManager || !isOwner) {
+      toast.error('Apenas o dono do documento pode alterar permissões.')
+      return
+    }
+    const nextCanEdit = !currentCanEdit
+    const ok = await collabManager.updateUserPermission(targetUserId, nextCanEdit)
+    if (ok) {
+      toast.success(
+        nextCanEdit
+          ? `Permissão de edição concedida a ${targetName}.`
+          : `Permissão de edição revogada de ${targetName} (modo somente leitura).`,
+      )
+      void collabManager.logAction(
+        'permission_change',
+        `${nextCanEdit ? 'concedeu' : 'revogou'} permissão de edição para ${targetName}`,
+      )
+    } else {
+      toast.error('Não foi possível atualizar a permissão do usuário.')
+    }
+  }
+
+  // ── Tratamento de anexo no chat ───────────────────────────────────────────
+  const handleSelectChatFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      toast.warning('O arquivo deve ter no máximo 2 MB para envio no chat.')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = reader.result as string
+      setChatAttachment({
+        url: dataUrl,
+        name: file.name,
+        type: file.type || 'application/octet-stream',
+        size: file.size,
+      })
+      toast.info(`Anexo "${file.name}" pronto para envio no chat.`)
+    }
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
+
   // ── Chat da colaboração ───────────────────────────────────────────────────
   const handleSendChatMessage = async () => {
     const text = collabChatDraft.trim()
-    if (!text || !collabManager) return
+    if ((!text && !chatAttachment) || !collabManager) return
+    const attachmentToSend = chatAttachment || undefined
     setCollabChatDraft('')
-    const rec = await collabManager.sendMessage(text)
+    setChatAttachment(null)
+
+    const rec = await collabManager.sendMessage(text, attachmentToSend)
     if (rec) {
       setCollabMessages((prev) =>
         prev.some((m) => m.id === rec.id) ? prev : [...prev, rec].slice(-100),
@@ -964,7 +1087,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           </div>
 
           <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto">
-            {/* Chips/avatares coloridos dos participantes + espaço ativo de cada um */}
+            {/* Chips/avatares coloridos dos participantes + papel/permissão + alternância pelo dono */}
             {collabActive && (
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="relative flex h-2 w-2">
@@ -973,14 +1096,17 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 </span>
                 {collabEditors.slice(0, 5).map((e) => {
                   const color = collabColorFor(e.id)
+                  const isParticipantOwner = e.role === 'owner'
+                  const participantCanEdit = isParticipantOwner || e.canEdit !== false
+
                   return (
                     <div
                       key={e.id}
                       className={cn(
-                        'h-8 pl-1 pr-2 rounded-full border flex items-center gap-1.5 text-xs font-semibold max-w-44',
+                        'h-8 pl-1 pr-2 rounded-full border flex items-center gap-1.5 text-xs font-semibold max-w-52 relative group',
                         color.soft,
                       )}
-                      title={`${e.name} — editando ${spaceLabelFor(e.space, activeSpace)}`}
+                      title={`${e.name} (${isParticipantOwner ? 'Dono' : participantCanEdit ? 'Editor' : 'Somente Leitura'}) — ${spaceLabelFor(e.space, activeSpace)}`}
                     >
                       <span
                         className={cn(
@@ -992,11 +1118,48 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                         {initialsFor(e.name)}
                       </span>
                       <span className="flex flex-col leading-none min-w-0">
-                        <span className="truncate max-w-20 text-[11px]">{e.name}</span>
+                        <span className="truncate max-w-20 text-[11px] flex items-center gap-1">
+                          {e.name}
+                          {isParticipantOwner ? (
+                            <span className="text-[9px] px-1 rounded bg-amber-500 text-white font-bold">
+                              Dono
+                            </span>
+                          ) : participantCanEdit ? (
+                            <span className="text-[9px] px-1 rounded bg-emerald-500 text-white font-bold">
+                              Edita
+                            </span>
+                          ) : (
+                            <span className="text-[9px] px-1 rounded bg-neutral-500 text-white font-bold flex items-center gap-0.5">
+                              <Lock className="w-2.5 h-2.5" /> Ver
+                            </span>
+                          )}
+                        </span>
                         <span className="truncate max-w-24 text-[9px] opacity-80 font-bold">
                           {spaceLabelFor(e.space, activeSpace)}
                         </span>
                       </span>
+
+                      {/* Botão de alternar permissão (visível apenas para o dono sobre convidados) */}
+                      {isOwner && !isParticipantOwner && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleToggleEditorPermission(e.id, e.name, participantCanEdit)
+                          }
+                          className="ml-1 p-0.5 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300"
+                          title={
+                            participantCanEdit
+                              ? `Revogar permissão de ${e.name} (mudar para Somente Leitura)`
+                              : `Conceder permissão de edição a ${e.name}`
+                          }
+                        >
+                          {participantCanEdit ? (
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
+                          )}
+                        </button>
+                      )}
                     </div>
                   )
                 })}
@@ -1008,7 +1171,26 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               </div>
             )}
 
-            {/* Botão Google Drive */}
+            {/* Botão Salvar no Google Drive (Upload Direto do documento atual) */}
+            <button
+              type="button"
+              onClick={() => void handleDirectDriveUpload()}
+              disabled={uploadingToDrive}
+              className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors whitespace-nowrap disabled:opacity-50"
+              title="Salvar documento atual diretamente no Google Drive do usuário"
+            >
+              <CloudUpload
+                className={cn(
+                  'w-4 h-4 text-emerald-600 dark:text-emerald-400',
+                  uploadingToDrive && 'animate-bounce',
+                )}
+              />
+              <span className="hidden sm:inline">
+                {uploadingToDrive ? 'Salvando…' : 'Salvar no Drive'}
+              </span>
+            </button>
+
+            {/* Botão Gerenciar Google Drive */}
             <button
               type="button"
               onClick={() => setShowGoogleDrive(true)}
@@ -1022,6 +1204,11 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
             {[
               { label: 'Portal', icon: <ExternalLink className="w-4 h-4" />, run: goPortal },
               { label: 'Compartilhar', icon: <Share2 className="w-4 h-4" />, run: shareLink },
+              {
+                label: 'Versões',
+                icon: <Layers className="w-4 h-4 text-violet-600 dark:text-violet-400" />,
+                run: () => setShowVersionsModal(true),
+              },
               {
                 label: 'Chat',
                 icon: <MessageSquare className="w-4 h-4" />,
@@ -1218,7 +1405,14 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                             {d.getMinutes().toString().padStart(2, '0')}
                           </span>
                         </div>
-                        <p className="text-xs whitespace-pre-wrap break-words">{m.message}</p>
+                        {m.message && (
+                          <p className="text-xs whitespace-pre-wrap break-words">{m.message}</p>
+                        )}
+                        {m.attachment && (
+                          <div className="mt-1.5">
+                            <ChatAttachmentBadge attachment={m.attachment} />
+                          </div>
+                        )}
                       </div>
                     </div>
                   )
@@ -1226,7 +1420,42 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               </div>
             )}
 
+            {/* Prévia de anexo pendente */}
+            {chatAttachment && (
+              <div className="mt-2 flex items-center justify-between gap-2 p-2 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 text-xs">
+                <div className="flex items-center gap-2 truncate">
+                  <Paperclip className="w-4 h-4 text-violet-600 shrink-0" />
+                  <span className="font-semibold truncate">{chatAttachment.name}</span>
+                  <span className="text-[10px] text-neutral-500">
+                    ({Math.round((chatAttachment.size || 0) / 1024)} KB)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChatAttachment(null)}
+                  className="text-[11px] font-bold text-rose-600 hover:underline shrink-0"
+                >
+                  Remover
+                </button>
+              </div>
+            )}
+
             <div className="mt-2 flex items-center gap-2">
+              <input
+                ref={chatFileInputRef}
+                type="file"
+                accept="image/*,.pdf,.docx,.xlsx,.pptx,.txt"
+                onChange={handleSelectChatFile}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => chatFileInputRef.current?.click()}
+                title="Anexar imagem, PDF ou documento (máx 2 MB)"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-violet-100 hover:text-violet-700 transition-colors"
+              >
+                <Paperclip className="w-4 h-4" />
+              </button>
               <input
                 type="text"
                 value={collabChatDraft}
@@ -1237,14 +1466,18 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                     void handleSendChatMessage()
                   }
                 }}
-                placeholder="Escreva uma mensagem para os colaboradores…"
+                placeholder={
+                  chatAttachment
+                    ? 'Legenda para o anexo (opcional)…'
+                    : 'Escreva uma mensagem para os colaboradores…'
+                }
                 maxLength={2000}
                 className="h-9 flex-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 text-xs text-neutral-800 dark:text-neutral-100 outline-none focus:ring-2 focus:ring-violet-400"
               />
               <button
                 type="button"
                 onClick={() => void handleSendChatMessage()}
-                disabled={!collabChatDraft.trim() || !collabManager}
+                disabled={(!collabChatDraft.trim() && !chatAttachment) || !collabManager}
                 title="Enviar mensagem"
                 className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
@@ -1854,22 +2087,45 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               ))}
             </div>
 
+            {/* Aviso de documento em modo somente leitura quando o usuário não tem permissão de edição */}
+            {!canEdit && (
+              <div className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 px-6 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
+                <div className="flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="font-semibold">
+                    Modo somente leitura: você é um convidado sem permissão de edição neste
+                    documento.
+                  </span>
+                </div>
+                <span className="text-[11px] opacity-80">
+                  Solicite ao dono da sessão para liberar a sua edição.
+                </span>
+              </div>
+            )}
+
             <div
               ref={canvasRef}
-              contentEditable
+              contentEditable={canEdit}
               suppressContentEditableWarning
-              spellCheck
+              spellCheck={canEdit}
               role="textbox"
               aria-multiline="true"
               aria-label="Área de edição do documento"
+              aria-readonly={!canEdit}
               onInput={() => {
+                if (!canEdit) return
                 recalcStats()
                 refreshFormatState()
               }}
               onKeyUp={refreshFormatState}
               onMouseUp={refreshFormatState}
-              onBlur={persistDoc}
-              className="editor-v2-canvas outline-none min-h-[1060px] px-12 sm:px-16 py-10 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-900"
+              onBlur={() => {
+                if (canEdit) persistDoc()
+              }}
+              className={cn(
+                'editor-v2-canvas outline-none min-h-[1060px] px-12 sm:px-16 py-10 text-neutral-900 dark:text-neutral-100 bg-white dark:bg-neutral-900',
+                !canEdit && 'cursor-default opacity-95 select-text',
+              )}
               style={{ fontFamily, fontSize, lineHeight: 1.7 }}
             />
 
@@ -1986,6 +2242,37 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       />
       <input ref={wordModelInputRef} type="file" className="hidden" tabIndex={-1} aria-hidden />
       <input ref={htmlImportInputRef} type="file" className="hidden" tabIndex={-1} aria-hidden />
+
+      {/* ══ MODAL DE HISTÓRICO DE VERSÕES DO DOCUMENTO ═══════════════════════ */}
+      <DocumentVersionsModal
+        open={showVersionsModal}
+        onOpenChange={setShowVersionsModal}
+        currentHtml={canvasRef.current?.innerHTML || ''}
+        currentTitle={docTitle}
+        activeSpace={activeSpace}
+        excelGrid={excelGrid}
+        codeFiles={codeFiles}
+        presentationSlides={presentationSlides}
+        onRestoreVersion={(restored) => {
+          const el = canvasRef.current
+          if (el && typeof restored.html === 'string') {
+            el.innerHTML = restored.html
+          }
+          if (restored.title) setDocTitle(restored.title)
+          if (restored.active_space) setActiveSpace(restored.active_space)
+          if (restored.excel_grid) setExcelGrid(restored.excel_grid)
+          if (restored.code_files) setCodeFiles(restored.code_files)
+          if (restored.presentation_slides) setPresentationSlides(restored.presentation_slides)
+          recalcStats()
+          void persistDoc()
+          if (collabManager && pb.authStore.isValid) {
+            void collabManager.logAction(
+              'version_restore',
+              `restaurou o documento para a versão "${restored.label || restored.title || 'snapshot'}"`,
+            )
+          }
+        }}
+      />
 
       {/* ══ NOTIFICAÇÃO DISCRETA DO AUTOSAVE (hora do último salvamento) ════ */}
       {showAutosaveNotice && lastSavedTime && (
