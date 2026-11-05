@@ -76,6 +76,7 @@ import { PresentationWorkspace } from './PresentationWorkspace'
 import {
   PRESENTATION_MODELS,
   type PresentationModel,
+  type PresentationDeck,
   type PresentationSlide,
 } from './lib/presentationModels'
 import { GoogleDrivePanelModal } from './GoogleDrivePanelModal'
@@ -269,6 +270,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           if (state.activeSpace) setActiveSpace(state.activeSpace)
           if (state.excelGrid) setExcelGrid(state.excelGrid)
           if (state.codeFiles) setCodeFiles(state.codeFiles)
+          if (state.presentationSlides && Array.isArray(state.presentationSlides)) {
+            setPresentationSlides(state.presentationSlides)
+          }
           setStats(computeStats(htmlToText(state.html)))
           if (state.updatedAt) {
             const d = new Date(state.updatedAt)
@@ -301,6 +305,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       localStorage.setItem(SPACE_STORAGE_KEY, activeSpace)
       localStorage.setItem(EXCEL_STORAGE_KEY, JSON.stringify(excelGrid))
       localStorage.setItem(CODE_STORAGE_KEY, JSON.stringify(codeFiles))
+      localStorage.setItem(PRESENTATION_STORAGE_KEY, JSON.stringify(presentationSlides))
     } catch {
       /* ignore */
     }
@@ -316,6 +321,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         activeSpace,
         excelGrid,
         codeFiles,
+        presentationSlides,
       })
       const now = new Date()
       setLastSavedTime(
@@ -330,7 +336,16 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       console.warn('[AdvancedEditorPage] Erro ao persistir documento:', err)
       setSaveStatus('error')
     }
-  }, [docTitle, selectedModelId, fontFamily, fontSize, activeSpace, excelGrid, codeFiles])
+  }, [
+    docTitle,
+    selectedModelId,
+    fontFamily,
+    fontSize,
+    activeSpace,
+    excelGrid,
+    codeFiles,
+    presentationSlides,
+  ])
 
   // Debounce automático de 1000ms após qualquer digitação/alteração de estatísticas
   useEffect(() => {
@@ -339,7 +354,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       void persistDoc()
     }, 1000)
     return () => window.clearTimeout(t)
-  }, [stats, docTitle, activeSpace, excelGrid, codeFiles, persistDoc])
+  }, [stats, docTitle, activeSpace, excelGrid, codeFiles, presentationSlides, persistDoc])
 
   // Estado ativo de negrito/itálico etc. conforme a seleção.
   const refreshFormatState = useCallback(() => {
