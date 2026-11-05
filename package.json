@@ -2,7 +2,7 @@
   "name": "portal-comunidade-mudarcurso",
   "description": "Portal Comunidade Mudar Curso - Plataforma de Aprendizagem e Comunidade",
   "private": true,
-  "version": "0.0.599",
+  "version": "0.0.600",
   "type": "module",
   "scripts": {
     "start": "vite dev",
