@@ -36,6 +36,7 @@ export interface LabSidebarProps {
   onTabChange?: (tab: string) => void
   onOpenAdvancedEdit?: () => void
   onOpenAiStudio?: () => void
+  onOpenProgressReport?: () => void
   onOpenConfig?: () => void
   className?: string
   defaultCollapsed?: boolean
@@ -57,6 +58,7 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
   onTabChange,
   onOpenAdvancedEdit,
   onOpenAiStudio,
+  onOpenProgressReport,
   onOpenConfig,
   className = '',
   defaultCollapsed = false,
@@ -324,6 +326,11 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
     const isActive = isTabActive || isPathActive
 
     const handleClick = (e: React.MouseEvent) => {
+      if (item.id === 'meu-desempenho' && onOpenProgressReport) {
+        e.preventDefault()
+        onOpenProgressReport()
+        return
+      }
       if (item.tabKey && onTabChange && currentPath === '/typing-lab') {
         e.preventDefault()
         onTabChange(item.tabKey)
