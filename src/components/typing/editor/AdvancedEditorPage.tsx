@@ -665,16 +665,35 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   }
 
   const shareLink = async () => {
+    const link = window.location.href
+    let copied = false
     try {
-      const link = window.location.href
-      if (navigator.share) {
-        await navigator.share({ title: `${docTitle} — Editor Avançado MudarCurso`, url: link })
-        return
-      }
       await navigator.clipboard.writeText(link)
-      toast.success('Link do documento copiado! 🔗', { description: link })
+      copied = true
     } catch {
-      /* usuário cancelou o share nativo */
+      /* clipboard bloqueado — tenta fallback abaixo */
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = link
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+        copied = true
+      } catch {
+        /* fallback também falhou */
+      }
+    }
+    if (copied) {
+      toast.success('Link do documento copiado! 🔗', {
+        description: `${docTitle || 'Documento'} — envie para os colaboradores.`,
+      })
+    } else {
+      toast.error('Não foi possível copiar o link automaticamente.', { description: link })
     }
   }
 
