@@ -40,9 +40,12 @@ import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogM
 import { NewsletterBand } from '@/components/common/NewsletterBand'
 import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
 import { usePageMeta } from '@/hooks/usePageMeta'
+import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
 import type { CourseRecord, ClassroomLessonRecord } from '@/types/community'
 import { cn } from '@/lib/utils'
+import { MudarCatalogImporterModal } from '@/components/classroom/MudarCatalogImporterModal'
+import { Database } from 'lucide-react'
 
 // Trilhas oficiais com identidade visual e tipográfica
 export interface TrackTabConfig {
@@ -183,6 +186,12 @@ export function formatCourseLevelLabel(level: 'iniciante' | 'intermediario' | 'a
 }
 
 export default function Catalogo() {
+  const { user } = useAuth()
+  const isAdminMaster = Boolean(
+    user?.role === 'admin_master' || (pb.authStore?.record as any)?.role === 'admin_master',
+  )
+  const [isImporterOpen, setIsImporterOpen] = useState(false)
+
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [lessonsCountMap, setLessonsCountMap] = useState<Record<string, number>>({})
   const [courseLandingsMap, setCourseLandingsMap] = useState<Record<string, string>>({})
@@ -686,6 +695,18 @@ export default function Catalogo() {
               <span>SERPRÓ 360</span>
               <ArrowRight className="h-3 w-3" />
             </Link>
+
+            {isAdminMaster && (
+              <Button
+                size="sm"
+                onClick={() => setIsImporterOpen(true)}
+                className="bg-gradient-to-r from-violet-600 via-pink-600 to-indigo-600 hover:opacity-95 text-white font-extrabold text-xs h-9 px-3.5 rounded-xl shadow-md gap-1.5 cursor-pointer"
+                title="Importador de Catálogo MUDAR (Acesso exclusivo Admin Master)"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>Importador MUDAR</span>
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -1779,6 +1800,16 @@ export default function Catalogo() {
           </div>
         </div>
       </footer>
+
+      {isAdminMaster && (
+        <MudarCatalogImporterModal
+          open={isImporterOpen}
+          onClose={() => setIsImporterOpen(false)}
+          onSuccess={() => {
+            loadCourses()
+          }}
+        />
+      )}
     </div>
   )
 }
