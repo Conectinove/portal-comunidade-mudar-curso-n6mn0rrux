@@ -1,4 +1,28 @@
-import React, { useState, useEffect } from 'react'
+// src/components/typing/editor/DocumentVersionsModal.tsx
+// Modal de Histórico de Versões do Documento (Typing Lab).
+// Exibe lista completa com autoria, data/hora formatada, origem (manual, auto, restauração),
+// contagem de caracteres e cálculo de diferença (diff) em relação à versão anterior.
+// Ação de restaurar cria nova versão marcada com origem "restauração" e notifica a página.
+
+import React, { useState, useEffect, useCallback } from 'react'
+import {
+  History,
+  RotateCcw,
+  Plus,
+  Clock,
+  User,
+  FileText,
+  CheckCircle2,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  Sparkles,
+  Loader2,
+  Calendar,
+  AlertCircle,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
 import {
   Dialog,
   DialogContent,
@@ -6,267 +30,344 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
 import {
-  History,
-  RotateCcw,
-  CheckCircle2,
-  Calendar,
-  User,
-  FileText,
-  BookmarkPlus,
-  Loader2,
-  Sparkles,
-} from 'lucide-react'
-import { toast } from 'sonner'
-import type { DocVersionRecord, EditorCollabManager } from '@/services/editorCollabService'
+  EditorCollabManager,
+  type DocVersionRecord,
+  type DocVersionOrigin,
+} from '@/services/editorCollabService'
 
 export interface DocumentVersionsModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   collabManager: EditorCollabManager | null
-  currentHtml: string
-  currentTitle: string
-  activeSpace: string
-  onRestoreVersion: (contentHtml: string, title?: string) => void
+  currentHtml?: string
+  currentTitle?: string
+  activeSpace?: string
+  onRestoreVersion: (restoredHtml: string, title?: string) => void
 }
 
-export const DocumentVersionsModal: React.FC<DocumentVersionsModalProps> = ({
+export function DocumentVersionsModal({
   open,
   onOpenChange,
   collabManager,
-  currentHtml,
-  currentTitle,
-  activeSpace,
+  currentHtml = '',
+  currentTitle = 'Documento sem título',
+  activeSpace = 'word',
   onRestoreVersion,
-}) => {
+}: DocumentVersionsModalProps) {
   const [versions, setVersions] = useState<DocVersionRecord[]>([])
   const [loading, setLoading] = useState(false)
-  const [creating, setCreating] = useState(false)
-  const [snapshotTitle, setSnapshotTitle] = useState('')
   const [selectedVersion, setSelectedVersion] = useState<DocVersionRecord | null>(null)
+  const [savingManual, setSavingManual] = useState(false)
+  const [newVersionTitle, setNewVersionTitle] = useState('')
+  const [restoringId, setRestoringId] = useState<string | null>(null)
 
-  const loadVersionsList = async () => {
-    if (!collabManager) return
+  const isAuth = pb.authStore.isValid
+
+  const loadVersions = useCallback(async () => {
+    if (!collabManager || !isAuth) return
     setLoading(true)
     try {
-      const list = await collabManager.loadVersions(50)
+      const list = await collabManager.listVersions(50)
       setVersions(list)
       if (list.length > 0 && !selectedVersion) {
         setSelectedVersion(list[0])
       }
-    } catch {
-      toast.error('Não foi possível carregar as versões do documento.')
+    } catch (err) {
+      console.warn('[Versions] Erro ao carregar histórico:', err)
+      toast.error('Não foi possível carregar o histórico de versões.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [collabManager, isAuth, selectedVersion])
 
   useEffect(() => {
     if (open) {
-      void loadVersionsList()
-    } else {
-      setSelectedVersion(null)
+      void loadVersions()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, collabManager])
+  }, [open, loadVersions])
 
-  const handleCreateSnapshot = async () => {
+  const handleCreateManualVersion = async (e: React.FormEvent) => {
+    e.preventDefault()
     if (!collabManager) {
-      toast.error('Conexão de colaboração indisponível para versionamento.')
+      toast.error('Gerenciador de colaboração não está ativo.')
       return
     }
-    const title = snapshotTitle.trim() || `Snapshot de ${new Date().toLocaleTimeString('pt-BR')}`
-    setCreating(true)
+
+    const title = newVersionTitle.trim() || `Versão de ${new Date().toLocaleTimeString('pt-BR')}`
+    setSavingManual(true)
     try {
-      const rec = await collabManager.createVersionSnapshot({
-        title,
-        contentHtml: currentHtml,
-        spaceId: activeSpace,
-      })
-      if (rec) {
-        toast.success(`Versão "${title}" salva com sucesso!`)
-        setSnapshotTitle('')
-        await loadVersionsList()
-        setSelectedVersion(rec)
+      const created = await collabManager.saveVersion(title, currentHtml, 'manual')
+      if (created) {
+        toast.success('Versão manual registrada com sucesso! 📌')
+        setNewVersionTitle('')
+        await loadVersions()
+        setSelectedVersion(created)
       } else {
-        toast.error('Erro ao criar snapshot do documento.')
+        toast.error('Falha ao registrar versão.')
       }
+    } catch {
+      toast.error('Erro ao salvar versão do documento.')
     } finally {
-      setCreating(false)
+      setSavingManual(false)
     }
   }
 
-  const handleRestore = async (version: DocVersionRecord) => {
-    if (!collabManager) {
-      toast.error('Conexão de colaboração indisponível.')
-      return
-    }
+  const handleRestore = async (ver: DocVersionRecord) => {
+    if (!collabManager) return
+    setRestoringId(ver.id)
     try {
-      // Cria uma nova versão marcando a restauração para manter histórico imutável
-      const restoredTitle = `Restaurado de "${version.version_title}" (${new Date().toLocaleTimeString(
-        'pt-BR',
-      )})`
-      await collabManager.createVersionSnapshot({
-        title: restoredTitle,
-        contentHtml: version.content_html,
-        spaceId: version.space_id || activeSpace,
-        isRestoration: true,
-        restoredFromId: version.id,
+      // O restoreVersion do collabManager grava a nova versão com origin='restoration'
+      const restored = await collabManager.restoreVersion(ver)
+      onRestoreVersion(ver.content, ver.title)
+      toast.success('Versão restaurada com sucesso! ⏪', {
+        description: `O documento voltou ao estado de "${ver.title}". Uma nova versão de restauração foi gerada.`,
       })
-
-      onRestoreVersion(version.content_html, currentTitle)
-      toast.success(`Versão "${version.version_title}" restaurada com sucesso!`, {
-        description: 'Uma nova versão de restauração foi gravada no histórico.',
-      })
+      await loadVersions()
+      if (restored) setSelectedVersion(restored)
       onOpenChange(false)
+    } catch (err: any) {
+      console.error('[Versions] Falha ao restaurar:', err)
+      toast.error('Não foi possível restaurar a versão.')
+    } finally {
+      setRestoringId(null)
+    }
+  }
+
+  const getOriginBadge = (origin: DocVersionOrigin = 'manual') => {
+    switch (origin) {
+      case 'auto':
+        return (
+          <Badge
+            variant="outline"
+            className="text-[10px] py-0 px-1.5 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+          >
+            Automática
+          </Badge>
+        )
+      case 'restoration':
+        return (
+          <Badge
+            variant="outline"
+            className="text-[10px] py-0 px-1.5 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800"
+          >
+            Restauração
+          </Badge>
+        )
+      case 'manual':
+      default:
+        return (
+          <Badge
+            variant="outline"
+            className="text-[10px] py-0 px-1.5 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+          >
+            Manual
+          </Badge>
+        )
+    }
+  }
+
+  const formatDateTime = (iso: string) => {
+    try {
+      const d = new Date(iso)
+      return d.toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
     } catch {
-      toast.error('Falha ao restaurar versão.')
+      return iso
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[88vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="p-5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50">
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-lg bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300">
-              <History className="w-5 h-5" />
-            </span>
-            <div>
-              <DialogTitle className="text-base font-black text-neutral-900 dark:text-white flex items-center gap-2">
-                Histórico de Versões do Documento
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-300">
-                  {versions.length} versões salvas
-                </span>
-              </DialogTitle>
-              <DialogDescription className="text-xs text-neutral-500">
-                Crie pontos de salvamento com título descritivo e restaure qualquer versão a
-                qualquer momento sem perder o histórico.
-              </DialogDescription>
+      <DialogContent className="max-w-4xl max-h-[88vh] flex flex-col p-0 gap-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+        <DialogHeader className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold border border-blue-500/20">
+                <History className="w-5 h-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  Histórico de Versões
+                  <Badge variant="secondary" className="text-xs font-normal">
+                    {versions.length} {versions.length === 1 ? 'versão' : 'versões'}
+                  </Badge>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500">
+                  Veja cada snapshot com autor, data/hora e origem. Restaurar uma versão grava um
+                  novo snapshot de restauração sem perder histórico.
+                </DialogDescription>
+              </div>
             </div>
           </div>
         </DialogHeader>
 
-        {/* Barra para criar nova versão manual */}
-        <div className="p-3.5 bg-violet-50/70 dark:bg-violet-950/20 border-b border-violet-100 dark:border-violet-900/40 flex flex-wrap items-center gap-2">
-          <BookmarkPlus className="w-4 h-4 text-violet-600 shrink-0" />
-          <input
-            type="text"
-            value={snapshotTitle}
-            onChange={(e) => setSnapshotTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                void handleCreateSnapshot()
-              }
-            }}
-            placeholder="Nome para esta versão (ex.: 'Revisão final antes do envio')…"
-            className="flex-1 min-w-[200px] h-8 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-2.5 text-xs outline-none focus:ring-2 focus:ring-violet-400"
-          />
-          <button
-            type="button"
-            onClick={() => void handleCreateSnapshot()}
-            disabled={creating}
-            className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 transition-colors shrink-0"
-          >
-            {creating ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5" />
-            )}
-            Salvar Versão Atual
-          </button>
-        </div>
+        <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-[420px]">
+          {/* Coluna Esquerda: Formulário de snapshot manual + Lista de versões */}
+          <div className="w-full md:w-80 border-r border-slate-200 dark:border-slate-800 flex flex-col bg-slate-50/50 dark:bg-slate-950/20">
+            {/* Criar snapshot manual */}
+            <form
+              onSubmit={handleCreateManualVersion}
+              className="p-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2"
+            >
+              <Input
+                value={newVersionTitle}
+                onChange={(e) => setNewVersionTitle(e.target.value)}
+                placeholder="Rótulo da versão..."
+                className="h-8 text-xs flex-1"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={savingManual || !isAuth}
+                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white shrink-0 gap-1"
+                title="Salvar snapshot manual agora"
+              >
+                {savingManual ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
+                Salvar
+              </Button>
+            </form>
 
-        <div className="flex-1 grid grid-cols-1 md:grid-cols-12 min-h-0 overflow-hidden divide-y md:divide-y-0 md:divide-x divide-neutral-200 dark:divide-neutral-800">
-          {/* Lista de versões */}
-          <div className="md:col-span-5 overflow-y-auto p-3 space-y-2 max-h-[50vh] md:max-h-[58vh]">
-            {loading ? (
-              <div className="p-8 text-center text-xs text-neutral-400 flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-violet-600" />
-                Carregando histórico…
-              </div>
-            ) : versions.length === 0 ? (
-              <div className="p-8 text-center text-xs text-neutral-500">
-                Nenhuma versão gravada ainda. Salve a primeira no campo acima ou aguarde os
-                salvamentos manuais.
-              </div>
-            ) : (
-              versions.map((ver) => {
-                const isSelected = selectedVersion?.id === ver.id
-                const d = new Date(ver.created)
-                return (
-                  <div
-                    key={ver.id}
-                    onClick={() => setSelectedVersion(ver)}
-                    className={`p-3 rounded-lg border cursor-pointer transition-all ${
-                      isSelected
-                        ? 'border-violet-400 bg-violet-50/80 dark:bg-violet-950/40 ring-1 ring-violet-400'
-                        : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-violet-200'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-1 mb-1">
-                      <span className="text-xs font-bold text-neutral-900 dark:text-neutral-100 line-clamp-1">
-                        {ver.version_title}
-                      </span>
-                      {ver.is_restoration && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 shrink-0">
-                          Restauração
+            {/* Lista das versões */}
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+              {loading ? (
+                <div className="p-8 text-center text-xs text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-500" />
+                  Carregando versões...
+                </div>
+              ) : versions.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-400 space-y-2">
+                  <History className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" />
+                  <p className="font-medium text-slate-600 dark:text-slate-300">
+                    Nenhuma versão registrada
+                  </p>
+                  <p className="text-[11px]">
+                    Crie um snapshot manual acima para iniciar o versionamento deste documento.
+                  </p>
+                </div>
+              ) : (
+                versions.map((ver, idx) => {
+                  const isSelected = selectedVersion?.id === ver.id
+                  const prevVer = versions[idx + 1]
+                  const charDiff = prevVer ? ver.char_count - prevVer.char_count : 0
+
+                  return (
+                    <div
+                      key={ver.id}
+                      onClick={() => setSelectedVersion(ver)}
+                      className={`p-3 cursor-pointer transition-colors text-left ${
+                        isSelected
+                          ? 'bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600'
+                          : 'hover:bg-slate-100/60 dark:hover:bg-slate-800/40'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          {ver.title || 'Versão'}
                         </span>
-                      )}
+                        {getOriginBadge(ver.origin)}
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[11px] text-slate-400 mb-1">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {formatDateTime(ver.created)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-500 dark:text-slate-400 truncate max-w-[130px]">
+                          {ver.author_name || 'Autor anônimo'}
+                        </span>
+
+                        <span
+                          className={`font-mono text-[10px] flex items-center gap-0.5 ${
+                            charDiff > 0
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : charDiff < 0
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-slate-400'
+                          }`}
+                        >
+                          {charDiff > 0 && <TrendingUp className="w-2.5 h-2.5" />}
+                          {charDiff < 0 && <TrendingDown className="w-2.5 h-2.5" />}
+                          {charDiff === 0 && <Minus className="w-2.5 h-2.5" />}
+                          {charDiff > 0 ? `+${charDiff}` : charDiff} carac.
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3 text-[10px] text-neutral-500 font-medium">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        {d.toLocaleDateString('pt-BR')} às{' '}
-                        {d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                      <span className="flex items-center gap-1 truncate">
-                        <User className="w-3 h-3" />
-                        {ver.author_name}
-                      </span>
-                    </div>
-                  </div>
-                )
-              })
-            )}
+                  )
+                })
+              )}
+            </div>
           </div>
 
-          {/* Pré-visualização da versão selecionada */}
-          <div className="md:col-span-7 flex flex-col min-h-0 bg-neutral-50 dark:bg-neutral-950/50 max-h-[50vh] md:max-h-[58vh]">
+          {/* Coluna Direita: Detalhes e Prévia da versão selecionada */}
+          <div className="flex-1 flex flex-col bg-white dark:bg-slate-900 overflow-hidden">
             {selectedVersion ? (
-              <div className="flex flex-col h-full">
-                <div className="p-3 border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate block">
-                      {selectedVersion.version_title}
-                    </span>
-                    <span className="text-[10px] text-neutral-500">
-                      Por {selectedVersion.author_name} em{' '}
-                      {new Date(selectedVersion.created).toLocaleString('pt-BR')}
-                    </span>
+              <>
+                <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-950/20">
+                  <div className="min-w-0 pr-2">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                      {selectedVersion.title}
+                    </h4>
+                    <div className="flex items-center gap-3 mt-1 text-xs text-slate-500">
+                      <span>Autor: {selectedVersion.author_name}</span>
+                      <span>•</span>
+                      <span>Criado em: {formatDateTime(selectedVersion.created)}</span>
+                      <span>•</span>
+                      <span>{selectedVersion.char_count} caracteres</span>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleRestore(selectedVersion)}
-                    className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shrink-0 shadow-2xs"
+
+                  <Button
+                    size="sm"
+                    onClick={() => handleRestore(selectedVersion)}
+                    disabled={restoringId === selectedVersion.id}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 shrink-0"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Restaurar esta versão
-                  </button>
+                    {restoringId === selectedVersion.id ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Restaurando...
+                      </>
+                    ) : (
+                      <>
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Restaurar esta versão
+                      </>
+                    )}
+                  </Button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 bg-white dark:bg-neutral-900">
-                  <div
-                    className="prose dark:prose-invert max-w-none text-xs leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: selectedVersion.content_html }}
-                  />
+                <div className="p-4 overflow-y-auto flex-1 bg-slate-100/40 dark:bg-slate-950/40">
+                  <div className="max-w-2xl mx-auto p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm min-h-[280px]">
+                    <div
+                      className="prose dark:prose-invert max-w-none text-xs leading-relaxed"
+                      dangerouslySetInnerHTML={{
+                        __html:
+                          selectedVersion.content ||
+                          '<p class="text-slate-400 italic">Versão sem conteúdo textual gravado.</p>',
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
+              </>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center p-8 text-neutral-400 text-xs">
-                <FileText className="w-8 h-8 mb-2 opacity-50" />
-                Selecione uma versão ao lado para visualizar e restaurar.
+              <div className="flex-1 flex items-center justify-center p-8 text-center text-xs text-slate-400">
+                Selecione uma versão na lista ao lado para visualizar os detalhes e o conteúdo.
               </div>
             )}
           </div>

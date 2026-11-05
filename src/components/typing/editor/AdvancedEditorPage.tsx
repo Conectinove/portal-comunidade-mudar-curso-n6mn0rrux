@@ -82,6 +82,7 @@ import {
   type PresentationSlide,
 } from './lib/presentationModels'
 import { GoogleDrivePanelModal } from './GoogleDrivePanelModal'
+import { GoogleCalendarPanelModal } from './GoogleCalendarPanelModal'
 import { CodeTemplateSelectorModal } from './CodeTemplateSelectorModal'
 import { WordModelSelectorModal } from './WordModelSelectorModal'
 import { CODE_TEMPLATES, type CodeTemplate } from './lib/codeTemplates'
@@ -298,8 +299,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     return PRESENTATION_MODELS[0].slides
   })
 
-  // Modais de Google Drive e Templates de Código
+  // Modais de Google Drive, Google Agenda e Templates de Código
   const [showGoogleDrive, setShowGoogleDrive] = useState(false)
+  const [showGoogleCalendar, setShowGoogleCalendar] = useState(false)
   const [showCodeTemplates, setShowCodeTemplates] = useState(false)
 
   // Colaboração em tempo real (PocketBase Realtime)
@@ -317,11 +319,14 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [showVersionsModal, setShowVersionsModal] = useState(false)
   const [uploadingToDrive, setUploadingToDrive] = useState(false)
   const [driveQuickStatus, setDriveQuickStatus] = useState<string | null>(null)
+  const [unreadChatCount, setUnreadChatCount] = useState(0)
+  const [typingUsers, setTypingUsers] = useState<{ id: string; name: string }[]>([])
   const chatFileInputRef = useRef<HTMLInputElement | null>(null)
   const collabActionsUnsubRef = useRef<(() => void) | null>(null)
   const collabMessagesUnsubRef = useRef<(() => void) | null>(null)
   const collabChatScrollRef = useRef<HTMLDivElement | null>(null)
   const autosaveNoticeTimerRef = useRef<number | null>(null)
+  const chatTypingTimeoutRef = useRef<number | null>(null)
 
   // Permissão do usuário local na sessão de colaboração
   const currentUserId = pb.authStore.model?.id || ''
@@ -515,6 +520,10 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       setCollabEditors(editors)
       setCollabActive(editors.length > 0)
     })
+    manager.setOnTypingChange((users) => {
+      if (!active) return
+      setTypingUsers(users)
+    })
 
     manager.updateLocalSpace(activeSpace)
     manager.logAction('session_join', `${currentUserName} entrou no documento`)
@@ -537,6 +546,10 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           if (prev.some((m) => m.id === rec.id)) return prev
           return [...prev, rec].slice(-100)
         })
+        // Incrementa não lidas se o chat estiver fechado e não for mensagem do próprio usuário
+        if (!collabChatOpen && rec.user_id !== manager.userId) {
+          setUnreadChatCount((count) => count + 1)
+        }
       })
       .then((unsub) => {
         if (active) collabMessagesUnsubRef.current = unsub
@@ -963,6 +976,55 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     }
   }
 
+  // Zera contador de mensagens não lidas ao abrir o chat
+  useEffect(() => {
+    if (collabChatOpen) {
+      setUnreadChatCount(0)
+    }
+  }, [collabChatOpen])
+
+  // Notifica digitação para outros participantes
+  const handleChatDraftChange = (text: string) => {
+    setCollabChatDraft(text)
+    if (!collabManager) return
+    void collabManager.notifyTyping(true)
+    if (chatTypingTimeoutRef.current) {
+      clearTimeout(chatTypingTimeoutRef.current)
+    }
+    chatTypingTimeoutRef.current = window.setTimeout(() => {
+      void collabManager.notifyTyping(false)
+    }, 2500)
+  }
+
+  // Agrupa mensagens do chat por dia (Hoje, Ontem, ou data completa)
+  const formatMessageDayHeader = (isoDate: string) => {
+    try {
+      const msgDate = new Date(isoDate)
+      const now = new Date()
+      const isToday =
+        msgDate.getDate() === now.getDate() &&
+        msgDate.getMonth() === now.getMonth() &&
+        msgDate.getFullYear() === now.getFullYear()
+
+      const yesterday = new Date(now)
+      yesterday.setDate(now.getDate() - 1)
+      const isYesterday =
+        msgDate.getDate() === yesterday.getDate() &&
+        msgDate.getMonth() === yesterday.getMonth() &&
+        msgDate.getFullYear() === yesterday.getFullYear()
+
+      if (isToday) return 'Hoje'
+      if (isYesterday) return 'Ontem'
+      return msgDate.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    } catch {
+      return 'Mensagens'
+    }
+  }
+
   // Auto-scroll do chat para a mensagem mais recente
   useEffect(() => {
     if (!collabChatOpen) return
@@ -1201,6 +1263,17 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               <span className="hidden sm:inline">Google Drive</span>
             </button>
 
+            {/* Botão Google Agenda */}
+            <button
+              type="button"
+              onClick={() => setShowGoogleCalendar(true)}
+              className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors whitespace-nowrap"
+              title="Conectar Google Agenda e agendar revisões do documento"
+            >
+              <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <span className="hidden sm:inline">Google Agenda</span>
+            </button>
+
             {[
               { label: 'Portal', icon: <ExternalLink className="w-4 h-4" />, run: goPortal },
               { label: 'Compartilhar', icon: <Share2 className="w-4 h-4" />, run: shareLink },
@@ -1211,7 +1284,16 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               },
               {
                 label: 'Chat',
-                icon: <MessageSquare className="w-4 h-4" />,
+                icon: (
+                  <span className="relative inline-flex items-center">
+                    <MessageSquare className="w-4 h-4" />
+                    {unreadChatCount > 0 && (
+                      <span className="absolute -top-1.5 -right-2 bg-rose-600 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center animate-pulse">
+                        {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                      </span>
+                    )}
+                  </span>
+                ),
                 run: () => setCollabChatOpen((v) => !v),
               },
               {
@@ -1376,52 +1458,80 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               </p>
             ) : (
               <div ref={collabChatScrollRef} className="max-h-64 overflow-y-auto space-y-2 pr-1">
-                {collabMessages.map((m) => {
+                {collabMessages.map((m, idx) => {
                   const color = collabColorFor(m.user_id)
                   const d = new Date(m.created)
+                  const prevM = collabMessages[idx - 1]
+                  const showDayHeader =
+                    !prevM ||
+                    new Date(prevM.created).toDateString() !== new Date(m.created).toDateString()
+
                   return (
-                    <div
-                      key={m.id}
-                      className={cn(
-                        'flex items-start gap-2 max-w-xl',
-                        color.soft,
-                        'rounded-xl px-3 py-2 border',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'w-6 h-6 rounded-full text-white text-[10px] font-black flex items-center justify-center ring-2 shrink-0 mt-0.5',
-                          color.bg,
-                          color.ring,
-                        )}
-                      >
-                        {initialsFor(m.user_name)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-black truncate">{m.user_name}</span>
-                          <span className="text-[10px] opacity-70 font-mono shrink-0">
-                            {d.getHours().toString().padStart(2, '0')}:
-                            {d.getMinutes().toString().padStart(2, '0')}
+                    <React.Fragment key={m.id}>
+                      {showDayHeader && (
+                        <div className="flex items-center justify-center my-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                            {formatMessageDayHeader(m.created)}
                           </span>
                         </div>
-                        {m.message && (
-                          <p className="text-xs whitespace-pre-wrap break-words">{m.message}</p>
+                      )}
+                      <div
+                        className={cn(
+                          'flex items-start gap-2 max-w-xl',
+                          color.soft,
+                          'rounded-xl px-3 py-2 border',
                         )}
-                        {m.attachment_url && (
-                          <div className="mt-1.5">
-                            <ChatAttachmentBadge
-                              url={m.attachment_url}
-                              name={m.attachment_name || 'anexo'}
-                              type={m.attachment_type || 'application/octet-stream'}
-                              size={m.attachment_size}
-                            />
+                      >
+                        <span
+                          className={cn(
+                            'w-6 h-6 rounded-full text-white text-[10px] font-black flex items-center justify-center ring-2 shrink-0 mt-0.5',
+                            color.bg,
+                            color.ring,
+                          )}
+                        >
+                          {initialsFor(m.user_name)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-black truncate">{m.user_name}</span>
+                            <span className="text-[10px] opacity-70 font-mono shrink-0">
+                              {d.getHours().toString().padStart(2, '0')}:
+                              {d.getMinutes().toString().padStart(2, '0')}
+                            </span>
                           </div>
-                        )}
+                          {m.message && (
+                            <p className="text-xs whitespace-pre-wrap break-words">{m.message}</p>
+                          )}
+                          {m.attachment_url && (
+                            <div className="mt-1.5">
+                              <ChatAttachmentBadge
+                                url={m.attachment_url}
+                                name={m.attachment_name || 'anexo'}
+                                type={m.attachment_type || 'application/octet-stream'}
+                                size={m.attachment_size}
+                              />
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    </React.Fragment>
                   )
                 })}
+              </div>
+            )}
+
+            {/* Indicador de digitando em tempo real */}
+            {typingUsers.length > 0 && (
+              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-violet-600 dark:text-violet-400 italic">
+                <span className="inline-flex gap-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 animate-bounce" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 animate-bounce [animation-delay:0.2s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 animate-bounce [animation-delay:0.4s]" />
+                </span>
+                <span>
+                  {typingUsers.map((u) => u.name).join(', ')}{' '}
+                  {typingUsers.length === 1 ? 'está digitando…' : 'estão digitando…'}
+                </span>
               </div>
             )}
 
@@ -1464,7 +1574,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               <input
                 type="text"
                 value={collabChatDraft}
-                onChange={(e) => setCollabChatDraft(e.target.value)}
+                onChange={(e) => handleChatDraftChange(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault()
@@ -2247,6 +2357,14 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       />
       <input ref={wordModelInputRef} type="file" className="hidden" tabIndex={-1} aria-hidden />
       <input ref={htmlImportInputRef} type="file" className="hidden" tabIndex={-1} aria-hidden />
+
+      {/* ══ MODAL DO GOOGLE AGENDA (CONTA PRÓPRIA) ═════════════════════════════ */}
+      <GoogleCalendarPanelModal
+        open={showGoogleCalendar}
+        onOpenChange={setShowGoogleCalendar}
+        currentTitle={docTitle}
+        activeSpace={activeSpace}
+      />
 
       {/* ══ MODAL DE HISTÓRICO DE VERSÕES DO DOCUMENTO ═══════════════════════ */}
       <DocumentVersionsModal

@@ -1,578 +1,520 @@
 // src/services/editorCollabService.ts
-// Colaboração em tempo real no Editor Avançado usando PocketBase Realtime (subscribe).
-// Permite que usuários autenticados compartilhem a mesma sala/documento,
-// vejam a presença de outros editores e sincronizem alterações com estratégia LWW (last write wins).
+// Serviço de colaboração em tempo real, versionamento e chat do Editor Avançado (Typing Lab).
+// Integra com PocketBase Realtime nas coleções:
+//   - editor_collab_sessions (presença, participantes, estado do doc)
+//   - editor_collab_actions (histórico de ações em tempo real)
+//   - editor_collab_messages (chat em tempo real com anexos)
+//   - editor_doc_versions (histórico de versões com autoria, diffs e origem)
 
 import pb from '@/lib/pocketbase/client'
 
 export interface CollabUserPresence {
   id: string
   name: string
-  email?: string
-  avatar?: string
-  space?: string
-  lastPing?: number
-  role?: 'owner' | 'editor' | 'viewer'
+  role?: 'owner' | 'guest'
   canEdit?: boolean
+  color?: string
+  lastActive?: number
+  cursor?: { x: number; y: number }
+  space?: string
+  isTyping?: boolean
+  typingUntil?: number
 }
+
 export interface CollabSessionPayload {
-  space: string
-  title: string
+  space?: string
+  title?: string
   html?: string
-  excelGrid?: Record<string, any>
-  codeFiles?: { html: string; css: string; js: string }
-  presentationSlides?: any[]
-  authorId: string
-  authorName: string
-  updatedAt: string
+  excelGrid?: any
+  codeFiles?: any
+  presentationSlides?: any
+  authorId?: string
+  authorName?: string
+  timestamp?: number
+}
+
+export interface CollabActionRecord {
+  id: string
+  session_id: string
+  user_id: string
+  user_name: string
+  action_type: string
+  details?: string
+  created: string
 }
 
 export interface CollabMessageAttachment {
-  url: string
   name: string
+  url: string
   type: string
   size?: number
 }
 
 export interface CollabMessageRecord {
   id: string
-  document_key: string
+  session_id: string
   user_id: string
   user_name: string
   message: string
-  attachment_url?: string
   attachment_name?: string
+  attachment_url?: string
   attachment_type?: string
   attachment_size?: number
   created: string
 }
 
+export type DocVersionOrigin = 'manual' | 'auto' | 'restoration'
+
 export interface DocVersionRecord {
   id: string
-  document_key: string
-  version_title: string
+  session_id: string
   author_id: string
   author_name: string
-  space_id?: string
-  content_html: string
-  content_text?: string
-  chars_count?: number
-  words_count?: number
-  is_restoration?: boolean
-  restored_from_id?: string
-  created: string
-}
-
-export interface CollabActionRecord {
-  id: string
-  document_key: string
-  user_id: string
-  user_name: string
-  action_type: string
-  description: string
-  created: string
-}
-
-export interface CollabSessionRecord {
-  id: string
-  document_key: string
   title: string
-  active_space: string
-  content_json: CollabSessionPayload | null
-  active_editors: CollabUserPresence[] | null
-  last_editor_id: string
-  last_editor_name: string
+  content: string
+  char_count: number
+  origin: DocVersionOrigin
   created: string
-  updated: string
+  updated?: string
 }
 
 export class EditorCollabManager {
-  private documentKey: string
-  private currentRecordId: string | null = null
-  private unsubscribeFn: (() => void) | null = null
-  private pingInterval: any = null
-  private localAuthorId: string
-  private localAuthorName: string
+  public docKey: string
+  public userId: string
+  public userName: string
+  public sessionId: string = ''
+  private heartbeatTimer: number | null = null
+  private onPresenceCallback: ((editors: CollabUserPresence[]) => void) | null = null
   private onRemoteUpdateCallback: ((payload: CollabSessionPayload) => void) | null = null
-  private onPresenceChangeCallback: ((editors: CollabUserPresence[]) => void) | null = null
-  private messagesUnsubFn: (() => void) | null = null
-  private actionsUnsubFn: (() => void) | null = null
-  private currentSpace: string = 'word'
+  private onTypingCallback: ((users: { id: string; name: string }[]) => void) | null = null
+  private localSpace: string = 'word'
+  private lastKnownVersionContent: string = ''
 
-  constructor(documentKey: string, authorId: string, authorName: string) {
-    this.documentKey = documentKey
-    this.localAuthorId = authorId
-    this.localAuthorName = authorName
+  constructor(docKey: string, userId: string, userName: string) {
+    this.docKey = docKey
+    this.userId = userId
+    this.userName = userName
   }
 
-  public setOnRemoteUpdate(cb: (payload: CollabSessionPayload) => void) {
+  setOnPresenceChange(cb: (editors: CollabUserPresence[]) => void) {
+    this.onPresenceCallback = cb
+  }
+
+  setOnRemoteUpdate(cb: (payload: CollabSessionPayload) => void) {
     this.onRemoteUpdateCallback = cb
   }
 
-  public setOnPresenceChange(cb: (editors: CollabUserPresence[]) => void) {
-    this.onPresenceChangeCallback = cb
+  setOnTypingChange(cb: (users: { id: string; name: string }[]) => void) {
+    this.onTypingCallback = cb
   }
 
-  /** Atualiza a presença local com o espaço ativo informado. */
-  public updateLocalSpace(space: string) {
-    this.currentSpace = space
+  updateLocalSpace(space: string) {
+    this.localSpace = space
   }
 
-  /** Define o espaço ativo deste editor (exibido nos chips dos participantes). */
-  public setActiveSpace(space: string) {
-    this.currentSpace = space
-    if (!this.currentRecordId || !pb.authStore.isValid) return
-    void (async () => {
-      try {
-        const rec = await pb
-          .collection('editor_collab_sessions')
-          .getOne<CollabSessionRecord>(this.currentRecordId!, { requestKey: null })
-        const currentList = Array.isArray(rec.active_editors) ? rec.active_editors : []
-        const updatedList = currentList.filter(
-          (u) => u.id !== this.localAuthorId && Date.now() - (u.lastPing || 0) < 45000,
-        )
-        updatedList.push({
-          id: this.localAuthorId,
-          name: this.localAuthorName,
-          space,
-          lastPing: Date.now(),
-        })
-        await pb
-          .collection('editor_collab_sessions')
-          .update(this.currentRecordId!, { active_editors: updatedList }, { requestKey: null })
-      } catch {
-        /* ignore */
-      }
-    })()
-  }
-
-  /** Inicia a sincronização e escuta em tempo real. */
-  public async initSession(
-    initialPayload?: Partial<CollabSessionPayload>,
-  ): Promise<CollabSessionRecord | null> {
-    if (!pb.authStore.isValid || !this.localAuthorId) {
-      return null
-    }
+  /**
+   * Inicializa ou junta-se a uma sessão ativa de colaboração.
+   */
+  async initSession(initialPayload: CollabSessionPayload): Promise<any> {
+    if (!pb.authStore.isValid) return null
 
     try {
-      // Busca se já existe sessão para este documentKey
-      const res = await pb.collection('editor_collab_sessions').getList<CollabSessionRecord>(1, 1, {
-        filter: `document_key = "${this.documentKey}"`,
-        requestKey: null,
-      })
-
-      let record: CollabSessionRecord
-
-      // Dono é quem criou a sessão originalmente (last_editor_id inicial ou primeiro editor)
-      const isFirstEver = res.items.length === 0
-
-      const me: CollabUserPresence = {
-        id: this.localAuthorId,
-        name: this.localAuthorName || 'Usuário',
-        space: initialPayload?.space || 'word',
-        lastPing: Date.now(),
-        role: isFirstEver ? 'owner' : 'editor',
-        canEdit: true,
-      }
-
-      if (res.items.length > 0) {
-        record = res.items[0]
-        this.currentRecordId = record.id
-        // Preserva role e canEdit se já existia na sessão
-        const existingEditors = Array.isArray(record.active_editors) ? record.active_editors : []
-        const prevMe = existingEditors.find((u) => u.id === this.localAuthorId)
-        if (prevMe) {
-          me.role = prevMe.role || 'editor'
-          me.canEdit = prevMe.canEdit !== undefined ? prevMe.canEdit : true
-        } else if (record.last_editor_id === this.localAuthorId) {
-          me.role = 'owner'
-          me.canEdit = true
-        } else {
-          // Convidado padrão: entra como viewer caso haja restrição ou editor padrão
-          me.role = 'editor'
-          me.canEdit = true
-        }
-
-        const cleanEditors = existingEditors.filter(
-          (u) => u.id !== this.localAuthorId && Date.now() - (u.lastPing || 0) < 45000,
-        )
-        cleanEditors.push(me)
-
-        await pb.collection('editor_collab_sessions').update(
-          record.id,
-          {
-            active_editors: cleanEditors,
-          },
-          { requestKey: null },
-        )
-        this.onPresenceChangeCallback?.(cleanEditors)
-      } else {
-        // Cria nova sessão
-        const fullPayload: CollabSessionPayload = {
-          space: initialPayload?.space || 'word',
-          title: initialPayload?.title || 'Documento Colaborativo',
-          html: initialPayload?.html || '',
-          excelGrid: initialPayload?.excelGrid,
-          codeFiles: initialPayload?.codeFiles,
-          presentationSlides: initialPayload?.presentationSlides,
-          authorId: this.localAuthorId,
-          authorName: this.localAuthorName,
-          updatedAt: new Date().toISOString(),
-        }
-
-        record = await pb.collection('editor_collab_sessions').create<CollabSessionRecord>(
-          {
-            document_key: this.documentKey,
-            title: fullPayload.title,
-            active_space: fullPayload.space,
-            content_json: fullPayload,
-            active_editors: [me],
-            last_editor_id: this.localAuthorId,
-            last_editor_name: this.localAuthorName,
-          },
-          { requestKey: null },
-        )
-        this.currentRecordId = record.id
-        this.onPresenceChangeCallback?.([me])
-      }
-
-      // Subscreve em tempo real
-      const unsub = await pb
+      this.lastKnownVersionContent = initialPayload.html || ''
+      const existing = await pb
         .collection('editor_collab_sessions')
-        .subscribe<CollabSessionRecord>(record.id, (e) => {
-          if (e.action === 'update' && e.record) {
-            const rec = e.record as CollabSessionRecord
-            if (Array.isArray(rec.active_editors)) {
-              this.onPresenceChangeCallback?.(rec.active_editors)
-            }
-            // Se a atualização foi feita por outro usuário, avisa o callback
-            if (
-              rec.last_editor_id &&
-              rec.last_editor_id !== this.localAuthorId &&
-              rec.content_json
-            ) {
-              this.onRemoteUpdateCallback?.(rec.content_json)
-            }
-          }
+        .getList(1, 1, {
+          filter: `document_key = "${this.docKey}" && status = "active"`,
+          sort: '-created',
         })
-      this.unsubscribeFn = unsub
+        .catch(() => null)
 
-      // Heartbeat a cada 20s para manter presença
-      this.pingInterval = setInterval(async () => {
-        if (!this.currentRecordId) return
-        try {
-          const rec = await pb
-            .collection('editor_collab_sessions')
-            .getOne<CollabSessionRecord>(this.currentRecordId, { requestKey: null })
-          const currentList = Array.isArray(rec.active_editors) ? rec.active_editors : []
-          const updatedList = currentList.filter(
-            (u) => u.id !== this.localAuthorId && Date.now() - (u.lastPing || 0) < 45000,
-          )
-          updatedList.push({
-            id: this.localAuthorId,
-            name: this.localAuthorName,
-            space: this.currentSpace,
-            lastPing: Date.now(),
+      let record: any = null
+
+      if (existing && existing.items.length > 0) {
+        record = existing.items[0]
+        this.sessionId = record.id
+
+        const participants: CollabUserPresence[] = Array.isArray(record.participants)
+          ? record.participants
+          : []
+        const exists = participants.some((p) => p.id === this.userId)
+        if (!exists) {
+          participants.push({
+            id: this.userId,
+            name: this.userName,
+            role: record.owner_id === this.userId ? 'owner' : 'guest',
+            canEdit: record.guest_can_edit !== false,
+            lastActive: Date.now(),
+            space: this.localSpace,
           })
-          await pb.collection('editor_collab_sessions').update(
-            this.currentRecordId,
-            {
-              active_editors: updatedList,
-            },
-            { requestKey: null },
-          )
-        } catch (err) {
-          console.warn('[Collab] Heartbeat falhou:', err)
+          await pb
+            .collection('editor_collab_sessions')
+            .update(this.sessionId, {
+              participants,
+            })
+            .catch(() => null)
         }
-      }, 20000)
+      } else {
+        record = await pb.collection('editor_collab_sessions').create({
+          document_key: this.docKey,
+          owner_id: this.userId,
+          status: 'active',
+          guest_can_edit: true,
+          participants: [
+            {
+              id: this.userId,
+              name: this.userName,
+              role: 'owner',
+              canEdit: true,
+              lastActive: Date.now(),
+              space: this.localSpace,
+            },
+          ],
+        })
+        this.sessionId = record.id
+      }
 
+      this.startHeartbeat()
+      await this.subscribeToSession()
       return record
     } catch (err) {
-      console.warn('[Collab] Falha ao inicializar sessão colaborativa:', err)
+      console.warn('[Collab] Falha ao inicializar sessão:', err)
       return null
     }
   }
 
-  /** Transmite alterações locais para os outros colaboradores. */
-  public async broadcastContent(
-    payload: Omit<CollabSessionPayload, 'authorId' | 'authorName' | 'updatedAt'>,
-  ) {
-    if (!this.currentRecordId || !pb.authStore.isValid) return
-
-    const fullPayload: CollabSessionPayload = {
-      ...payload,
-      authorId: this.localAuthorId,
-      authorName: this.localAuthorName,
-      updatedAt: new Date().toISOString(),
-    }
-
-    try {
-      this.currentSpace = fullPayload.space
-      await pb.collection('editor_collab_sessions').update(
-        this.currentRecordId,
-        {
-          title: fullPayload.title,
-          active_space: fullPayload.space,
-          content_json: fullPayload,
-          last_editor_id: this.localAuthorId,
-          last_editor_name: this.localAuthorName,
-        },
-        { requestKey: null },
-      )
-    } catch (err) {
-      console.warn('[Collab] Falha ao transmitir broadcast:', err)
-    }
+  /**
+   * Heartbeat periódico para atualizar presença e status de digitação.
+   */
+  private startHeartbeat() {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer)
+    this.heartbeatTimer = window.setInterval(() => {
+      void this.touchPresence()
+    }, 12000)
   }
 
-  /** Registra uma ação no histórico do documento (coleção editor_collab_actions). */
-  public async logAction(actionType: string, description: string) {
-    if (!pb.authStore.isValid || !this.localAuthorId) return
+  private async touchPresence() {
+    if (!this.sessionId || !pb.authStore.isValid) return
     try {
-      await pb.collection('editor_collab_actions').create(
-        {
-          document_key: this.documentKey,
-          user_id: this.localAuthorId,
-          user_name: this.localAuthorName,
-          action_type: actionType,
-          description,
-        },
-        { requestKey: null },
-      )
-    } catch (err) {
-      console.warn('[Collab] Falha ao registrar ação no histórico:', err)
-    }
-  }
-
-  /** Envia uma mensagem no chat da colaboração com suporte opcional a anexo. */
-  public async sendMessage(
-    message: string,
-    attachment?: CollabMessageAttachment,
-  ): Promise<CollabMessageRecord | null> {
-    if (!pb.authStore.isValid || !this.localAuthorId) return null
-    const text = message.trim().slice(0, 2000)
-    if (!text && !attachment) return null
-
-    try {
-      const payload: Record<string, any> = {
-        document_key: this.documentKey,
-        user_id: this.localAuthorId,
-        user_name: this.localAuthorName,
-        message: text || (attachment ? `📎 Anexo: ${attachment.name}` : ''),
+      const rec = await pb.collection('editor_collab_sessions').getOne(this.sessionId)
+      let list: CollabUserPresence[] = Array.isArray(rec.participants) ? rec.participants : []
+      const now = Date.now()
+      // Filtra inativos há mais de 45 segundos
+      list = list.filter((p) => !p.lastActive || now - p.lastActive < 45000)
+      const myIdx = list.findIndex((p) => p.id === this.userId)
+      if (myIdx >= 0) {
+        list[myIdx].lastActive = now
+        list[myIdx].space = this.localSpace
+      } else {
+        list.push({
+          id: this.userId,
+          name: this.userName,
+          role: rec.owner_id === this.userId ? 'owner' : 'guest',
+          canEdit: rec.guest_can_edit !== false,
+          lastActive: now,
+          space: this.localSpace,
+        })
       }
-
-      if (attachment) {
-        payload.attachment_url = attachment.url
-        payload.attachment_name = attachment.name
-        payload.attachment_type = attachment.type
-        payload.attachment_size = attachment.size || 0
-      }
-
-      return await pb
-        .collection('editor_collab_messages')
-        .create<CollabMessageRecord>(payload, { requestKey: null })
-    } catch (err) {
-      console.warn('[Collab] Falha ao enviar mensagem do chat:', err)
-      return null
+      await pb.collection('editor_collab_sessions').update(this.sessionId, { participants: list })
+    } catch {
+      /* ignore */
     }
   }
 
-  /** Atualiza permissão de edição de um usuário na sessão (apenas dono/editor). */
-  public async updateUserPermission(targetUserId: string, canEdit: boolean): Promise<boolean> {
-    if (!this.currentRecordId || !pb.authStore.isValid) return false
+  /**
+   * Informa aos demais participantes que o usuário local está digitando no chat.
+   */
+  async notifyTyping(isTyping: boolean = true) {
+    if (!this.sessionId || !pb.authStore.isValid) return
     try {
-      const rec = await pb
-        .collection('editor_collab_sessions')
-        .getOne<CollabSessionRecord>(this.currentRecordId, { requestKey: null })
-      const currentList = Array.isArray(rec.active_editors) ? rec.active_editors : []
-      const updatedList = currentList.map((u) => {
-        if (u.id === targetUserId) {
-          return {
-            ...u,
-            canEdit,
-            role: canEdit ? ('editor' as const) : ('viewer' as const),
+      const rec = await pb.collection('editor_collab_sessions').getOne(this.sessionId)
+      const list: CollabUserPresence[] = Array.isArray(rec.participants) ? rec.participants : []
+      const now = Date.now()
+      const myIdx = list.findIndex((p) => p.id === this.userId)
+      if (myIdx >= 0) {
+        list[myIdx].isTyping = isTyping
+        list[myIdx].typingUntil = isTyping ? now + 4000 : 0
+        await pb.collection('editor_collab_sessions').update(this.sessionId, { participants: list })
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /**
+   * Assina a sessão de colaboração no Realtime.
+   */
+  private async subscribeToSession() {
+    if (!this.sessionId) return
+    try {
+      await pb.collection('editor_collab_sessions').subscribe(this.sessionId, (e) => {
+        if (e.action === 'update' && e.record) {
+          const participants: CollabUserPresence[] = Array.isArray(e.record.participants)
+            ? e.record.participants
+            : []
+          this.onPresenceCallback?.(participants)
+
+          // Extrai participantes que estão digitando no momento
+          const now = Date.now()
+          const typingUsers = participants
+            .filter((p) => p.id !== this.userId && p.isTyping && (p.typingUntil || 0) > now)
+            .map((p) => ({ id: p.id, name: p.name }))
+          this.onTypingCallback?.(typingUsers)
+
+          // Se houver payload de atualização remota emitida por outro editor
+          const payload = e.record.last_update_payload
+          if (payload && payload.authorId && payload.authorId !== this.userId) {
+            this.onRemoteUpdateCallback?.(payload)
           }
         }
-        return u
       })
-
-      await pb
-        .collection('editor_collab_sessions')
-        .update(this.currentRecordId, { active_editors: updatedList }, { requestKey: null })
-      return true
     } catch (err) {
-      console.warn('[Collab] Falha ao atualizar permissão:', err)
-      return false
+      console.warn('[Collab] Erro ao assinar sessão:', err)
     }
   }
 
-  /** Cria uma versão snapshot do documento atual (coleção editor_doc_versions). */
-  public async createVersionSnapshot(params: {
-    title: string
-    contentHtml: string
-    contentText?: string
-    spaceId?: string
-    isRestoration?: boolean
-    restoredFromId?: string
-  }): Promise<DocVersionRecord | null> {
-    if (!pb.authStore.isValid || !this.localAuthorId) return null
+  /**
+   * Transmite alterações de conteúdo para outros participantes da sessão.
+   */
+  async broadcastContent(payload: CollabSessionPayload) {
+    if (!this.sessionId || !pb.authStore.isValid) return
     try {
-      const text = params.contentText || ''
-      const words = text ? text.trim().split(/\s+/).filter(Boolean).length : 0
-      const chars = text ? text.length : 0
-
-      return await pb.collection('editor_doc_versions').create<DocVersionRecord>(
-        {
-          document_key: this.documentKey,
-          version_title: params.title.trim() || 'Versão do documento',
-          author_id: this.localAuthorId,
-          author_name: this.localAuthorName,
-          space_id: params.spaceId || this.currentSpace,
-          content_html: params.contentHtml,
-          content_text: text,
-          chars_count: chars,
-          words_count: words,
-          is_restoration: Boolean(params.isRestoration),
-          restored_from_id: params.restoredFromId || '',
+      this.lastKnownVersionContent = payload.html || this.lastKnownVersionContent
+      await pb.collection('editor_collab_sessions').update(this.sessionId, {
+        last_update_payload: {
+          ...payload,
+          authorId: this.userId,
+          authorName: this.userName,
+          timestamp: Date.now(),
         },
-        { requestKey: null },
-      )
+      })
     } catch (err) {
-      console.warn('[Collab] Falha ao criar versão:', err)
+      console.warn('[Collab] Falha ao transmitir conteúdo:', err)
+    }
+  }
+
+  /**
+   * Registra ação de auditoria da colaboração.
+   */
+  async logAction(actionType: string, details?: string): Promise<CollabActionRecord | null> {
+    if (!this.sessionId || !pb.authStore.isValid) return null
+    try {
+      const rec = await pb.collection('editor_collab_actions').create({
+        session_id: this.sessionId,
+        user_id: this.userId,
+        user_name: this.userName,
+        action_type: actionType,
+        details: details || '',
+      })
+      return rec as unknown as CollabActionRecord
+    } catch (err) {
+      console.warn('[Collab] Falha ao registrar ação:', err)
       return null
     }
   }
 
-  /** Lista versões salvas do documento atual (mais recentes primeiro). */
-  public async loadVersions(limit = 40): Promise<DocVersionRecord[]> {
+  /**
+   * Carrega ações recentes da sessão.
+   */
+  async loadRecentActions(limit: number = 30): Promise<CollabActionRecord[]> {
+    if (!this.sessionId || !pb.authStore.isValid) return []
     try {
-      const res = await pb.collection('editor_doc_versions').getList<DocVersionRecord>(1, limit, {
-        filter: `document_key = "${this.documentKey}"`,
+      const list = await pb.collection('editor_collab_actions').getList(1, limit, {
+        filter: `session_id = "${this.sessionId}"`,
         sort: '-created',
-        requestKey: null,
       })
-      return res.items
-    } catch (err) {
-      console.warn('[Collab] Falha ao listar versões:', err)
+      return list.items as unknown as CollabActionRecord[]
+    } catch {
       return []
     }
   }
 
-  /** Carrega as últimas mensagens do chat do documento (mais recentes por último). */
-  public async loadRecentMessages(limit = 50): Promise<CollabMessageRecord[]> {
+  /**
+   * Assina ações da sessão em tempo real.
+   */
+  async subscribeToActions(cb: (action: CollabActionRecord) => void): Promise<() => void> {
+    if (!this.sessionId) return () => {}
     try {
-      const res = await pb
-        .collection('editor_collab_messages')
-        .getList<CollabMessageRecord>(1, limit, {
-          filter: `document_key = "${this.documentKey}"`,
-          sort: '-created',
-          requestKey: null,
-        })
-      return res.items.reverse()
-    } catch (err) {
-      console.warn('[Collab] Falha ao carregar chat:', err)
-      return []
-    }
-  }
-
-  /** Assina novas mensagens do chat em tempo real. Retorna a função de cancelamento. */
-  public async subscribeToMessages(cb: (record: CollabMessageRecord) => void): Promise<() => void> {
-    try {
-      return await pb.collection('editor_collab_messages').subscribe<CollabMessageRecord>(
-        '*',
-        (e) => {
-          if (e.action === 'create' && e.record) {
-            const rec = e.record as unknown as CollabMessageRecord
-            if (rec.document_key === this.documentKey) cb(rec)
-          }
-        },
-        { filter: `document_key = "${this.documentKey}"` },
-      )
-    } catch (err) {
-      console.warn('[Collab] Falha ao assinar chat:', err)
+      const unsub = await pb.collection('editor_collab_actions').subscribe('*', (e) => {
+        if (e.action === 'create' && e.record && e.record.session_id === this.sessionId) {
+          cb(e.record as unknown as CollabActionRecord)
+        }
+      })
+      return unsub
+    } catch {
       return () => {}
     }
   }
 
-  /** Carrega as últimas ações do documento (mais recentes primeiro). */
-  public async loadRecentActions(limit = 30): Promise<CollabActionRecord[]> {
+  /**
+   * Envia uma mensagem para o chat da colaboração com suporte a anexo opcional.
+   */
+  async sendMessage(
+    text: string,
+    attachment?: CollabMessageAttachment,
+  ): Promise<CollabMessageRecord | null> {
+    if (!this.sessionId || !pb.authStore.isValid) return null
     try {
-      const res = await pb
-        .collection('editor_collab_actions')
-        .getList<CollabActionRecord>(1, limit, {
-          filter: `document_key = "${this.documentKey}"`,
-          sort: '-created',
-          requestKey: null,
-        })
-      return res.items
+      const data: Record<string, any> = {
+        session_id: this.sessionId,
+        user_id: this.userId,
+        user_name: this.userName,
+        message: text || '',
+      }
+      if (attachment) {
+        data.attachment_name = attachment.name
+        data.attachment_url = attachment.url
+        data.attachment_type = attachment.type
+        data.attachment_size = attachment.size || 0
+      }
+      const rec = await pb.collection('editor_collab_messages').create(data)
+      // Cancela indicador de digitação após envio
+      void this.notifyTyping(false)
+      return rec as unknown as CollabMessageRecord
     } catch (err) {
-      console.warn('[Collab] Falha ao carregar histórico:', err)
+      console.warn('[Collab] Erro ao enviar mensagem de chat:', err)
+      return null
+    }
+  }
+
+  /**
+   * Carrega mensagens recentes do chat.
+   */
+  async loadRecentMessages(limit: number = 50): Promise<CollabMessageRecord[]> {
+    if (!this.sessionId || !pb.authStore.isValid) return []
+    try {
+      const list = await pb.collection('editor_collab_messages').getList(1, limit, {
+        filter: `session_id = "${this.sessionId}"`,
+        sort: 'created',
+      })
+      return list.items as unknown as CollabMessageRecord[]
+    } catch {
       return []
     }
   }
 
-  /** Assina novas ações do documento em tempo real. Retorna a função de cancelamento. */
-  public async subscribeToActions(cb: (record: CollabActionRecord) => void): Promise<() => void> {
+  /**
+   * Assina mensagens do chat em tempo real com auto-reconectar.
+   */
+  async subscribeToMessages(cb: (msg: CollabMessageRecord) => void): Promise<() => void> {
+    if (!this.sessionId) return () => {}
     try {
-      return await pb.collection('editor_collab_actions').subscribe<CollabActionRecord>(
-        '*',
-        (e) => {
-          if ((e.action === 'create' || e.action === 'update') && e.record) {
-            const rec = e.record as unknown as CollabActionRecord
-            if (rec.document_key === this.documentKey) cb(rec)
-          }
-        },
-        { filter: `document_key = "${this.documentKey}"` },
-      )
-    } catch (err) {
-      console.warn('[Collab] Falha ao assinar histórico:', err)
+      const unsub = await pb.collection('editor_collab_messages').subscribe('*', (e) => {
+        if (e.action === 'create' && e.record && e.record.session_id === this.sessionId) {
+          cb(e.record as unknown as CollabMessageRecord)
+        }
+      })
+      return unsub
+    } catch {
       return () => {}
     }
   }
 
-  /** Desconecta da sessão e remove presença */
-  public async destroy() {
-    if (this.pingInterval) {
-      clearInterval(this.pingInterval)
-      this.pingInterval = null
-    }
-    if (this.unsubscribeFn) {
-      try {
-        this.unsubscribeFn()
-      } catch {
-        /* ignore */
+  /**
+   * Atualiza permissão de edição para um convidado na sessão.
+   */
+  async updateUserPermission(targetUserId: string, canEdit: boolean) {
+    if (!this.sessionId || !pb.authStore.isValid) return
+    try {
+      const rec = await pb.collection('editor_collab_sessions').getOne(this.sessionId)
+      const list: CollabUserPresence[] = Array.isArray(rec.participants) ? rec.participants : []
+      const idx = list.findIndex((p) => p.id === targetUserId)
+      if (idx >= 0) {
+        list[idx].canEdit = canEdit
+        await pb.collection('editor_collab_sessions').update(this.sessionId, { participants: list })
       }
-      this.unsubscribeFn = null
+    } catch (err) {
+      console.warn('[Collab] Falha ao atualizar permissão:', err)
+      throw err
     }
-    if (this.messagesUnsubFn) {
-      try {
-        this.messagesUnsubFn()
-      } catch {
-        /* ignore */
-      }
-      this.messagesUnsubFn = null
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════════
+  // VERSIONAMENTO DE DOCUMENTOS (editor_doc_versions)
+  // ═════════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Salva uma nova versão no histórico com origem e cálculo de caracteres.
+   */
+  async saveVersion(
+    title: string,
+    content: string,
+    origin: DocVersionOrigin = 'manual',
+  ): Promise<DocVersionRecord | null> {
+    if (!pb.authStore.isValid) return null
+    try {
+      const charCount = (content || '').length
+      const rec = await pb.collection('editor_doc_versions').create({
+        session_id: this.sessionId || this.docKey,
+        author_id: this.userId,
+        author_name: this.userName,
+        title: title || 'Versão do Documento',
+        content: content || '',
+        char_count: charCount,
+        origin: origin,
+      })
+      this.lastKnownVersionContent = content
+      return rec as unknown as DocVersionRecord
+    } catch (err) {
+      console.warn('[Collab] Erro ao salvar versão de documento:', err)
+      return null
     }
-    if (this.actionsUnsubFn) {
-      try {
-        this.actionsUnsubFn()
-      } catch {
-        /* ignore */
-      }
-      this.actionsUnsubFn = null
+  }
+
+  /**
+   * Lista as versões registradas ordenadas pela mais recente.
+   */
+  async listVersions(limit: number = 50): Promise<DocVersionRecord[]> {
+    if (!pb.authStore.isValid) return []
+    try {
+      const sessionKey = this.sessionId || this.docKey
+      const res = await pb.collection('editor_doc_versions').getList(1, limit, {
+        filter: `session_id = "${sessionKey}" || session_id = "${this.docKey}"`,
+        sort: '-created',
+      })
+      return res.items as unknown as DocVersionRecord[]
+    } catch (err) {
+      console.warn('[Collab] Erro ao listar versões:', err)
+      return []
     }
-    if (this.currentRecordId && pb.authStore.isValid) {
+  }
+
+  /**
+   * Restaura uma versão do documento, registrando o evento como nova versão com origin='restoration'.
+   */
+  async restoreVersion(version: DocVersionRecord): Promise<DocVersionRecord | null> {
+    if (!pb.authStore.isValid) return null
+    try {
+      const restoreTitle = `Restauração: ${version.title || 'Versão'} (${new Date(version.created).toLocaleDateString('pt-BR')})`
+      const restored = await this.saveVersion(restoreTitle, version.content, 'restoration')
+      await this.logAction('version_restore', `restaurou para versão "${version.title}"`)
+      return restored
+    } catch (err) {
+      console.warn('[Collab] Falha ao restaurar versão:', err)
+      throw err
+    }
+  }
+
+  /**
+   * Encerra a participação local na sessão.
+   */
+  async destroy() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer)
+      this.heartbeatTimer = null
+    }
+
+    if (this.sessionId && pb.authStore.isValid) {
       try {
-        const rec = await pb
+        await pb
           .collection('editor_collab_sessions')
-          .getOne<CollabSessionRecord>(this.currentRecordId, { requestKey: null })
-        const currentList = Array.isArray(rec.active_editors) ? rec.active_editors : []
-        const clean = currentList.filter((u) => u.id !== this.localAuthorId)
-        await pb.collection('editor_collab_sessions').update(
-          this.currentRecordId,
-          {
-            active_editors: clean,
-          },
-          { requestKey: null },
-        )
+          .unsubscribe(this.sessionId)
+          .catch(() => {})
+        const rec = await pb.collection('editor_collab_sessions').getOne(this.sessionId)
+        const participants: CollabUserPresence[] = Array.isArray(rec.participants)
+          ? rec.participants.filter((p) => p.id !== this.userId)
+          : []
+        await pb.collection('editor_collab_sessions').update(this.sessionId, { participants })
       } catch {
         /* ignore */
       }
