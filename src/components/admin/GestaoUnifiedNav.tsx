@@ -411,10 +411,9 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
   {
     id: 'importar-cursos',
     label: 'Importar Cursos (Pacote MUDAR)',
-    category: 'pedagogico',
+    category: 'sala-admin',
     icon: Upload,
     badgeColor: 'violet',
-    badge: 'MUDAR',
     description: 'Importador genérico de cursos (.json / .csv) com prévia e idempotência',
   },
   {

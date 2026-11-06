@@ -117,6 +117,59 @@ export const disconnect = async (toolkit: string): Promise<void> => {
  * successful: false is the provider's answer; a thrown error means the outcome is
  * unknown (it may have run), so don't blindly retry a write.
  */
+import { useState, useEffect } from 'react'
+
+/** Reative hook to check connection status of a toolkit for the current user. */
+export function useSkipConnector(toolkit: string) {
+  const [status, setStatus] = useState<ConnectorStatus | null>(null)
+  const [loading, setLoading] = useState<boolean>(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setStatus(null)
+    setLoading(true)
+
+    listConnectors()
+      .then((all) => {
+        if (!cancelled) {
+          const match = all.find((c) => c.toolkit === toolkit)
+          setStatus(match?.status ?? 'not_connected')
+          setLoading(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStatus('not_connected')
+          setLoading(false)
+        }
+      })
+
+    const refresh = () => {
+      listConnectors()
+        .then((all) => {
+          if (!cancelled) {
+            const match = all.find((c) => c.toolkit === toolkit)
+            setStatus(match?.status ?? 'not_connected')
+          }
+        })
+        .catch(() => {})
+    }
+
+    window.addEventListener('focus', refresh)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', refresh)
+    }
+  }, [toolkit])
+
+  return {
+    status,
+    loading,
+    isConnected: status === 'connected',
+    isExpired: status === 'expired',
+  }
+}
+
 export const execute = async (
   tool: string,
   args: Record<string, unknown> = {},

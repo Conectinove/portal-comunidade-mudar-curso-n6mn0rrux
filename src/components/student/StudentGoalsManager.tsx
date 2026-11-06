@@ -13,6 +13,7 @@ import {
   Keyboard,
   MessageSquare,
   TrendingUp,
+  Award,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
