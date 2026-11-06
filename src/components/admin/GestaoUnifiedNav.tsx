@@ -409,6 +409,15 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
 
   // Matrículas & Alunos (estrutura completa pedida pelo usuário: Jornada, Boas-Vindas, Leaderboard, Alertas Mobile, Ranking, Missões, Dashboard do Aluno, Matrículas Presenciais, Importação)
   {
+    id: 'importar-cursos',
+    label: 'Importar Cursos (Pacote MUDAR)',
+    category: 'pedagogico',
+    icon: Upload,
+    badgeColor: 'violet',
+    badge: 'MUDAR',
+    description: 'Importador genérico de cursos (.json / .csv) com prévia e idempotência',
+  },
+  {
     id: 'importar-alunos',
     label: 'Importar Alunos (CSV / Link / JSON)',
     category: 'matriculas',

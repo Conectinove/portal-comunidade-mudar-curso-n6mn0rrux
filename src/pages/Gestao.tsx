@@ -69,6 +69,7 @@ import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompa
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
+import { MudarCourseImporterTab } from '@/components/admin/MudarCourseImporterTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
 import { CadastrosPorOrigemPanel } from '@/components/admin/CadastrosPorOrigemPanel'
 import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
@@ -2692,6 +2693,15 @@ export default function Gestao() {
         {isAdmin && (
           <TabsContent value="fluxo-caixa" className="space-y-6">
             <FluxoCaixaTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA IMPORTAR CURSOS (PACOTE MUDAR - JSON / CSV) */}
+        {/* ============================================================== */}
+        {(isAdmin || isProfessor) && (
+          <TabsContent value="importar-cursos" className="space-y-6">
+            <MudarCourseImporterTab />
           </TabsContent>
         )}
 

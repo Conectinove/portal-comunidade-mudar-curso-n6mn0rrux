@@ -55,6 +55,7 @@ export type TargetMetric =
   | 'posts'
   | 'ofensiva'
   | 'competencia'
+  | 'projeto'
   | 'personalizada'
 
 export interface StudentGoalItem {
@@ -84,6 +85,13 @@ const METRIC_OPTIONS: Array<{
   unit: string
   defaultTarget: number
 }> = [
+  {
+    value: 'projeto',
+    label: 'Projeto Prático / Documento (Editor ou Portfólio)',
+    icon: Award,
+    unit: '% entrega',
+    defaultTarget: 100,
+  },
   {
     value: 'competencia',
     label: 'Competência do Radar (Desempenho Real)',

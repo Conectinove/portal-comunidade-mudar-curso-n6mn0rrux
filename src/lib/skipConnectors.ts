@@ -1,7 +1,6 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
-import { useState, useEffect } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -118,45 +117,6 @@ export const disconnect = async (toolkit: string): Promise<void> => {
  * successful: false is the provider's answer; a thrown error means the outcome is
  * unknown (it may have run), so don't blindly retry a write.
  */
-/**
- * Hook para observar o estado de conexão de um conector específico
- */
-export function useSkipConnector(toolkit: string) {
-  const [status, setStatus] = useState<ConnectorStatus | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const refresh = async () => {
-    try {
-      const all = await listConnectors()
-      const found = all.find((c) => c.toolkit === toolkit)
-      setStatus(found ? found.status : 'not_connected')
-    } catch {
-      setStatus('not_connected')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    void refresh()
-
-    const onFocus = () => {
-      void refresh()
-    }
-    window.addEventListener('focus', onFocus)
-    return () => {
-      window.removeEventListener('focus', onFocus)
-    }
-  }, [toolkit])
-
-  return {
-    status,
-    loading,
-    isConnected: status === 'connected',
-    refresh,
-  }
-}
-
 export const execute = async (
   tool: string,
   args: Record<string, unknown> = {},
