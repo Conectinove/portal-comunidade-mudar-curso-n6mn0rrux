@@ -81,6 +81,7 @@ import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { AdminEmailNotificationsTab } from '@/components/admin/AdminEmailNotificationsTab'
+import { AdminCentralIntegracoesTab } from '@/components/admin/AdminCentralIntegracoesTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
 import { AdminSubmissoesReportTab } from '@/components/admin/AdminSubmissoesReportTab'
@@ -254,6 +255,7 @@ export default function Gestao() {
         'pedagogico',
         'relatorio-submissoes',
         'notificacoes-email',
+        'central-integracoes',
         'turmas',
         'painel',
         'asaas',
@@ -2865,6 +2867,15 @@ export default function Gestao() {
         {isAdminMaster && (
           <TabsContent value="notificacoes-email" className="space-y-6">
             <AdminEmailNotificationsTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA CENTRAL DE INTEGRAÇÕES (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="central-integracoes" className="space-y-6">
+            <AdminCentralIntegracoesTab />
           </TabsContent>
         )}
 

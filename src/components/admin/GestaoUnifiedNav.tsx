@@ -72,7 +72,7 @@ export interface GestaoNavItem {
   category: GestaoSectionCategory
   icon: React.ComponentType<{ className?: string }>
   badgeKey?: keyof GestaoBadges
-  badgeColor?: 'violet' | 'amber' | 'rose' | 'emerald'
+  badgeColor?: 'violet' | 'amber' | 'rose' | 'emerald' | 'blue'
   description?: string
   isDirectLink?: string
 }

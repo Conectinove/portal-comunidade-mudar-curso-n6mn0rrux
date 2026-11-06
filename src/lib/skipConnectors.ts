@@ -1,9 +1,10 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
+import { useState, useEffect, useCallback } from 'react'
 import pb from './pocketbase/client'
 
-export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
+export type ConnectorStatus = 'connected' | 'not_connected' | 'expired' | 'error'
 
 export interface ConnectorState {
   toolkit: string
@@ -132,4 +133,49 @@ export const execute = async (
   // the check above does not narrow unknown to string | null.
   const error = typeof rawError === 'string' ? rawError : null
   return { successful: res.successful, data: res.data, error }
+}
+
+/**
+ * Hook reativo para consultar status de conexão de um toolkit de conector do usuário logado
+ * Mantido com interface completa { status, isConnected, loading, error, refresh }
+ */
+export interface UseSkipConnectorReturn {
+  status: ConnectorStatus
+  isConnected: boolean
+  loading: boolean
+  error: string | null
+  refresh: () => Promise<void>
+}
+
+export function useSkipConnector(toolkit: string): UseSkipConnectorReturn {
+  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      const list = await listConnectors()
+      const found = list.find((c) => c.toolkit.toLowerCase() === toolkit.toLowerCase())
+      setStatus(found ? found.status : 'not_connected')
+    } catch (err: any) {
+      setError(err?.message || 'Falha ao carregar status do conector')
+      setStatus('not_connected')
+    } finally {
+      setLoading(false)
+    }
+  }, [toolkit])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  return {
+    status,
+    isConnected: status === 'connected',
+    loading,
+    error,
+    refresh,
+  }
 }

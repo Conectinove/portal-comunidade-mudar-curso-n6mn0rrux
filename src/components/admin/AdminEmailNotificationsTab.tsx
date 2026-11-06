@@ -46,6 +46,7 @@ export function AdminEmailNotificationsTab() {
     hasCustomWebhook: false,
     webhookUrl: '',
   })
+  const [adminMasterEmail, setAdminMasterEmail] = useState<string>('')
 
   const loadAllData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true)
@@ -78,9 +79,24 @@ export function AdminEmailNotificationsTab() {
         /* intentionally ignored */
       }
 
+      // Carregar admin_master_email de app_settings
+      let adminEmail = ''
+      try {
+        const adminRec = await pb
+          .collection('app_settings')
+          .getFirstListItem('key = "admin_master_email"', { requestKey: null })
+          .catch(() => null)
+        if (adminRec?.value_text?.trim()) {
+          adminEmail = adminRec.value_text.trim()
+        }
+      } catch {
+        /* intentionally ignored */
+      }
+
       setConfig(cfg)
       setServiceStatus(status)
       setLogs(recentLogs)
+      setAdminMasterEmail(adminEmail)
       setSuriStatus({
         gateEnabled: gate,
         hasCustomWebhook,
@@ -97,6 +113,23 @@ export function AdminEmailNotificationsTab() {
 
   useEffect(() => {
     loadAllData()
+
+    const handleEmailUpdated = (e: any) => {
+      const email = e?.detail?.email
+      if (typeof email === 'string') {
+        setAdminMasterEmail(email.trim())
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('admin_master_email_updated', handleEmailUpdated)
+    }
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('admin_master_email_updated', handleEmailUpdated)
+      }
+    }
   }, [loadAllData])
 
   const handleToggle = async (key: keyof EmailNotificationEventsConfig) => {
@@ -230,6 +263,104 @@ export function AdminEmailNotificationsTab() {
             </span>
             <p className="text-sm text-foreground/90">{serviceStatus.details}</p>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* DESTINATÁRIO PADRÃO DOS EVENTOS ADMINISTRATIVOS */}
+      <Card className="rounded-3xl border-border/80 shadow-xs overflow-hidden">
+        <CardHeader className="p-5 sm:p-6 pb-3 border-b border-border/60 bg-blue-500/5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25">
+                <Mail className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-base font-black">
+                    Destinatário Padrão dos Eventos Administrativos
+                  </CardTitle>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-bold bg-muted text-muted-foreground"
+                  >
+                    admin_master_email
+                  </Badge>
+                </div>
+                <CardDescription className="text-xs">
+                  Endereço configurado em app_settings para receber relatórios diários, alertas
+                  operacionais e resumos de sistema
+                </CardDescription>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {adminMasterEmail ? (
+                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-bold gap-1">
+                  <CheckCircle2 className="h-3 w-3" />
+                  E-mail Ativo
+                </Badge>
+              ) : (
+                <Badge
+                  variant="outline"
+                  className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-xs font-bold gap-1"
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  Não Configurado
+                </Badge>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-5 sm:p-6 space-y-4">
+          {adminMasterEmail ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-1 md:col-span-2">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  E-mail do Administrador Master
+                </span>
+                <p className="text-base font-black text-foreground flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                  {adminMasterEmail}
+                </p>
+                <p className="text-xs text-muted-foreground pt-1">
+                  Alertas críticos, resumos diários de matrículas e cópias de segurança são roteados
+                  automaticamente para esta caixa.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-2 flex flex-col justify-between">
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
+                    Origem do Parâmetro
+                  </span>
+                  <span className="text-xs font-medium text-foreground">
+                    Tabela <code>app_settings</code> (chave <code>admin_master_email</code>)
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Altere ou atualize este endereço na aba <strong>Central de Integrações</strong>.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                    Nenhum e-mail administrativo cadastrado
+                  </h4>
+                  <p className="text-xs text-amber-800/90 dark:text-amber-300/90 max-w-xl">
+                    O destinatário padrão de eventos do sistema ainda não foi definido. Acesse a{' '}
+                    <strong>Central de Integrações</strong> no menu lateral e preencha o card{' '}
+                    <em>E-mail do Administrador Master</em> para ativar o recebimento de alertas
+                    operacionais e relatórios executivos.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
