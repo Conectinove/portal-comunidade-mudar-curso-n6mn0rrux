@@ -24,6 +24,23 @@ export interface AdPlatformsConfig {
   microsoft_clarity_id: string
   google_ads_conversion_id: string
   ga_measurement_id: string
+  linkedin_insight_tag?: string
+  pinterest_tag_id?: string
+  taboola_pixel_id?: string
+}
+
+export interface CrmLeadItem {
+  id: string
+  nome: string
+  email: string
+  telefone?: string
+  curso_interesse?: string
+  origem_canal: string
+  status: string
+  score?: number
+  score_tier?: string
+  notas?: string
+  created: string
 }
 
 export interface AdminMasterEmailConfig {
@@ -95,6 +112,40 @@ export async function getCrmWebhookConfig(): Promise<CrmConfig> {
   return {
     webhook_url: url,
     active: Boolean(url && url.startsWith('http')),
+  }
+}
+
+export async function getCrmLeadsEmail(): Promise<string> {
+  const rec = await getAppSetting('crm_leads_email')
+  if (rec?.value_text) {
+    return rec.value_text.trim()
+  }
+  return ''
+}
+
+export async function saveCrmLeadsEmail(email: string): Promise<boolean> {
+  const cleanEmail = email.trim().toLowerCase()
+  return await setAppSetting(
+    'crm_leads_email',
+    cleanEmail,
+    'Endereço de e-mail para receber avisos instantâneos de novos leads capturados via webhook CRM',
+    Boolean(cleanEmail && cleanEmail.includes('@')),
+  )
+}
+
+export async function listCrmLeads(limit = 20): Promise<{ items: CrmLeadItem[]; total: number }> {
+  try {
+    const res = await pb.collection('crm_leads').getList<CrmLeadItem>(1, limit, {
+      sort: '-created',
+      requestKey: null,
+    })
+    return {
+      items: res.items,
+      total: res.totalItems,
+    }
+  } catch (err) {
+    console.warn('[centralIntegracoesService] Erro ao listar crm_leads:', err)
+    return { items: [], total: 0 }
   }
 }
 
@@ -428,6 +479,9 @@ export async function getAdPlatformsConfig(): Promise<AdPlatformsConfig> {
   let clarityId = ''
   let googleAdsId = ''
   let gaMeasurementId = ''
+  let linkedinTag = ''
+  let pinterestTag = ''
+  let taboolaTag = ''
 
   // 1. Tentar ler de ad_platforms_config em app_settings
   const adPlatformsRec = await getAppSetting('ad_platforms_config')
@@ -439,6 +493,9 @@ export async function getAdPlatformsConfig(): Promise<AdPlatformsConfig> {
       clarityId = parsed.microsoft_clarity_id || ''
       googleAdsId = parsed.google_ads_conversion_id || ''
       gaMeasurementId = parsed.ga_measurement_id || ''
+      linkedinTag = parsed.linkedin_insight_tag || ''
+      pinterestTag = parsed.pinterest_tag_id || ''
+      taboolaTag = parsed.taboola_pixel_id || ''
     } catch {
       /* ignore */
     }
@@ -477,6 +534,9 @@ export async function getAdPlatformsConfig(): Promise<AdPlatformsConfig> {
     microsoft_clarity_id: clarityId,
     google_ads_conversion_id: googleAdsId,
     ga_measurement_id: gaMeasurementId,
+    linkedin_insight_tag: linkedinTag,
+    pinterest_tag_id: pinterestTag,
+    taboola_pixel_id: taboolaTag,
   }
 }
 
@@ -490,6 +550,9 @@ export async function saveAdPlatformsConfig(config: AdPlatformsConfig): Promise<
     microsoft_clarity_id: config.microsoft_clarity_id?.trim() || '',
     google_ads_conversion_id: config.google_ads_conversion_id?.trim() || '',
     ga_measurement_id: finalGa,
+    linkedin_insight_tag: config.linkedin_insight_tag?.trim() || '',
+    pinterest_tag_id: config.pinterest_tag_id?.trim() || '',
+    taboola_pixel_id: config.taboola_pixel_id?.trim() || '',
   }
 
   // Salvar em ad_platforms_config
@@ -507,6 +570,32 @@ export async function saveAdPlatformsConfig(config: AdPlatformsConfig): Promise<
     'Google Analytics 4 Measurement ID lido dinamicamente pelo AnalyticsScriptInjector',
     true,
   )
+
+  // Sincronizar com multi_platform_ads_config para compatibilidade
+  try {
+    const multiRec = await getAppSetting('multi_platform_ads_config')
+    let currentMulti: any = {}
+    if (multiRec?.value_text) {
+      try {
+        currentMulti = JSON.parse(multiRec.value_text)
+      } catch {
+        currentMulti = {}
+      }
+    }
+    currentMulti.google_ads_conversion_id = payloadToSave.google_ads_conversion_id
+    currentMulti.facebook_pixel_id = payloadToSave.meta_pixel_id
+    currentMulti.tiktok_pixel_id = payloadToSave.tiktok_pixel_id
+    currentMulti.linkedin_partner_id = payloadToSave.linkedin_insight_tag
+    currentMulti.pinterest_tag_id = payloadToSave.pinterest_tag_id
+    await setAppSetting(
+      'multi_platform_ads_config',
+      JSON.stringify(currentMulti),
+      'Configuração multi-plataforma sincronizada',
+      true,
+    )
+  } catch (mErr) {
+    console.debug('[saveAdPlatformsConfig] Aviso ao sincronizar multi_platform_ads_config:', mErr)
+  }
 
   // Atualizar também marketing_tracking_config para consistência com o painel de Marketing/SEO
   try {
