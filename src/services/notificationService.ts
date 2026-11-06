@@ -201,6 +201,17 @@ export const notificationTriggers = {
     })
   },
 
+  async notifyGoalNearDeadline(userId: string, goalTitle: string, daysLeft: number) {
+    if (!userId) return
+    return createNotification({
+      userId,
+      title: 'Atenção ao Prazo da Meta! ⏰',
+      body: `Faltam apenas ${daysLeft} dia(s) para o prazo da meta "${goalTitle}". Dê o gás final!`,
+      type: 'goal_near_deadline',
+      link: '/aluno?aba=metas-do-aluno',
+    })
+  },
+
   async notifyGoalAchieved(userId: string, goalTitle: string) {
     if (!userId) return
     return createNotification({
@@ -216,4 +227,5 @@ export const notificationTriggers = {
 export const notifyTrackMilestone = notificationTriggers.notifyTrackMilestone
 export const notifyCertificateIssued = notificationTriggers.notifyCertificateIssued
 export const notifyGoalCreated = notificationTriggers.notifyGoalCreated
+export const notifyGoalNearDeadline = notificationTriggers.notifyGoalNearDeadline
 export const notifyGoalAchieved = notificationTriggers.notifyGoalAchieved

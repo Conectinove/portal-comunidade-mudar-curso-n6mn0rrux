@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T00:16:01.917Z",
+  "generatedAt": "2026-11-06T01:12:28.147Z",
   "collections": [
     {
       "name": "users",
@@ -12205,6 +12205,30 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_metric",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_value",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "current_value",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

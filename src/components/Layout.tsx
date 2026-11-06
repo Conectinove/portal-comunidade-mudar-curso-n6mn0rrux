@@ -729,11 +729,20 @@ export default function Layout() {
                           <span
                             className={cn(
                               'mt-1 h-2 w-2 shrink-0 rounded-full',
-                              item.title?.toLowerCase().includes('curti')
-                                ? 'bg-rose-500 ring-2 ring-rose-200 dark:ring-rose-900'
-                                : item.title?.toLowerCase().includes('coment')
-                                  ? 'bg-blue-500 ring-2 ring-blue-200 dark:ring-blue-900'
-                                  : 'bg-violet-500',
+                              item.type === 'goal_created' ||
+                                item.title?.toLowerCase().includes('meta definida')
+                                ? 'bg-cyan-500 ring-2 ring-cyan-200 dark:ring-cyan-900'
+                                : item.type === 'goal_achieved' ||
+                                    item.title?.toLowerCase().includes('meta concluída')
+                                  ? 'bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900'
+                                  : item.type === 'goal_near_deadline' ||
+                                      item.title?.toLowerCase().includes('prazo da meta')
+                                    ? 'bg-amber-500 ring-2 ring-amber-200 dark:ring-amber-900'
+                                    : item.title?.toLowerCase().includes('curti')
+                                      ? 'bg-rose-500 ring-2 ring-rose-200 dark:ring-rose-900'
+                                      : item.title?.toLowerCase().includes('coment')
+                                        ? 'bg-blue-500 ring-2 ring-blue-200 dark:ring-blue-900'
+                                        : 'bg-violet-500',
                             )}
                           />
                           <span className="min-w-0 flex-1">
