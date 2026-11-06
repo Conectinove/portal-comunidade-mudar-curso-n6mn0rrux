@@ -1,9 +1,68 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
+import { useState, useEffect, useCallback } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
+
+export interface UseSkipConnectorReturn {
+  status: ConnectorStatus
+  isConnected: boolean
+  loading: boolean
+  connect: (returnUrl?: string) => Promise<void>
+  disconnect: () => Promise<void>
+  refresh: () => Promise<void>
+}
+
+/**
+ * Hook para monitorar o status do conector de um toolkit específico
+ * Reativo a foco da janela e polling seguro
+ */
+export function useSkipConnector(toolkit: string): UseSkipConnectorReturn {
+  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
+  const [loading, setLoading] = useState(true)
+
+  const refresh = useCallback(async () => {
+    try {
+      const list = await listConnectors()
+      const found = list.find((c) => c.toolkit.toLowerCase() === toolkit.toLowerCase())
+      setStatus(found ? found.status : 'not_connected')
+    } catch {
+      setStatus('not_connected')
+    } finally {
+      setLoading(false)
+    }
+  }, [toolkit])
+
+  useEffect(() => {
+    let mounted = true
+    void refresh()
+
+    const onFocus = () => {
+      if (mounted) void refresh()
+    }
+    window.addEventListener('focus', onFocus)
+    const interval = setInterval(() => {
+      if (mounted) void refresh()
+    }, 15000)
+
+    return () => {
+      mounted = false
+      window.removeEventListener('focus', onFocus)
+      clearInterval(interval)
+    }
+  }, [refresh])
+
+  return {
+    status,
+    isConnected: status === 'connected',
+    loading,
+    connect: (returnUrl?: string) => connect(toolkit, returnUrl),
+    disconnect: () => disconnect(toolkit),
+    refresh,
+  }
+}
 
 export interface ConnectorState {
   toolkit: string
@@ -132,55 +191,4 @@ export const execute = async (
   // the check above does not narrow unknown to string | null.
   const error = typeof rawError === 'string' ? rawError : null
   return { successful: res.successful, data: res.data, error }
-}
-
-import { useState, useEffect, useCallback } from 'react'
-
-/** Hook reativo para verificar e acompanhar status de um conector */
-export function useSkipConnector(toolkit: string) {
-  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
-  const [loading, setLoading] = useState(true)
-
-  const refresh = useCallback(async () => {
-    try {
-      const list = await listConnectors()
-      const found = list.find((c) => c.toolkit === toolkit)
-      setStatus(found ? found.status : 'not_connected')
-    } catch {
-      setStatus('not_connected')
-    } finally {
-      setLoading(false)
-    }
-  }, [toolkit])
-
-  useEffect(() => {
-    let mounted = true
-    void refresh()
-
-    const onFocus = () => {
-      if (mounted) void refresh()
-    }
-    window.addEventListener('focus', onFocus)
-    const interval = setInterval(() => {
-      if (mounted) void refresh()
-    }, 15000)
-
-    return () => {
-      mounted = false
-      window.removeEventListener('focus', onFocus)
-      clearInterval(interval)
-    }
-  }, [refresh])
-
-  return {
-    status,
-    isConnected: status === 'connected',
-    loading,
-    refresh,
-    connect: (returnUrl?: string) => connect(toolkit, returnUrl),
-    disconnect: async () => {
-      await disconnect(toolkit)
-      await refresh()
-    },
-  }
 }

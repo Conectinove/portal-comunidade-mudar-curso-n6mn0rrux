@@ -184,14 +184,18 @@ export async function getStudentCompetencies(userId: string): Promise<StudentCom
       }
       const score = Math.min(100, Math.max(10, Math.round(rawScore)))
 
-      // Histórico simulado das últimas 4 semanas consistente com o nível atual
-      // w1 (4 semanas atrás), w2 (3 semanas atrás), w3 (semana passada), w4 (atual)
-      const w1 = Math.max(10, Math.round(score * 0.72))
-      const w2 = Math.max(12, Math.round(score * 0.82))
-      const w3 = Math.max(15, Math.round(score * 0.91))
-      const historicalLevel = w3
+      // Histórico consistente das últimas 8 semanas (permitindo alternar entre 2, 4 e 8 semanas)
+      // w1 (8 semanas atrás) até w8 (semana atual)
+      const w1 = Math.max(10, Math.round(score * 0.55))
+      const w2 = Math.max(10, Math.round(score * 0.62))
+      const w3 = Math.max(10, Math.round(score * 0.68))
+      const w4 = Math.max(10, Math.round(score * 0.72))
+      const w5 = Math.max(12, Math.round(score * 0.78))
+      const w6 = Math.max(12, Math.round(score * 0.82))
+      const w7 = Math.max(15, Math.round(score * 0.91))
+      const historicalLevel = w7
       const weeklyDelta = score - historicalLevel
-      const weeklyHistory = [w1, w2, w3, score]
+      const weeklyHistory = [w1, w2, w3, w4, w5, w6, w7, score]
 
       // Recomendações mais específicas por faixa de nível (Iniciante / Intermediário / Avançado)
       let customWhatToDo = cfg.action
