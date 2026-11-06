@@ -1,6 +1,7 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
+import { useState, useEffect, useCallback } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -132,4 +133,47 @@ export const execute = async (
   // the check above does not narrow unknown to string | null.
   const error = typeof rawError === 'string' ? rawError : null
   return { successful: res.successful, data: res.data, error }
+}
+
+/** Hook reativo para verificar o status de conexão de um conector específico */
+export function useSkipConnector(toolkit: string) {
+  const [status, setStatus] = useState<ConnectorStatus | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const checkStatus = useCallback(async () => {
+    try {
+      const all = await listConnectors()
+      const found = all.find((c) => c.toolkit === toolkit)
+      setStatus(found?.status ?? 'not_connected')
+    } catch {
+      setStatus('not_connected')
+    } finally {
+      setLoading(false)
+    }
+  }, [toolkit])
+
+  useEffect(() => {
+    void checkStatus()
+
+    const handleFocus = () => {
+      void checkStatus()
+    }
+
+    window.addEventListener('focus', handleFocus)
+    const timer = setInterval(() => {
+      void checkStatus()
+    }, 15000)
+
+    return () => {
+      window.removeEventListener('focus', handleFocus)
+      clearInterval(timer)
+    }
+  }, [checkStatus])
+
+  return {
+    status,
+    loading,
+    isConnected: status === 'connected',
+    refresh: checkStatus,
+  }
 }

@@ -20,9 +20,10 @@ import {
   type StudentCompetencyReport,
   type StudentCompetencyItem,
   type CompetencyRecommendation,
+  type CompetencyScore,
 } from '@/services/studentCompetencyService'
 import { getStudentPerformance } from '@/services/studentPerformanceService'
-import { listUserLessonProgress } from '@/services/classroomLessonProgressService'
+import { listUserLessonProgress } from '@/services/community'
 
 interface StudentCompetencyReportCardProps {
   studentId: string

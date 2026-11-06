@@ -1,18 +1,33 @@
 import pb from '@/lib/pocketbase/client'
 
+export interface CompetencyRecommendation {
+  whatToDoNext?: string
+  recommendedLessonTrack?: string
+  practicalActions?: string[]
+}
+
 export interface CompetencyScore {
   id: string
   name: string
   category: string
   score: number // 0 a 100
   level: number // alias de score para compatibilidade com StudentGoalsManager
+  historicalLevel?: number
   weight?: number
   lessonsCount: number
   description: string
   trend: 'up' | 'stable' | 'down'
+  recommendation?: CompetencyRecommendation
 }
 
 export type StudentCompetencyItem = CompetencyScore
+
+export interface StudentCompetencyReport {
+  competencies: CompetencyScore[]
+  strongest: CompetencyScore | null
+  weakest: CompetencyScore | null
+  overallAverage: number
+}
 
 export interface StudentWeeklyComparison {
   currentWeek: {
@@ -43,11 +58,7 @@ export interface HeatmapDay {
 /**
  * Calcula o radar de competências do aluno com base nas aulas concluídas e student_performance
  */
-export async function getStudentCompetencies(userId: string): Promise<{
-  competencies: CompetencyScore[]
-  strongest: CompetencyScore | null
-  weakest: CompetencyScore | null
-}> {
+export async function getStudentCompetencies(userId: string): Promise<StudentCompetencyReport> {
   try {
     // 1. Busca progresso do aluno
     const progressList = await pb.collection('lesson_progress').getFullList({
@@ -65,37 +76,55 @@ export async function getStudentCompetencies(userId: string): Promise<{
     // Agrupamento por competência padrão do MudarCurso
     const categoriesConfig: Record<
       string,
-      { name: string; keywords: string[]; baseWeight: number; desc: string }
+      {
+        name: string
+        keywords: string[]
+        baseWeight: number
+        desc: string
+        track: string
+        action: string
+      }
     > = {
       teoria_pratica: {
         name: 'Fundamentos e Teoria Aplicada',
         keywords: ['introdução', 'conceito', 'fundamento', 'teoria', 'visão geral', 'princípio'],
         baseWeight: 20,
         desc: 'Domínio conceitual da metodologia e princípios essenciais.',
+        track: 'Módulos Conceituais e Teoria do Método',
+        action: 'Revise os conceitos e introduções dos módulos principais para fixar o método.',
       },
       execucao_pratica: {
         name: 'Prática em Ferramentas e Exercícios',
         keywords: ['prática', 'exercício', 'laboratório', 'mão na massa', 'planilha', 'código'],
         baseWeight: 25,
         desc: 'Habilidade de execução técnica e aplicação direta.',
+        track: 'Laboratório Prático e Exercícios Guiados',
+        action: 'Conclua exercícios de digitação e planilhas práticas no laboratório.',
       },
       resolucao_problemas: {
         name: 'Resolução de Problemas e Casos Reais',
         keywords: ['estudo de caso', 'caso', 'desafio', 'projeto', 'simulado', 'problema'],
         baseWeight: 20,
         desc: 'Capacidade analítica frente a cenários complexos do mercado.',
+        track: 'Desafios Semanais e Estudos de Caso',
+        action: 'Entregue soluções para os estudos de caso e projetos propostos nos módulos.',
       },
       comunicacao_sintese: {
         name: 'Comunicação e Redação Técnica',
         keywords: ['redação', 'texto', 'apresentação', 'relatório', 'síntese', 'argumento'],
         baseWeight: 15,
         desc: 'Clareza na exposição de ideias e formalização de resultados.',
+        track: 'Comunicação, Redação e Apresentação',
+        action: 'Participe com sínteses na comunidade e publique análises no portfólio.',
       },
       produtividade_ritmo: {
         name: 'Produtividade e Ritmo de Aprendizado',
         keywords: ['produtividade', 'rotina', 'método', 'gestão', 'eficiência', 'estratégia'],
         baseWeight: 20,
         desc: 'Consistência de estudo, gestão do tempo e foco.',
+        track: 'Gestão de Estudos e Rotina Diária',
+        action:
+          'Mantenha sua ofensiva ativa estudando diariamente e bloqueando horários na agenda.',
       },
     }
 
@@ -148,6 +177,7 @@ export async function getStudentCompetencies(userId: string): Promise<{
         rawScore = 20
       }
       const score = Math.min(100, Math.max(10, Math.round(rawScore)))
+      const historicalLevel = Math.max(10, score - Math.min(15, completedCount * 3))
 
       return {
         id: key,
@@ -155,10 +185,19 @@ export async function getStudentCompetencies(userId: string): Promise<{
         category: key,
         score,
         level: score,
+        historicalLevel,
         weight: cfg.baseWeight,
         lessonsCount: completedCount,
         description: cfg.desc,
         trend: score >= 70 ? 'up' : score >= 45 ? 'stable' : 'down',
+        recommendation: {
+          whatToDoNext: cfg.action,
+          recommendedLessonTrack: cfg.track,
+          practicalActions: [
+            'Concluir ao menos 1 aula prática da trilha',
+            'Revisar notas e simulados anteriores',
+          ],
+        },
       }
     })
 
@@ -167,13 +206,17 @@ export async function getStudentCompetencies(userId: string): Promise<{
     const strongest = sorted[0] || null
     const weakest = sorted[sorted.length - 1] || null
 
-    return { competencies, strongest, weakest }
+    const sumScore = competencies.reduce((acc, c) => acc + c.score, 0)
+    const overallAverage = competencies.length > 0 ? Math.round(sumScore / competencies.length) : 0
+
+    return { competencies, strongest, weakest, overallAverage }
   } catch (err) {
     console.warn('[studentCompetencyService] Erro ao carregar competências:', err)
     return {
       competencies: [],
       strongest: null,
       weakest: null,
+      overallAverage: 0,
     }
   }
 }
@@ -312,16 +355,12 @@ export async function getThirtyDaysHeatmap(userId: string): Promise<HeatmapDay[]
 }
 
 /**
- * Alias para calculateStudentCompetencies consumido por StudentGoalsManager
+ * Alias para calculateStudentCompetencies consumido por StudentGoalsManager e componentes do aluno
  */
 export async function calculateStudentCompetencies(
   userId: string,
   _perf?: any,
   _progressList?: any,
-): Promise<{
-  competencies: CompetencyScore[]
-  strongest: CompetencyScore | null
-  weakest: CompetencyScore | null
-}> {
+): Promise<StudentCompetencyReport> {
   return getStudentCompetencies(userId)
 }
