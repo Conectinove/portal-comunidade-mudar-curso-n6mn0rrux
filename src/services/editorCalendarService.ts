@@ -48,9 +48,7 @@ export interface CreateStudyReminderParams {
   courseOrTopic?: string
 }
 
-export async function createCalendarEvent(
-  params: CreateStudyReminderParams,
-): Promise<{
+export async function createCalendarEvent(params: CreateStudyReminderParams): Promise<{
   success: boolean
   notConnected?: boolean
   error?: string

@@ -189,7 +189,31 @@ export const notificationTriggers = {
       link: certificateId ? `/aluno?aba=certificados` : '/aluno',
     })
   },
+
+  async notifyGoalCreated(userId: string, goalTitle: string) {
+    if (!userId) return
+    return createNotification({
+      userId,
+      title: 'Nova Meta Definida! 🎯',
+      body: `Sua meta "${goalTitle}" foi criada com sucesso. Acompanhe seu progresso diário!`,
+      type: 'goal_created',
+      link: '/aluno?aba=metas-do-aluno',
+    })
+  },
+
+  async notifyGoalAchieved(userId: string, goalTitle: string) {
+    if (!userId) return
+    return createNotification({
+      userId,
+      title: 'Meta Concluída! Parabéns! 🏆',
+      body: `Sensacional! Você atingiu o objetivo da meta "${goalTitle}". Continue evoluindo!`,
+      type: 'goal_achieved',
+      link: '/aluno?aba=metas-do-aluno',
+    })
+  },
 }
 
 export const notifyTrackMilestone = notificationTriggers.notifyTrackMilestone
 export const notifyCertificateIssued = notificationTriggers.notifyCertificateIssued
+export const notifyGoalCreated = notificationTriggers.notifyGoalCreated
+export const notifyGoalAchieved = notificationTriggers.notifyGoalAchieved
