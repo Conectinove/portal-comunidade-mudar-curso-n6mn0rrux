@@ -1556,6 +1556,9 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                     <th className="py-2.5 px-3 text-right">Visitas Registradas</th>
                     <th className="py-2.5 px-3 text-right">Leads Gerados</th>
                     <th className="py-2.5 px-3 text-right">Taxa de Conversão</th>
+                    <th className="py-2.5 px-3 text-right">Cliques WhatsApp</th>
+                    <th className="py-2.5 px-3 text-right">Aberturas E-mail</th>
+                    <th className="py-2.5 px-3 text-right">Taxa Engajamento</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1566,7 +1569,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                     >
                       <td className="py-3 px-3 font-semibold text-foreground flex items-center gap-2">
                         <Sparkles className="h-3.5 w-3.5 text-primary opacity-70 shrink-0" />
-                        <span className="truncate max-w-[200px]">{item.campanha}</span>
+                        <span className="truncate max-w-[180px]">{item.campanha}</span>
                       </td>
                       <td className="py-3 px-3">
                         <Badge
@@ -1577,10 +1580,10 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                         </Badge>
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-medium">
-                        {item.visitas.toLocaleString('pt-BR')}
+                        {item.visitas > 0 ? item.visitas.toLocaleString('pt-BR') : '—'}
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-bold text-primary">
-                        {item.leads.toLocaleString('pt-BR')}
+                        {item.leads > 0 ? item.leads.toLocaleString('pt-BR') : '—'}
                       </td>
                       <td className="py-3 px-3 text-right font-mono">
                         <span
@@ -1592,8 +1595,39 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                                 : 'text-muted-foreground'
                           }`}
                         >
-                          {item.taxa_conversao.toFixed(1)}%
+                          {item.taxa_conversao > 0 ? `${item.taxa_conversao.toFixed(1)}%` : '—'}
                           {item.taxa_conversao > 0 && <ArrowUpRight className="h-3 w-3" />}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono">
+                        {item.wa_clicks > 0 ? (
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                            {item.wa_clicks.toLocaleString('pt-BR')}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono">
+                        {item.email_opens > 0 ? (
+                          <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                            {item.email_opens.toLocaleString('pt-BR')}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono">
+                        <span
+                          className={`font-semibold ${
+                            item.taxa_engajamento >= 10
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : item.taxa_engajamento > 0
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                          }`}
+                        >
+                          {item.taxa_engajamento > 0 ? `${item.taxa_engajamento.toFixed(1)}%` : '—'}
                         </span>
                       </td>
                     </tr>

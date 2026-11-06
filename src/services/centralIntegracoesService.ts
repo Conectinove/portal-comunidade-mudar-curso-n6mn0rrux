@@ -40,6 +40,8 @@ export interface CrmLeadItem {
   score?: number
   score_tier?: string
   notas?: string
+  campanha?: string
+  payload_raw?: any
   created: string
 }
 
@@ -152,6 +154,8 @@ export async function listCrmWebhookLeads(
           telefone: i.telefone || '',
           curso_interesse: i.curso_interesse || '',
           origem_canal: i.origem || 'webhook',
+          campanha: i.campanha || i.utm_campaign || i.payload_raw?.utm_campaign || '',
+          payload_raw: i.payload_raw || null,
           status: i.status || 'novo',
           created: i.created,
           notas: i.notas || '',
@@ -177,6 +181,8 @@ export async function listCrmWebhookLeads(
         telefone: i.telefone || '',
         curso_interesse: i.curso_interesse || '',
         origem_canal: i.origem_canal || i.origem || 'crm',
+        campanha: i.campanha || i.utm_campaign || '',
+        payload_raw: i.payload_raw || null,
         status: i.status || 'novo',
         created: i.created,
         notas: i.notas || '',
