@@ -49,6 +49,7 @@ import {
   Calendar,
 } from 'lucide-react'
 
+// Central de Integrações do Gestor Mudar Curso
 export const AdminCentralIntegracoesTab: React.FC = () => {
   const { toast } = useToast()
 
