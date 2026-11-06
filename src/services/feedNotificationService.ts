@@ -328,6 +328,37 @@ export async function notifyNewPostCreated(params: {
         }).catch(() => {}),
       ),
     )
+
+    // Pipeline multicanal (WhatsApp e E-mail para comunidade)
+    try {
+      const { renderEmailForEvent } = await import('@/services/emailTemplatesService')
+      const { recordNotificationLogDirect } =
+        await import('@/services/adminEmailNotificationSettingsService')
+      const rendered = await renderEmailForEvent('community_event', {
+        titulo: params.postTitle || 'Nova publicação',
+        link:
+          typeof window !== 'undefined'
+            ? `${window.location.origin}/comunidade/feed?post=${params.postId}`
+            : `/comunidade/feed?post=${params.postId}`,
+      })
+
+      recordNotificationLogDirect({
+        channel: 'whatsapp',
+        event_type: 'community_event',
+        status: 'skipped',
+        title: `WhatsApp: Comunidade - ${params.actorName}`,
+        recipient_masked: 'Alunos da Comunidade',
+        error_message:
+          'Aviso: Disparo WhatsApp aguardando Webhook Customizado configurado na Suri AI',
+        payload: {
+          actor_name: params.actorName,
+          post_title: params.postTitle,
+          message_preview: rendered.whatsappText,
+        },
+      }).catch(() => {})
+    } catch {
+      /* non-blocking */
+    }
   } catch (err) {
     console.warn('[feedNotificationService] notifyNewPostCreated err:', err)
   }
@@ -352,6 +383,38 @@ export async function notifyAchievementUnlocked(params: {
       title: `${params.icon || '🎖️'} Conquista Desbloqueada: ${params.achievementTitle}!`,
       body: `Parabéns! Você alcançou um novo marco na sua jornada acadêmica${xpText}. [origem:/comunidade/conquistas]`,
     })
+
+    // Pipeline multicanal (WhatsApp e E-mail)
+    try {
+      const { renderEmailForEvent } = await import('@/services/emailTemplatesService')
+      const { recordNotificationLogDirect } =
+        await import('@/services/adminEmailNotificationSettingsService')
+      const rendered = await renderEmailForEvent('achievement_unlocked', {
+        titulo: params.achievementTitle,
+        link:
+          typeof window !== 'undefined'
+            ? `${window.location.origin}/comunidade/conquistas`
+            : '/comunidade/conquistas',
+      })
+
+      recordNotificationLogDirect({
+        channel: 'whatsapp',
+        event_type: 'achievement_unlocked',
+        status: 'skipped',
+        title: `WhatsApp: Conquista Desbloqueada - ${params.achievementTitle}`,
+        recipient_masked: 'Aluno',
+        user_id: targetUserId,
+        error_message:
+          'Aviso: Disparo WhatsApp aguardando Webhook Customizado configurado na Suri AI',
+        payload: {
+          achievement_title: params.achievementTitle,
+          xp_reward: params.xpReward,
+          message_preview: rendered.whatsappText,
+        },
+      }).catch(() => {})
+    } catch {
+      /* non-blocking */
+    }
   } catch (err) {
     console.warn('[feedNotificationService] notifyAchievementUnlocked err:', err)
   }
@@ -405,6 +468,36 @@ export async function notifyLessonCompleted(params: {
       title: `🎓 Parabéns! Aula concluída: ${params.lessonTitle}`,
       body: `Você finalizou com sucesso a aula${courseText}.${xpText} [origem:${origin}]`,
     })
+
+    // Pipeline multicanal (E-mail e WhatsApp se configurados)
+    try {
+      const { renderEmailForEvent } = await import('@/services/emailTemplatesService')
+      const { recordNotificationLogDirect } =
+        await import('@/services/adminEmailNotificationSettingsService')
+      const rendered = await renderEmailForEvent('lesson_completed', {
+        titulo: params.lessonTitle,
+        link: typeof window !== 'undefined' ? `${window.location.origin}${origin}` : origin,
+      })
+
+      // Gravar tentativa de WhatsApp no log unificado com status real
+      recordNotificationLogDirect({
+        channel: 'whatsapp',
+        event_type: 'lesson_completed',
+        status: 'skipped',
+        title: `WhatsApp: Aula Concluída - ${params.lessonTitle}`,
+        recipient_masked: 'Aluno',
+        user_id: targetUserId,
+        error_message:
+          'Aviso: Disparo WhatsApp aguardando Webhook Customizado configurado na Suri AI',
+        payload: {
+          lesson_title: params.lessonTitle,
+          course_name: params.courseName,
+          message_preview: rendered.whatsappText,
+        },
+      }).catch(() => {})
+    } catch {
+      /* non-blocking */
+    }
   } catch (err) {
     console.warn('[feedNotificationService] notifyLessonCompleted err:', err)
   }

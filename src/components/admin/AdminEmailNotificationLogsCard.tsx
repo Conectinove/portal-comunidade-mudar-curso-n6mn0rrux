@@ -250,6 +250,10 @@ export function AdminEmailNotificationLogsCard({ logs }: AdminEmailNotificationL
               <SelectItem value="goal_created">Criação de Meta</SelectItem>
               <SelectItem value="goal_near_deadline">Lembrete de Prazo</SelectItem>
               <SelectItem value="goal_achieved">Conclusão de Meta</SelectItem>
+              <SelectItem value="lesson_completed">Conclusão de Aula</SelectItem>
+              <SelectItem value="submission_feedback">Feedback de Submissão</SelectItem>
+              <SelectItem value="community_event">Comunidade & Fórum</SelectItem>
+              <SelectItem value="achievement_unlocked">Conquista / Certificado</SelectItem>
               <SelectItem value="portal_general">Gerais / Portal</SelectItem>
               {availableEvents
                 .filter(
@@ -261,6 +265,10 @@ export function AdminEmailNotificationLogsCard({ logs }: AdminEmailNotificationL
                       'student_goal_near_deadline',
                       'goal_achieved',
                       'student_goal_achieved',
+                      'lesson_completed',
+                      'submission_feedback',
+                      'community_event',
+                      'achievement_unlocked',
                       'portal_general',
                     ].includes(ev.value),
                 )

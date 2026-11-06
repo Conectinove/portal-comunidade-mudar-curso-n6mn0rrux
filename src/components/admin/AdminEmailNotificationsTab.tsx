@@ -17,6 +17,7 @@ import {
 import { MessageSquare, AlertTriangle, ShieldAlert, Info, CheckCircle2 } from 'lucide-react'
 import { AdminEmailNotificationLogsCard } from './AdminEmailNotificationLogsCard'
 import { AdminEmailTemplatesCard } from './AdminEmailTemplatesCard'
+import { AdminNotificationMetricsCard } from './AdminNotificationMetricsCard'
 import pb from '@/lib/pocketbase/client'
 
 export function AdminEmailNotificationsTab() {
@@ -559,10 +560,13 @@ export function AdminEmailNotificationsTab() {
         </CardContent>
       </Card>
 
-      {/* 2. TEMPLATES DE E-MAIL CUSTOMIZADOS */}
+      {/* 2. MÉTRICAS DE DISPARO DOS E-MAILS E CANAIS */}
+      <AdminNotificationMetricsCard logs={logs} />
+
+      {/* 3. TEMPLATES DE E-MAIL E WHATSAPP CUSTOMIZADOS */}
       <AdminEmailTemplatesCard />
 
-      {/* AUDITORIA: LOG REAL DAS ÚLTIMAS TENTATIVAS */}
+      {/* 4. AUDITORIA: LOG REAL DAS ÚLTIMAS TENTATIVAS */}
       <AdminEmailNotificationLogsCard logs={logs} />
     </div>
   )

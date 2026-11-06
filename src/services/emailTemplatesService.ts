@@ -18,6 +18,7 @@ export interface EmailTemplateItem {
   description: string
   subject: string
   body: string
+  whatsappDefaultText: string
   availableVariables: {
     tag: string
     description: string
@@ -30,6 +31,7 @@ export type EmailTemplatesConfig = Record<
   {
     subject: string
     body: string
+    whatsapp_text?: string
   }
 >
 
@@ -44,6 +46,8 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
     description: 'Disparado assim que o aluno cadastra um novo objetivo no portal.',
     subject: 'Meta Criada: {{titulo}} 🎯',
     body: 'Olá, {{nome}}!\n\nSua nova meta de estudos "{{titulo}}" foi registrada com sucesso no Portal Comunidade MudarCurso.\n\nPrazo previsto: {{prazo}}\n\nAcompanhe seu progresso e dê os primeiros passos na sua jornada:\n{{link}}\n\nBons estudos,\nEquipe MudarCurso',
+    whatsappDefaultText:
+      '🎯 Olá, {{nome}}! Sua meta "{{titulo}}" foi criada com sucesso! Prazo: {{prazo}}. Bons estudos: {{link}}',
     availableVariables: [
       { tag: '{{nome}}', description: 'Nome do aluno destinatário', example: 'Maria Oliveira' },
       {
@@ -66,6 +70,8 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
     description: 'Enviado quando o prazo de conclusão da meta está próximo (24h a 3 dias).',
     subject: 'Lembrete: Prazo da meta "{{titulo}}" se aproxima ⏳',
     body: 'Olá, {{nome}}!\n\nPassando para lembrar que faltam {{prazo}} para o prazo final da sua meta "{{titulo}}".\n\nNão deixe para a última hora! Dê o gás final e conclua suas atividades no portal:\n{{link}}\n\nEstamos torcendo pelo seu sucesso,\nEquipe MudarCurso',
+    whatsappDefaultText:
+      '⏳ Atenção, {{nome}}! Faltam {{prazo}} para o prazo da meta "{{titulo}}". Dê o gás final no portal: {{link}}',
     availableVariables: [
       { tag: '{{nome}}', description: 'Nome do aluno destinatário', example: 'Carlos Santos' },
       {
@@ -88,6 +94,8 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
     description: 'Enviado para parabenizar o aluno logo após atingir 100% da meta.',
     subject: 'Parabéns! Meta Concluída: {{titulo}} 🏆',
     body: 'Sensacional, {{nome}}!\n\nVocê atingiu seu objetivo e completou a meta "{{titulo}}" com sucesso!\n\nCada passo conta para a sua transformação profissional. Continue com essa dedicação e confira novas recomendações na sua área do aluno:\n{{link}}\n\nOrgulho do seu avanço,\nEquipe MudarCurso',
+    whatsappDefaultText:
+      '🏆 Parabéns, {{nome}}! Meta "{{titulo}}" concluída com sucesso! Continue avançando: {{link}}',
     availableVariables: [
       { tag: '{{nome}}', description: 'Nome do aluno destinatário', example: 'Juliana Ferreira' },
       {
@@ -111,6 +119,8 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
       'Utilizado para comunicados gerais, avisos de turmas e atualizações da comunidade.',
     subject: 'Aviso Importante: {{titulo}} 📢',
     body: 'Olá, {{nome}}!\n\nTemos novidades importantes para você no Portal Comunidade MudarCurso:\n\n{{titulo}}\n\nConfira todos os detalhes acessando o portal:\n{{link}}\n\nAtenciosamente,\nEquipe MudarCurso',
+    whatsappDefaultText:
+      '📢 Olá, {{nome}}! Comunicado do Portal: {{titulo}}. Confira os detalhes: {{link}}',
     availableVariables: [
       { tag: '{{nome}}', description: 'Nome do aluno destinatário', example: 'Aluno MudarCurso' },
       {
@@ -133,6 +143,8 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
     description: 'Enviado ao aluno logo após finalizar uma aula na Sala de Aula.',
     subject: 'Aula Concluída: {{titulo}} 🎓 (+{{xp}} XP)',
     body: 'Parabéns, {{nome}}!\n\nVocê acabou de concluir a aula "{{titulo}}" do curso "{{curso}}".\n\nVocê acumulou +{{xp}} XP na sua jornada!\n\nContinue no ritmo e acesse a próxima aula:\n{{link}}\n\nOrgulho da sua dedicação,\nEquipe MudarCurso',
+    whatsappDefaultText:
+      '🎓 Parabéns, {{nome}}! Aula "{{titulo}}" finalizada (+{{xp}} XP). Próxima etapa no portal: {{link}}',
     availableVariables: [
       { tag: '{{nome}}', description: 'Nome do aluno destinatário', example: 'Lucas Silva' },
       {
@@ -160,6 +172,8 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
     description: 'Notificação enviada ao aluno quando o professor avalia uma atividade prática.',
     subject: 'Feedback da Atividade: {{titulo}} 📝 Nota: {{nota}}',
     body: 'Olá, {{nome}}!\n\nO professor acabou de avaliar sua entrega da atividade "{{titulo}}".\n\nSua nota: {{nota}}\n\nComentários do professor:\n"{{feedback}}"\n\nVeja todos os detalhes e orientações no portal:\n{{link}}\n\nBons estudos,\nCoordenação Pedagógica MudarCurso',
+    whatsappDefaultText:
+      '📝 Olá, {{nome}}! Sua atividade "{{titulo}}" foi corrigida. Nota: {{nota}}. Parecer: "{{feedback}}". Acesse: {{link}}',
     availableVariables: [
       { tag: '{{nome}}', description: 'Nome do aluno destinatário', example: 'Aline Souza' },
       {
@@ -187,6 +201,8 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
     description: 'Aviso de novo webinar, encontro ao vivo ou mentoria agendada.',
     subject: 'Novo Encontro Confirmado: {{titulo}} 📅',
     body: 'Olá, {{nome}}!\n\nUm novo evento exclusivo da Comunidade MudarCurso foi agendado para você:\n\n📌 {{titulo}}\n🕒 Data e horário: {{data}}\n\nGaranta sua presença e prepare suas dúvidas:\n{{link}}\n\nTe esperamos lá,\nComunidade MudarCurso',
+    whatsappDefaultText:
+      '📅 Olá, {{nome}}! Novo evento agendado: {{titulo}} em {{data}}. Participe ao vivo: {{link}}',
     availableVariables: [
       { tag: '{{nome}}', description: 'Nome do membro da comunidade', example: 'Roberto Mendes' },
       {
@@ -209,6 +225,8 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
     description: 'Enviado quando o aluno desbloqueia um novo crachá ou marco de gamificação.',
     subject: 'Nova Conquista Desbloqueada: {{titulo}} 🎖️',
     body: 'Incrível, {{nome}}!\n\nVocê conquistou o badge "{{titulo}}" e garantiu +{{xp}} XP no ranking da comunidade!\n\nVeja sua medalha no seu perfil e continue subindo no ranking:\n{{link}}\n\nParabéns pela conquista,\nEquipe MudarCurso',
+    whatsappDefaultText:
+      '🎖️ Sensacional, {{nome}}! Você desbloqueou a conquista "{{titulo}}" (+{{xp}} XP). Confira no seu perfil: {{link}}',
     availableVariables: [
       { tag: '{{nome}}', description: 'Nome do aluno', example: 'Fernanda Lima' },
       {
@@ -377,17 +395,55 @@ export async function renderEmailForEvent(
     data?: string
     [key: string]: string | number | undefined
   },
-): Promise<{ subject: string; body: string; isCustom: boolean }> {
+): Promise<{ subject: string; body: string; whatsappText: string; isCustom: boolean }> {
   const configs = await getEmailTemplatesConfig()
   const custom = configs[eventType]
   const defaultTemplate = DEFAULT_EMAIL_TEMPLATES.find((t) => t.eventType === eventType)
 
   const subjectTemplate = custom?.subject || defaultTemplate?.subject || 'Notificação MudarCurso'
   const bodyTemplate = custom?.body || defaultTemplate?.body || ''
+  const whatsappTemplate =
+    custom?.whatsapp_text ||
+    defaultTemplate?.whatsappDefaultText ||
+    'Olá, {{nome}}! Você recebeu uma notificação do Portal MudarCurso: {{titulo}} ({{link}})'
 
   return {
     subject: interpolateVariables(subjectTemplate, variables),
     body: interpolateVariables(bodyTemplate, variables),
-    isCustom: Boolean(custom?.subject || custom?.body),
+    whatsappText: interpolateVariables(whatsappTemplate, variables),
+    isCustom: Boolean(custom?.subject || custom?.body || custom?.whatsapp_text),
+  }
+}
+
+/**
+ * Renderiza texto curto específico para canais de mensagens curtas (WhatsApp/SMS)
+ */
+export async function renderWhatsAppForEvent(
+  eventType: EmailEventType,
+  variables: {
+    nome?: string
+    titulo?: string
+    prazo?: string
+    link?: string
+    curso?: string
+    xp?: string | number
+    nota?: string | number
+    feedback?: string
+    data?: string
+    [key: string]: string | number | undefined
+  },
+): Promise<{ text: string; isCustom: boolean }> {
+  const configs = await getEmailTemplatesConfig()
+  const custom = configs[eventType]
+  const defaultTemplate = DEFAULT_EMAIL_TEMPLATES.find((t) => t.eventType === eventType)
+
+  const whatsappTemplate =
+    custom?.whatsapp_text ||
+    defaultTemplate?.whatsappDefaultText ||
+    'Olá, {{nome}}! Você recebeu uma notificação do Portal MudarCurso: {{titulo}} ({{link}})'
+
+  return {
+    text: interpolateVariables(whatsappTemplate, variables),
+    isCustom: Boolean(custom?.whatsapp_text),
   }
 }

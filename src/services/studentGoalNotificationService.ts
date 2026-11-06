@@ -269,11 +269,12 @@ export async function dispatchGoalCreated(
         payload: {
           goal_title: goalTitle,
           portal_url: portalUrl,
+          whatsapp_text: emailContent.whatsappText,
         },
         channels: selectedChannels,
       })
 
-      // Se o WhatsApp estava selecionado, registrar log do canal whatsapp
+      // Se o WhatsApp estava selecionado, registrar log do canal whatsapp com texto curto
       if (prefs.channel_whatsapp) {
         recordNotificationLogDirect({
           channel: 'whatsapp',
@@ -284,8 +285,8 @@ export async function dispatchGoalCreated(
           user_id: userId,
           error_message: res.success
             ? ''
-            : 'Aviso: Disparo WhatsApp exige Webhook Customizado configurado na Suri AI',
-          payload: { goal_title: goalTitle },
+            : 'Aviso: Disparo WhatsApp aguardando Webhook Customizado configurado na Suri AI',
+          payload: { goal_title: goalTitle, message_preview: emailContent.whatsappText },
         }).catch(() => {})
       }
     } catch (err) {
@@ -368,6 +369,7 @@ export async function dispatchGoalNearDeadline(
           goal_title: goalTitle,
           days_left: daysLeft,
           portal_url: portalUrl,
+          whatsapp_text: emailContent.whatsappText,
         },
         channels: selectedChannels,
       })
@@ -382,8 +384,12 @@ export async function dispatchGoalNearDeadline(
           user_id: userId,
           error_message: res.success
             ? ''
-            : 'Aviso: Disparo WhatsApp exige Webhook Customizado configurado na Suri AI',
-          payload: { goal_title: goalTitle, days_left: daysLeft },
+            : 'Aviso: Disparo WhatsApp aguardando Webhook Customizado configurado na Suri AI',
+          payload: {
+            goal_title: goalTitle,
+            days_left: daysLeft,
+            message_preview: emailContent.whatsappText,
+          },
         }).catch(() => {})
       }
     } catch (err) {
@@ -462,6 +468,7 @@ export async function dispatchGoalAchieved(
         payload: {
           goal_title: goalTitle,
           portal_url: portalUrl,
+          whatsapp_text: emailContent.whatsappText,
         },
         channels: selectedChannels,
       })
@@ -476,8 +483,8 @@ export async function dispatchGoalAchieved(
           user_id: userId,
           error_message: res.success
             ? ''
-            : 'Aviso: Disparo WhatsApp exige Webhook Customizado configurado na Suri AI',
-          payload: { goal_title: goalTitle },
+            : 'Aviso: Disparo WhatsApp aguardando Webhook Customizado configurado na Suri AI',
+          payload: { goal_title: goalTitle, message_preview: emailContent.whatsappText },
         }).catch(() => {})
       }
     } catch (err) {
