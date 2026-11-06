@@ -15,6 +15,7 @@ import {
   type EmailAttemptLog,
 } from '@/services/adminEmailNotificationSettingsService'
 import { AdminEmailNotificationLogsCard } from './AdminEmailNotificationLogsCard'
+import { AdminEmailTemplatesCard } from './AdminEmailTemplatesCard'
 
 export function AdminEmailNotificationsTab() {
   const [config, setConfig] = useState<EmailNotificationEventsConfig>({
@@ -346,6 +347,9 @@ export function AdminEmailNotificationsTab() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 2. TEMPLATES DE E-MAIL CUSTOMIZADOS */}
+      <AdminEmailTemplatesCard />
 
       {/* AUDITORIA: LOG REAL DAS ÚLTIMAS TENTATIVAS */}
       <AdminEmailNotificationLogsCard logs={logs} />

@@ -16,6 +16,7 @@ import {
   notifyGoalAchieved,
 } from './notificationService'
 import { dispatchNotification, type DispatchChannel } from './notificationDispatcherService'
+import { renderEmailForEvent } from './emailTemplatesService'
 
 export interface StudentGoalNotificationPreferences {
   // Canais ativos
@@ -225,17 +226,24 @@ export async function dispatchGoalCreated(
     )
   }
 
-  // 3. E-mail e WhatsApp via Dispatcher Unificado
+  // 3. E-mail e WhatsApp via Dispatcher Unificado (usando template customizado se houver)
   const selectedChannels: DispatchChannel[] = []
   if (prefs.channel_email && userEmail) selectedChannels.push('email')
   if (prefs.channel_whatsapp) selectedChannels.push('whatsapp')
 
   if (selectedChannels.length > 0) {
     try {
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/aluno` : ''
+      const emailContent = await renderEmailForEvent('goal_created', {
+        nome: userName,
+        titulo: goalTitle,
+        link: portalUrl,
+      })
+
       await dispatchNotification({
         eventType: 'student_goal_created',
-        title: `Meta Criada: ${goalTitle} 🎯`,
-        message: `Olá ${userName || 'Aluno'}! Sua nova meta de estudos "${goalTitle}" foi registrada com sucesso no Portal Comunidade MudarCurso. Acompanhe seu progresso na área do aluno!`,
+        title: emailContent.subject,
+        message: emailContent.body,
         userId,
         contact: {
           email: userEmail,
@@ -243,7 +251,7 @@ export async function dispatchGoalCreated(
         },
         payload: {
           goal_title: goalTitle,
-          portal_url: typeof window !== 'undefined' ? `${window.location.origin}/aluno` : '',
+          portal_url: portalUrl,
         },
         channels: selectedChannels,
       })
@@ -287,17 +295,25 @@ export async function dispatchGoalNearDeadline(
     )
   }
 
-  // 3. E-mail e WhatsApp via Dispatcher
+  // 3. E-mail e WhatsApp via Dispatcher (usando template customizado se houver)
   const selectedChannels: DispatchChannel[] = []
   if (prefs.channel_email && userEmail) selectedChannels.push('email')
   if (prefs.channel_whatsapp) selectedChannels.push('whatsapp')
 
   if (selectedChannels.length > 0) {
     try {
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/aluno` : ''
+      const emailContent = await renderEmailForEvent('goal_near_deadline', {
+        nome: userName,
+        titulo: goalTitle,
+        prazo: daysLabel,
+        link: portalUrl,
+      })
+
       await dispatchNotification({
         eventType: 'student_goal_near_deadline',
-        title: `Lembrete: Prazo da meta "${goalTitle}" se aproxima ⏳`,
-        message: `Olá ${userName || 'Aluno'}! Restam ${daysLabel} para o prazo final da sua meta "${goalTitle}". Acesse agora para registrar seu avanço!`,
+        title: emailContent.subject,
+        message: emailContent.body,
         userId,
         contact: {
           email: userEmail,
@@ -306,7 +322,7 @@ export async function dispatchGoalNearDeadline(
         payload: {
           goal_title: goalTitle,
           days_left: daysLeft,
-          portal_url: typeof window !== 'undefined' ? `${window.location.origin}/aluno` : '',
+          portal_url: portalUrl,
         },
         channels: selectedChannels,
       })
@@ -347,17 +363,25 @@ export async function dispatchGoalAchieved(
     )
   }
 
-  // 3. E-mail e WhatsApp via Dispatcher
+  // 3. E-mail e WhatsApp via Dispatcher (usando template customizado se houver)
   const selectedChannels: DispatchChannel[] = []
   if (prefs.channel_email && userEmail) selectedChannels.push('email')
   if (prefs.channel_whatsapp) selectedChannels.push('whatsapp')
 
   if (selectedChannels.length > 0) {
     try {
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/aluno` : ''
+      const emailContent = await renderEmailForEvent('goal_achieved', {
+        nome: userName,
+        titulo: goalTitle,
+        prazo: 'Concluída hoje',
+        link: portalUrl,
+      })
+
       await dispatchNotification({
         eventType: 'student_goal_achieved',
-        title: `Parabéns! Meta Concluída: ${goalTitle} 🏆`,
-        message: `Incrível conquista, ${userName || 'Aluno'}! Você completou a meta de estudos "${goalTitle}". Seu certificado e ranking estão cada vez mais próximos!`,
+        title: emailContent.subject,
+        message: emailContent.body,
         userId,
         contact: {
           email: userEmail,
@@ -365,7 +389,7 @@ export async function dispatchGoalAchieved(
         },
         payload: {
           goal_title: goalTitle,
-          portal_url: typeof window !== 'undefined' ? `${window.location.origin}/aluno` : '',
+          portal_url: portalUrl,
         },
         channels: selectedChannels,
       })
