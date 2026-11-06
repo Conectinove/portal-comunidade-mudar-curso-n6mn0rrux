@@ -614,6 +614,13 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Progresso, presença, evasão e avisos aos responsáveis',
   },
   {
+    id: 'relatorio-submissoes',
+    label: 'Relatório de Submissões',
+    category: 'sala-admin',
+    icon: FileCheck,
+    description: 'Taxa de entrega por aula/turma, tempo médio e histórico semanal',
+  },
+  {
     id: 'instructor-panel',
     label: 'Painel do Instrutor',
     category: 'sala-admin',

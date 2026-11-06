@@ -82,6 +82,7 @@ import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMet
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
+import { AdminSubmissoesReportTab } from '@/components/admin/AdminSubmissoesReportTab'
 import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
@@ -250,6 +251,7 @@ export default function Gestao() {
         'matriculas',
         'perfis-usuarios',
         'pedagogico',
+        'relatorio-submissoes',
         'turmas',
         'painel',
         'asaas',
@@ -273,6 +275,7 @@ export default function Gestao() {
     if (isProfessor) {
       return [
         'pedagogico',
+        'relatorio-submissoes',
         'turmas',
         'painel',
         'presenca',
@@ -2869,6 +2872,15 @@ export default function Gestao() {
         {(isAdmin || isVendedor || isProfessor) && (
           <TabsContent value="metricas-uso" className="space-y-6">
             <AdminMetricasUsoTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA RELATÓRIO DE SUBMISSÕES (DADOS REAIS LESSON_SUBMISSIONS) */}
+        {/* ============================================================== */}
+        {(isAdmin || isProfessor) && (
+          <TabsContent value="relatorio-submissoes" className="space-y-6">
+            <AdminSubmissoesReportTab />
           </TabsContent>
         )}
 
