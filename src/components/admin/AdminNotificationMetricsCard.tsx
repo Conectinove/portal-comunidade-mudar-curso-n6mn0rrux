@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   BarChart3,
   CheckCircle2,
@@ -12,16 +12,45 @@ import {
   Activity,
   Eye,
   MousePointerClick,
+  ExternalLink,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import type { EmailAttemptLog } from '@/services/adminEmailNotificationSettingsService'
+import { getWaLinkClicksSummary, type WaLinkClicksSummary } from '@/services/waLinkTrackerService'
 
 interface AdminNotificationMetricsCardProps {
   logs: EmailAttemptLog[]
 }
 
 export function AdminNotificationMetricsCard({ logs }: AdminNotificationMetricsCardProps) {
+  const [waClicks, setWaClicks] = useState<WaLinkClicksSummary>({
+    totalClicks: 0,
+    uniqueUsers: 0,
+    lastClickAt: null,
+    clicksByOrigin: {},
+  })
+  const [loadingClicks, setLoadingClicks] = useState(false)
+
+  useEffect(() => {
+    let isCancelled = false
+    setLoadingClicks(true)
+    getWaLinkClicksSummary()
+      .then((res) => {
+        if (!isCancelled) setWaClicks(res)
+      })
+      .catch((err) => {
+        console.warn('[AdminNotificationMetricsCard] Erro ao carregar cliques wa.me:', err)
+      })
+      .finally(() => {
+        if (!isCancelled) setLoadingClicks(false)
+      })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [])
+
   const metrics = useMemo(() => {
     const total = logs.length
     const success = logs.filter((l) => l.status === 'success').length
@@ -360,37 +389,70 @@ export function AdminNotificationMetricsCard({ logs }: AdminNotificationMetricsC
               </div>
             </div>
 
-            {/* SEÇÃO 3: MÉTRICA DE ABERTURA REAL DE E-MAILS */}
-            <div className="p-4 rounded-2xl border border-sky-500/20 bg-sky-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start sm:items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                  <Eye className="h-4 w-4" />
+            {/* SEÇÃO 3: MÉTRICA DE ABERTURA REAL DE E-MAILS E CLIQUES EM WA.ME */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-2xl border border-sky-500/20 bg-sky-500/5 flex items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                    <Eye className="h-4 w-4" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <h5 className="text-xs font-black text-foreground flex items-center gap-1.5">
+                      Abertura de E-mails
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30"
+                      >
+                        Pixel 1x1 Ativo
+                      </Badge>
+                    </h5>
+                    <p className="text-[11px] text-muted-foreground">
+                      Auditoria real de abertura nos e-mails enviados.
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-0.5">
-                  <h5 className="text-xs font-black text-foreground flex items-center gap-1.5">
-                    Rastreamento Real de Abertura de E-mails
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30"
-                    >
-                      Pixel Ativo (/backend/v1/email-open)
-                    </Badge>
-                  </h5>
-                  <p className="text-[11px] text-muted-foreground">
-                    Aberturas monitoradas via pixel 1x1 transparente inserido automaticamente nos
-                    e-mails transacionais. Auditoria em tempo real sobre {metrics.emailDelivered}{' '}
-                    e-mails entregues.
-                  </p>
+
+                <div className="text-right shrink-0">
+                  <span className="text-xl font-black text-sky-600 dark:text-sky-400 block font-mono">
+                    {metrics.openRate}%
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-semibold">
+                    {metrics.emailOpened} de {metrics.emailDelivered} abertos
+                  </span>
                 </div>
               </div>
 
-              <div className="text-right shrink-0">
-                <span className="text-xl font-black text-sky-600 dark:text-sky-400 block font-mono">
-                  {metrics.openRate}%
-                </span>
-                <span className="text-[10px] text-muted-foreground font-semibold">
-                  {metrics.emailOpened} de {metrics.emailDelivered} abertos
-                </span>
+              <div className="p-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 flex items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    <MousePointerClick className="h-4 w-4" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <h5 className="text-xs font-black text-foreground flex items-center gap-1.5">
+                      Cliques wa.me
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                      >
+                        556984129320
+                      </Badge>
+                    </h5>
+                    <p className="text-[11px] text-muted-foreground">
+                      Cliques interceptados no link oficial de WhatsApp.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="text-right shrink-0">
+                  <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 block font-mono">
+                    {loadingClicks ? '...' : waClicks.totalClicks}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-semibold">
+                    {waClicks.uniqueUsers > 0
+                      ? `${waClicks.uniqueUsers} usuários únicos`
+                      : 'cliques auditados'}
+                  </span>
+                </div>
               </div>
             </div>
           </>

@@ -85,6 +85,7 @@ const ResultadosSociosPublicPage = lazy(() => import('@/pages/ResultadosSociosPu
 import { getPageSeoOverrides } from '@/services/marketingSeoService'
 import { trackPageView } from '@/services/portalAnalyticsService'
 import { AnalyticsScriptInjector } from '@/components/common/AnalyticsScriptInjector'
+import { WaLinkClickInterceptor } from '@/components/common/WaLinkClickInterceptor'
 
 function RouteTitleManager() {
   const location = useLocation()
@@ -239,6 +240,7 @@ export default function App() {
     <BrowserRouter>
       <RouteTitleManager />
       <AnalyticsScriptInjector />
+      <WaLinkClickInterceptor />
       <TooltipProvider>
         <ThemeProvider>
           <AuthProvider>
