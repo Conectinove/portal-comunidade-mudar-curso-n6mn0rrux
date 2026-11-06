@@ -40,6 +40,22 @@ export interface NotificationOverviewResponse {
   }
 }
 
+export type DispatchChannel = 'portal' | 'push' | 'email' | 'whatsapp' | 'crm'
+
+export interface DispatchNotificationParams {
+  eventType: string
+  title: string
+  message: string
+  userId?: string
+  contact?: {
+    email?: string
+    phone?: string
+    name?: string
+  }
+  payload?: Record<string, any>
+  channels?: DispatchChannel[]
+}
+
 export interface DispatchNotificationPayload {
   user_id?: string
   event_type: string
@@ -118,6 +134,39 @@ export async function dispatchNotificationTest(
     body: payload,
     requestKey: null,
   })
+}
+
+/**
+ * Despacha notificação para múltiplos canais (e-mail, whatsapp, portal, push)
+ */
+export async function dispatchNotification(
+  params: DispatchNotificationParams,
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const payload: DispatchNotificationPayload = {
+      user_id: params.userId,
+      event_type: params.eventType,
+      title: params.title,
+      message: params.message,
+      data: params.payload,
+      test_email: params.contact?.email,
+      test_phone: params.contact?.phone,
+      test_name: params.contact?.name,
+    }
+
+    const firstChannel = params.channels?.[0]
+    if (firstChannel && ['portal', 'push', 'email', 'whatsapp'].includes(firstChannel)) {
+      payload.test_channel = firstChannel as 'portal' | 'push' | 'email' | 'whatsapp'
+    }
+
+    const res = await dispatchNotificationTest(payload).catch((err) => {
+      console.debug('[dispatchNotification] Endpoint remoto não respondeu:', err)
+      return { success: false, message: String(err) }
+    })
+    return res
+  } catch (err: any) {
+    return { success: false, message: err?.message || 'Falha ao despachar notificação' }
+  }
 }
 
 /**

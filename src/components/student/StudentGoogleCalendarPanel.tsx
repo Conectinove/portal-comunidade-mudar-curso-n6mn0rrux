@@ -251,7 +251,7 @@ export function StudentGoogleCalendarPanel() {
             <div onClick={(e) => e.stopPropagation()}>
               <ConnectorButton
                 toolkit="googlecalendar"
-                size="sm"
+                name="Google Agenda"
                 className="text-xs font-bold rounded-xl"
               />
             </div>
@@ -288,7 +288,7 @@ export function StudentGoogleCalendarPanel() {
             <div onClick={(e) => e.stopPropagation()}>
               <ConnectorButton
                 toolkit="outlook"
-                size="sm"
+                name="Microsoft Outlook"
                 className="text-xs font-bold rounded-xl"
               />
             </div>
@@ -337,6 +337,7 @@ export function StudentGoogleCalendarPanel() {
             </div>
             <ConnectorButton
               toolkit={activeProvider === 'google' ? 'googlecalendar' : 'outlook'}
+              name={activeProvider === 'google' ? 'Google Agenda' : 'Microsoft Outlook'}
               className="mt-2 text-xs font-bold rounded-xl"
             />
           </div>

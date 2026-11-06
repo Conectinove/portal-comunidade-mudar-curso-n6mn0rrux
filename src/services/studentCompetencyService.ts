@@ -1,14 +1,18 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export interface CompetencyScore {
   id: string
   name: string
   category: string
   score: number // 0 a 100
+  level: number // alias de score para compatibilidade com StudentGoalsManager
+  weight?: number
   lessonsCount: number
   description: string
   trend: 'up' | 'stable' | 'down'
 }
+
+export type StudentCompetencyItem = CompetencyScore
 
 export interface StudentWeeklyComparison {
   currentWeek: {
@@ -150,6 +154,8 @@ export async function getStudentCompetencies(userId: string): Promise<{
         name: cfg.name,
         category: key,
         score,
+        level: score,
+        weight: cfg.baseWeight,
         lessonsCount: completedCount,
         description: cfg.desc,
         trend: score >= 70 ? 'up' : score >= 45 ? 'stable' : 'down',
@@ -303,4 +309,19 @@ export async function getThirtyDaysHeatmap(userId: string): Promise<HeatmapDay[]
     console.warn('[studentCompetencyService] Erro no heatmap:', err)
     return []
   }
+}
+
+/**
+ * Alias para calculateStudentCompetencies consumido por StudentGoalsManager
+ */
+export async function calculateStudentCompetencies(
+  userId: string,
+  _perf?: any,
+  _progressList?: any,
+): Promise<{
+  competencies: CompetencyScore[]
+  strongest: CompetencyScore | null
+  weakest: CompetencyScore | null
+}> {
+  return getStudentCompetencies(userId)
 }

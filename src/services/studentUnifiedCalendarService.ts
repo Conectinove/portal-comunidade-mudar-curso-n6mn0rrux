@@ -17,7 +17,7 @@ export interface CalendarEventItem {
 export async function listGoogleCalendarEvents(maxResults = 8): Promise<CalendarEventItem[]> {
   try {
     const timeMin = new Date().toISOString()
-    const res = await execute('googlecalendar', 'GOOGLECALENDAR_LIST_EVENTS', {
+    const res = await execute('GOOGLECALENDAR_LIST_EVENTS', {
       calendarId: 'primary',
       timeMin,
       singleEvents: true,
@@ -64,7 +64,7 @@ export async function createGoogleCalendarEvent(params: {
   endDateTime: string
 }): Promise<{ successful: boolean; error?: string; htmlLink?: string }> {
   try {
-    const res = await execute('googlecalendar', 'GOOGLECALENDAR_CREATE_EVENT', {
+    const res = await execute('GOOGLECALENDAR_CREATE_EVENT', {
       calendarId: 'primary',
       summary: params.title,
       description: params.description,
@@ -98,7 +98,7 @@ export async function createGoogleCalendarEvent(params: {
  */
 export async function listOutlookCalendarEvents(top = 8): Promise<CalendarEventItem[]> {
   try {
-    const res = await execute('outlook', 'OUTLOOK_LIST_EVENTS', {
+    const res = await execute('OUTLOOK_LIST_EVENTS', {
       top,
       timezone: 'America/Sao_Paulo',
     })
@@ -148,7 +148,7 @@ export async function createOutlookCalendarEvent(params: {
   endDateTime: string
 }): Promise<{ successful: boolean; error?: string; htmlLink?: string }> {
   try {
-    const res = await execute('outlook', 'OUTLOOK_CALENDAR_CREATE_EVENT', {
+    const res = await execute('OUTLOOK_CALENDAR_CREATE_EVENT', {
       subject: params.title,
       body: params.description,
       is_html: false,
