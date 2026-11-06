@@ -333,7 +333,7 @@ export async function notifyNewPostCreated(params: {
     try {
       const { renderEmailForEvent } = await import('@/services/emailTemplatesService')
       const { recordNotificationLogDirect } =
-        await import('@/services/adminEmailNotificationSettingsService')
+        await import('@/services/notificationDispatcherService')
       const rendered = await renderEmailForEvent('community_event', {
         titulo: params.postTitle || 'Nova publicação',
         link:
@@ -388,7 +388,7 @@ export async function notifyAchievementUnlocked(params: {
     try {
       const { renderEmailForEvent } = await import('@/services/emailTemplatesService')
       const { recordNotificationLogDirect } =
-        await import('@/services/adminEmailNotificationSettingsService')
+        await import('@/services/notificationDispatcherService')
       const rendered = await renderEmailForEvent('achievement_unlocked', {
         titulo: params.achievementTitle,
         link:
@@ -473,7 +473,7 @@ export async function notifyLessonCompleted(params: {
     try {
       const { renderEmailForEvent } = await import('@/services/emailTemplatesService')
       const { recordNotificationLogDirect } =
-        await import('@/services/adminEmailNotificationSettingsService')
+        await import('@/services/notificationDispatcherService')
       const rendered = await renderEmailForEvent('lesson_completed', {
         titulo: params.lessonTitle,
         link: typeof window !== 'undefined' ? `${window.location.origin}${origin}` : origin,
