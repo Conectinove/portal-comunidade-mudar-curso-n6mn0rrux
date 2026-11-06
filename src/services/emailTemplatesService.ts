@@ -26,6 +26,35 @@ export interface EmailTemplateItem {
   }[]
 }
 
+/**
+ * Constrói a tag HTML <img> do pixel de rastreamento de abertura de e-mail.
+ */
+export function buildEmailOpenTrackingPixel(logId?: string): string {
+  if (!logId) return ''
+  const baseUrl =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://mudarcurso.com.br'
+  const pixelUrl = `${baseUrl}/backend/v1/email-open/${encodeURIComponent(logId)}`
+  return `<img src="${pixelUrl}" width="1" height="1" alt="" style="display:none !important;width:1px !important;height:1px !important;border:0 !important;outline:none !important;visibility:hidden !important;opacity:0 !important;margin:0 !important;padding:0 !important;" />`
+}
+
+/**
+ * Injeta o pixel de rastreamento no corpo HTML do e-mail.
+ */
+export function injectEmailOpenTrackingPixel(htmlBody: string, logId?: string): string {
+  if (!logId || !htmlBody) return htmlBody || ''
+  const pixel = buildEmailOpenTrackingPixel(logId)
+  if (!pixel) return htmlBody
+  if (htmlBody.includes('/backend/v1/email-open/')) {
+    return htmlBody
+  }
+  if (htmlBody.includes('</body>')) {
+    return htmlBody.replace('</body>', `${pixel}</body>`)
+  }
+  return `${htmlBody}\n${pixel}`
+}
+
 export type EmailTemplatesConfig = Record<
   string,
   {
@@ -407,9 +436,18 @@ export async function renderEmailForEvent(
     defaultTemplate?.whatsappDefaultText ||
     'Olá, {{nome}}! Você recebeu uma notificação do Portal MudarCurso: {{titulo}} ({{link}})'
 
+  const renderedSubject = interpolateVariables(subjectTemplate, variables)
+  let renderedBody = interpolateVariables(bodyTemplate, variables)
+
+  // Injeção opcional do pixel se logId estiver presente nas variáveis
+  if (variables.logId || (variables as any).log_id) {
+    const rawId = String(variables.logId || (variables as any).log_id)
+    renderedBody = injectEmailOpenTrackingPixel(renderedBody, rawId)
+  }
+
   return {
-    subject: interpolateVariables(subjectTemplate, variables),
-    body: interpolateVariables(bodyTemplate, variables),
+    subject: renderedSubject,
+    body: renderedBody,
     whatsappText: interpolateVariables(whatsappTemplate, variables),
     isCustom: Boolean(custom?.subject || custom?.body || custom?.whatsapp_text),
   }

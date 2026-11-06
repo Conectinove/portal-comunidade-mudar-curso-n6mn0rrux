@@ -8,9 +8,10 @@ import {
   MessageSquare,
   Globe,
   Bell,
-  EyeOff,
-  Activity,
   Layers,
+  Activity,
+  Eye,
+  MousePointerClick,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -41,6 +42,9 @@ export function AdminNotificationMetricsCard({ logs }: AdminNotificationMetricsC
       portal: { total: 0, success: 0, error: 0, skipped: 0 },
     }
 
+    let emailDelivered = 0
+    let emailOpened = 0
+
     // Por evento
     const byEvent: Record<
       string,
@@ -53,9 +57,19 @@ export function AdminNotificationMetricsCard({ logs }: AdminNotificationMetricsC
         byChannel[ch] = { total: 0, success: 0, error: 0, skipped: 0 }
       }
       byChannel[ch].total++
-      if (log.status === 'success') byChannel[ch].success++
-      else if (log.status === 'error') byChannel[ch].error++
-      else if (log.status === 'skipped') byChannel[ch].skipped++
+      if (log.status === 'success') {
+        byChannel[ch].success++
+        if (ch === 'email') {
+          emailDelivered++
+          if (log.opened_at) {
+            emailOpened++
+          }
+        }
+      } else if (log.status === 'error') {
+        byChannel[ch].error++
+      } else if (log.status === 'skipped') {
+        byChannel[ch].skipped++
+      }
 
       const evKey = log.eventType || 'outros'
       const evLabel = log.eventLabel || evKey
@@ -67,6 +81,8 @@ export function AdminNotificationMetricsCard({ logs }: AdminNotificationMetricsC
       if (log.status === 'error') byEvent[evKey].error++
     })
 
+    const openRate = emailDelivered > 0 ? Math.round((emailOpened / emailDelivered) * 100) : 0
+
     return {
       total,
       success,
@@ -74,6 +90,9 @@ export function AdminNotificationMetricsCard({ logs }: AdminNotificationMetricsC
       skipped,
       successRate,
       errorRate,
+      emailDelivered,
+      emailOpened,
+      openRate,
       byChannel,
       byEvent: Object.values(byEvent).sort((a, b) => b.count - a.count),
     }
@@ -341,36 +360,37 @@ export function AdminNotificationMetricsCard({ logs }: AdminNotificationMetricsC
               </div>
             </div>
 
-            {/* SEÇÃO 3: MÉTRICA DE ABERTURA — AVISO HONESTO */}
-            <div className="p-4 rounded-2xl border border-border/70 bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* SEÇÃO 3: MÉTRICA DE ABERTURA REAL DE E-MAILS */}
+            <div className="p-4 rounded-2xl border border-sky-500/20 bg-sky-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                  <EyeOff className="h-4 w-4" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                  <Eye className="h-4 w-4" />
                 </div>
                 <div className="space-y-0.5">
                   <h5 className="text-xs font-black text-foreground flex items-center gap-1.5">
-                    Rastreamento de Abertura de E-mails
+                    Rastreamento Real de Abertura de E-mails
                     <Badge
                       variant="outline"
-                      className="text-[10px] font-bold bg-muted text-muted-foreground"
+                      className="text-[10px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30"
                     >
-                      Ainda não ativado no plano
+                      Pixel Ativo (/backend/v1/email-open)
                     </Badge>
                   </h5>
                   <p className="text-[11px] text-muted-foreground">
-                    O provedor SMTP transacional executa a entrega segura das mensagens, mas a
-                    inserção de pixel transparente de abertura (1x1) e webhook de leitura de e-mails
-                    ainda não estão ativos nesta infraestrutura sem migração. O portal prioriza
-                    métricas 100% verídicas em vez de estimativas artificiais.
+                    Aberturas monitoradas via pixel 1x1 transparente inserido automaticamente nos
+                    e-mails transacionais. Auditoria em tempo real sobre {metrics.emailDelivered}{' '}
+                    e-mails entregues.
                   </p>
                 </div>
               </div>
 
               <div className="text-right shrink-0">
-                <span className="text-xs font-mono font-bold text-muted-foreground block">
-                  Taxa de Abertura: —
+                <span className="text-xl font-black text-sky-600 dark:text-sky-400 block font-mono">
+                  {metrics.openRate}%
                 </span>
-                <span className="text-[10px] text-muted-foreground">Aguardando pixel</span>
+                <span className="text-[10px] text-muted-foreground font-semibold">
+                  {metrics.emailOpened} de {metrics.emailDelivered} abertos
+                </span>
               </div>
             </div>
           </>

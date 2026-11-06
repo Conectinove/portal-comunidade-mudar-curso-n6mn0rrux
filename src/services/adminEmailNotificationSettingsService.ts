@@ -37,6 +37,7 @@ export interface EmailAttemptLog {
   statusCode?: number
   title?: string
   errorMessage?: string
+  opened_at?: string | null
   channel?: NotificationChannel
 }
 
@@ -332,6 +333,7 @@ export async function listRecentNotificationAttempts(
       statusCode: r.status_code,
       title: r.title,
       errorMessage: r.error_message ? translateEmailErrorMessage(r.error_message) : undefined,
+      opened_at: r.opened_at || null,
       channel: (r.channel as NotificationChannel) || 'email',
     }))
   } catch (err: any) {

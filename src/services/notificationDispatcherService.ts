@@ -15,6 +15,7 @@ export interface NotificationLogItem {
   title?: string
   message_snippet?: string
   error_message?: string
+  opened_at?: string | null
   metadata?: Record<string, any>
   created: string
   updated?: string
@@ -68,9 +69,9 @@ export async function recordNotificationLogDirect(data: {
   user_id?: string
   error_message?: string
   payload?: any
-}): Promise<boolean> {
+}): Promise<string | null> {
   try {
-    await pb.collection('notification_logs').create({
+    const record = await pb.collection('notification_logs').create({
       channel: data.channel,
       event_type: data.event_type,
       status: data.status,
@@ -80,10 +81,10 @@ export async function recordNotificationLogDirect(data: {
       error_message: data.error_message || '',
       payload: data.payload || {},
     })
-    return true
+    return record.id || null
   } catch (err) {
     console.debug('[recordNotificationLogDirect] Falha ao gravar log:', err)
-    return false
+    return null
   }
 }
 
