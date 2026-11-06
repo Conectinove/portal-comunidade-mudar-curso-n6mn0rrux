@@ -684,113 +684,176 @@ routerAdd(
     }
 
     // O envio real na Suri AI só funciona via "Webhook Customizado" (Fluxos → Webhooks).
-    // Endpoints legados (/api/v1/messages, /api/messages, POST /api/contacts para envio) não funcionam.
-    // O disparo prioritário e oficial utiliza a URL do Webhook Customizado do fluxo (POST com payload: número, texto, nome).
+    // Endpoints legados (/api/v1/messages, /api/messages, POST /api/contacts para envio) retornam 404 e NÃO servem para disparo.
+    // O disparo deve usar APENAS o path /flow/hook da URL em extra_config.custom_webhook_url.
+    // Se custom_webhook_url estiver ausente/vazia ou não contiver /flow/hook, NÃO tente enviar:
+    // registre status 'aguardando_webhook' com mensagem explicativa em português.
     const isFullCustomWebhookUrl = Boolean(
       customWebhookUrl &&
       customWebhookUrl.startsWith('http') &&
-      (customWebhookUrl.includes('/flow/') ||
-        customWebhookUrl.includes('hook') ||
-        customWebhookUrl.includes('webhook') ||
-        customWebhookUrl.includes('?type=') ||
-        customWebhookUrl.includes('api.suri.ai/flow')),
+      customWebhookUrl !== 'https://api.suri.ai' &&
+      customWebhookUrl !== 'https://api.suri.ai/' &&
+      (customWebhookUrl.includes('/flow/hook') ||
+        customWebhookUrl.includes('/flow/') ||
+        customWebhookUrl.includes('hook')),
     )
 
-    const sendAttempts = []
+    if (!isFullCustomWebhookUrl) {
+      const pendingMsg =
+        'Configuração pendente: crie o Webhook Customizado no portal da Suri e cole a URL'
+      usedUrl = customWebhookUrl || endpoint
 
-    if (isFullCustomWebhookUrl) {
-      sendAttempts.push({
-        name: 'custom_webhook',
-        url: customWebhookUrl,
-        noAuth: true,
-        body: {
-          phone: cleanPhone,
-          telefone: cleanPhone,
-          whatsapp: cleanPhone,
-          number: cleanPhone,
-          name: contactName,
-          nome: contactName,
-          message: messageText,
-          mensagem: messageText,
-          text: messageText,
-          data: {
-            customer: { phone: cleanPhone, name: contactName },
-            phone: cleanPhone,
-          },
-          customer: { phone: cleanPhone, name: contactName },
-        },
-      })
-    } else {
-      // Se não há URL de webhook customizado salva (ou tem só a base URL sem path de webhook),
-      // tenta disparar para o /flow/hook estruturado da Suri com channelId
-      sendAttempts.push({
-        name: 'flow_hook_structured',
-        url: endpoint + '/flow/hook?type=1000&channelId=' + encodeURIComponent(channelId),
-        noAuth: true,
-        body: {
-          phone: cleanPhone,
-          telefone: cleanPhone,
-          whatsapp: cleanPhone,
-          number: cleanPhone,
-          name: contactName,
-          nome: contactName,
-          message: messageText,
-          mensagem: messageText,
-          text: messageText,
-          data: {
-            customer: { phone: cleanPhone, name: contactName },
-            phone: cleanPhone,
-          },
-          customer: { phone: cleanPhone, name: contactName },
-        },
+      // Gravar auditoria em suri_logs
+      try {
+        const suriLogsCol = $app.findCollectionByNameOrId('suri_logs')
+        if (suriLogsCol) {
+          const suriLog = new Record(suriLogsCol)
+          suriLog.set('direction', 'outbound')
+          suriLog.set('event', 'send_attempt')
+          suriLog.set('channel_id', channelId || '')
+          suriLog.set('phone', cleanPhone)
+          suriLog.set('status', 'aguardando_webhook')
+          suriLog.set('status_code', 422)
+          suriLog.set('payload_summary', String(messageText || '').slice(0, 300))
+          suriLog.set('error_message', pendingMsg)
+          suriLog.set('conversation_ref', 'wa_' + cleanPhone)
+          suriLog.set('raw_payload', {
+            endpoint: usedUrl,
+            status: 'aguardando_webhook',
+            error: pendingMsg,
+          })
+          $app.save(suriLog)
+        }
+      } catch (_) {}
+
+      // Gravar em notification_logs para visibilidade em Gestão > Notificações
+      try {
+        const notifLogsCol = $app.findCollectionByNameOrId('notification_logs')
+        if (notifLogsCol) {
+          const nLog = new Record(notifLogsCol)
+          if (authRecord && authRecord.id) nLog.set('user', authRecord.id)
+          nLog.set('channel', 'whatsapp')
+          nLog.set('event_type', String(body.event_type || 'mensagem_direta').slice(0, 100))
+          nLog.set(
+            'recipient_masked',
+            cleanPhone ? cleanPhone.slice(0, 4) + '****' + cleanPhone.slice(-2) : '',
+          )
+          nLog.set('status', 'skipped')
+          nLog.set('status_code', 422)
+          nLog.set('title', 'WhatsApp Suri: ' + (body.title || 'Disparo Direto'))
+          nLog.set('message_snippet', String(messageText || '').slice(0, 250))
+          nLog.set('error_message', pendingMsg)
+          nLog.set('metadata', {
+            delivery_status: 'aguardando_webhook',
+            readable_status: 'aguardando_webhook',
+            reason: 'custom_webhook_url ausente ou inválida',
+          })
+          $app.save(nLog)
+        }
+      } catch (_) {}
+
+      return e.json(200, {
+        success: false,
+        configured: false,
+        status: 'aguardando_webhook',
+        phone: cleanPhone,
+        status_code: 422,
+        error: pendingMsg,
+        message: pendingMsg,
       })
     }
 
-    for (const attempt of sendAttempts) {
-      usedUrl = attempt.url
-      try {
-        const attemptHeaders = {
+    // Se custom_webhook_url está configurada, disparar APENAS via POST na URL do webhook
+    usedUrl = customWebhookUrl
+    try {
+      const webhookPayload = {
+        phone: cleanPhone,
+        telefone: cleanPhone,
+        whatsapp: cleanPhone,
+        number: cleanPhone,
+        name: contactName,
+        nome: contactName,
+        message: messageText,
+        mensagem: messageText,
+        text: messageText,
+        data: {
+          customer: { phone: cleanPhone, name: contactName },
+          phone: cleanPhone,
+          event: body.event_type || 'mensagem_direta',
+        },
+        customer: { phone: cleanPhone, name: contactName },
+      }
+
+      console.log(
+        '[Suri Disparo] Enviando via Webhook Customizado /flow/hook para URL:',
+        customWebhookUrl,
+      )
+      const res = $http.send({
+        url: customWebhookUrl,
+        method: 'POST',
+        headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
-        }
-        if (!attempt.noAuth) attemptHeaders['Authorization'] = 'Bearer ' + cleanToken
-        console.log(
-          '[Suri Disparo] Executando envio via ' + attempt.name + ' para URL:',
-          attempt.url,
-        )
-        const res = $http.send({
-          url: attempt.url,
-          method: 'POST',
-          headers: attemptHeaders,
-          body: JSON.stringify(attempt.body),
-          timeout: 20,
-        })
-        lastStatusCode = res.statusCode
-        lastResponse = parseResponse(res)
-        console.log(
-          '[Suri Disparo] Resposta HTTP ' + res.statusCode + ' da Suri:',
-          JSON.stringify(lastResponse || ''),
-        )
-        stepsLog.push({
-          step: attempt.name,
-          url: attempt.url,
-          status: res.statusCode,
-          response: lastResponse,
-        })
+        },
+        body: JSON.stringify(webhookPayload),
+        timeout: 20,
+      })
+      lastStatusCode = res.statusCode
+      lastResponse = parseResponse(res)
+      console.log(
+        '[Suri Disparo] Resposta HTTP ' + res.statusCode + ' da Suri:',
+        JSON.stringify(lastResponse || ''),
+      )
+      stepsLog.push({
+        step: 'custom_webhook',
+        url: customWebhookUrl,
+        status: res.statusCode,
+        response: lastResponse,
+      })
 
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          sendSuccess = true
-          break
-        } else {
-          readableErrorMessage = extractHumanError(lastResponse, res.statusCode)
-        }
-      } catch (reqErr) {
-        console.error('[Suri Disparo] Exceção na requisição HTTP para a Suri:', reqErr)
-        lastResponse = { error: String(reqErr) }
-        stepsLog.push({ step: attempt.name, error: String(reqErr) })
-        readableErrorMessage = 'Erro de requisição: ' + String(reqErr)
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        sendSuccess = true
+      } else {
+        readableErrorMessage = extractHumanError(lastResponse, res.statusCode)
       }
+    } catch (reqErr) {
+      console.error('[Suri Disparo] Exceção na requisição HTTP para a Suri:', reqErr)
+      lastResponse = { error: String(reqErr) }
+      stepsLog.push({ step: 'custom_webhook', error: String(reqErr) })
+      readableErrorMessage = 'Erro de requisição: ' + String(reqErr)
     }
+
+    // Registrar em notification_logs o resultado real do disparo
+    try {
+      const notifLogsCol = $app.findCollectionByNameOrId('notification_logs')
+      if (notifLogsCol) {
+        const nLog = new Record(notifLogsCol)
+        if (authRecord && authRecord.id) nLog.set('user', authRecord.id)
+        nLog.set('channel', 'whatsapp')
+        nLog.set('event_type', String(body.event_type || 'mensagem_direta').slice(0, 100))
+        nLog.set(
+          'recipient_masked',
+          cleanPhone ? cleanPhone.slice(0, 4) + '****' + cleanPhone.slice(-2) : '',
+        )
+        nLog.set('status', sendSuccess ? 'success' : 'error')
+        nLog.set('status_code', lastStatusCode || (sendSuccess ? 200 : 500))
+        nLog.set('title', 'WhatsApp Suri: ' + (body.title || 'Disparo Direto'))
+        nLog.set('message_snippet', String(messageText || '').slice(0, 250))
+        if (!sendSuccess) {
+          nLog.set(
+            'error_message',
+            String(readableErrorMessage || 'Falha no envio via Suri AI').slice(0, 300),
+          )
+        }
+        nLog.set('metadata', {
+          delivery_status: sendSuccess ? 'sucesso' : 'erro',
+          readable_status: sendSuccess ? 'sucesso' : 'erro',
+          endpoint: usedUrl,
+          status_code: lastStatusCode,
+        })
+        $app.save(nLog)
+      }
+    } catch (_) {}
 
     // O erro "stringToEscape" indica que a Suri não encontrou o telefone no caminho
     // configurado (ou que o Webhook Customizado ainda não existe no portal).
@@ -957,8 +1020,13 @@ routerAdd('POST', '/backend/v1/suri/webhook', (e) => {
         suriLog.set('status_code', 200)
         suriLog.set('payload_summary', String(messageText || `[Evento ${eventType}]`).slice(0, 300))
         suriLog.set('conversation_ref', senderPhone ? 'wa_' + senderPhone.replace(/\D/g, '') : '')
-        // Não logar tokens nem credenciais
-        const safeBody = { ...rawBody }
+        // Não logar tokens nem credenciais (Object.assign compatível com goja)
+        let safeBody = {}
+        try {
+          safeBody = JSON.parse(JSON.stringify(rawBody || {}))
+        } catch (_) {
+          safeBody = {}
+        }
         delete safeBody.token
         delete safeBody.authorization
         delete safeBody.apiKey

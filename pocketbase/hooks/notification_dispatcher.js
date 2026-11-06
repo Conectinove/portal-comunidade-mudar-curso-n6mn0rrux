@@ -107,7 +107,12 @@ routerAdd(
           rec.set('message_snippet', String(params.messageSnippet).slice(0, 250))
         if (params.errorMessage) rec.set('error_message', String(params.errorMessage).slice(0, 300))
         if (params.metadata && typeof params.metadata === 'object') {
-          const safeMeta = { ...params.metadata }
+          let safeMeta = {}
+          try {
+            safeMeta = JSON.parse(JSON.stringify(params.metadata))
+          } catch (_) {
+            safeMeta = {}
+          }
           delete safeMeta.apiKey
           delete safeMeta.api_key
           delete safeMeta.token
@@ -531,7 +536,11 @@ routerAdd(
             title: notifTitle,
             messageSnippet: notifMessage,
             errorMessage:
-              'Webhook Customizado da Suri pendente de configuração (URL em extra_config.custom_webhook_url contém apenas URL base ou está vazia). Disparos REST retornam 404 na Suri AI.',
+              'Configuração pendente: crie o Webhook Customizado no portal da Suri e cole a URL',
+            metadata: {
+              delivery_status: 'aguardando_webhook',
+              readable_status: 'aguardando_webhook',
+            },
           })
         } else {
           let cleanPhone = userPhone.replace(/\D/g, '')
