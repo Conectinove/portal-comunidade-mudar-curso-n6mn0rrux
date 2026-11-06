@@ -15,7 +15,11 @@ import {
   notifyGoalNearDeadline,
   notifyGoalAchieved,
 } from './notificationService'
-import { dispatchNotification, type DispatchChannel } from './notificationDispatcherService'
+import {
+  dispatchNotification,
+  recordNotificationLogDirect,
+  type DispatchChannel,
+} from './notificationDispatcherService'
 import { renderEmailForEvent } from './emailTemplatesService'
 
 export interface StudentGoalNotificationPreferences {
@@ -220,10 +224,23 @@ export async function dispatchGoalCreated(
 
   // 2. Navegador (Notification API)
   if (prefs.channel_browser) {
-    sendBrowserNotification(
+    const granted = sendBrowserNotification(
       'Meta de estudos registrada! 🎯',
       `Sua nova meta "${goalTitle}" está ativa no portal. Foco no progresso!`,
     )
+    // Grava log da tentativa do navegador
+    recordNotificationLogDirect({
+      channel: 'browser',
+      event_type: 'student_goal_created',
+      status: granted ? 'success' : 'skipped',
+      title: `Navegador: Meta Criada - ${goalTitle}`,
+      recipient_masked: userName || 'Aluno',
+      user_id: userId,
+      error_message: granted
+        ? ''
+        : 'Permissão de notificação do navegador não concedida pelo usuário',
+      payload: { goal_title: goalTitle },
+    }).catch(() => {})
   }
 
   // 3. E-mail e WhatsApp via Dispatcher Unificado (usando template customizado se houver)
@@ -240,7 +257,7 @@ export async function dispatchGoalCreated(
         link: portalUrl,
       })
 
-      await dispatchNotification({
+      const res = await dispatchNotification({
         eventType: 'student_goal_created',
         title: emailContent.subject,
         message: emailContent.body,
@@ -255,6 +272,22 @@ export async function dispatchGoalCreated(
         },
         channels: selectedChannels,
       })
+
+      // Se o WhatsApp estava selecionado, registrar log do canal whatsapp
+      if (prefs.channel_whatsapp) {
+        recordNotificationLogDirect({
+          channel: 'whatsapp',
+          event_type: 'student_goal_created',
+          status: res.success ? 'success' : 'skipped',
+          title: `WhatsApp: Meta Criada - ${goalTitle}`,
+          recipient_masked: userName || 'Aluno',
+          user_id: userId,
+          error_message: res.success
+            ? ''
+            : 'Aviso: Disparo WhatsApp exige Webhook Customizado configurado na Suri AI',
+          payload: { goal_title: goalTitle },
+        }).catch(() => {})
+      }
     } catch (err) {
       console.debug('[dispatchGoalCreated] Erro no dispatcher transacional:', err)
     }
@@ -289,10 +322,22 @@ export async function dispatchGoalNearDeadline(
 
   // 2. Navegador (Notification API)
   if (prefs.channel_browser) {
-    sendBrowserNotification(
+    const granted = sendBrowserNotification(
       'Atenção ao prazo da sua meta! ⏳',
       `Faltam ${daysLabel} para o prazo da meta "${goalTitle}". Dê o gás final!`,
     )
+    recordNotificationLogDirect({
+      channel: 'browser',
+      event_type: 'student_goal_near_deadline',
+      status: granted ? 'success' : 'skipped',
+      title: `Navegador: Prazo da meta - ${goalTitle}`,
+      recipient_masked: userName || 'Aluno',
+      user_id: userId,
+      error_message: granted
+        ? ''
+        : 'Permissão de notificação do navegador não concedida pelo usuário',
+      payload: { goal_title: goalTitle, days_left: daysLeft },
+    }).catch(() => {})
   }
 
   // 3. E-mail e WhatsApp via Dispatcher (usando template customizado se houver)
@@ -310,7 +355,7 @@ export async function dispatchGoalNearDeadline(
         link: portalUrl,
       })
 
-      await dispatchNotification({
+      const res = await dispatchNotification({
         eventType: 'student_goal_near_deadline',
         title: emailContent.subject,
         message: emailContent.body,
@@ -326,6 +371,21 @@ export async function dispatchGoalNearDeadline(
         },
         channels: selectedChannels,
       })
+
+      if (prefs.channel_whatsapp) {
+        recordNotificationLogDirect({
+          channel: 'whatsapp',
+          event_type: 'student_goal_near_deadline',
+          status: res.success ? 'success' : 'skipped',
+          title: `WhatsApp: Prazo da meta - ${goalTitle}`,
+          recipient_masked: userName || 'Aluno',
+          user_id: userId,
+          error_message: res.success
+            ? ''
+            : 'Aviso: Disparo WhatsApp exige Webhook Customizado configurado na Suri AI',
+          payload: { goal_title: goalTitle, days_left: daysLeft },
+        }).catch(() => {})
+      }
     } catch (err) {
       console.debug('[dispatchGoalNearDeadline] Erro no dispatcher transacional:', err)
     }
@@ -357,10 +417,22 @@ export async function dispatchGoalAchieved(
 
   // 2. Navegador (Notification API)
   if (prefs.channel_browser) {
-    sendBrowserNotification(
+    const granted = sendBrowserNotification(
       'Meta Concluída! 🏆🎉',
       `Parabéns! Você atingiu seu objetivo na meta "${goalTitle}". Continue assim!`,
     )
+    recordNotificationLogDirect({
+      channel: 'browser',
+      event_type: 'student_goal_achieved',
+      status: granted ? 'success' : 'skipped',
+      title: `Navegador: Meta Concluída - ${goalTitle}`,
+      recipient_masked: userName || 'Aluno',
+      user_id: userId,
+      error_message: granted
+        ? ''
+        : 'Permissão de notificação do navegador não concedida pelo usuário',
+      payload: { goal_title: goalTitle },
+    }).catch(() => {})
   }
 
   // 3. E-mail e WhatsApp via Dispatcher (usando template customizado se houver)
@@ -378,7 +450,7 @@ export async function dispatchGoalAchieved(
         link: portalUrl,
       })
 
-      await dispatchNotification({
+      const res = await dispatchNotification({
         eventType: 'student_goal_achieved',
         title: emailContent.subject,
         message: emailContent.body,
@@ -393,6 +465,21 @@ export async function dispatchGoalAchieved(
         },
         channels: selectedChannels,
       })
+
+      if (prefs.channel_whatsapp) {
+        recordNotificationLogDirect({
+          channel: 'whatsapp',
+          event_type: 'student_goal_achieved',
+          status: res.success ? 'success' : 'skipped',
+          title: `WhatsApp: Meta Concluída - ${goalTitle}`,
+          recipient_masked: userName || 'Aluno',
+          user_id: userId,
+          error_message: res.success
+            ? ''
+            : 'Aviso: Disparo WhatsApp exige Webhook Customizado configurado na Suri AI',
+          payload: { goal_title: goalTitle },
+        }).catch(() => {})
+      }
     } catch (err) {
       console.debug('[dispatchGoalAchieved] Erro no dispatcher transacional:', err)
     }

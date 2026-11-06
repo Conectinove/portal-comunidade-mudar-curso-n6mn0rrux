@@ -14,8 +14,10 @@ import {
   type EmailServiceStatus,
   type EmailAttemptLog,
 } from '@/services/adminEmailNotificationSettingsService'
+import { MessageSquare, AlertTriangle, ShieldAlert, Info, CheckCircle2 } from 'lucide-react'
 import { AdminEmailNotificationLogsCard } from './AdminEmailNotificationLogsCard'
 import { AdminEmailTemplatesCard } from './AdminEmailTemplatesCard'
+import pb from '@/lib/pocketbase/client'
 
 export function AdminEmailNotificationsTab() {
   const [config, setConfig] = useState<EmailNotificationEventsConfig>({
@@ -34,6 +36,15 @@ export function AdminEmailNotificationsTab() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [savingKey, setSavingKey] = useState<string | null>(null)
+  const [suriStatus, setSuriStatus] = useState<{
+    gateEnabled: boolean
+    hasCustomWebhook: boolean
+    webhookUrl: string
+  }>({
+    gateEnabled: true,
+    hasCustomWebhook: false,
+    webhookUrl: '',
+  })
 
   const loadAllData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true)
@@ -43,9 +54,37 @@ export function AdminEmailNotificationsTab() {
         checkEmailServiceStatus(),
         listRecentNotificationAttempts(100),
       ])
+
+      // Checar status da integração Suri WhatsApp
+      let gate = true
+      let hasCustomWebhook = false
+      let customUrl = ''
+      try {
+        const suriSettings = await pb
+          .collection('integrations_settings')
+          .getFirstListItem('provider = "suri"', { requestKey: null })
+          .catch(() => null)
+        if (suriSettings) {
+          gate = suriSettings.is_active ?? true
+          const extra =
+            typeof suriSettings.extra_config === 'string'
+              ? JSON.parse(suriSettings.extra_config || '{}')
+              : suriSettings.extra_config || {}
+          customUrl = extra?.custom_webhook_url || ''
+          hasCustomWebhook = Boolean(customUrl && customUrl.includes('/flow/hook'))
+        }
+      } catch {
+        /* intentionally ignored */
+      }
+
       setConfig(cfg)
       setServiceStatus(status)
       setLogs(recentLogs)
+      setSuriStatus({
+        gateEnabled: gate,
+        hasCustomWebhook,
+        webhookUrl: customUrl,
+      })
     } catch (err: any) {
       console.error('[AdminEmailNotificationsTab] Erro ao carregar dados:', err)
       toast.error('Erro ao carregar dados das notificações de e-mail.')
@@ -189,6 +228,114 @@ export function AdminEmailNotificationsTab() {
               Diagnóstico Operacional
             </span>
             <p className="text-sm text-foreground/90">{serviceStatus.details}</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* CANAL WHATSAPP NO LUGAR DE SMS */}
+      <Card className="rounded-3xl border-border/80 shadow-xs overflow-hidden">
+        <CardHeader className="p-5 sm:p-6 pb-3 border-b border-border/60 bg-emerald-500/5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                <MessageSquare className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-base font-black">Canal WhatsApp via Suri AI</CardTitle>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-bold bg-muted text-muted-foreground"
+                  >
+                    Substitui SMS
+                  </Badge>
+                </div>
+                <CardDescription className="text-xs">
+                  Notificações instantâneas de metas, prazos e comunidade diretamente no WhatsApp do
+                  aluno
+                </CardDescription>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {suriStatus.hasCustomWebhook ? (
+                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-bold gap-1">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Webhook Customizado Ativo
+                </Badge>
+              ) : (
+                <Badge
+                  variant="outline"
+                  className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-xs font-bold gap-1"
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  Webhook Customizado Pendente
+                </Badge>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-5 sm:p-6 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-1">
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Integração
+              </span>
+              <p className="text-sm font-black text-foreground">Suri AI (WhatsApp Cloud)</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-1">
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Gate Operacional
+              </span>
+              <p className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    suriStatus.gateEnabled ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+                {suriStatus.gateEnabled ? 'Habilitado (comms_whatsapp)' : 'Desabilitado'}
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-1">
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Disparo via Webhook
+              </span>
+              <p
+                className="text-sm font-bold text-foreground truncate"
+                title={suriStatus.webhookUrl || 'Não configurado'}
+              >
+                {suriStatus.hasCustomWebhook
+                  ? 'Configurado (/flow/hook)'
+                  : 'Aguardando configuração'}
+              </p>
+            </div>
+          </div>
+
+          <div className="text-xs text-muted-foreground leading-relaxed p-4 rounded-2xl bg-muted/20 border border-border/60 space-y-2">
+            <div className="flex items-start gap-2 text-foreground font-medium">
+              <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+              <span>
+                <strong>Aviso sobre SMS:</strong> Notificação por SMS tradicional não faz parte do
+                plano contratado da instituição. Em vez de SMS, o portal emprega a infraestrutura
+                oficial de WhatsApp via Suri AI.
+              </span>
+            </div>
+
+            {!suriStatus.hasCustomWebhook && (
+              <div className="flex items-start gap-2 pt-2 border-t border-border/50 text-amber-800 dark:text-amber-300">
+                <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Aviso técnico do disparo WhatsApp:</strong> O disparo real depende
+                  exclusivamente do <u>Webhook Customizado</u> configurado pelo usuário no portal da
+                  Suri AI (menu Fluxos &rarr; Webhooks) e cadastrado em{' '}
+                  <code>extra_config.custom_webhook_url</code>. Sem ele, as tentativas são
+                  registradas no histórico com status de pendência e orientação.
+                </span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

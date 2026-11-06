@@ -56,6 +56,37 @@ export interface DispatchNotificationParams {
   channels?: DispatchChannel[]
 }
 
+/**
+ * Registra diretamente uma tentativa na coleção notification_logs
+ */
+export async function recordNotificationLogDirect(data: {
+  channel: 'email' | 'whatsapp' | 'browser' | 'portal'
+  event_type: string
+  status: 'success' | 'error' | 'skipped'
+  title: string
+  recipient_masked?: string
+  user_id?: string
+  error_message?: string
+  payload?: any
+}): Promise<boolean> {
+  try {
+    await pb.collection('notification_logs').create({
+      channel: data.channel,
+      event_type: data.event_type,
+      status: data.status,
+      title: data.title,
+      recipient_masked: data.recipient_masked || 'destinatario',
+      user: data.user_id || null,
+      error_message: data.error_message || '',
+      payload: data.payload || {},
+    })
+    return true
+  } catch (err) {
+    console.debug('[recordNotificationLogDirect] Falha ao gravar log:', err)
+    return false
+  }
+}
+
 export interface DispatchNotificationPayload {
   user_id?: string
   event_type: string
