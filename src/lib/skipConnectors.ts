@@ -117,6 +117,52 @@ export const disconnect = async (toolkit: string): Promise<void> => {
  * successful: false is the provider's answer; a thrown error means the outcome is
  * unknown (it may have run), so don't blindly retry a write.
  */
+import { useState, useEffect, useCallback } from 'react'
+
+export interface UseSkipConnectorReturn {
+  status: ConnectorStatus
+  isConnected: boolean
+  loading: boolean
+  error: string | null
+  refresh: () => Promise<void>
+}
+
+/**
+ * Hook to read connection status of a toolkit for the current user.
+ */
+export function useSkipConnector(toolkit: string): UseSkipConnectorReturn {
+  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      const list = await listConnectors()
+      const found = list.find((c) => c.toolkit.toLowerCase() === toolkit.toLowerCase())
+      setStatus(found ? found.status : 'not_connected')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao verificar status do conector')
+      setStatus('not_connected')
+    } finally {
+      setLoading(false)
+    }
+  }, [toolkit])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  return {
+    status,
+    isConnected: status === 'connected',
+    loading,
+    error,
+    refresh,
+  }
+}
+
 export const execute = async (
   tool: string,
   args: Record<string, unknown> = {},
