@@ -649,6 +649,14 @@ export async function dispatchCrmEvent(
     console.warn('[CRM Marketing Sync] Erro não-bloqueante ao sincronizar pixels de ads:', pixelErr)
   }
 
+  // Dispara também para o webhook direto configurado na Central de Integrações (crm_webhook_url)
+  try {
+    const { dispatchCrmWebhookEvent } = await import('@/services/centralIntegracoesService')
+    void dispatchCrmWebhookEvent(eventType, payload)
+  } catch (directErr) {
+    console.debug('[CRM] Erro ao despachar webhook direto:', directErr)
+  }
+
   const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
   const response = await fetch(`${baseUrl}/backend/v1/crm/dispatch`, {
     method: 'POST',

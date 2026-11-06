@@ -175,15 +175,39 @@ export async function dispatchNotification(
   params: DispatchNotificationParams,
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    let targetEmail = params.contact?.email
+    let targetName = params.contact?.name
+
+    // Se for evento administrativo e não houver destinatário, usa o admin_master_email
+    if (
+      !targetEmail &&
+      (params.eventType.startsWith('admin_') ||
+        params.eventType.includes('resumo') ||
+        params.eventType.includes('alerta_sistema') ||
+        params.eventType.includes('system_alert'))
+    ) {
+      try {
+        const adminRec = await pb
+          .collection('app_settings')
+          .getFirstListItem('key = "admin_master_email"', { requestKey: null })
+        if (adminRec?.value_text?.trim()) {
+          targetEmail = adminRec.value_text.trim()
+          if (!targetName) targetName = 'Otaviano (Admin Master)'
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
     const payload: DispatchNotificationPayload = {
       user_id: params.userId,
       event_type: params.eventType,
       title: params.title,
       message: params.message,
       data: params.payload,
-      test_email: params.contact?.email,
+      test_email: targetEmail,
       test_phone: params.contact?.phone,
-      test_name: params.contact?.name,
+      test_name: targetName,
     }
 
     const firstChannel = params.channels?.[0]

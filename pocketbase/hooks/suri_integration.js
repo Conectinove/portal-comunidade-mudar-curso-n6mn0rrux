@@ -646,6 +646,19 @@ routerAdd(
       }
     } catch (_) {}
 
+    if (!customWebhookUrl) {
+      try {
+        const suriAppRec = $app.findFirstRecordByData(
+          'app_settings',
+          'key',
+          'suri_custom_webhook_url',
+        )
+        if (suriAppRec) {
+          customWebhookUrl = String(suriAppRec.getString('value_text') || '').trim()
+        }
+      } catch (_) {}
+    }
+
     const contactName = String(body.name || 'Aluno Comunidade').trim()
     let sendSuccess = false
     let lastResponse = null

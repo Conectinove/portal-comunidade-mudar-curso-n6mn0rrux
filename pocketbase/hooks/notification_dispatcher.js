@@ -498,6 +498,19 @@ routerAdd(
           }
         } catch (_) {}
 
+        if (!customWebhookUrl) {
+          try {
+            const suriAppRec = $app.findFirstRecordByData(
+              'app_settings',
+              'key',
+              'suri_custom_webhook_url',
+            )
+            if (suriAppRec) {
+              customWebhookUrl = String(suriAppRec.getString('value_text') || '').trim()
+            }
+          } catch (_) {}
+        }
+
         const isFullCustomWebhook = Boolean(
           customWebhookUrl &&
           customWebhookUrl.startsWith('http') &&
@@ -654,6 +667,14 @@ routerAdd(
       const crmEvent = crmEventMap[eventType]
       if (crmEvent) {
         try {
+          let crmWebhookDirectUrl = ''
+          try {
+            const crmRec = $app.findFirstRecordByData('app_settings', 'key', 'crm_webhook_url')
+            if (crmRec) {
+              crmWebhookDirectUrl = String(crmRec.getString('value_text') || '').trim()
+            }
+          } catch (_) {}
+
           const activeCrmIntegrations = $app.findRecordsByFilter(
             'crm_integrations',
             'active = true',
@@ -661,25 +682,56 @@ routerAdd(
             10,
             0,
           )
-          if (activeCrmIntegrations && activeCrmIntegrations.length > 0) {
+
+          const hasIntegrations = activeCrmIntegrations && activeCrmIntegrations.length > 0
+          const hasDirectWebhook = Boolean(
+            crmWebhookDirectUrl && crmWebhookDirectUrl.startsWith('http'),
+          )
+
+          if (hasIntegrations || hasDirectWebhook) {
             const crmPayload = {
               id: userId || 'aluno_' + Date.now(),
               nome: userName,
               email: userEmail,
               whatsapp: userPhone,
               event_type: crmEvent,
+              timestamp: new Date().toISOString(),
               ...payloadData,
             }
-            $http.send({
-              url: 'http://127.0.0.1:8090/backend/v1/crm/dispatch',
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                event_type: crmEvent,
-                payload: crmPayload,
-              }),
-              timeout: 8,
-            })
+
+            // Disparo via URL do CRM configurada na Central de Integrações
+            if (hasDirectWebhook) {
+              try {
+                $http.send({
+                  url: crmWebhookDirectUrl,
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                  body: JSON.stringify({
+                    evento: crmEvent,
+                    usuario: userEmail || userName || userId,
+                    timestamp: new Date().toISOString(),
+                    dados: crmPayload,
+                  }),
+                  timeout: 8,
+                })
+              } catch (dErr) {
+                // Log silencioso para webhook direto
+              }
+            }
+
+            if (hasIntegrations) {
+              $http.send({
+                url: 'http://127.0.0.1:8090/backend/v1/crm/dispatch',
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  event_type: crmEvent,
+                  payload: crmPayload,
+                }),
+                timeout: 8,
+              })
+            }
+
             result.crm.sent = true
             logNotificationAttempt({
               userId,

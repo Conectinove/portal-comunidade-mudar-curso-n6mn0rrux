@@ -30,11 +30,23 @@ export const AnalyticsScriptInjector: React.FC = () => {
         // -------------------------------------------------------------
         // A) GOOGLE ANALYTICS 4 (GA4)
         // -------------------------------------------------------------
-        const gaId = trackingConfig?.ga_measurement_id?.trim()
+        let gaId = trackingConfig?.ga_measurement_id?.trim()
+        if (!gaId || !gaId.startsWith('G-')) {
+          // Tenta ler diretamente da chave ga_measurement_id em app_settings
+          try {
+            const gaRec = await pb
+              .collection('app_settings')
+              .getFirstListItem('key = "ga_measurement_id"', { requestKey: null })
+            if (gaRec?.value_text?.trim()?.startsWith('G-')) {
+              gaId = gaRec.value_text.trim()
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+
         if (gaId && gaId.startsWith('G-')) {
           applyGoogleAnalytics(gaId, true)
-        } else {
-          // Se não houver ID no trackingConfig, o portalConfigService gerencia o padrão
         }
 
         // -------------------------------------------------------------

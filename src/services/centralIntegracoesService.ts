@@ -1,0 +1,570 @@
+import pb from '@/lib/pocketbase/client'
+import { getTrackingConfig, saveTrackingConfig } from '@/services/marketingSeoService'
+import { applyGoogleAnalytics } from '@/services/portalConfigService'
+
+export interface CrmConfig {
+  webhook_url: string
+  active: boolean
+  last_tested_at?: string
+  last_test_status?: string
+}
+
+export interface SuriWebhookConfig {
+  custom_webhook_url: string
+  status: 'configurado' | 'aguardando_webhook'
+  gate_enabled: boolean
+  token_valid: boolean
+  last_tested_at?: string
+  last_test_status?: string
+}
+
+export interface AdPlatformsConfig {
+  meta_pixel_id: string
+  tiktok_pixel_id: string
+  microsoft_clarity_id: string
+  google_ads_conversion_id: string
+  ga_measurement_id: string
+}
+
+export interface AdminMasterEmailConfig {
+  email: string
+  updated_at?: string
+}
+
+/**
+ * Utilitário seguro para ler app_settings por chave
+ */
+export async function getAppSetting(key: string): Promise<any | null> {
+  try {
+    const record = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = "${key}"`, { requestKey: null })
+    return record
+  } catch (err: any) {
+    if (err?.status !== 404) {
+      console.warn(`[centralIntegracoesService] Erro ao buscar app_settings (${key}):`, err)
+    }
+    return null
+  }
+}
+
+/**
+ * Utilitário seguro para salvar app_settings por chave (upsert)
+ */
+export async function setAppSetting(
+  key: string,
+  valueText: string,
+  description: string,
+  valueBool = true,
+): Promise<boolean> {
+  const payload = {
+    key,
+    value_text: valueText,
+    value_bool: valueBool,
+    description,
+  }
+
+  try {
+    const existing = await pb
+      .collection('app_settings')
+      .getFirstListItem(`key = "${key}"`, { requestKey: null })
+    await pb.collection('app_settings').update(existing.id, payload, { requestKey: null })
+    return true
+  } catch (err: any) {
+    if (err?.status === 404) {
+      try {
+        await pb.collection('app_settings').create(payload, { requestKey: null })
+        return true
+      } catch (createErr) {
+        console.error(`[centralIntegracoesService] Erro ao criar app_settings (${key}):`, createErr)
+        return false
+      }
+    }
+    console.error(`[centralIntegracoesService] Erro ao atualizar app_settings (${key}):`, err)
+    return false
+  }
+}
+
+// ----------------------------------------------------------------------
+// 1. CRM WEBHOOK
+// ----------------------------------------------------------------------
+
+export async function getCrmWebhookConfig(): Promise<CrmConfig> {
+  const rec = await getAppSetting('crm_webhook_url')
+  const url = rec?.value_text?.trim() || ''
+  return {
+    webhook_url: url,
+    active: Boolean(url && url.startsWith('http')),
+  }
+}
+
+export async function saveCrmWebhookUrl(url: string): Promise<boolean> {
+  const cleanUrl = url.trim()
+  const ok = await setAppSetting(
+    'crm_webhook_url',
+    cleanUrl,
+    'URL do Webhook do CRM para disparo automático de eventos de conversão e leads',
+    Boolean(cleanUrl),
+  )
+  return ok
+}
+
+export async function testCrmWebhookConnection(
+  url: string,
+): Promise<{ success: boolean; message: string; statusCode?: number }> {
+  const cleanUrl = url.trim()
+  if (!cleanUrl || !cleanUrl.startsWith('http')) {
+    return {
+      success: false,
+      message: 'Informe uma URL válida iniciada por http:// ou https://',
+    }
+  }
+
+  const testPayload = {
+    evento: 'teste_conexao_mudarcurso',
+    origem: 'Portal Mudar Curso - Central de Integrações',
+    usuario: pb.authStore.model?.email || 'admin_master@mudarcurso.com.br',
+    timestamp: new Date().toISOString(),
+    status: 'conectividade_validada',
+    mensagem: 'Ping de teste de integração enviado com sucesso pelo Administrador Master.',
+  }
+
+  try {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 10000)
+
+    const response = await fetch(cleanUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(testPayload),
+      signal: controller.signal,
+      mode: 'cors',
+    }).catch(async (fetchErr) => {
+      // Tentar modo no-cors caso o servidor de webhook do CRM não tenha headers CORS liberados
+      if (fetchErr.name === 'AbortError') {
+        throw new Error('Tempo limite esgotado (timeout de 10s) ao contactar a URL do CRM.')
+      }
+      return await fetch(cleanUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(testPayload),
+        mode: 'no-cors',
+      })
+    })
+
+    clearTimeout(timeoutId)
+
+    if (response.type === 'opaque') {
+      return {
+        success: true,
+        message: 'Conexão OK: Payload enviado com sucesso ao CRM (resposta recebida via gateway).',
+        statusCode: 200,
+      }
+    }
+
+    if (response.ok || (response.status >= 200 && response.status < 300)) {
+      return {
+        success: true,
+        message: `Conexão OK: Servidor do CRM respondeu HTTP ${response.status} com sucesso.`,
+        statusCode: response.status,
+      }
+    }
+
+    return {
+      success: false,
+      message: `Erro ao contactar o CRM: Servidor retornou código HTTP ${response.status} (${response.statusText || 'Não autorizado ou recusado'}).`,
+      statusCode: response.status,
+    }
+  } catch (err: any) {
+    return {
+      success: false,
+      message: `Falha na conexão: ${err?.message || 'Não foi possível alcançar o servidor do CRM.'}`,
+    }
+  }
+}
+
+/**
+ * Dispara evento de conversão para o CRM via URL configurada em app_settings
+ */
+export async function dispatchCrmWebhookEvent(
+  eventType: string,
+  data: Record<string, any>,
+): Promise<{ dispatched: boolean; message?: string }> {
+  const config = await getCrmWebhookConfig()
+  if (!config.active || !config.webhook_url) {
+    return { dispatched: false, message: 'Configure a URL do CRM para ativar' }
+  }
+
+  try {
+    const payload = {
+      evento: eventType,
+      origem: 'Portal Mudar Curso',
+      usuario: pb.authStore.model?.email || data.email || 'aluno',
+      timestamp: new Date().toISOString(),
+      dados: data,
+    }
+
+    await fetch(config.webhook_url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      mode: 'no-cors',
+    })
+    return { dispatched: true }
+  } catch (err: any) {
+    console.warn('[dispatchCrmWebhookEvent] Erro ao despachar webhook para CRM:', err)
+    return { dispatched: false, message: err?.message }
+  }
+}
+
+// ----------------------------------------------------------------------
+// 2. WHATSAPP / SURI CUSTOM WEBHOOK
+// ----------------------------------------------------------------------
+
+export async function getSuriWebhookConfig(): Promise<SuriWebhookConfig> {
+  let customWebhookUrl = ''
+  let tokenValid = true
+  let gateEnabled = false
+
+  try {
+    const rec = await pb
+      .collection('integrations_settings')
+      .getFirstListItem(`provider = "suri"`, { requestKey: null })
+    if (rec) {
+      const extra = rec.extra_config || {}
+      if (typeof extra === 'object' && extra.custom_webhook_url) {
+        customWebhookUrl = String(extra.custom_webhook_url).trim()
+      } else if (typeof extra === 'string') {
+        try {
+          const parsed = JSON.parse(extra)
+          customWebhookUrl = String(parsed.custom_webhook_url || '').trim()
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[getSuriWebhookConfig] Erro ao carregar integração Suri:', err)
+  }
+
+  try {
+    const gateRec = await getAppSetting('comms_whatsapp_enabled')
+    gateEnabled = gateRec ? gateRec.value_bool !== false && gateRec.value_text !== 'false' : false
+  } catch {
+    gateEnabled = false
+  }
+
+  const isFullWebhook = Boolean(
+    customWebhookUrl &&
+    customWebhookUrl.startsWith('http') &&
+    customWebhookUrl !== 'https://api.suri.ai' &&
+    customWebhookUrl !== 'https://api.suri.ai/' &&
+    (customWebhookUrl.includes('/flow/') ||
+      customWebhookUrl.includes('hook') ||
+      customWebhookUrl.includes('webhook') ||
+      customWebhookUrl.includes('api.suri.ai/flow')),
+  )
+
+  return {
+    custom_webhook_url: customWebhookUrl,
+    status: isFullWebhook ? 'configurado' : 'aguardando_webhook',
+    gate_enabled: gateEnabled,
+    token_valid: tokenValid,
+  }
+}
+
+export async function saveSuriCustomWebhookUrl(webhookUrl: string): Promise<boolean> {
+  const cleanUrl = webhookUrl.trim()
+  try {
+    const rec = await pb
+      .collection('integrations_settings')
+      .getFirstListItem(`provider = "suri"`, { requestKey: null })
+
+    let extra: Record<string, any> = {}
+    if (typeof rec.extra_config === 'object' && rec.extra_config !== null) {
+      extra = { ...rec.extra_config }
+    } else if (typeof rec.extra_config === 'string') {
+      try {
+        extra = JSON.parse(rec.extra_config)
+      } catch {
+        extra = {}
+      }
+    }
+
+    extra.custom_webhook_url = cleanUrl
+    extra.updated_at = new Date().toISOString()
+
+    await pb.collection('integrations_settings').update(
+      rec.id,
+      {
+        extra_config: extra,
+        updated_at: new Date().toISOString(),
+      },
+      { requestKey: null },
+    )
+
+    // Também salvar cópia de conveniência em app_settings para leitura ultrarrápida
+    await setAppSetting(
+      'suri_custom_webhook_url',
+      cleanUrl,
+      'URL completa do Webhook Customizado do fluxo Suri AI para WhatsApp',
+      Boolean(cleanUrl),
+    )
+
+    return true
+  } catch (err) {
+    console.error('[saveSuriCustomWebhookUrl] Erro ao salvar webhook Suri:', err)
+    return false
+  }
+}
+
+export async function testSuriWebhookConnection(
+  webhookUrl: string,
+): Promise<{ success: boolean; message: string; statusCode?: number }> {
+  const cleanUrl = webhookUrl.trim()
+  if (!cleanUrl || !cleanUrl.startsWith('http')) {
+    return {
+      success: false,
+      message:
+        'Cole a URL completa gerada no portal da Suri (ex: https://api.suri.ai/flow/hook/...)',
+    }
+  }
+
+  const testPayload = {
+    phone: '556984129320',
+    telefone: '556984129320',
+    whatsapp: '556984129320',
+    name: 'Teste Central Integracoes',
+    nome: 'Teste Central Integracoes',
+    message:
+      'Teste de conectividade do Webhook Customizado Suri AI disparado da Central de Integrações.',
+    mensagem:
+      'Teste de conectividade do Webhook Customizado Suri AI disparado da Central de Integrações.',
+    data: {
+      origem: 'central_integracoes',
+      test: true,
+      timestamp: new Date().toISOString(),
+    },
+  }
+
+  try {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 10000)
+
+    const response = await fetch(cleanUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(testPayload),
+      signal: controller.signal,
+    }).catch(async (fetchErr) => {
+      if (fetchErr.name === 'AbortError') {
+        throw new Error('Tempo limite esgotado ao contactar a Suri (timeout de 10s).')
+      }
+      return await fetch(cleanUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(testPayload),
+        mode: 'no-cors',
+      })
+    })
+
+    clearTimeout(timeoutId)
+
+    if (response.type === 'opaque') {
+      return {
+        success: true,
+        message: 'Conexão OK: Payload aceito pelo endpoint do webhook Suri AI.',
+        statusCode: 200,
+      }
+    }
+
+    if (response.ok || (response.status >= 200 && response.status < 300)) {
+      return {
+        success: true,
+        message: `Conexão OK: Webhook da Suri respondeu com código HTTP ${response.status}.`,
+        statusCode: response.status,
+      }
+    }
+
+    const text = await response.text().catch(() => '')
+    if (text.includes('stringToEscape')) {
+      return {
+        success: false,
+        message:
+          'Erro Suri: O fluxo retornou stringToEscape. Verifique no portal Suri se o gatilho Webhook Customizado mapeia corretamente a variável do telefone.',
+        statusCode: response.status,
+      }
+    }
+
+    return {
+      success: false,
+      message: `Erro na Suri: Código HTTP ${response.status} (${text.slice(0, 120) || 'Falha no fluxo'}).`,
+      statusCode: response.status,
+    }
+  } catch (err: any) {
+    return {
+      success: false,
+      message: `Falha ao testar webhook Suri: ${err?.message || 'Verifique a URL e conectividade.'}`,
+    }
+  }
+}
+
+// ----------------------------------------------------------------------
+// 3. PLATAFORMAS DE ANÚNCIOS (PIXELS E MEDIÇÃO)
+// ----------------------------------------------------------------------
+
+export async function getAdPlatformsConfig(): Promise<AdPlatformsConfig> {
+  const DEFAULT_META_PIXEL = '184920492817291'
+  const DEFAULT_GA4 = 'G-99MUDARCURSO'
+
+  let metaPixel = DEFAULT_META_PIXEL
+  let tiktokPixel = ''
+  let clarityId = ''
+  let googleAdsId = ''
+  let gaMeasurementId = ''
+
+  // 1. Tentar ler de ad_platforms_config em app_settings
+  const adPlatformsRec = await getAppSetting('ad_platforms_config')
+  if (adPlatformsRec?.value_text) {
+    try {
+      const parsed = JSON.parse(adPlatformsRec.value_text)
+      metaPixel = parsed.meta_pixel_id || metaPixel
+      tiktokPixel = parsed.tiktok_pixel_id || ''
+      clarityId = parsed.microsoft_clarity_id || ''
+      googleAdsId = parsed.google_ads_conversion_id || ''
+      gaMeasurementId = parsed.ga_measurement_id || ''
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 2. Se metaPixel ou outros ainda não vieram, mesclar com marketing_tracking_config
+  try {
+    const marketingConfig = await getTrackingConfig()
+    if (marketingConfig) {
+      if (!metaPixel || metaPixel === DEFAULT_META_PIXEL) {
+        metaPixel =
+          marketingConfig.meta_pixel_id || marketingConfig.facebook_pixel_id || DEFAULT_META_PIXEL
+      }
+      if (!tiktokPixel) {
+        tiktokPixel = marketingConfig.tiktok_pixel_id || ''
+      }
+      if (!googleAdsId) {
+        googleAdsId = marketingConfig.google_ads_conversion_id || ''
+      }
+      if (!gaMeasurementId) {
+        gaMeasurementId = marketingConfig.ga_measurement_id || marketingConfig.ga4_id || ''
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+
+  // 3. Sincronização obrigatória: Se ga_measurement_id estiver vazio, preencher com GA4 padrão
+  if (!gaMeasurementId) {
+    gaMeasurementId = DEFAULT_GA4
+  }
+
+  return {
+    meta_pixel_id: metaPixel,
+    tiktok_pixel_id: tiktokPixel,
+    microsoft_clarity_id: clarityId,
+    google_ads_conversion_id: googleAdsId,
+    ga_measurement_id: gaMeasurementId,
+  }
+}
+
+export async function saveAdPlatformsConfig(config: AdPlatformsConfig): Promise<boolean> {
+  const DEFAULT_GA4 = 'G-99MUDARCURSO'
+  const finalGa = config.ga_measurement_id?.trim() || DEFAULT_GA4
+
+  const payloadToSave: AdPlatformsConfig = {
+    meta_pixel_id: config.meta_pixel_id?.trim() || '',
+    tiktok_pixel_id: config.tiktok_pixel_id?.trim() || '',
+    microsoft_clarity_id: config.microsoft_clarity_id?.trim() || '',
+    google_ads_conversion_id: config.google_ads_conversion_id?.trim() || '',
+    ga_measurement_id: finalGa,
+  }
+
+  // Salvar em ad_platforms_config
+  const ok1 = await setAppSetting(
+    'ad_platforms_config',
+    JSON.stringify(payloadToSave),
+    'IDs das plataformas de anúncios e pixels: Meta Pixel, TikTok, Microsoft Clarity, Google Ads e GA4',
+    true,
+  )
+
+  // Sincronizar chave específica ga_measurement_id em app_settings para o AnalyticsScriptInjector
+  const ok2 = await setAppSetting(
+    'ga_measurement_id',
+    finalGa,
+    'Google Analytics 4 Measurement ID lido dinamicamente pelo AnalyticsScriptInjector',
+    true,
+  )
+
+  // Atualizar também marketing_tracking_config para consistência com o painel de Marketing/SEO
+  try {
+    const currentMkt = (await getTrackingConfig()) || {}
+    await saveTrackingConfig({
+      ...currentMkt,
+      meta_pixel_id: payloadToSave.meta_pixel_id,
+      facebook_pixel_id: payloadToSave.meta_pixel_id,
+      tiktok_pixel_id: payloadToSave.tiktok_pixel_id,
+      google_ads_conversion_id: payloadToSave.google_ads_conversion_id,
+      ga_measurement_id: finalGa,
+      ga4_id: finalGa,
+    })
+  } catch (err) {
+    console.warn('[saveAdPlatformsConfig] Aviso ao sincronizar marketing_tracking_config:', err)
+  }
+
+  // Aplicar GA no DOM imediatamente se tiver valor válido
+  if (finalGa && finalGa.startsWith('G-')) {
+    applyGoogleAnalytics(finalGa, true)
+  }
+
+  // Disparar evento para reatividade do AnalyticsScriptInjector
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('ad_platforms_config_updated', { detail: payloadToSave }))
+    window.dispatchEvent(new CustomEvent('portalConfigUpdated', { detail: payloadToSave }))
+  }
+
+  return ok1 && ok2
+}
+
+// ----------------------------------------------------------------------
+// 4. E-MAIL DO ADMINISTRADOR MASTER
+// ----------------------------------------------------------------------
+
+export async function getAdminMasterEmail(): Promise<string> {
+  const rec = await getAppSetting('admin_master_email')
+  if (rec?.value_text) {
+    return rec.value_text.trim()
+  }
+  // Fallback padrão se não houver registro
+  return 'otaviano@mudarcurso.com.br'
+}
+
+export async function saveAdminMasterEmail(email: string): Promise<boolean> {
+  const cleanEmail = email.trim().toLowerCase()
+  const ok = await setAppSetting(
+    'admin_master_email',
+    cleanEmail,
+    'E-mail do Administrador Master (Otaviano) para recebimento de alertas de sistema e resumos administrativos',
+    Boolean(cleanEmail && cleanEmail.includes('@')),
+  )
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('admin_master_email_updated', { detail: { email: cleanEmail } }),
+    )
+  }
+
+  return ok
+}

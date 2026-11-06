@@ -747,6 +747,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Templates WATI Donna Simpática, copies para afiliados e WhatsApp',
   },
   {
+    id: 'central-integracoes',
+    label: 'Central de Integrações',
+    category: 'configuracoes',
+    icon: Globe,
+    badgeColor: 'blue',
+    description: 'Ativação e credenciais de CRM Webhook, Suri WhatsApp, Anúncios e Admin Master',
+  },
+  {
     id: 'notificacoes-email',
     label: 'Notificações de E-mail',
     category: 'configuracoes',
