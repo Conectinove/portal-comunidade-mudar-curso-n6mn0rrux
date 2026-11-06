@@ -407,7 +407,7 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Console de desenvolvedor, monitoramento de logs e schema do banco',
   },
 
-  // Matrículas & Alunos (estrutura completa pedida pelo usuário: Jornada, Boas-Vindas, Leaderboard, Alertas Mobile, Ranking, Missões, Dashboard do Aluno, Matrículas Presenciais, Importação)
+  // Cursos e Produtos / Sala Admin (estrutura pedida pelo usuário: Pacote MUDAR com importador)
   {
     id: 'importar-cursos',
     label: 'Importar Cursos (Pacote MUDAR)',

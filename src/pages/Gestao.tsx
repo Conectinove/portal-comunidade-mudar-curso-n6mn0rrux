@@ -36,6 +36,7 @@ import {
   ChevronDown,
   Loader2,
   Bell,
+  Upload,
 } from 'lucide-react'
 import { Store } from 'lucide-react'
 import {
@@ -255,6 +256,7 @@ export default function Gestao() {
         'chat',
         'financeiro',
         'fluxo-caixa',
+        'importar-cursos',
         'importar-alunos',
         'funil',
         'origem-cadastros',
@@ -278,6 +280,7 @@ export default function Gestao() {
         'materiais',
         'magic-author',
         'quizzes',
+        'importar-cursos',
       ]
     }
     if (isVendedor) {
@@ -1481,6 +1484,15 @@ export default function Gestao() {
             >
               <DollarSign className="h-4 w-4 text-emerald-600 data-[state=active]:text-white" />
               Fluxo de Caixa
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isProfessor) && (
+            <TabsTrigger
+              value="importar-cursos"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <Upload className="h-4 w-4 text-violet-500 data-[state=active]:text-white" />
+              Importar Cursos
             </TabsTrigger>
           )}
           {isAdminMaster && (

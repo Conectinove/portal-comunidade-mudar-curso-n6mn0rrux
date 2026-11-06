@@ -1,6 +1,7 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
+import { useState, useEffect, useCallback } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -117,59 +118,6 @@ export const disconnect = async (toolkit: string): Promise<void> => {
  * successful: false is the provider's answer; a thrown error means the outcome is
  * unknown (it may have run), so don't blindly retry a write.
  */
-import { useState, useEffect } from 'react'
-
-/** Reative hook to check connection status of a toolkit for the current user. */
-export function useSkipConnector(toolkit: string) {
-  const [status, setStatus] = useState<ConnectorStatus | null>(null)
-  const [loading, setLoading] = useState<boolean>(true)
-
-  useEffect(() => {
-    let cancelled = false
-    setStatus(null)
-    setLoading(true)
-
-    listConnectors()
-      .then((all) => {
-        if (!cancelled) {
-          const match = all.find((c) => c.toolkit === toolkit)
-          setStatus(match?.status ?? 'not_connected')
-          setLoading(false)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setStatus('not_connected')
-          setLoading(false)
-        }
-      })
-
-    const refresh = () => {
-      listConnectors()
-        .then((all) => {
-          if (!cancelled) {
-            const match = all.find((c) => c.toolkit === toolkit)
-            setStatus(match?.status ?? 'not_connected')
-          }
-        })
-        .catch(() => {})
-    }
-
-    window.addEventListener('focus', refresh)
-    return () => {
-      cancelled = true
-      window.removeEventListener('focus', refresh)
-    }
-  }, [toolkit])
-
-  return {
-    status,
-    loading,
-    isConnected: status === 'connected',
-    isExpired: status === 'expired',
-  }
-}
-
 export const execute = async (
   tool: string,
   args: Record<string, unknown> = {},
@@ -185,4 +133,37 @@ export const execute = async (
   // the check above does not narrow unknown to string | null.
   const error = typeof rawError === 'string' ? rawError : null
   return { successful: res.successful, data: res.data, error }
+}
+
+/** Hook to observe and manage connection status of a toolkit */
+export function useSkipConnector(toolkit: string) {
+  const [status, setStatus] = useState<ConnectorStatus | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const refresh = useCallback(async () => {
+    try {
+      const all = await listConnectors()
+      const found = all.find((c) => c.toolkit === toolkit)
+      setStatus(found ? found.status : 'not_connected')
+    } catch {
+      setStatus('not_connected')
+    } finally {
+      setLoading(false)
+    }
+  }, [toolkit])
+
+  useEffect(() => {
+    void refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+    }
+  }, [refresh])
+
+  return {
+    status,
+    loading,
+    isConnected: status === 'connected',
+    refresh,
+  }
 }
