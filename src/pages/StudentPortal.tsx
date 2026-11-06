@@ -84,6 +84,8 @@ import {
 } from '@/components/student/GerenciarAtalhosModal'
 import { StudentPortalEmbeddedSection } from '@/components/student/StudentPortalEmbeddedSection'
 import { EditableInlineText } from '@/components/student/EditableInlineText'
+import { StudentNextStepsBlock } from '@/components/student/StudentNextStepsBlock'
+import { getStudentPerformance, StudentPerformanceData } from '@/services/studentPerformanceService'
 import { StudentAiPersonalizationPanel } from '@/components/student/StudentAiPersonalizationPanel'
 import { StudentAiRecommendationsSection } from '@/components/student/StudentAiRecommendationsSection'
 import { EdicaoAvancadaAlunoModal } from '@/components/student/EdicaoAvancadaAlunoModal'
@@ -212,11 +214,14 @@ export default function StudentPortal() {
   // Dados reais adicionais do PocketBase
   const [tracksCount, setTracksCount] = useState(3)
   const [realCertificatesCount, setRealCertificatesCount] = useState(10)
-  const [upcomingLessonsText] = useState('Você está em dia! Explore um novo curso.')
+  const [upcomingLessonsText, setUpcomingLessonsText] = useState(
+    'Você está em dia! Explore um novo curso.',
+  )
+  const [studentPerformance, setStudentPerformance] = useState<StudentPerformanceData | null>(null)
 
   const canEditAdvanced = canAccessAdvancedEdition(user)
   const isAdminMaster = canEditAdvanced
-  const studentName = user?.name || 'Ronaldo Barreto'
+  const studentName = user?.name || user?.email?.split('@')[0] || 'Aluno'
   const firstName = studentName.split(' ')[0]
   const greeting = getGreeting(firstName)
 
@@ -226,15 +231,29 @@ export default function StudentPortal() {
 
     async function loadData() {
       try {
-        const [sc, rem, pConf] = await Promise.all([
+        const [sc, rem, pConf, perf] = await Promise.all([
           getStudentShortcuts(user!.id),
           listStudentReminders(user!.id),
           getStudentPortalConfig(),
+          getStudentPerformance(user!.id).catch(() => null),
         ])
         if (isMounted) {
           setShortcutsConfig(sc)
           setReminders(rem)
           setPortalConfig(pConf)
+          if (perf) {
+            setStudentPerformance(perf)
+            if (perf.totalLessonsCount > 0) {
+              const pending = Math.max(0, perf.totalLessonsCount - perf.completedLessonsCount)
+              if (pending > 0) {
+                setUpcomingLessonsText(`Você tem ${pending} aula(s) pendente(s) no seu cronograma.`)
+              } else {
+                setUpcomingLessonsText(
+                  'Parabéns! Todas as aulas do seu cronograma estão concluídas.',
+                )
+              }
+            }
+          }
         }
 
         // Buscar contagem real de certificados se houver
@@ -242,11 +261,11 @@ export default function StudentPortal() {
           const certs = await pb.collection('certificates').getList(1, 1, {
             filter: `user="${user!.id}"`,
           })
-          if (certs.totalItems > 0 && isMounted) {
+          if (isMounted) {
             setRealCertificatesCount(certs.totalItems)
           }
         } catch {
-          // fallback para 10
+          // fallback mantido
         }
 
         // Buscar contagem e trilhas com progresso real do aluno
@@ -639,8 +658,18 @@ export default function StudentPortal() {
           </nav>
         </div>
 
-        {/* Bottom Sidebar: Onboarding / Primeiros Passos */}
-        <div className="pt-4 border-t border-violet-100 dark:border-zinc-800 px-2 mt-4">
+        {/* Bottom Sidebar: Onboarding / Primeiros Passos e Dica Contextual */}
+        <div className="pt-4 border-t border-violet-100 dark:border-zinc-800 px-2 mt-4 space-y-2">
+          <div className="rounded-xl border border-violet-200/60 bg-linear-to-br from-violet-50 to-indigo-50/50 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="flex items-center gap-1.5 text-[11px] font-black text-violet-800 dark:text-violet-300">
+              <span>💡</span>
+              <span>Dica de Estudo</span>
+            </div>
+            <p className="text-[11px] text-zinc-600 dark:text-zinc-400 mt-1 leading-snug">
+              20 minutos diários aumentam sua retenção em até 4x. Mantenha sua ofensiva!
+            </p>
+          </div>
+
           <Link
             to="/aluno/onboarding"
             className="flex items-center justify-between rounded-xl bg-violet-50 p-3 text-xs font-bold text-violet-800 hover:bg-violet-100 dark:bg-violet-950/60 dark:text-violet-300 transition"
@@ -670,8 +699,14 @@ export default function StudentPortal() {
                   {greeting.title}{' '}
                   <span className="text-violet-700 dark:text-violet-400">Bem-vindo de volta!</span>
                 </h1>
-                <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 mt-1">
-                  {greeting.subtitle}
+                <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 mt-1 flex items-center gap-2 flex-wrap">
+                  <span>{greeting.subtitle}</span>
+                  {studentPerformance && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-violet-300 bg-violet-100/70 dark:bg-violet-950/60 px-2 py-0.5 rounded-md">
+                      🔥 {studentPerformance.streak || 0} dias de ofensiva • ⭐{' '}
+                      {studentPerformance.xpTotal || 0} XP
+                    </span>
+                  )}
                 </p>
               </div>
             )}
@@ -970,7 +1005,12 @@ export default function StudentPortal() {
               <ContinueLearningCard />
             </section>
 
-            {/* Desempenho do Aluno Integrado */}
+            {/* Bloco Dinâmico: Próximos Passos Recomendados */}
+            <section className="animate-in fade-in duration-300">
+              <StudentNextStepsBlock onNavigateTab={(tab) => handleTabChange(tab)} />
+            </section>
+
+            {/* Desempenho do Aluno Integrado com Dados Reais */}
             <section>
               <StudentPerformanceDashboard />
             </section>
@@ -1274,10 +1314,25 @@ export default function StudentPortal() {
 
                           <div className="mt-4">
                             <span className="text-3xl font-black text-zinc-900 dark:text-white">
-                              0%
+                              {studentPerformance?.courseAverageProgressPercent !== null &&
+                              studentPerformance?.courseAverageProgressPercent !== undefined
+                                ? `${studentPerformance.courseAverageProgressPercent}%`
+                                : studentTracks.length > 0
+                                  ? `${Math.round(studentTracks.reduce((acc, t) => acc + t.progress, 0) / studentTracks.length)}%`
+                                  : '0%'}
                             </span>
                             <Progress
-                              value={0}
+                              value={
+                                studentPerformance?.courseAverageProgressPercent !== null &&
+                                studentPerformance?.courseAverageProgressPercent !== undefined
+                                  ? studentPerformance.courseAverageProgressPercent
+                                  : studentTracks.length > 0
+                                    ? Math.round(
+                                        studentTracks.reduce((acc, t) => acc + t.progress, 0) /
+                                          studentTracks.length,
+                                      )
+                                    : 0
+                              }
                               className="h-2 mt-2 bg-violet-100 dark:bg-zinc-800"
                             />
                           </div>
@@ -1397,7 +1452,9 @@ export default function StudentPortal() {
                               variant="outline"
                               className="border-violet-300 text-violet-700 text-xs font-bold"
                             >
-                              6 em fila
+                              {realCertificatesCount > 0
+                                ? `${realCertificatesCount} emitido(s)`
+                                : 'Aguardando aulas'}
                             </Badge>
                           </div>
 
@@ -1406,7 +1463,11 @@ export default function StudentPortal() {
                               {realCertificatesCount}
                             </span>
                             <div className="mt-2 flex items-center justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                              <span>18 Super Packs Canva</span>
+                              <span>
+                                {studentPerformance?.externalCertificationsCount
+                                  ? `${studentPerformance.externalCertificationsCount} certificação(ões) externa(s)`
+                                  : 'Certificados & Atividades'}
+                              </span>
                               <Download className="h-4 w-4 text-violet-600" />
                             </div>
                           </div>
