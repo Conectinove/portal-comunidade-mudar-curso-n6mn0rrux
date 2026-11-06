@@ -1,0 +1,354 @@
+import React, { useState, useEffect, useCallback } from 'react'
+import { Mail, RefreshCw, ShieldCheck, Target, Calendar, Award, Bell, Sliders } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
+import { toast } from 'sonner'
+import {
+  getEmailNotificationEventsConfig,
+  saveEmailNotificationEventsConfig,
+  checkEmailServiceStatus,
+  listRecentEmailAttempts,
+  type EmailNotificationEventsConfig,
+  type EmailServiceStatus,
+  type EmailAttemptLog,
+} from '@/services/adminEmailNotificationSettingsService'
+import { AdminEmailNotificationLogsCard } from './AdminEmailNotificationLogsCard'
+
+export function AdminEmailNotificationsTab() {
+  const [config, setConfig] = useState<EmailNotificationEventsConfig>({
+    goal_created: true,
+    goal_near_deadline: true,
+    goal_achieved: true,
+    portal_general: true,
+  })
+  const [serviceStatus, setServiceStatus] = useState<EmailServiceStatus>({
+    operating: true,
+    providerName: 'Carregando...',
+    details: 'Verificando conectividade...',
+    lastChecked: '--:--',
+  })
+  const [logs, setLogs] = useState<EmailAttemptLog[]>([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [savingKey, setSavingKey] = useState<string | null>(null)
+
+  const loadAllData = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true)
+    try {
+      const [cfg, status, recentLogs] = await Promise.all([
+        getEmailNotificationEventsConfig(),
+        checkEmailServiceStatus(),
+        listRecentEmailAttempts(50),
+      ])
+      setConfig(cfg)
+      setServiceStatus(status)
+      setLogs(recentLogs)
+    } catch (err: any) {
+      console.error('[AdminEmailNotificationsTab] Erro ao carregar dados:', err)
+      toast.error('Erro ao carregar dados das notificações de e-mail.')
+    } finally {
+      setLoading(false)
+      if (isRefresh) setRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadAllData()
+  }, [loadAllData])
+
+  const handleToggle = async (key: keyof EmailNotificationEventsConfig) => {
+    const nextValue = !config[key]
+    const updated = { ...config, [key]: nextValue }
+    setConfig(updated)
+    setSavingKey(key)
+
+    try {
+      const res = await saveEmailNotificationEventsConfig({ [key]: nextValue })
+      if (res.success) {
+        toast.success(
+          nextValue
+            ? 'Notificações deste evento foram ativadas.'
+            : 'Notificações deste evento foram pausadas.',
+          {
+            description: res.persistedInCloud
+              ? 'Alteração salva e persistida em app_settings.'
+              : 'Salvo localmente neste navegador.',
+          },
+        )
+      } else {
+        toast.error('Não foi possível gravar em app_settings.')
+      }
+    } catch (err: any) {
+      console.error('Erro ao salvar toggle:', err)
+      toast.error('Erro ao salvar alteração.')
+      setConfig((prev) => ({ ...prev, [key]: !nextValue }))
+    } finally {
+      setSavingKey(null)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* CABEÇALHO DO PAINEL */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl border border-border/80 bg-gradient-to-br from-card via-card to-card/60 shadow-sm">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-sky-500 via-indigo-600 to-violet-600 text-white shadow-md">
+            <Mail className="h-6 w-6" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="text-xl font-black tracking-tight text-foreground">
+                Painel de Notificações de E-mail
+              </h2>
+              <Badge
+                variant="outline"
+                className="bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20 font-bold"
+              >
+                Transacional & Metas
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground max-w-2xl">
+              Gerencie os disparos automáticos de e-mail por tipo de evento, acompanhe o status
+              operacional do serviço e audite em tempo real o histórico das últimas tentativas reais
+              de entrega.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 self-end md:self-auto">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => loadAllData(true)}
+            disabled={loading || refreshing}
+            className="rounded-xl font-bold gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            Atualizar
+          </Button>
+        </div>
+      </div>
+
+      {/* STATUS DO SERVIÇO DE E-MAIL */}
+      <Card className="rounded-3xl border-border/80 shadow-xs overflow-hidden">
+        <CardHeader className="p-5 sm:p-6 pb-3 border-b border-border/60">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-xl font-bold text-white shadow-xs ${
+                  serviceStatus.operating ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              >
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-base font-black flex items-center gap-2">
+                  Status do Serviço de E-mail
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Conectividade do envio de mensagens transacionais no backend
+                </CardDescription>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">
+                Última checagem: {serviceStatus.lastChecked}
+              </span>
+              <Badge
+                className={`font-black text-xs px-3 py-1 ${
+                  serviceStatus.operating
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                }`}
+                variant="outline"
+              >
+                <span
+                  className={`inline-block h-2 w-2 rounded-full mr-1.5 ${
+                    serviceStatus.operating ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                  }`}
+                />
+                {serviceStatus.operating ? 'Serviço Operando' : 'Atenção / Pausado'}
+              </Badge>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-1">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Provedor Ativo
+            </span>
+            <p className="text-sm font-black text-foreground">{serviceStatus.providerName}</p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-1 md:col-span-2">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Diagnóstico Operacional
+            </span>
+            <p className="text-sm text-foreground/90">{serviceStatus.details}</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* TOGGLES POR TIPO DE EVENTO */}
+      <Card className="rounded-3xl border-border/80 shadow-xs">
+        <CardHeader className="p-5 sm:p-6 pb-4 border-b border-border/60">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20">
+                <Sliders className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-base font-black">
+                  Toggles Liga/Desliga por Tipo de Evento
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Configurações salvas diretamente na coleção global app_settings
+                </CardDescription>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-[11px] font-semibold text-muted-foreground">
+              Persistência Imediata
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-5 sm:p-6 space-y-4">
+          {/* 1. Criação de Meta */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-border/70 hover:border-violet-500/40 hover:bg-violet-500/5 transition-all">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 mt-0.5">
+                <Target className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-foreground">Criação de Meta</h4>
+                  <Badge variant="secondary" className="text-[10px] font-bold">
+                    Aluno & Metas
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Envia um e-mail de confirmação e incentivo para o aluno assim que ele define uma
+                  nova meta de estudos no portal.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 self-end sm:self-center">
+              <span className="text-xs font-bold text-muted-foreground">
+                {config.goal_created ? 'Ativo' : 'Desativado'}
+              </span>
+              <Switch
+                checked={config.goal_created}
+                onCheckedChange={() => handleToggle('goal_created')}
+                disabled={savingKey === 'goal_created'}
+                aria-label="Alternar notificação de criação de meta"
+              />
+            </div>
+          </div>
+
+          {/* 2. Lembrete de Prazo */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-border/70 hover:border-amber-500/40 hover:bg-amber-500/5 transition-all">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 mt-0.5">
+                <Calendar className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-foreground">Lembrete de Prazo</h4>
+                  <Badge variant="secondary" className="text-[10px] font-bold">
+                    Engajamento
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Dispara alerta por e-mail quando o prazo da meta estiver a menos de 3 dias do
+                  término, evitando o abandono de objetivos.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 self-end sm:self-center">
+              <span className="text-xs font-bold text-muted-foreground">
+                {config.goal_near_deadline ? 'Ativo' : 'Desativado'}
+              </span>
+              <Switch
+                checked={config.goal_near_deadline}
+                onCheckedChange={() => handleToggle('goal_near_deadline')}
+                disabled={savingKey === 'goal_near_deadline'}
+                aria-label="Alternar notificação de lembrete de prazo"
+              />
+            </div>
+          </div>
+
+          {/* 3. Conclusão de Meta */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-border/70 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mt-0.5">
+                <Award className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-foreground">Conclusão de Meta</h4>
+                  <Badge variant="secondary" className="text-[10px] font-bold">
+                    Celebração & XP
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Envia e-mail de congratulações com o resumo das horas dedicadas, XP ganho e
+                  incentivo para iniciar uma nova meta.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 self-end sm:self-center">
+              <span className="text-xs font-bold text-muted-foreground">
+                {config.goal_achieved ? 'Ativo' : 'Desativado'}
+              </span>
+              <Switch
+                checked={config.goal_achieved}
+                onCheckedChange={() => handleToggle('goal_achieved')}
+                disabled={savingKey === 'goal_achieved'}
+                aria-label="Alternar notificação de conclusão de meta"
+              />
+            </div>
+          </div>
+
+          {/* 4. Notificações Gerais */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-border/70 hover:border-sky-500/40 hover:bg-sky-500/5 transition-all">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 mt-0.5">
+                <Bell className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-foreground">
+                    Notificações Gerais do Portal
+                  </h4>
+                  <Badge variant="secondary" className="text-[10px] font-bold">
+                    Portal Geral
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Comunicados da comunidade, novidades sobre turmas, avisos pedagógicos e
+                  atualizações do sistema enviadas aos alunos.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 self-end sm:self-center">
+              <span className="text-xs font-bold text-muted-foreground">
+                {config.portal_general ? 'Ativo' : 'Desativado'}
+              </span>
+              <Switch
+                checked={config.portal_general}
+                onCheckedChange={() => handleToggle('portal_general')}
+                disabled={savingKey === 'portal_general'}
+                aria-label="Alternar notificações gerais do portal"
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* AUDITORIA: LOG REAL DAS ÚLTIMAS TENTATIVAS */}
+      <AdminEmailNotificationLogsCard logs={logs} />
+    </div>
+  )
+}

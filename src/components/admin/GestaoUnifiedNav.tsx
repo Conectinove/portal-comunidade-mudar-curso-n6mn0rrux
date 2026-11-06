@@ -747,6 +747,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Templates WATI Donna Simpática, copies para afiliados e WhatsApp',
   },
   {
+    id: 'notificacoes-email',
+    label: 'Notificações de E-mail',
+    category: 'configuracoes',
+    icon: Mail,
+    badgeColor: 'violet',
+    description: 'Toggles por tipo de evento (metas e portal), status do serviço e logs reais',
+  },
+  {
     id: 'suri-whatsapp',
     label: 'Suri AI — WhatsApp',
     category: 'configuracoes',

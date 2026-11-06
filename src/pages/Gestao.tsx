@@ -80,6 +80,7 @@ import { AdminMarketingAiToolsTab } from '@/components/admin/AdminMarketingAiToo
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
+import { AdminEmailNotificationsTab } from '@/components/admin/AdminEmailNotificationsTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
 import { AdminSubmissoesReportTab } from '@/components/admin/AdminSubmissoesReportTab'
@@ -252,6 +253,7 @@ export default function Gestao() {
         'perfis-usuarios',
         'pedagogico',
         'relatorio-submissoes',
+        'notificacoes-email',
         'turmas',
         'painel',
         'asaas',
@@ -2854,6 +2856,15 @@ export default function Gestao() {
         {isAdminMaster && (
           <TabsContent value="notificacoes" className="space-y-6">
             <AdminNotificationsTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA NOTIFICAÇÕES DE E-MAIL (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="notificacoes-email" className="space-y-6">
+            <AdminEmailNotificationsTab />
           </TabsContent>
         )}
 
