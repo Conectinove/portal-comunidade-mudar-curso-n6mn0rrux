@@ -46,6 +46,7 @@ export type NotificationFilterType =
   | 'todos'
   | 'feed'
   | 'cursos'
+  | 'metas'
   | 'desafios'
   | 'sistema'
   | 'pagamentos'
@@ -53,8 +54,17 @@ export type NotificationFilterType =
 // Determinar o tipo da notificação com base no título e corpo
 export function detectNotificationType(
   n: NotificationRecord,
-): 'feed' | 'cursos' | 'desafios' | 'sistema' | 'pagamentos' {
+): 'feed' | 'cursos' | 'metas' | 'desafios' | 'sistema' | 'pagamentos' {
   const text = `${n.title || ''} ${n.body || ''}`.toLowerCase()
+  if (
+    text.includes('meta') ||
+    text.includes('objetivo') ||
+    text.includes('prazo da meta') ||
+    text.includes('meta alcançada') ||
+    text.includes('meta atingida')
+  ) {
+    return 'metas'
+  }
   if (
     text.includes('pagamento') ||
     text.includes('matrícula') ||
@@ -275,6 +285,7 @@ export default function Notificacoes() {
       nao_lidas: notifications.filter((n) => !n.read).length,
       feed: 0,
       cursos: 0,
+      metas: 0,
       desafios: 0,
       sistema: 0,
       pagamentos: 0,
@@ -317,13 +328,15 @@ export default function Notificacoes() {
 
   // Ícone por tipo de notificação
   const getNotificationTypeIcon = (
-    type: 'feed' | 'cursos' | 'desafios' | 'sistema' | 'pagamentos',
+    type: 'feed' | 'cursos' | 'metas' | 'desafios' | 'sistema' | 'pagamentos',
   ) => {
     switch (type) {
       case 'feed':
         return <MessageSquare className="h-4 w-4 text-sky-500" />
       case 'cursos':
         return <GraduationCap className="h-4 w-4 text-violet-500" />
+      case 'metas':
+        return <CheckCircle2 className="h-4 w-4 text-emerald-500" />
       case 'desafios':
         return <Trophy className="h-4 w-4 text-amber-500" />
       case 'pagamentos':
@@ -498,9 +511,10 @@ export default function Notificacoes() {
               [
                 { id: 'todos', label: 'Todas' },
                 { id: 'nao_lidas', label: 'Não lidas' },
-                { id: 'feed', label: 'Feed & Comunidade' },
                 { id: 'cursos', label: 'Cursos & Aulas' },
+                { id: 'metas', label: 'Metas do Aluno' },
                 { id: 'desafios', label: 'Desafios & XP' },
+                { id: 'feed', label: 'Feed & Comunidade' },
                 { id: 'pagamentos', label: 'Pagamentos' },
                 { id: 'sistema', label: 'Sistema' },
               ] as const

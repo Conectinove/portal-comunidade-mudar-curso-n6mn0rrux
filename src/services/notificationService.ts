@@ -8,6 +8,11 @@ export type NotificationType =
   | 'certificate_issued'
   | 'attendance_result'
   | 'general'
+  | 'goal_created'
+  | 'goal_near_deadline'
+  | 'goal_achieved'
+  | 'lesson_completed'
+  | 'certificate_ready'
 
 export interface CreateNotificationParams {
   userId: string
@@ -152,4 +157,39 @@ export const notificationTriggers = {
       link: '/comunidade/minha-jornada',
     })
   },
+
+  async notifyTrackMilestone(
+    userId: string,
+    trackName: string,
+    milestonePercent: 25 | 50 | 75 | 100,
+  ) {
+    if (!userId) return
+    const titles: Record<number, string> = {
+      25: `Primeiro grande passo em ${trackName}! 🚀`,
+      50: `Você chegou à metade de ${trackName}! 🌟`,
+      75: `Reta final em ${trackName}! Quase lá! 🔥`,
+      100: `Trilha ${trackName} 100% Concluída! 🎓`,
+    }
+    return createNotification({
+      userId,
+      title: titles[milestonePercent] || `Marco de ${milestonePercent}% em ${trackName}!`,
+      body: `Você completou ${milestonePercent}% das aulas da trilha ${trackName}. Continue nesse ritmo!`,
+      type: 'lesson_completed',
+      link: '/aluno',
+    })
+  },
+
+  async notifyCertificateIssued(userId: string, courseTitle: string, certificateId?: string) {
+    if (!userId) return
+    return createNotification({
+      userId,
+      title: 'Certificado Disponível! 🎓',
+      body: `Parabéns! Seu certificado oficial do curso "${courseTitle}" já está pronto para visualização e download.`,
+      type: 'certificate_ready',
+      link: certificateId ? `/aluno?aba=certificados` : '/aluno',
+    })
+  },
 }
+
+export const notifyTrackMilestone = notificationTriggers.notifyTrackMilestone
+export const notifyCertificateIssued = notificationTriggers.notifyCertificateIssued

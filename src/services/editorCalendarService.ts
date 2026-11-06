@@ -40,6 +40,83 @@ export interface CreateReviewEventResult {
   }
 }
 
+export interface CreateStudyReminderParams {
+  title: string
+  startDateTime: string
+  durationMinutes?: number
+  descriptionExtra?: string
+  courseOrTopic?: string
+}
+
+export async function createCalendarEvent(
+  params: CreateStudyReminderParams,
+): Promise<{
+  success: boolean
+  notConnected?: boolean
+  error?: string
+  event?: CalendarEventItem
+}> {
+  try {
+    const isConnected = await checkGoogleCalendarConnected()
+    if (!isConnected) {
+      return { success: false, notConnected: true, error: 'Conta do Google Agenda não conectada.' }
+    }
+
+    const start = new Date(params.startDateTime)
+    if (isNaN(start.getTime())) {
+      return { success: false, error: 'Data e hora inválidas.' }
+    }
+
+    const duration = params.durationMinutes || 60
+    const end = new Date(start.getTime() + duration * 60 * 1000)
+
+    const summary = `Estudo: ${params.title}`
+    const description = [
+      `Lembrete de estudo agendado pelo Portal Comunidade MudarCurso.`,
+      params.courseOrTopic ? `📚 Tópico/Curso: ${params.courseOrTopic}` : '',
+      params.descriptionExtra ? `📝 Observações: ${params.descriptionExtra}` : '',
+      `🔗 Acesse: ${window.location.origin}/aluno`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    const res = await execute('GOOGLECALENDAR_CREATE_EVENT', {
+      calendar_id: 'primary',
+      summary,
+      description,
+      start_datetime: start.toISOString(),
+      end_datetime: end.toISOString(),
+    })
+
+    if (!res.successful) {
+      return {
+        success: false,
+        error: res.error || 'O Google Agenda recusou a criação do evento.',
+      }
+    }
+
+    const eventData = (res.data as any)?.response_data || (res.data as any) || {}
+
+    return {
+      success: true,
+      event: {
+        id: String(eventData.id || 'created'),
+        summary,
+        description,
+        start: start.toISOString(),
+        end: end.toISOString(),
+        htmlLink: eventData.htmlLink,
+      },
+    }
+  } catch (err: any) {
+    console.warn('[editorCalendarService] Erro ao criar evento de estudo:', err)
+    return {
+      success: false,
+      error: err?.message || 'Falha inesperada ao agendar no Google Agenda.',
+    }
+  }
+}
+
 /**
  * Verifica se o conector googlecalendar está conectado para o usuário logado.
  */

@@ -89,6 +89,10 @@ import { getStudentPerformance, StudentPerformanceData } from '@/services/studen
 import { StudentAiPersonalizationPanel } from '@/components/student/StudentAiPersonalizationPanel'
 import { StudentAiRecommendationsSection } from '@/components/student/StudentAiRecommendationsSection'
 import { EdicaoAvancadaAlunoModal } from '@/components/student/EdicaoAvancadaAlunoModal'
+import { StudentProgressVisualDashboard } from '@/components/student/StudentProgressVisualDashboard'
+import { StudentGoalsManager } from '@/components/student/StudentGoalsManager'
+import { StudentGoogleCalendarPanel } from '@/components/student/StudentGoogleCalendarPanel'
+import { Calendar as CalendarCheckIcon } from 'lucide-react'
 
 // Itens da barra lateral e menus com os rótulos VERBATIM exigidos:
 // "Sala do aluno", "Progresso Geral", "Minha Jornada", "Playbook", "Trilhas",
@@ -97,6 +101,8 @@ import { EdicaoAvancadaAlunoModal } from '@/components/student/EdicaoAvancadaAlu
 export const STUDENT_PORTAL_MENUS = [
   { id: 'sala-do-aluno', label: 'Sala do aluno', icon: Layers },
   { id: 'progresso-geral', label: 'Progresso Geral', icon: TrendingUp },
+  { id: 'metas-do-aluno', label: 'Metas do Aluno', icon: CheckCircle2 },
+  { id: 'agenda-google', label: 'Google Agenda', icon: CalendarCheckIcon },
   { id: 'jornada', label: 'Minha Jornada', icon: Compass },
   { id: 'playbook', label: 'Playbook', icon: BookOpen },
   { id: 'trilhas', label: 'Trilhas', icon: Layers },
@@ -930,12 +936,21 @@ export default function StudentPortal() {
 
         {/* CONTEÚDO DAS ABAS INTERNAS (PERMANECE NA MESMA PÁGINA) */}
         {currentTab === 'progresso-geral' ? (
-          <div className="mt-8">
+          <div className="mt-8 space-y-8">
+            <StudentProgressVisualDashboard />
             <StudentGeneralProgressSection
               studentId={user?.id}
               studentName={user?.name}
               studentEmail={user?.email}
             />
+          </div>
+        ) : currentTab === 'metas-do-aluno' ? (
+          <div className="mt-8">
+            <StudentGoalsManager />
+          </div>
+        ) : currentTab === 'agenda-google' ? (
+          <div className="mt-8">
+            <StudentGoogleCalendarPanel />
           </div>
         ) : currentTab === 'jornada' ? (
           <div className="mt-8">
@@ -1008,6 +1023,21 @@ export default function StudentPortal() {
             {/* Bloco Dinâmico: Próximos Passos Recomendados */}
             <section className="animate-in fade-in duration-300">
               <StudentNextStepsBlock onNavigateTab={(tab) => handleTabChange(tab)} />
+            </section>
+
+            {/* 1) Dashboard Visual de Progresso com Gráficos SVG (Trilhas, Cursos, Semanas, XP) */}
+            <section className="animate-in fade-in duration-300">
+              <StudentProgressVisualDashboard />
+            </section>
+
+            {/* 2) Painel de Metas Personalizadas do Aluno (com barra de progresso real) */}
+            <section className="animate-in fade-in duration-300">
+              <StudentGoalsManager />
+            </section>
+
+            {/* 3) Integração Google Calendar com Agendamento de Estudos */}
+            <section className="animate-in fade-in duration-300">
+              <StudentGoogleCalendarPanel />
             </section>
 
             {/* Desempenho do Aluno Integrado com Dados Reais */}
