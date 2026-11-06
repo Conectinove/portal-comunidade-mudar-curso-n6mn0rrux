@@ -20,9 +20,11 @@ import {
   saveCrmLeadsEmail,
   listCrmWebhookLeads,
   getCampaignMetricsLast30Days,
+  getConversionFunnelData,
   AdPlatformsConfig,
   CrmLeadItem,
   CampaignConversionMetric,
+  ConversionFunnelReport,
 } from '@/services/centralIntegracoesService'
 import {
   Globe,
@@ -47,6 +49,14 @@ import {
   Sparkles,
   Phone,
   Calendar,
+  Download,
+  Filter,
+  Eye,
+  UserCheck,
+  GraduationCap,
+  Activity,
+  MousePointerClick,
+  ChevronRight,
 } from 'lucide-react'
 
 // Central de Integrações do Gestor Mudar Curso
@@ -97,9 +107,19 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
   const [leadsTotal, setLeadsTotal] = useState<number>(0)
   const [leadsLoading, setLeadsLoading] = useState<boolean>(false)
 
-  // 7. Painel de Campanhas (últimos 30 dias - visitas, leads, conversão)
+  // 7. Painel de Campanhas (últimos 30 dias - visitas, leads, conversão, engajamento)
   const [campaignMetrics, setCampaignMetrics] = useState<CampaignConversionMetric[]>([])
   const [campaignsLoading, setCampaignsLoading] = useState<boolean>(false)
+
+  // 8. Funil de Conversão com Etapas Reais
+  const [funnelData, setFunnelData] = useState<ConversionFunnelReport | null>(null)
+  const [funnelLoading, setFunnelLoading] = useState<boolean>(false)
+
+  // 9. Filtro e busca de leads para visualização e exportação
+  const [leadSearchTerm, setLeadSearchTerm] = useState('')
+  const [leadOrigemFilter, setLeadOrigemFilter] = useState('todos')
+  const [exportingLeads, setExportingLeads] = useState(false)
+  const [exportingCampaigns, setExportingCampaigns] = useState(false)
 
   // Carregamento inicial de todas as credenciais/URLs e dados reais
   const loadAllConfigs = async () => {
@@ -131,19 +151,26 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
   const loadLeadsAndCampaigns = async () => {
     setLeadsLoading(true)
     setCampaignsLoading(true)
+    setFunnelLoading(true)
     try {
-      const [leadsRes, campRes] = await Promise.all([
-        listCrmWebhookLeads(15),
+      const [leadsRes, campRes, funnelRes] = await Promise.all([
+        listCrmWebhookLeads(100),
         getCampaignMetricsLast30Days(),
+        getConversionFunnelData(30),
       ])
       setLeadsList(leadsRes.items)
       setLeadsTotal(leadsRes.total)
       setCampaignMetrics(campRes)
+      setFunnelData(funnelRes)
     } catch (err) {
-      console.warn('[AdminCentralIntegracoesTab] Erro ao carregar dados de leads/campanhas:', err)
+      console.warn(
+        '[AdminCentralIntegracoesTab] Erro ao carregar dados de leads/campanhas/funil:',
+        err,
+      )
     } finally {
       setLeadsLoading(false)
       setCampaignsLoading(false)
+      setFunnelLoading(false)
     }
   }
 
@@ -151,6 +178,170 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
     void loadAllConfigs()
     void loadLeadsAndCampaigns()
   }, [])
+
+  // -------------------------------------------------------------
+  // Filtro de Leads e Exportação CSV
+  // -------------------------------------------------------------
+  const filteredLeads = leadsList.filter((lead) => {
+    const matchesSearch =
+      !leadSearchTerm.trim() ||
+      (lead.nome && lead.nome.toLowerCase().includes(leadSearchTerm.toLowerCase())) ||
+      (lead.email && lead.email.toLowerCase().includes(leadSearchTerm.toLowerCase())) ||
+      (lead.telefone && lead.telefone.toLowerCase().includes(leadSearchTerm.toLowerCase())) ||
+      (lead.campanha && lead.campanha.toLowerCase().includes(leadSearchTerm.toLowerCase()))
+
+    const matchesOrigem =
+      leadOrigemFilter === 'todos' ||
+      (lead.origem_canal && lead.origem_canal.toLowerCase() === leadOrigemFilter.toLowerCase()) ||
+      (!lead.origem_canal && leadOrigemFilter === 'webhook')
+
+    return matchesSearch && matchesOrigem
+  })
+
+  // Exportar Leads para CSV via Blob
+  const handleExportLeadsCsv = () => {
+    if (filteredLeads.length === 0) {
+      toast({
+        title: 'Nenhum lead para exportar',
+        description: 'Não há registros correspondentes aos filtros selecionados.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setExportingLeads(true)
+    try {
+      // Cabeçalho em português conforme requisito
+      const headers = [
+        'Nome',
+        'E-mail',
+        'Telefone',
+        'Origem / Canal',
+        'Campanha / UTM',
+        'Interesse',
+        'Status',
+        'Data de Cadastro',
+      ]
+
+      const escapeCsv = (str: string | undefined | null) => {
+        if (!str) return '""'
+        const val = String(str).replace(/"/g, '""')
+        return `"${val}"`
+      }
+
+      const rows = filteredLeads.map((l) => [
+        escapeCsv(l.nome || 'Não informado'),
+        escapeCsv(l.email || ''),
+        escapeCsv(l.telefone || ''),
+        escapeCsv(l.origem_canal || 'webhook'),
+        escapeCsv(l.campanha || l.payload_raw?.utm_campaign || 'Geral'),
+        escapeCsv(l.curso_interesse || 'Geral'),
+        escapeCsv(l.status || 'novo'),
+        escapeCsv(l.created ? new Date(l.created).toLocaleString('pt-BR') : ''),
+      ])
+
+      const csvContent =
+        '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n')
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const dataStr = new Date().toISOString().slice(0, 10)
+      link.setAttribute('href', url)
+      link.setAttribute('download', `leads-mudarcurso-${dataStr}.csv`)
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
+      toast({
+        title: 'Exportação Concluída',
+        description: `${filteredLeads.length} leads exportados com sucesso em CSV.`,
+      })
+    } catch (err) {
+      console.error('[AdminCentralIntegracoesTab] Erro ao exportar leads:', err)
+      toast({
+        title: 'Falha na Exportação',
+        description: 'Não foi possível gerar o arquivo CSV dos leads.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportingLeads(false)
+    }
+  }
+
+  // Exportar Campanhas para CSV via Blob
+  const handleExportCampaignsCsv = () => {
+    if (campaignMetrics.length === 0) {
+      toast({
+        title: 'Nenhuma campanha para exportar',
+        description: 'Não há métricas de campanhas consolidadas no período.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setExportingCampaigns(true)
+    try {
+      const headers = [
+        'Campanha',
+        'Canal / Origem',
+        'Visitas Registradas',
+        'Leads Gerados',
+        'Taxa de Conversão (%)',
+        'Cliques WhatsApp',
+        'Aberturas de E-mail',
+        'Interações Totais',
+        'Taxa de Engajamento (%)',
+      ]
+
+      const escapeCsv = (str: string | undefined | null) => {
+        if (!str) return '""'
+        const val = String(str).replace(/"/g, '""')
+        return `"${val}"`
+      }
+
+      const rows = campaignMetrics.map((c) => [
+        escapeCsv(c.campanha),
+        escapeCsv(c.canal),
+        c.visitas,
+        c.leads,
+        c.taxa_conversao.toFixed(1),
+        c.wa_clicks,
+        c.email_opens,
+        c.interacoes,
+        c.taxa_engajamento.toFixed(1),
+      ])
+
+      const csvContent =
+        '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n')
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const dataStr = new Date().toISOString().slice(0, 10)
+      link.setAttribute('href', url)
+      link.setAttribute('download', `campanhas-engajamento-mudarcurso-${dataStr}.csv`)
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
+      toast({
+        title: 'Exportação Concluída',
+        description: `${campaignMetrics.length} campanhas exportadas com sucesso em CSV.`,
+      })
+    } catch (err) {
+      console.error('[AdminCentralIntegracoesTab] Erro ao exportar campanhas:', err)
+      toast({
+        title: 'Falha na Exportação',
+        description: 'Não foi possível gerar o arquivo CSV das campanhas.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportingCampaigns(false)
+    }
+  }
 
   // -------------------------------------------------------------
   // Ações do CRM
@@ -645,9 +836,17 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="ga_measurement_id" className="text-xs font-medium">
-                    Google Analytics 4 (GA4 ID)
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="ga_measurement_id" className="text-xs font-medium">
+                      Google Analytics 4 (GA4 ID)
+                    </Label>
+                    <Badge
+                      variant="secondary"
+                      className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                    >
+                      Eventos de Trabalho Ativos
+                    </Badge>
+                  </div>
                   <Input
                     id="ga_measurement_id"
                     placeholder="G-99MUDARCURSO"
@@ -657,6 +856,13 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                     }
                     className="font-mono text-xs"
                   />
+                  <p className="text-[11px] text-muted-foreground">
+                    Injeta o gtag e dispara automaticamente eventos de trabalho do portal:{' '}
+                    <span className="font-mono">lead_recebido</span>,{' '}
+                    <span className="font-mono">campanha_utm_detectada</span>,{' '}
+                    <span className="font-mono">etapa_funil_alcancada</span> e{' '}
+                    <span className="font-mono">clique_whatsapp</span>.
+                  </p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -919,7 +1125,144 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
       </div>
 
       {/* ======================================================== */}
-      {/* SEÇÃO 5: PAINEL DE LEADS REAIS (CRM Webhook Leads) */}
+      {/* SEÇÃO 5: FUNIL DE CONVERSÃO COM ETAPAS REAIS */}
+      {/* ======================================================== */}
+      <Card className="shadow-sm border-border/80">
+        <CardHeader className="pb-3 border-b">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg">
+                <Activity className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  Funil de Conversão com Etapas Reais
+                  <Badge
+                    variant="outline"
+                    className="text-xs font-mono bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300"
+                  >
+                    Últimos 30 dias
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Progresso do tráfego às matrículas: Visitas → Cadastros → Leads → Matrículas
+                </CardDescription>
+              </div>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadLeadsAndCampaigns()}
+              disabled={funnelLoading}
+              className="gap-1.5 h-8 text-xs shrink-0 self-start sm:self-auto"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${funnelLoading ? 'animate-spin' : ''}`} />
+              Atualizar Funil
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="pt-6 p-4 sm:p-6">
+          {funnelLoading && !funnelData ? (
+            <div className="py-12 flex flex-col items-center justify-center text-center text-muted-foreground gap-2">
+              <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
+              <p className="text-sm">Calculando etapas do funil...</p>
+            </div>
+          ) : !funnelData || !funnelData.tem_dados_reais ? (
+            <div className="py-8 px-6 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-3">
+              <div className="h-12 w-12 rounded-full bg-indigo-500/10 text-indigo-600 flex items-center justify-center">
+                <Activity className="h-6 w-6" />
+              </div>
+              <h4 className="text-base font-semibold text-foreground">
+                Nenhum tráfego registrado no período
+              </h4>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                As etapas do funil são calculadas a partir de visitas reais (
+                <span className="font-mono">campaign_visits</span>), cadastros de usuários (
+                <span className="font-mono">users</span>), leads (
+                <span className="font-mono">crm_leads</span>) e matrículas (
+                <span className="font-mono">enrollments</span>).
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* Resumo em cards das 4 etapas */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {funnelData.etapas.map((etapa, idx) => {
+                  return (
+                    <div
+                      key={etapa.id}
+                      className="p-3.5 rounded-lg border bg-card/60 relative overflow-hidden flex flex-col justify-between"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          Etapa {idx + 1}
+                        </span>
+                        <Badge variant="outline" className="text-[10px] font-mono">
+                          {idx === 0 ? 'Topo' : `${etapa.taxa_etapa_anterior}% conv.`}
+                        </Badge>
+                      </div>
+                      <div>
+                        <div className="text-2xl font-bold font-mono text-foreground tracking-tight">
+                          {etapa.contagem.toLocaleString('pt-BR')}
+                        </div>
+                        <div className="text-xs font-semibold text-foreground/90 truncate mt-0.5">
+                          {etapa.nome.split('. ')[1] || etapa.nome}
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground mt-2 flex items-center justify-between">
+                        <span>% do Topo:</span>
+                        <span className="font-mono font-medium text-foreground">
+                          {etapa.taxa_topo}%
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Barra Visual Proporcional do Funil */}
+              <div className="space-y-3 pt-2 border-t">
+                <span className="text-xs font-semibold text-foreground block">
+                  Representação Visual do Fluxo de Conversão:
+                </span>
+                <div className="space-y-2">
+                  {funnelData.etapas.map((etapa, idx) => {
+                    const maxContagem = Math.max(...funnelData.etapas.map((e) => e.contagem), 1)
+                    const percentualLargura = Math.max(
+                      12,
+                      Math.round((etapa.contagem / maxContagem) * 100),
+                    )
+                    return (
+                      <div key={`bar-${etapa.id}`} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium flex items-center gap-1.5">
+                            <span className="h-2 w-2 rounded-full bg-primary" />
+                            {etapa.nome}
+                          </span>
+                          <span className="text-muted-foreground font-mono">
+                            {etapa.contagem.toLocaleString('pt-BR')} ({etapa.taxa_topo}% do topo)
+                          </span>
+                        </div>
+                        <div className="h-3 w-full bg-muted/60 rounded-full overflow-hidden flex">
+                          <div
+                            className={`h-full ${etapa.cor} transition-all duration-500 rounded-full`}
+                            style={{ width: `${percentualLargura}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ======================================================== */}
+      {/* SEÇÃO 6: PAINEL DE LEADS REAIS (CRM Webhook Leads) */}
       {/* ======================================================== */}
       <Card className="shadow-sm border-border/80">
         <CardHeader className="pb-3 border-b">
@@ -942,16 +1285,69 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
               </div>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void loadLeadsAndCampaigns()}
-              disabled={leadsLoading}
-              className="gap-1.5 h-8 text-xs shrink-0 self-start sm:self-auto"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${leadsLoading ? 'animate-spin' : ''}`} />
-              Atualizar Leads
-            </Button>
+            <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportLeadsCsv}
+                disabled={exportingLeads || filteredLeads.length === 0}
+                className="gap-1.5 h-8 text-xs bg-background text-foreground hover:bg-muted"
+              >
+                {exportingLeads ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 text-blue-600" />
+                )}
+                Exportar Leads (CSV)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void loadLeadsAndCampaigns()}
+                disabled={leadsLoading}
+                className="gap-1.5 h-8 text-xs"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${leadsLoading ? 'animate-spin' : ''}`} />
+                Atualizar Leads
+              </Button>
+            </div>
+          </div>
+
+          {/* Filtros de Leads */}
+          <div className="pt-3 flex flex-col sm:flex-row gap-2 items-center">
+            <div className="relative flex-1 w-full">
+              <Input
+                placeholder="Buscar por nome, e-mail, telefone ou campanha..."
+                value={leadSearchTerm}
+                onChange={(e) => setLeadSearchTerm(e.target.value)}
+                className="h-8 text-xs pr-8"
+              />
+              {leadSearchTerm && (
+                <button
+                  onClick={() => setLeadSearchTerm('')}
+                  className="absolute right-2.5 top-2 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto">
+              <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+              <select
+                value={leadOrigemFilter}
+                onChange={(e) => setLeadOrigemFilter(e.target.value)}
+                className="h-8 text-xs rounded-md border border-input bg-background px-2 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              >
+                <option value="todos">Todos os Canais</option>
+                <option value="webhook">Webhook CRM</option>
+                <option value="facebook_ads">Meta / Facebook</option>
+                <option value="google_ads">Google Ads</option>
+                <option value="landing_page">Landing Page</option>
+                <option value="whatsapp">WhatsApp</option>
+              </select>
+            </div>
           </div>
         </CardHeader>
 
@@ -1001,7 +1397,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {leadsList.map((lead) => (
+                  {filteredLeads.map((lead) => (
                     <tr key={lead.id} className="hover:bg-muted/30 transition-colors">
                       <td className="py-3 px-3 font-medium text-foreground flex items-center gap-2">
                         <div className="h-7 w-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold uppercase shrink-0">
@@ -1061,7 +1457,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
       </Card>
 
       {/* ======================================================== */}
-      {/* SEÇÃO 6: PAINEL DE CAMPANHAS (ÚLTIMOS 30 DIAS) */}
+      {/* SEÇÃO 7: PAINEL DE CAMPANHAS E ENGAJAMENTO (ÚLTIMOS 30 DIAS) */}
       {/* ======================================================== */}
       <Card className="shadow-sm border-border/80">
         <CardHeader className="pb-3 border-b">
@@ -1072,31 +1468,48 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
               </div>
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  Painel de Campanhas (Últimos 30 Dias)
+                  Painel de Campanhas & Engajamento
                   <Badge
                     variant="outline"
                     className="text-xs font-mono bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300"
                   >
-                    UTM Tracking Real
+                    Últimos 30 dias
                   </Badge>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Desempenho consolidado de campanhas com visitas, leads capturados e taxa de
-                  conversão
+                  Métricas reais: Visitas, Leads, Conversão e Eventos de Engajamento (WhatsApp,
+                  E-mails e Interações)
                 </CardDescription>
               </div>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void loadLeadsAndCampaigns()}
-              disabled={campaignsLoading}
-              className="gap-1.5 h-8 text-xs shrink-0 self-start sm:self-auto"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${campaignsLoading ? 'animate-spin' : ''}`} />
-              Atualizar Métricas
-            </Button>
+            <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportCampaignsCsv}
+                disabled={exportingCampaigns || campaignMetrics.length === 0}
+                className="gap-1.5 h-8 text-xs bg-background text-foreground hover:bg-muted"
+              >
+                {exportingCampaigns ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                )}
+                Exportar Campanhas (CSV)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void loadLeadsAndCampaigns()}
+                disabled={campaignsLoading}
+                className="gap-1.5 h-8 text-xs"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${campaignsLoading ? 'animate-spin' : ''}`} />
+                Atualizar Métricas
+              </Button>
+            </div>
           </div>
         </CardHeader>
 

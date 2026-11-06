@@ -57,6 +57,18 @@ export async function trackWaLinkClick(
   const userId = pb.authStore.record?.id || pb.authStore.model?.id || undefined
 
   try {
+    // Disparar evento de clique WhatsApp para o Google Analytics
+    import('@/services/portalAnalyticsService')
+      .then(({ trackPortalWorkEvent }) => {
+        trackPortalWorkEvent('clique_wa_me', {
+          destino_url: targetUrl,
+          origem: currentPath,
+          telefone: TARGET_WA_NUMBER,
+          canal: 'whatsapp',
+        })
+      })
+      .catch(() => {})
+
     // 1. Tentar gravar na coleção dedicada wa_link_clicks
     await pb.collection('wa_link_clicks').create({
       user: userId || null,

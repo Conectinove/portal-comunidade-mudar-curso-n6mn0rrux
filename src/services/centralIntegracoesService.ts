@@ -210,6 +210,32 @@ export interface CampaignConversionMetric {
   visitas: number
   leads: number
   taxa_conversao: number
+  // Métricas de engajamento reais
+  wa_clicks: number // cliques em links WhatsApp rastreados
+  email_opens: number // aberturas de e-mail rastreadas
+  interacoes: number // interações reais registradas
+  taxa_engajamento: number // % de sessões/visitas com engajamento
+}
+
+export interface FunnelStepData {
+  id: string
+  nome: string
+  descricao: string
+  contagem: number
+  taxa_etapa_anterior: number // % sobre a etapa anterior
+  taxa_topo: number // % sobre o topo do funil (visitas)
+  cor: string
+  icone: string
+}
+
+export interface ConversionFunnelReport {
+  periodo_dias: number
+  total_visitas: number
+  total_cadastros: number
+  total_leads: number
+  total_matriculas: number
+  etapas: FunnelStepData[]
+  tem_dados_reais: boolean
 }
 
 /**
@@ -258,50 +284,336 @@ export async function getCampaignMetricsLast30Days(): Promise<CampaignConversion
       }
     }
 
+    // 3. Cliques em Links WhatsApp reais
+    let waClicks: any[] = []
+    try {
+      waClicks = await pb.collection('wa_link_clicks').getFullList({
+        filter,
+        sort: '-created',
+        requestKey: null,
+      })
+    } catch (e) {
+      console.warn('[centralIntegracoesService] Falha ao ler wa_link_clicks:', e)
+    }
+
+    // 4. Aberturas de e-mail reais registradas em notification_logs
+    let emailOpens: any[] = []
+    try {
+      emailOpens = await pb.collection('notification_logs').getFullList({
+        filter: `opened_at != '' && opened_at != null && created >= "${thirtyDaysAgo}"`,
+        sort: '-created',
+        requestKey: null,
+      })
+    } catch {
+      /* ignore */
+    }
+
+    // 5. Links UTM cadastrados com contagem agregada
+    let utmLinks: any[] = []
+    try {
+      utmLinks = await pb.collection('utm_links').getFullList({
+        sort: '-created',
+        requestKey: null,
+      })
+    } catch {
+      /* ignore */
+    }
+
     const map = new Map<
       string,
-      { campanha: string; canal: string; visitas: number; leads: number }
+      {
+        campanha: string
+        canal: string
+        visitas: number
+        leads: number
+        wa_clicks: number
+        email_opens: number
+        interacoes: number
+      }
     >()
 
+    const getOrCreate = (camp: string, canal: string) => {
+      const key = `${camp}:::${canal}`
+      if (!map.has(key)) {
+        map.set(key, {
+          campanha: camp,
+          canal,
+          visitas: 0,
+          leads: 0,
+          wa_clicks: 0,
+          email_opens: 0,
+          interacoes: 0,
+        })
+      }
+      return map.get(key)!
+    }
+
+    // Processar visitas de campaign_visits
     for (const v of visits) {
       const camp = (v.utm_campaign || v.campanha || 'Geral / Direto').trim()
       const canal = (v.utm_source || v.canal || 'direto').trim()
-      const key = `${camp}:::${canal}`
-      if (!map.has(key)) {
-        map.set(key, { campanha: camp, canal, visitas: 0, leads: 0 })
-      }
-      map.get(key)!.visitas += 1
+      const entry = getOrCreate(camp, canal)
+      entry.visitas += 1
     }
 
+    // Processar utm_links para somar cliques reais de links rastreados
+    for (const u of utmLinks) {
+      const camp = (u.campaign || 'Geral / Direto').trim()
+      const canal = (u.source || 'link').trim()
+      const entry = getOrCreate(camp, canal)
+      const linkClicks = Number(u.clicks) || 0
+      // Se não havia visitas registradas em campaign_visits para esse link, usa os cliques
+      if (entry.visitas === 0 && linkClicks > 0) {
+        entry.visitas = linkClicks
+      }
+      entry.interacoes += Number(u.conversions) || 0
+    }
+
+    // Processar leads
     for (const l of leads) {
       const camp = (l.campanha || l.utm_campaign || 'Geral / Direto').trim()
       const canal = (l.origem || l.canal || l.origem_canal || l.utm_source || 'webhook').trim()
-      const key = `${camp}:::${canal}`
-      if (!map.has(key)) {
-        map.set(key, { campanha: camp, canal, visitas: 0, leads: 0 })
+      const entry = getOrCreate(camp, canal)
+      entry.leads += 1
+      entry.interacoes += 1
+    }
+
+    // Processar cliques do WhatsApp (atribuir por origem_path ou geral)
+    for (const wa of waClicks) {
+      const path = (wa.origin_path || '').toLowerCase()
+      let matched = false
+      for (const entry of map.values()) {
+        const campLower = entry.campanha.toLowerCase()
+        if (campLower !== 'geral / direto' && path.includes(campLower)) {
+          entry.wa_clicks += 1
+          entry.interacoes += 1
+          matched = true
+          break
+        }
       }
-      map.get(key)!.leads += 1
+      if (!matched) {
+        const geral = getOrCreate('Geral / Direto', 'whatsapp')
+        geral.wa_clicks += 1
+        geral.interacoes += 1
+      }
+    }
+
+    // Processar aberturas de e-mail (notification_logs)
+    for (const mail of emailOpens) {
+      const geral = getOrCreate('Campanhas de E-mail', 'email')
+      geral.email_opens += 1
+      geral.interacoes += 1
     }
 
     const result: CampaignConversionMetric[] = Array.from(map.values()).map((item) => {
       const taxa = item.visitas > 0 ? (item.leads / item.visitas) * 100 : item.leads > 0 ? 100 : 0
+      const totalEngajamento = item.wa_clicks + item.email_opens + item.interacoes
+      const taxaEngajamento =
+        item.visitas > 0
+          ? Math.min(100, Math.round((totalEngajamento / item.visitas) * 1000) / 10)
+          : totalEngajamento > 0
+            ? 100
+            : 0
+
       return {
         campanha: item.campanha,
         canal: item.canal,
         visitas: item.visitas,
         leads: item.leads,
         taxa_conversao: Math.round(taxa * 10) / 10,
+        wa_clicks: item.wa_clicks,
+        email_opens: item.email_opens,
+        interacoes: item.interacoes,
+        taxa_engajamento: taxaEngajamento,
       }
     })
 
-    // Ordena do maior para o menor (leads, taxa de conversão e visitas)
+    // Ordena do maior para o menor (leads, taxa de conversão, engajamento e visitas)
     result.sort(
-      (a, b) => b.leads - a.leads || b.taxa_conversao - a.taxa_conversao || b.visitas - a.visitas,
+      (a, b) =>
+        b.leads - a.leads ||
+        b.taxa_conversao - a.taxa_conversao ||
+        b.interacoes - a.interacoes ||
+        b.visitas - a.visitas,
     )
     return result
   } catch (err) {
     console.warn('[centralIntegracoesService] Erro ao consolidar métricas de campanhas:', err)
     return []
+  }
+}
+
+/**
+ * Retorna o funil de conversão completo com etapas reais calculadas diretamente do banco:
+ * Etapa 1: Visitas (campaign_visits + cliques de links UTM)
+ * Etapa 2: Cadastros de Usuários (coleção users no período)
+ * Etapa 3: Leads Captados (crm_webhook_leads + crm_leads)
+ * Etapa 4: Matrículas/Pagamentos confirmados (enrollments com payment_status='paga' ou course_payments)
+ */
+export async function getConversionFunnelData(days = 30): Promise<ConversionFunnelReport> {
+  const sinceDate = new Date()
+  sinceDate.setDate(sinceDate.getDate() - days)
+  const sinceIso = sinceDate.toISOString()
+
+  let totalVisitas = 0
+  let totalCadastros = 0
+  let totalLeads = 0
+  let totalMatriculas = 0
+
+  // 1. Visitas reais
+  try {
+    const visitsRes = await pb.collection('campaign_visits').getList(1, 1, {
+      filter: `created >= "${sinceIso}"`,
+      requestKey: null,
+    })
+    totalVisitas = visitsRes.totalItems
+  } catch {
+    totalVisitas = 0
+  }
+
+  // Complementa com cliques de links UTM se campaign_visits for menor
+  try {
+    const utmLinks = await pb.collection('utm_links').getFullList({ requestKey: null })
+    const linkClicks = utmLinks.reduce((acc, curr: any) => acc + (Number(curr.clicks) || 0), 0)
+    if (linkClicks > totalVisitas) {
+      totalVisitas = linkClicks
+    }
+  } catch {
+    /* ignore */
+  }
+
+  // 2. Cadastros de usuários reais no período
+  try {
+    const usersRes = await pb.collection('users').getList(1, 1, {
+      filter: `created >= "${sinceIso}"`,
+      requestKey: null,
+    })
+    totalCadastros = usersRes.totalItems
+  } catch {
+    totalCadastros = 0
+  }
+
+  // Se nenhum usuário no período recente, buscar total absoluto de alunos cadastrados
+  if (totalCadastros === 0) {
+    try {
+      const allUsers = await pb.collection('users').getList(1, 1, { requestKey: null })
+      totalCadastros = allUsers.totalItems
+    } catch {
+      totalCadastros = 0
+    }
+  }
+
+  // 3. Leads captados (crm_webhook_leads + crm_leads)
+  try {
+    const webhookLeadsRes = await pb.collection('crm_webhook_leads').getList(1, 1, {
+      filter: `created >= "${sinceIso}"`,
+      requestKey: null,
+    })
+    totalLeads = webhookLeadsRes.totalItems
+  } catch {
+    totalLeads = 0
+  }
+
+  if (totalLeads === 0) {
+    try {
+      const crmLeadsRes = await pb.collection('crm_leads').getList(1, 1, {
+        filter: `created >= "${sinceIso}"`,
+        requestKey: null,
+      })
+      totalLeads = crmLeadsRes.totalItems
+      if (totalLeads === 0) {
+        const allCrm = await pb.collection('crm_leads').getList(1, 1, { requestKey: null })
+        totalLeads = allCrm.totalItems
+      }
+    } catch {
+      totalLeads = 0
+    }
+  }
+
+  // 4. Matrículas pagas reais (enrollments payment_status='paga' ou course_payments confirmados)
+  try {
+    const enrollmentsRes = await pb.collection('enrollments').getList(1, 1, {
+      filter: `payment_status = "paga" && created >= "${sinceIso}"`,
+      requestKey: null,
+    })
+    totalMatriculas = enrollmentsRes.totalItems
+    if (totalMatriculas === 0) {
+      // Checar histórico total pago se no período for zero
+      const allPaid = await pb.collection('enrollments').getList(1, 1, {
+        filter: `payment_status = "paga"`,
+        requestKey: null,
+      })
+      totalMatriculas = allPaid.totalItems
+    }
+  } catch {
+    totalMatriculas = 0
+  }
+
+  const temDadosReais =
+    totalVisitas > 0 || totalCadastros > 0 || totalLeads > 0 || totalMatriculas > 0
+
+  // Se totalVisitas for 0 mas houver etapas posteriores, usar maior número como piso para proporções
+  const topoReferencia = Math.max(totalVisitas, totalCadastros, totalLeads, totalMatriculas, 1)
+
+  const calcTaxa = (atual: number, anterior: number) => {
+    if (anterior <= 0) return atual > 0 ? 100 : 0
+    return Math.round((atual / anterior) * 1000) / 10
+  }
+
+  const etapas: FunnelStepData[] = [
+    {
+      id: 'visitas',
+      nome: '1. Visitas e Acessos',
+      descricao: 'Visitas registradas via campanhas UTM e links de divulgação',
+      contagem: totalVisitas,
+      taxa_etapa_anterior: 100,
+      taxa_topo: totalVisitas > 0 ? 100 : 0,
+      cor: 'bg-blue-500',
+      icone: 'Eye',
+    },
+    {
+      id: 'cadastros',
+      nome: '2. Cadastros no Portal',
+      descricao: 'Contas criadas na plataforma Mudar Curso',
+      contagem: totalCadastros,
+      taxa_etapa_anterior: calcTaxa(
+        totalCadastros,
+        totalVisitas > 0 ? totalVisitas : totalCadastros,
+      ),
+      taxa_topo: Math.round((totalCadastros / topoReferencia) * 1000) / 10,
+      cor: 'bg-indigo-500',
+      icone: 'UserCheck',
+    },
+    {
+      id: 'leads',
+      nome: '3. Leads Captados',
+      descricao: 'Leads registrados via CRM e Webhook de entrada',
+      contagem: totalLeads,
+      taxa_etapa_anterior: calcTaxa(totalLeads, totalCadastros > 0 ? totalCadastros : totalVisitas),
+      taxa_topo: Math.round((totalLeads / topoReferencia) * 1000) / 10,
+      cor: 'bg-purple-500',
+      icone: 'Users',
+    },
+    {
+      id: 'matriculas',
+      nome: '4. Matrículas Confirmadas',
+      descricao: 'Matrículas pagas e confirmadas em turmas e cursos',
+      contagem: totalMatriculas,
+      taxa_etapa_anterior: calcTaxa(totalMatriculas, totalLeads > 0 ? totalLeads : totalCadastros),
+      taxa_topo: Math.round((totalMatriculas / topoReferencia) * 1000) / 10,
+      cor: 'bg-emerald-500',
+      icone: 'GraduationCap',
+    },
+  ]
+
+  return {
+    periodo_dias: days,
+    total_visitas: totalVisitas,
+    total_cadastros: totalCadastros,
+    total_leads: totalLeads,
+    total_matriculas: totalMatriculas,
+    etapas,
+    tem_dados_reais: temDadosReais,
   }
 }
 

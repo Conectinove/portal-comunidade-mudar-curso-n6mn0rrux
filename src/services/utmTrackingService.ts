@@ -72,6 +72,21 @@ export async function trackUtmEntry(): Promise<void> {
     // Sempre atualizar Last Touch
     localStorage.setItem(STORAGE_KEY_LAST_UTM, JSON.stringify(utm))
 
+    // Notificar Google Analytics sobre a detecção de campanha UTM ativa
+    import('@/services/portalAnalyticsService')
+      .then(({ trackPortalWorkEvent }) => {
+        trackPortalWorkEvent('campanha_utm_detectada', {
+          campanha: utm.utm_campaign,
+          canal: utm.utm_source,
+          origem: utm.utm_medium,
+          metadata: {
+            content: utm.utm_content,
+            term: utm.utm_term,
+          },
+        })
+      })
+      .catch(() => {})
+
     // 2. Gravar visita na coleção utm_links (evitar múltiplos registros na mesma sessão para a mesma URL)
     const sessionKey = `${SESSION_FLAG_VISIT_RECORDED}_${utm.utm_campaign || utm.utm_source}`
     if (sessionStorage.getItem(sessionKey)) {
