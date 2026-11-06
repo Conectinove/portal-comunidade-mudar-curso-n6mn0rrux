@@ -1,0 +1,306 @@
+import { pb } from '@/lib/pocketbase/client'
+
+export interface CompetencyScore {
+  id: string
+  name: string
+  category: string
+  score: number // 0 a 100
+  lessonsCount: number
+  description: string
+  trend: 'up' | 'stable' | 'down'
+}
+
+export interface StudentWeeklyComparison {
+  currentWeek: {
+    lessonsCompleted: number
+    minutesStudied: number
+    xpEarned: number
+  }
+  previousWeek: {
+    lessonsCompleted: number
+    minutesStudied: number
+    xpEarned: number
+  }
+  diff: {
+    lessons: number
+    minutes: number
+    xp: number
+  }
+}
+
+export interface HeatmapDay {
+  dateStr: string // YYYY-MM-DD
+  dayOfMonth: number
+  monthName: string
+  count: number // aulas feitas
+  active: boolean
+}
+
+/**
+ * Calcula o radar de competências do aluno com base nas aulas concluídas e student_performance
+ */
+export async function getStudentCompetencies(userId: string): Promise<{
+  competencies: CompetencyScore[]
+  strongest: CompetencyScore | null
+  weakest: CompetencyScore | null
+}> {
+  try {
+    // 1. Busca progresso do aluno
+    const progressList = await pb.collection('lesson_progress').getFullList({
+      filter: `user = "${userId}" && completed = true`,
+      fields: 'id,lesson,created,updated',
+    })
+
+    // 2. Busca todas as aulas para cruzar módulos e títulos
+    const lessons = await pb.collection('classroom_lessons').getFullList({
+      fields: 'id,title,module,course,duration',
+    })
+
+    const lessonMap = new Map(lessons.map((l) => [l.id, l]))
+
+    // Agrupamento por competência padrão do MudarCurso
+    const categoriesConfig: Record<
+      string,
+      { name: string; keywords: string[]; baseWeight: number; desc: string }
+    > = {
+      teoria_pratica: {
+        name: 'Fundamentos e Teoria Aplicada',
+        keywords: ['introdução', 'conceito', 'fundamento', 'teoria', 'visão geral', 'princípio'],
+        baseWeight: 20,
+        desc: 'Domínio conceitual da metodologia e princípios essenciais.',
+      },
+      execucao_pratica: {
+        name: 'Prática em Ferramentas e Exercícios',
+        keywords: ['prática', 'exercício', 'laboratório', 'mão na massa', 'planilha', 'código'],
+        baseWeight: 25,
+        desc: 'Habilidade de execução técnica e aplicação direta.',
+      },
+      resolucao_problemas: {
+        name: 'Resolução de Problemas e Casos Reais',
+        keywords: ['estudo de caso', 'caso', 'desafio', 'projeto', 'simulado', 'problema'],
+        baseWeight: 20,
+        desc: 'Capacidade analítica frente a cenários complexos do mercado.',
+      },
+      comunicacao_sintese: {
+        name: 'Comunicação e Redação Técnica',
+        keywords: ['redação', 'texto', 'apresentação', 'relatório', 'síntese', 'argumento'],
+        baseWeight: 15,
+        desc: 'Clareza na exposição de ideias e formalização de resultados.',
+      },
+      produtividade_ritmo: {
+        name: 'Produtividade e Ritmo de Aprendizado',
+        keywords: ['produtividade', 'rotina', 'método', 'gestão', 'eficiência', 'estratégia'],
+        baseWeight: 20,
+        desc: 'Consistência de estudo, gestão do tempo e foco.',
+      },
+    }
+
+    const counts: Record<string, number> = {
+      teoria_pratica: 0,
+      execucao_pratica: 0,
+      resolucao_problemas: 0,
+      comunicacao_sintese: 0,
+      produtividade_ritmo: 0,
+    }
+
+    let totalLessonsCompleted = progressList.length
+
+    for (const prog of progressList) {
+      const lesson = lessonMap.get(prog.lesson)
+      const text = ((lesson?.title || '') + ' ' + (lesson?.module || '')).toLowerCase()
+
+      let matched = false
+      for (const [key, cfg] of Object.entries(categoriesConfig)) {
+        if (cfg.keywords.some((kw) => text.includes(kw))) {
+          counts[key] = (counts[key] || 0) + 1
+          matched = true
+        }
+      }
+
+      if (!matched) {
+        // Distribui genericamente
+        counts['execucao_pratica'] = (counts['execucao_pratica'] || 0) + 1
+      }
+    }
+
+    // Busca avaliações extras se existirem
+    let extraBonus = 0
+    try {
+      const perfRecords = await pb.collection('student_performance').getList(1, 10, {
+        filter: `student = "${userId}"`,
+      })
+      if (perfRecords.items.length > 0) {
+        extraBonus = Math.min(25, perfRecords.items.length * 5)
+      }
+    } catch {
+      // Ignora erro
+    }
+
+    const competencies: CompetencyScore[] = Object.entries(categoriesConfig).map(([key, cfg]) => {
+      const completedCount = counts[key] || 0
+      // Cálculo de pontuação proporcional (0 a 100)
+      let rawScore = 30 + Math.min(65, completedCount * 12) + extraBonus
+      if (totalLessonsCompleted === 0) {
+        rawScore = 20
+      }
+      const score = Math.min(100, Math.max(10, Math.round(rawScore)))
+
+      return {
+        id: key,
+        name: cfg.name,
+        category: key,
+        score,
+        lessonsCount: completedCount,
+        description: cfg.desc,
+        trend: score >= 70 ? 'up' : score >= 45 ? 'stable' : 'down',
+      }
+    })
+
+    // Ordena para identificar melhor e pior
+    const sorted = [...competencies].sort((a, b) => b.score - a.score)
+    const strongest = sorted[0] || null
+    const weakest = sorted[sorted.length - 1] || null
+
+    return { competencies, strongest, weakest }
+  } catch (err) {
+    console.warn('[studentCompetencyService] Erro ao carregar competências:', err)
+    return {
+      competencies: [],
+      strongest: null,
+      weakest: null,
+    }
+  }
+}
+
+/**
+ * Compara desempenho "Esta Semana" vs "Semana Anterior"
+ */
+export async function getWeeklyComparison(userId: string): Promise<StudentWeeklyComparison> {
+  try {
+    const now = new Date()
+    // Início da semana atual (últimos 7 dias)
+    const currentWeekStart = new Date(now)
+    currentWeekStart.setDate(now.getDate() - 7)
+    currentWeekStart.setHours(0, 0, 0, 0)
+
+    // Início da semana anterior (8 a 14 dias atrás)
+    const previousWeekStart = new Date(now)
+    previousWeekStart.setDate(now.getDate() - 14)
+    previousWeekStart.setHours(0, 0, 0, 0)
+
+    const prevIso = previousWeekStart.toISOString().replace('T', ' ')
+
+    const progressRecords = await pb.collection('lesson_progress').getFullList({
+      filter: `user = "${userId}" && completed = true && updated >= "${prevIso}"`,
+      fields: 'id,created,updated,lesson',
+    })
+
+    let curLessons = 0
+    let prevLessons = 0
+
+    const currentStartMs = currentWeekStart.getTime()
+
+    for (const p of progressRecords) {
+      const d = new Date(p.updated || p.created).getTime()
+      if (d >= currentStartMs) {
+        curLessons += 1
+      } else {
+        prevLessons += 1
+      }
+    }
+
+    // Média estimada de 25 minutos e 50 XP por aula
+    const curMinutes = curLessons * 25
+    const prevMinutes = prevLessons * 25
+    const curXp = curLessons * 50
+    const prevXp = prevLessons * 50
+
+    return {
+      currentWeek: {
+        lessonsCompleted: curLessons,
+        minutesStudied: curMinutes,
+        xpEarned: curXp,
+      },
+      previousWeek: {
+        lessonsCompleted: prevLessons,
+        minutesStudied: prevMinutes,
+        xpEarned: prevXp,
+      },
+      diff: {
+        lessons: curLessons - prevLessons,
+        minutes: curMinutes - prevMinutes,
+        xp: curXp - prevXp,
+      },
+    }
+  } catch (err) {
+    console.warn('[studentCompetencyService] Erro ao calcular comparação semanal:', err)
+    return {
+      currentWeek: { lessonsCompleted: 0, minutesStudied: 0, xpEarned: 0 },
+      previousWeek: { lessonsCompleted: 0, minutesStudied: 0, xpEarned: 0 },
+      diff: { lessons: 0, minutes: 0, xp: 0 },
+    }
+  }
+}
+
+/**
+ * Retorna os últimos 30 dias para o heatmap visual de estudos
+ */
+export async function getThirtyDaysHeatmap(userId: string): Promise<HeatmapDay[]> {
+  try {
+    const days: HeatmapDay[] = []
+    const now = new Date()
+
+    const thirtyDaysAgo = new Date(now)
+    thirtyDaysAgo.setDate(now.getDate() - 29)
+    thirtyDaysAgo.setHours(0, 0, 0, 0)
+
+    const isoFilter = thirtyDaysAgo.toISOString().replace('T', ' ')
+
+    const records = await pb.collection('lesson_progress').getFullList({
+      filter: `user = "${userId}" && completed = true && updated >= "${isoFilter}"`,
+      fields: 'id,updated,created',
+    })
+
+    // Agrupa por dia YYYY-MM-DD
+    const countsByDay: Record<string, number> = {}
+    for (const r of records) {
+      const dayStr = (r.updated || r.created).slice(0, 10)
+      countsByDay[dayStr] = (countsByDay[dayStr] || 0) + 1
+    }
+
+    const monthNames = [
+      'Jan',
+      'Fev',
+      'Mar',
+      'Abr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Set',
+      'Out',
+      'Nov',
+      'Dez',
+    ]
+
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(now)
+      d.setDate(now.getDate() - i)
+      const dateStr = d.toISOString().slice(0, 10)
+      const count = countsByDay[dateStr] || 0
+
+      days.push({
+        dateStr,
+        dayOfMonth: d.getDate(),
+        monthName: monthNames[d.getMonth()] || '',
+        count,
+        active: count > 0,
+      })
+    }
+
+    return days
+  } catch (err) {
+    console.warn('[studentCompetencyService] Erro no heatmap:', err)
+    return []
+  }
+}

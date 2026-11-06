@@ -12,7 +12,6 @@ import {
   BookOpen,
   Keyboard,
   MessageSquare,
-  AlertCircle,
   TrendingUp,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -41,13 +40,21 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { getStudentPerformance } from '@/services/studentPerformanceService'
 import { listUserLessonProgress } from '@/services/community'
-import { notifyGoalCreated, notifyGoalAchieved } from '@/services/notificationService'
+import {
+  dispatchGoalCreated,
+  dispatchGoalAchieved,
+} from '@/services/studentGoalNotificationService'
+import {
+  calculateStudentCompetencies,
+  type StudentCompetencyItem,
+} from '@/services/studentCompetencyService'
 
 export type TargetMetric =
   | 'aulas_concluidas'
   | 'minutos_digitacao'
   | 'posts'
   | 'ofensiva'
+  | 'competencia'
   | 'personalizada'
 
 export interface StudentGoalItem {
@@ -77,6 +84,13 @@ const METRIC_OPTIONS: Array<{
   unit: string
   defaultTarget: number
 }> = [
+  {
+    value: 'competencia',
+    label: 'Competência do Radar (Desempenho Real)',
+    icon: TrendingUp,
+    unit: '%',
+    defaultTarget: 80,
+  },
   {
     value: 'aulas_concluidas',
     label: 'Aulas Concluídas',
@@ -135,6 +149,10 @@ export function StudentGoalsManager() {
     streakDays: 0,
   })
 
+  // Competências reais calculadas
+  const [competencies, setCompetencies] = useState<StudentCompetencyItem[]>([])
+  const [selectedCompetencyId, setSelectedCompetencyId] = useState<string>('teorico')
+
   // Modal de Criar / Editar
   const [modalOpen, setModalOpen] = useState(false)
   const [editingGoal, setEditingGoal] = useState<StudentGoalItem | null>(null)
@@ -143,15 +161,15 @@ export function StudentGoalsManager() {
   // Formulário
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [metric, setMetric] = useState<TargetMetric>('aulas_concluidas')
-  const [targetValue, setTargetValue] = useState<number>(10)
+  const [metric, setMetric] = useState<TargetMetric>('competencia')
+  const [targetValue, setTargetValue] = useState<number>(80)
   const [currentValue, setCurrentValue] = useState<number>(0)
   const [dueDate, setDueDate] = useState('')
   const [goalType, setGoalType] = useState<
     'aprendizagem' | 'aplicacao' | 'portfolio' | 'carreira' | 'frequencia'
   >('aprendizagem')
 
-  // Carrega métricas reais do usuário
+  // Carrega métricas e competências reais do usuário
   const loadRealMetrics = useCallback(async () => {
     if (!user?.id) return
     try {
@@ -174,10 +192,17 @@ export function StudentGoalsManager() {
         postsCount,
         streakDays,
       })
+
+      // Calcula radar de competências reais
+      const compReport = await calculateStudentCompetencies(user.id, perf, progressList)
+      setCompetencies(compReport.competencies)
+      if (compReport.competencies.length > 0 && !selectedCompetencyId) {
+        setSelectedCompetencyId(compReport.competencies[0].id)
+      }
     } catch (err) {
       console.warn('Erro ao carregar métricas reais do aluno:', err)
     }
-  }, [user?.id, user?.streak])
+  }, [user?.id, user?.streak, selectedCompetencyId])
 
   // Carrega metas da coleção student_goals
   const loadGoals = useCallback(async () => {
@@ -205,18 +230,24 @@ export function StudentGoalsManager() {
     void loadGoals()
   }, [loadRealMetrics, loadGoals])
 
-  // Resolve o valor atual de uma meta baseado no estado real ou manual
+  // Resolve o valor atual de uma meta baseado no estado real, competência ou manual
   const resolveCurrentValue = useCallback(
     (goal: StudentGoalItem): number => {
-      const m = goal.target_metric as TargetMetric | undefined
-      if (m === 'aulas_concluidas') return realMetrics.completedLessons
-      if (m === 'minutos_digitacao') return realMetrics.typingMinutes
-      if (m === 'posts') return realMetrics.postsCount
-      if (m === 'ofensiva') return realMetrics.streakDays
-      // Fallback para current_value registrado manualmente
+      const rawMetric = String(goal.target_metric || '')
+      if (rawMetric.startsWith('competencia:') || rawMetric === 'competencia') {
+        const compId = rawMetric.includes(':') ? rawMetric.split(':')[1] : goal.criteria
+        const found = competencies.find((c) => c.id === compId)
+        if (found) return found.level
+        return Number(goal.current_value) || 0
+      }
+      if (rawMetric === 'aulas_concluidas') return realMetrics.completedLessons
+      if (rawMetric === 'minutos_digitacao') return realMetrics.typingMinutes
+      if (rawMetric === 'posts') return realMetrics.postsCount
+      if (rawMetric === 'ofensiva') return realMetrics.streakDays
+      // Fallback para current_value registrado
       return Number(goal.current_value) || 0
     },
-    [realMetrics],
+    [realMetrics, competencies],
   )
 
   // Abertura do Modal de Criação
@@ -224,9 +255,17 @@ export function StudentGoalsManager() {
     setEditingGoal(null)
     setTitle('')
     setDescription('')
-    setMetric('aulas_concluidas')
-    setTargetValue(10)
-    setCurrentValue(realMetrics.completedLessons)
+    setMetric('competencia')
+    const firstComp = competencies[0]
+    if (firstComp) {
+      setSelectedCompetencyId(firstComp.id)
+      setTargetValue(Math.min(100, Math.max(firstComp.level + 15, 80)))
+      setCurrentValue(firstComp.level)
+      setTitle(`Dominar ${firstComp.name} (${Math.min(100, Math.max(firstComp.level + 15, 80))}%)`)
+    } else {
+      setTargetValue(80)
+      setCurrentValue(0)
+    }
     setGoalType('aprendizagem')
 
     const in30Days = new Date()
@@ -240,13 +279,35 @@ export function StudentGoalsManager() {
     setEditingGoal(goal)
     setTitle(goal.title || goal.description || '')
     setDescription(goal.description || '')
-    const goalMetric = (goal.target_metric as TargetMetric) || 'aulas_concluidas'
-    setMetric(goalMetric)
+
+    const rawMetric = String(goal.target_metric || '')
+    if (rawMetric.startsWith('competencia:') || rawMetric === 'competencia') {
+      setMetric('competencia')
+      const compId = rawMetric.includes(':') ? rawMetric.split(':')[1] : goal.criteria || 'teorico'
+      setSelectedCompetencyId(compId)
+    } else {
+      setMetric((goal.target_metric as TargetMetric) || 'aulas_concluidas')
+    }
+
     setTargetValue(Number(goal.target_value) || 10)
     setCurrentValue(Number(goal.current_value) || resolveCurrentValue(goal))
     setGoalType(goal.type || 'aprendizagem')
     setDueDate(goal.due_date ? goal.due_date.slice(0, 10) : '')
     setModalOpen(true)
+  }
+
+  // Quando o usuário muda a competência selecionada no modal
+  const handleCompetencySelect = (compId: string) => {
+    setSelectedCompetencyId(compId)
+    const comp = competencies.find((c) => c.id === compId)
+    if (comp) {
+      setCurrentValue(comp.level)
+      const nextTarget = Math.min(100, Math.max(comp.level + 15, 80))
+      setTargetValue(nextTarget)
+      if (!title || title.startsWith('Dominar ')) {
+        setTitle(`Dominar ${comp.name} (${nextTarget}%)`)
+      }
+    }
   }
 
   // Salvar (Criar ou Atualizar)
@@ -273,25 +334,33 @@ export function StudentGoalsManager() {
 
     setSaving(true)
     try {
-      const autoCurrent =
-        metric === 'personalizada'
-          ? currentValue
-          : resolveCurrentValue({ target_metric: metric } as any)
+      let finalMetricString: string = metric
+      let autoCurrent = currentValue
+
+      if (metric === 'competencia') {
+        finalMetricString = `competencia:${selectedCompetencyId}`
+        const comp = competencies.find((c) => c.id === selectedCompetencyId)
+        autoCurrent = comp?.level || 0
+      } else if (metric === 'personalizada') {
+        autoCurrent = currentValue
+      } else {
+        autoCurrent = resolveCurrentValue({ target_metric: metric } as any)
+      }
 
       const payload: Record<string, any> = {
         student: user.id,
         title: cleanTitle,
         description: description.trim() || cleanTitle,
         type: goalType,
-        target_metric: metric,
+        target_metric: finalMetricString,
         target_value: Number(targetValue),
         current_value: Number(autoCurrent),
+        criteria: metric === 'competencia' ? selectedCompetencyId : undefined,
         due_date: dueDate ? new Date(`${dueDate}T23:59:59`).toISOString() : undefined,
         origin: 'aluno',
       }
 
       if (editingGoal) {
-        // Se já atingiu a meta na edição, pode manter status concluída
         const updated = await pb
           .collection('student_goals')
           .update<StudentGoalItem>(editingGoal.id, payload)
@@ -310,10 +379,10 @@ export function StudentGoalsManager() {
         const created = await pb.collection('student_goals').create<StudentGoalItem>(payload)
         setGoals((prev) => [created, ...prev])
 
-        // Dispara notificação no sino do aluno
-        void notifyGoalCreated(user.id, cleanTitle)
+        // Dispara notificação multicanal (portal, e-mail transacional, navegador, whatsapp)
+        void dispatchGoalCreated(user.id, cleanTitle, user.email, user.name)
         if (payload.status === 'concluida') {
-          void notifyGoalAchieved(user.id, cleanTitle)
+          void dispatchGoalAchieved(user.id, cleanTitle, user.email, user.name)
         }
 
         toast({
@@ -350,7 +419,7 @@ export function StudentGoalsManager() {
       setGoals((prev) => prev.map((g) => (g.id === updated.id ? updated : g)))
 
       if (isNowCompleted) {
-        void notifyGoalAchieved(user.id, goal.title || goal.description)
+        void dispatchGoalAchieved(user.id, goal.title || goal.description, user.email, user.name)
         toast({
           title: 'Parabéns pela conquista! 🏆',
           description: `Você concluiu a meta "${goal.title || goal.description}".`,
@@ -399,6 +468,8 @@ export function StudentGoalsManager() {
   const activeCount = goals.filter((g) => g.status !== 'concluida').length
   const completedCount = goals.filter((g) => g.status === 'concluida').length
 
+  const activeCompForModal = competencies.find((c) => c.id === selectedCompetencyId)
+
   return (
     <section
       aria-label="Minhas Metas de Estudo"
@@ -419,8 +490,8 @@ export function StudentGoalsManager() {
             </Badge>
           </div>
           <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-            Defina metas de estudo com cálculo automático de progresso a partir do seu desempenho
-            real no portal.
+            Defina metas por competência do seu radar ou métricas dinâmicas com cálculo automático
+            de progresso a partir do seu desempenho real.
           </p>
         </div>
 
@@ -539,9 +610,29 @@ export function StudentGoalsManager() {
             const current = resolveCurrentValue(goal)
             const target = Number(goal.target_value) || 1
             const percent = Math.min(100, Math.round((current / target) * 100))
-            const opt = METRIC_OPTIONS.find((m) => m.value === goal.target_metric)
-            const IconComp = opt?.icon || Target
-            const unit = opt?.unit || 'un'
+
+            const rawMetric = String(goal.target_metric || '')
+            const isCompetencyGoal =
+              rawMetric.startsWith('competencia:') || rawMetric === 'competencia'
+
+            let label = 'Meta Personalizada'
+            let unit = 'un'
+            let IconComp = Target
+
+            if (isCompetencyGoal) {
+              const compId = rawMetric.includes(':') ? rawMetric.split(':')[1] : goal.criteria
+              const found = competencies.find((c) => c.id === compId)
+              label = found ? `Competência: ${found.name}` : 'Competência do Radar'
+              unit = '%'
+              IconComp = TrendingUp
+            } else {
+              const opt = METRIC_OPTIONS.find((m) => m.value === goal.target_metric)
+              if (opt) {
+                label = opt.label
+                unit = opt.unit
+                IconComp = opt.icon
+              }
+            }
 
             const formattedDeadline = goal.due_date
               ? new Date(goal.due_date).toLocaleDateString('pt-BR')
@@ -574,7 +665,7 @@ export function StudentGoalsManager() {
                           {goal.title || goal.description}
                         </h4>
                         <span className="text-[11px] font-semibold text-zinc-500 line-clamp-1">
-                          {opt?.label || 'Meta Personalizada'}
+                          {label}
                         </span>
                       </div>
                     </div>
@@ -679,8 +770,8 @@ export function StudentGoalsManager() {
               {editingGoal ? 'Editar Meta de Estudos' : 'Nova Meta de Estudos'}
             </DialogTitle>
             <DialogDescription className="text-xs text-zinc-500">
-              Escolha uma métrica dinâmica para calcular o progresso automaticamente a partir do
-              portal.
+              Escolha uma métrica dinâmica ou competência do seu radar para calcular o progresso
+              automaticamente a partir do portal.
             </DialogDescription>
           </DialogHeader>
 
@@ -692,22 +783,31 @@ export function StudentGoalsManager() {
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex: Concluir 15 aulas neste mês"
+                placeholder="Ex: Dominar Conteúdo Teórico (85%)"
                 className="h-9 text-xs rounded-xl"
               />
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                Métrica de Acompanhamento *
+                Tipo / Métrica de Acompanhamento *
               </Label>
               <Select
                 value={metric}
                 onValueChange={(val) => {
                   const m = val as TargetMetric
                   setMetric(m)
-                  const opt = METRIC_OPTIONS.find((o) => o.value === m)
-                  if (opt) setTargetValue(opt.defaultTarget)
+                  if (m === 'competencia') {
+                    const first = competencies[0]
+                    if (first) {
+                      setSelectedCompetencyId(first.id)
+                      setTargetValue(Math.min(100, Math.max(first.level + 15, 80)))
+                      setCurrentValue(first.level)
+                    }
+                  } else {
+                    const opt = METRIC_OPTIONS.find((o) => o.value === m)
+                    if (opt) setTargetValue(opt.defaultTarget)
+                  }
                 }}
               >
                 <SelectTrigger className="h-9 text-xs rounded-xl">
@@ -723,14 +823,50 @@ export function StudentGoalsManager() {
               </Select>
             </div>
 
+            {/* Seletor Dinâmico de Competência do Radar */}
+            {metric === 'competencia' && (
+              <div className="space-y-2 p-3 rounded-2xl bg-violet-50/60 border border-violet-100 dark:bg-zinc-800/60 dark:border-zinc-700">
+                <Label className="text-xs font-bold text-violet-900 dark:text-violet-200">
+                  Competência do Radar do Aluno
+                </Label>
+                <Select value={selectedCompetencyId} onValueChange={handleCompetencySelect}>
+                  <SelectTrigger className="h-9 text-xs rounded-xl bg-white dark:bg-zinc-900">
+                    <SelectValue placeholder="Selecione a competência" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {competencies.map((comp) => (
+                      <SelectItem key={comp.id} value={comp.id} className="text-xs font-semibold">
+                        {comp.name} — Nível atual: {comp.level}%
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {activeCompForModal && (
+                  <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-400 pt-1">
+                    <span>
+                      Nível atual aferido:{' '}
+                      <strong className="text-violet-700 dark:text-violet-300 font-bold">
+                        {activeCompForModal.level}%
+                      </strong>
+                    </span>
+                    <span className="text-[10px] text-zinc-500">
+                      Peso no radar: {activeCompForModal.weight}x
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                  Alvo Desejado *
+                  {metric === 'competencia' ? 'Nível Alvo (% desejado) *' : 'Alvo Desejado *'}
                 </Label>
                 <Input
                   type="number"
                   min={1}
+                  max={metric === 'competencia' ? 100 : undefined}
                   value={targetValue}
                   onChange={(e) => setTargetValue(Math.max(1, Number(e.target.value) || 1))}
                   className="h-9 text-xs rounded-xl"
@@ -772,7 +908,7 @@ export function StudentGoalsManager() {
               <Input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ex: Focar no módulo de formatação e exercícios práticos"
+                placeholder="Ex: Focar no módulo prático e simulados para subir o nível"
                 className="h-9 text-xs rounded-xl"
               />
             </div>
