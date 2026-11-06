@@ -446,7 +446,7 @@ export async function getAdPlatformsConfig(): Promise<AdPlatformsConfig> {
 
   // 2. Se metaPixel ou outros ainda não vieram, mesclar com marketing_tracking_config
   try {
-    const marketingConfig = await getTrackingConfig()
+    const marketingConfig = (await getTrackingConfig()) as any
     if (marketingConfig) {
       if (!metaPixel || metaPixel === DEFAULT_META_PIXEL) {
         metaPixel =
@@ -514,12 +514,11 @@ export async function saveAdPlatformsConfig(config: AdPlatformsConfig): Promise<
     await saveTrackingConfig({
       ...currentMkt,
       meta_pixel_id: payloadToSave.meta_pixel_id,
-      facebook_pixel_id: payloadToSave.meta_pixel_id,
       tiktok_pixel_id: payloadToSave.tiktok_pixel_id,
       google_ads_conversion_id: payloadToSave.google_ads_conversion_id,
       ga_measurement_id: finalGa,
       ga4_id: finalGa,
-    })
+    } as any)
   } catch (err) {
     console.warn('[saveAdPlatformsConfig] Aviso ao sincronizar marketing_tracking_config:', err)
   }

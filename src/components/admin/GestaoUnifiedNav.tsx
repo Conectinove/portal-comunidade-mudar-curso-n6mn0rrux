@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   Layers,
   Settings,
+  Globe,
   X,
   ExternalLink,
   Menu,
