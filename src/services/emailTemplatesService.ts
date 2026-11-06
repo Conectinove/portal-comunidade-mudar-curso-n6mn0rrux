@@ -236,24 +236,26 @@ export function interpolateVariables(
     titulo?: string
     prazo?: string
     link?: string
-    [key: string]: string | undefined
+    [key: string]: string | number | undefined
   },
 ): string {
   let result = text
   const values: Record<string, string> = {
-    nome: variables.nome || 'Aluno',
-    titulo: variables.titulo || 'Atividade de Estudos',
-    prazo: variables.prazo || 'Em breve',
-    curso: (variables.curso as string) || 'Curso MudarCurso',
-    xp: (variables.xp as string) || '20',
-    nota: (variables.nota as string) || '100',
-    feedback: (variables.feedback as string) || 'Parabéns pelo progresso!',
-    data: (variables.data as string) || 'Em breve',
+    nome: variables.nome ? String(variables.nome) : 'Aluno',
+    titulo: variables.titulo ? String(variables.titulo) : 'Atividade de Estudos',
+    prazo: variables.prazo ? String(variables.prazo) : 'Em breve',
+    curso: variables.curso !== undefined ? String(variables.curso) : 'Curso MudarCurso',
+    xp: variables.xp !== undefined ? String(variables.xp) : '20',
+    nota: variables.nota !== undefined ? String(variables.nota) : '100',
+    feedback:
+      variables.feedback !== undefined ? String(variables.feedback) : 'Parabéns pelo progresso!',
+    data: variables.data !== undefined ? String(variables.data) : 'Em breve',
     link:
-      variables.link ||
-      (typeof window !== 'undefined'
-        ? `${window.location.origin}/aluno`
-        : 'https://mudarcurso.com.br/aluno'),
+      variables.link !== undefined
+        ? String(variables.link)
+        : typeof window !== 'undefined'
+          ? `${window.location.origin}/aluno`
+          : 'https://mudarcurso.com.br/aluno',
   }
 
   // Interpola {{chave}} e {{ chave }}
@@ -266,7 +268,7 @@ export function interpolateVariables(
   Object.entries(variables).forEach(([k, val]) => {
     if (val !== undefined && !values[k]) {
       const regex = new RegExp(`{{\\s*${k}\\s*}}`, 'gi')
-      result = result.replace(regex, val)
+      result = result.replace(regex, String(val))
     }
   })
 
