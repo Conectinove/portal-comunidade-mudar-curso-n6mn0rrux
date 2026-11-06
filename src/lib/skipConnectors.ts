@@ -1,6 +1,7 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
+import { useEffect, useState, useCallback } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -132,4 +133,52 @@ export const execute = async (
   // the check above does not narrow unknown to string | null.
   const error = typeof rawError === 'string' ? rawError : null
   return { successful: res.successful, data: res.data, error }
+}
+
+/** Hook state for useSkipConnector */
+export interface UseSkipConnectorReturn {
+  status: ConnectorStatus | 'loading' | 'error'
+  isConnected: boolean
+  loading: boolean
+  error: string | null
+  refresh: () => Promise<void>
+}
+
+/**
+ * Hook to read connector status for a specific toolkit (e.g. 'googlecalendar', 'outlook').
+ * Stable implementation returning {status, isConnected, loading, error, refresh}.
+ */
+export function useSkipConnector(toolkit: string): UseSkipConnectorReturn {
+  const [status, setStatus] = useState<ConnectorStatus | 'loading' | 'error'>('loading')
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const list = await listConnectors()
+      const found = list.find((c) => c.toolkit.toLowerCase() === toolkit.toLowerCase())
+      const s = found?.status || 'not_connected'
+      setStatus(s)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao carregar conector'
+      setError(msg)
+      setStatus('not_connected')
+    } finally {
+      setLoading(false)
+    }
+  }, [toolkit])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  return {
+    status,
+    isConnected: status === 'connected',
+    loading,
+    error,
+    refresh,
+  }
 }
