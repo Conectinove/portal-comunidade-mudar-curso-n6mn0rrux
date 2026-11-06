@@ -104,9 +104,11 @@ export const AnalyticsScriptInjector: React.FC = () => {
         }
 
         // -------------------------------------------------------------
-        // D) TIKTOK ADS & LINKEDIN ADS (MULTI-PLATFORM ENGINE)
+        // D) TIKTOK, LINKEDIN, PINTEREST & TABOOLA (MULTI-PLATFORM ENGINE)
         // -------------------------------------------------------------
         const { multiPlatformAdsService } = await import('@/services/multiPlatformAdsService')
+        // Invalida cache local para forçar nova leitura se as configs mudaram
+        ;(multiPlatformAdsService as any).configCache = null
         await multiPlatformAdsService.initClientScripts()
       } catch (err) {
         console.warn('[AnalyticsScriptInjector] Aviso ao configurar scripts de telemetria:', err)

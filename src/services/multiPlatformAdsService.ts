@@ -38,6 +38,7 @@ export interface MultiPlatformAdConfig {
   // Bing / Microsoft Ads
   bing_uet_id?: string
   bing_conversion_label?: string
+  taboola_pixel_id?: string
   enabled: boolean
 }
 
@@ -61,6 +62,7 @@ export const DEFAULT_MULTI_PLATFORM_CONFIG: MultiPlatformAdConfig = {
   x_ads_account_id: '',
   bing_uet_id: '',
   bing_conversion_label: '',
+  taboola_pixel_id: '',
   enabled: true,
 }
 
@@ -772,10 +774,38 @@ class MultiPlatformAdsService {
           ...DEFAULT_MULTI_PLATFORM_CONFIG,
           ...parsed,
         }
-        return this.configCache!
       }
     } catch {
       // fallback abaixo
+    }
+
+    // Também verificar ad_platforms_config (Central de Integrações)
+    try {
+      const adRec = await pb
+        .collection('app_settings')
+        .getFirstListItem(`key = 'ad_platforms_config'`, { requestKey: null })
+        .catch(() => null)
+
+      if (adRec?.value_text) {
+        const adData = JSON.parse(adRec.value_text)
+        this.configCache = {
+          ...(this.configCache || DEFAULT_MULTI_PLATFORM_CONFIG),
+          google_ads_conversion_id:
+            adData.google_ads_conversion_id || this.configCache?.google_ads_conversion_id || '',
+          facebook_pixel_id: adData.meta_pixel_id || this.configCache?.facebook_pixel_id || '',
+          tiktok_pixel_id: adData.tiktok_pixel_id || this.configCache?.tiktok_pixel_id || '',
+          linkedin_partner_id:
+            adData.linkedin_insight_tag || this.configCache?.linkedin_partner_id || '',
+          pinterest_tag_id: adData.pinterest_tag_id || this.configCache?.pinterest_tag_id || '',
+          taboola_pixel_id: adData.taboola_pixel_id || this.configCache?.taboola_pixel_id || '',
+        }
+      }
+    } catch {
+      // fallback
+    }
+
+    if (this.configCache) {
+      return this.configCache
     }
 
     // Fallback: verificar se há tiktok_pixel_id em marketing_seo_tracking_config
@@ -1086,6 +1116,31 @@ class MultiPlatformAdsService {
       }
     } else if (existingBing) {
       existingBing.remove()
+    }
+
+    // 7. Taboola Pixel (trc)
+    const taboolaId = config.taboola_pixel_id?.trim()
+    const TABOOLA_SCRIPT_ID = 'taboola-pixel-script'
+    const existingTaboola = document.getElementById(TABOOLA_SCRIPT_ID)
+
+    if (taboolaId && taboolaId.length >= 3) {
+      if (!existingTaboola) {
+        try {
+          win._tfa = win._tfa || []
+          win._tfa.push({ notify: 'event', name: 'page_view', id: taboolaId })
+          const s = document.createElement('script')
+          s.type = 'text/javascript'
+          s.async = true
+          s.src = `https://cdn.taboola.com/libtrc/unip/${taboolaId}/tfa.js`
+          s.id = TABOOLA_SCRIPT_ID
+          const head = document.getElementsByTagName('head')[0]
+          head?.appendChild(s)
+        } catch (e) {
+          console.warn('[MultiPlatformAds] Falha ao inicializar Taboola Pixel:', e)
+        }
+      }
+    } else if (existingTaboola) {
+      existingTaboola.remove()
     }
   }
 

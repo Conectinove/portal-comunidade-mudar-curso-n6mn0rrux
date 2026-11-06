@@ -17,49 +17,6 @@ export interface ConnectorResult {
   error: string | null
 }
 
-import { useState, useEffect, useCallback } from 'react'
-
-export interface UseSkipConnectorReturn {
-  status: ConnectorStatus
-  isConnected: boolean
-  loading: boolean
-  error: string | null
-  refresh: () => Promise<void>
-}
-
-export function useSkipConnector(toolkit: string): UseSkipConnectorReturn {
-  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const refresh = useCallback(async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      const list = await listConnectors()
-      const found = list.find((c) => c.toolkit === toolkit)
-      setStatus(found ? found.status : 'not_connected')
-    } catch (err: any) {
-      setError(err?.message || 'Erro ao carregar status do conector')
-      setStatus('not_connected')
-    } finally {
-      setLoading(false)
-    }
-  }, [toolkit])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
-  return {
-    status,
-    isConnected: status === 'connected',
-    loading,
-    error,
-    refresh,
-  }
-}
-
 // Answers are checked before use: a wrong shape is an error, never a guess.
 const unexpected = (what: string): never => {
   throw new Error(`Unexpected connectors answer: ${what}`)

@@ -26,7 +26,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
-import { useSkipConnector } from '@/lib/skipConnectors'
+import { listConnectors, type ConnectorStatus } from '@/lib/skipConnectors'
 import { useToast } from '@/hooks/use-toast'
 import {
   listGoogleCalendarEvents,
@@ -36,10 +36,43 @@ import {
   type CalendarEventItem,
 } from '@/services/studentUnifiedCalendarService'
 
+function useLocalConnector(toolkit: string) {
+  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const list = await listConnectors()
+      const found = list.find((c) => c.toolkit === toolkit)
+      setStatus(found ? found.status : 'not_connected')
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao verificar conexão')
+      setStatus('not_connected')
+    } finally {
+      setLoading(false)
+    }
+  }, [toolkit])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  return {
+    status,
+    isConnected: status === 'connected',
+    loading,
+    error,
+    refresh,
+  }
+}
+
 export function StudentGoogleCalendarPanel() {
   const { toast } = useToast()
-  const googleConn = useSkipConnector('googlecalendar')
-  const outlookConn = useSkipConnector('outlook')
+  const googleConn = useLocalConnector('googlecalendar')
+  const outlookConn = useLocalConnector('outlook')
 
   // Provedor ativo
   const [activeProvider, setActiveProvider] = useState<'google' | 'outlook' | 'ics'>('google')

@@ -16,7 +16,13 @@ import {
   saveAdPlatformsConfig,
   getAdminMasterEmail,
   saveAdminMasterEmail,
+  getCrmLeadsEmail,
+  saveCrmLeadsEmail,
+  listCrmWebhookLeads,
+  getCampaignMetricsLast30Days,
   AdPlatformsConfig,
+  CrmLeadItem,
+  CampaignConversionMetric,
 } from '@/services/centralIntegracoesService'
 import {
   Globe,
@@ -33,6 +39,14 @@ import {
   ShieldCheck,
   ExternalLink,
   Flame,
+  Users,
+  Target,
+  ArrowUpRight,
+  TrendingUp,
+  Inbox,
+  Sparkles,
+  Phone,
+  Calendar,
 } from 'lucide-react'
 
 export const AdminCentralIntegracoesTab: React.FC = () => {
@@ -73,14 +87,28 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
   const [adminEmail, setAdminEmail] = useState('')
   const [adminEmailLoading, setAdminEmailLoading] = useState(false)
 
-  // Carregamento inicial de todas as credenciais/URLs
+  // 5. E-mail para Leads (CRM Webhook notifications)
+  const [leadsEmail, setLeadsEmail] = useState('')
+  const [leadsEmailLoading, setLeadsEmailLoading] = useState(false)
+
+  // 6. Painel de Leads Reais (crm_webhook_leads)
+  const [leadsList, setLeadsList] = useState<CrmLeadItem[]>([])
+  const [leadsTotal, setLeadsTotal] = useState<number>(0)
+  const [leadsLoading, setLeadsLoading] = useState<boolean>(false)
+
+  // 7. Painel de Campanhas (últimos 30 dias - visitas, leads, conversão)
+  const [campaignMetrics, setCampaignMetrics] = useState<CampaignConversionMetric[]>([])
+  const [campaignsLoading, setCampaignsLoading] = useState<boolean>(false)
+
+  // Carregamento inicial de todas as credenciais/URLs e dados reais
   const loadAllConfigs = async () => {
     try {
-      const [crm, suri, ads, email] = await Promise.all([
+      const [crm, suri, ads, email, crmEmail] = await Promise.all([
         getCrmWebhookConfig(),
         getSuriWebhookConfig(),
         getAdPlatformsConfig(),
         getAdminMasterEmail(),
+        getCrmLeadsEmail(),
       ])
 
       setCrmUrl(crm.webhook_url || '')
@@ -88,6 +116,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
       setSuriStatus(suri.status)
       setAdsConfig(ads)
       setAdminEmail(email || '')
+      setLeadsEmail(crmEmail || '')
     } catch (err) {
       console.error('[AdminCentralIntegracoesTab] Erro ao carregar configurações:', err)
       toast({
@@ -98,8 +127,28 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
     }
   }
 
+  const loadLeadsAndCampaigns = async () => {
+    setLeadsLoading(true)
+    setCampaignsLoading(true)
+    try {
+      const [leadsRes, campRes] = await Promise.all([
+        listCrmWebhookLeads(15),
+        getCampaignMetricsLast30Days(),
+      ])
+      setLeadsList(leadsRes.items)
+      setLeadsTotal(leadsRes.total)
+      setCampaignMetrics(campRes)
+    } catch (err) {
+      console.warn('[AdminCentralIntegracoesTab] Erro ao carregar dados de leads/campanhas:', err)
+    } finally {
+      setLeadsLoading(false)
+      setCampaignsLoading(false)
+    }
+  }
+
   useEffect(() => {
     void loadAllConfigs()
+    void loadLeadsAndCampaigns()
   }, [])
 
   // -------------------------------------------------------------
@@ -221,14 +270,14 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
       const ok = await saveAdPlatformsConfig(adsConfig)
       if (ok) {
         toast({
-          title: 'Plataformas de Anúncios Salvas',
+          title: 'Pixels e Tags Salvas',
           description:
-            'Pixels atualizados e sincronizados com Google Analytics e telemetria de marketing!',
+            'As credenciais das plataformas de anúncios foram atualizadas e injetadas com sucesso!',
         })
       } else {
         toast({
           title: 'Erro ao salvar',
-          description: 'Não foi possível salvar os IDs das plataformas de anúncios.',
+          description: 'Houve uma falha ao salvar as configurações de anúncios.',
           variant: 'destructive',
         })
       }
@@ -238,7 +287,33 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
   }
 
   // -------------------------------------------------------------
-  // Ações do E-mail do Administrador Master
+  // Ações do E-mail de Leads
+  // -------------------------------------------------------------
+  const handleSaveLeadsEmail = async () => {
+    setLeadsEmailLoading(true)
+    try {
+      const ok = await saveCrmLeadsEmail(leadsEmail)
+      if (ok) {
+        toast({
+          title: 'E-mail de Leads Salvo',
+          description: leadsEmail.trim()
+            ? `Novos leads recebidos pelo webhook notificarão ${leadsEmail.trim()}.`
+            : 'E-mail removido. Novos leads não enviarão notificação direta.',
+        })
+      } else {
+        toast({
+          title: 'Erro ao salvar',
+          description: 'Não foi possível salvar o e-mail de leads.',
+          variant: 'destructive',
+        })
+      }
+    } finally {
+      setLeadsEmailLoading(false)
+    }
+  }
+
+  // -------------------------------------------------------------
+  // Ações do E-mail Master
   // -------------------------------------------------------------
   const handleSaveAdminEmail = async () => {
     if (!adminEmail.trim() || !adminEmail.includes('@')) {
@@ -627,11 +702,58 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                     className="font-mono text-xs"
                   />
                 </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="linkedin_insight_tag" className="text-xs font-medium">
+                    LinkedIn Insight Partner ID
+                  </Label>
+                  <Input
+                    id="linkedin_insight_tag"
+                    placeholder="Ex: 1234567"
+                    value={adsConfig.linkedin_insight_tag || ''}
+                    onChange={(e) =>
+                      setAdsConfig({ ...adsConfig, linkedin_insight_tag: e.target.value })
+                    }
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pinterest_tag_id" className="text-xs font-medium">
+                    Pinterest Tag ID
+                  </Label>
+                  <Input
+                    id="pinterest_tag_id"
+                    placeholder="Ex: 2612345678901"
+                    value={adsConfig.pinterest_tag_id || ''}
+                    onChange={(e) =>
+                      setAdsConfig({ ...adsConfig, pinterest_tag_id: e.target.value })
+                    }
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="taboola_pixel_id" className="text-xs font-medium">
+                    Taboola Pixel ID (Conta)
+                  </Label>
+                  <Input
+                    id="taboola_pixel_id"
+                    placeholder="Ex: 1234567"
+                    value={adsConfig.taboola_pixel_id || ''}
+                    onChange={(e) =>
+                      setAdsConfig({ ...adsConfig, taboola_pixel_id: e.target.value })
+                    }
+                    className="font-mono text-xs"
+                  />
+                </div>
               </div>
 
               <p className="text-xs text-muted-foreground pt-1">
-                Valores vazios não são injetados. O Google Analytics é sincronizado automaticamente
-                com o <span className="font-semibold">AnalyticsScriptInjector</span> em tempo real.
+                Valores vazios não são injetados. Scripts do Google Ads, LinkedIn, Pinterest e
+                Taboola são carregados dinamicamente pelo{' '}
+                <span className="font-semibold">AnalyticsScriptInjector</span> apenas quando
+                preenchidos.
               </p>
             </CardContent>
           </div>
@@ -654,7 +776,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
         </Card>
 
         {/* ======================================================== */}
-        {/* CARD 4: E-MAIL DO ADMINISTRADOR MASTER */}
+        {/* CARD 4: E-MAIL DO ADMINISTRADOR MASTER E LEADS */}
         {/* ======================================================== */}
         <Card className="flex flex-col justify-between shadow-sm border-border/80">
           <div>
@@ -665,9 +787,9 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                     <Mail className="h-5 w-5" />
                   </div>
                   <div>
-                    <CardTitle className="text-lg">E-mail do Administrador</CardTitle>
+                    <CardTitle className="text-lg">E-mails de Destino e Alertas</CardTitle>
                     <CardDescription className="text-xs">
-                      Destinatário principal (Otaviano) para alertas de sistema e resumos
+                      Admin Master (resumos e sistema) e Notificação imediata de Leads
                     </CardDescription>
                   </div>
                 </div>
@@ -676,16 +798,33 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   variant="outline"
                   className="text-xs bg-amber-500/10 text-amber-600 border-amber-300"
                 >
-                  Otaviano
+                  Alertas Ativos
                 </Badge>
               </div>
             </CardHeader>
 
             <CardContent className="space-y-4 pt-1">
-              <div className="space-y-2">
-                <Label htmlFor="admin_master_email" className="text-sm font-medium">
-                  Endereço de E-mail de Notificações
-                </Label>
+              {/* E-mail Master */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="admin_master_email" className="text-xs font-medium">
+                    E-mail do Administrador Master (Otaviano)
+                  </Label>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleSaveAdminEmail}
+                    disabled={adminEmailLoading}
+                    className="h-7 px-2 text-xs text-amber-700 hover:text-amber-800 dark:text-amber-400 gap-1"
+                  >
+                    {adminEmailLoading ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Save className="h-3 w-3" />
+                    )}
+                    Salvar Admin
+                  </Button>
+                </div>
                 <div className="relative">
                   <Input
                     id="admin_master_email"
@@ -697,43 +836,360 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   />
                   <Mail className="h-4 w-4 text-muted-foreground absolute right-2.5 top-2.5 opacity-50" />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Este e-mail é utilizado pelo dispatcher para envio de resumos diários, relatórios
-                  de evasão e alertas operacionais da plataforma. É exibido também no painel de{' '}
-                  <span className="font-semibold">Notificações de E-mail</span>.
+                <p className="text-[11px] text-muted-foreground">
+                  Resumos diários, relatórios de evasão e alertas operacionais.
+                </p>
+              </div>
+
+              {/* E-mail para Leads */}
+              <div className="space-y-1.5 pt-2 border-t">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="crm_leads_email" className="text-xs font-medium">
+                    E-mail para Alerta de Novos Leads (CRM Webhook)
+                  </Label>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleSaveLeadsEmail}
+                    disabled={leadsEmailLoading}
+                    className="h-7 px-2 text-xs text-primary hover:text-primary/80 gap-1"
+                  >
+                    {leadsEmailLoading ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Save className="h-3 w-3" />
+                    )}
+                    Salvar Leads
+                  </Button>
+                </div>
+                <div className="relative">
+                  <Input
+                    id="crm_leads_email"
+                    type="email"
+                    placeholder="comercial@mudarcurso.com.br"
+                    value={leadsEmail}
+                    onChange={(e) => setLeadsEmail(e.target.value)}
+                    className="font-mono text-xs pr-8"
+                  />
+                  <Inbox className="h-4 w-4 text-muted-foreground absolute right-2.5 top-2.5 opacity-50" />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Quando preenchido, o hook <span className="font-mono">/backend/v1/crm/leads</span>{' '}
+                  dispara o aviso por e-mail e grava no log unificado de notificações no evento{' '}
+                  <span className="font-mono text-primary font-semibold">'lead'</span>.
                 </p>
               </div>
 
               <div className="p-3 bg-muted/50 rounded-lg text-xs space-y-1">
                 <span className="font-semibold text-foreground flex items-center gap-1.5">
                   <Flame className="h-3.5 w-3.5 text-primary" />
-                  Status da Entrega Administrativa:
+                  Persistência Segura:
                 </span>
-                <p className="text-muted-foreground">
-                  Configurado para envio prioritário via SMTP/Resend na coleção{' '}
-                  <span className="font-mono">app_settings (admin_master_email)</span>.
+                <p className="text-muted-foreground text-[11px]">
+                  Ambos os e-mails são gravados em <span className="font-mono">
+                    app_settings
+                  </span> (
+                  <span className="font-mono">admin_master_email</span> e{' '}
+                  <span className="font-mono">crm_leads_email</span>) sem necessidade de migração.
                 </p>
               </div>
             </CardContent>
           </div>
 
-          <div className="p-6 pt-0 flex items-center justify-end border-t mt-4 pt-4">
+          <div className="p-6 pt-0 flex items-center justify-end gap-2 border-t mt-4 pt-4">
             <Button
               size="sm"
-              onClick={handleSaveAdminEmail}
-              disabled={adminEmailLoading}
+              onClick={() => {
+                void handleSaveAdminEmail()
+                void handleSaveLeadsEmail()
+              }}
+              disabled={adminEmailLoading || leadsEmailLoading}
               className="gap-2 bg-amber-600 hover:bg-amber-700 text-white"
             >
-              {adminEmailLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+              {adminEmailLoading || leadsEmailLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Save className="h-3.5 w-3.5" />
               )}
-              Salvar E-mail do Admin
+              Salvar Todos os E-mails
             </Button>
           </div>
         </Card>
       </div>
+
+      {/* ======================================================== */}
+      {/* SEÇÃO 5: PAINEL DE LEADS REAIS (CRM Webhook Leads) */}
+      {/* ======================================================== */}
+      <Card className="shadow-sm border-border/80">
+        <CardHeader className="pb-3 border-b">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-lg">
+                <Users className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  Painel de Leads Recentes
+                  <Badge variant="secondary" className="font-mono text-xs">
+                    {leadsTotal} {leadsTotal === 1 ? 'lead' : 'leads'} total
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Leads reais recebidos pelo webhook{' '}
+                  <span className="font-mono">/backend/v1/crm/leads</span> e cadastros de CRM
+                </CardDescription>
+              </div>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadLeadsAndCampaigns()}
+              disabled={leadsLoading}
+              className="gap-1.5 h-8 text-xs shrink-0 self-start sm:self-auto"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${leadsLoading ? 'animate-spin' : ''}`} />
+              Atualizar Leads
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="pt-4 p-0 sm:p-6">
+          {leadsLoading && leadsList.length === 0 ? (
+            <div className="py-12 flex flex-col items-center justify-center text-center text-muted-foreground gap-2">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <p className="text-sm">Carregando leads registrados...</p>
+            </div>
+          ) : leadsList.length === 0 ? (
+            /* Estado vazio instrutivo */
+            <div className="py-12 px-6 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-3">
+              <div className="h-12 w-12 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center">
+                <Inbox className="h-6 w-6" />
+              </div>
+              <h4 className="text-base font-semibold text-foreground">
+                Nenhum lead capturado ainda
+              </h4>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Envie dados via POST para{' '}
+                <span className="font-mono font-medium text-foreground">/backend/v1/crm/leads</span>{' '}
+                com o corpo JSON contendo <span className="font-mono">nome</span>,{' '}
+                <span className="font-mono">email</span>,{' '}
+                <span className="font-mono">telefone</span> e{' '}
+                <span className="font-mono">origem</span>. Quando o primeiro lead chegar, ele
+                aparecerá listado aqui em tempo real.
+              </p>
+              <div className="p-3 bg-muted/60 rounded-lg text-left w-full text-[11px] font-mono text-muted-foreground border">
+                <span className="text-foreground font-semibold block mb-1">
+                  Exemplo de Payload POST:
+                </span>
+                <code>{`{\n  "nome": "João Silva",\n  "email": "joao@exemplo.com",\n  "telefone": "(69) 99999-0000",\n  "origem": "facebook_ads",\n  "campanha": "matriculas_2026"\n}`}</code>
+              </div>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-muted/50 text-muted-foreground uppercase text-[10px] tracking-wider border-b">
+                  <tr>
+                    <th className="py-2.5 px-3">Lead / Nome</th>
+                    <th className="py-2.5 px-3">E-mail</th>
+                    <th className="py-2.5 px-3">Telefone</th>
+                    <th className="py-2.5 px-3">Origem / Canal</th>
+                    <th className="py-2.5 px-3">Interesse</th>
+                    <th className="py-2.5 px-3">Data / Hora</th>
+                    <th className="py-2.5 px-3 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {leadsList.map((lead) => (
+                    <tr key={lead.id} className="hover:bg-muted/30 transition-colors">
+                      <td className="py-3 px-3 font-medium text-foreground flex items-center gap-2">
+                        <div className="h-7 w-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold uppercase shrink-0">
+                          {lead.nome?.charAt(0) || 'L'}
+                        </div>
+                        <span className="truncate max-w-[150px]">
+                          {lead.nome || 'Não informado'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-muted-foreground font-mono">
+                        {lead.email || '—'}
+                      </td>
+                      <td className="py-3 px-3 text-muted-foreground">
+                        {lead.telefone ? (
+                          <span className="flex items-center gap-1 font-mono">
+                            <Phone className="h-3 w-3 opacity-60" />
+                            {lead.telefone}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="py-3 px-3">
+                        <Badge variant="outline" className="text-[10px] capitalize bg-background">
+                          {lead.origem_canal || 'webhook'}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-3 text-muted-foreground max-w-[140px] truncate">
+                        {lead.curso_interesse || 'Geral'}
+                      </td>
+                      <td className="py-3 px-3 text-muted-foreground whitespace-nowrap">
+                        <span className="flex items-center gap-1 text-[11px]">
+                          <Calendar className="h-3 w-3 opacity-60" />
+                          {new Date(lead.created).toLocaleDateString('pt-BR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] capitalize bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                        >
+                          {lead.status || 'novo'}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ======================================================== */}
+      {/* SEÇÃO 6: PAINEL DE CAMPANHAS (ÚLTIMOS 30 DIAS) */}
+      {/* ======================================================== */}
+      <Card className="shadow-sm border-border/80">
+        <CardHeader className="pb-3 border-b">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg">
+                <Target className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  Painel de Campanhas (Últimos 30 Dias)
+                  <Badge
+                    variant="outline"
+                    className="text-xs font-mono bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300"
+                  >
+                    UTM Tracking Real
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Desempenho consolidado de campanhas com visitas, leads capturados e taxa de
+                  conversão
+                </CardDescription>
+              </div>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadLeadsAndCampaigns()}
+              disabled={campaignsLoading}
+              className="gap-1.5 h-8 text-xs shrink-0 self-start sm:self-auto"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${campaignsLoading ? 'animate-spin' : ''}`} />
+              Atualizar Métricas
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="pt-4 p-0 sm:p-6">
+          {campaignsLoading && campaignMetrics.length === 0 ? (
+            <div className="py-12 flex flex-col items-center justify-center text-center text-muted-foreground gap-2">
+              <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+              <p className="text-sm">Consolidando métricas dos últimos 30 dias...</p>
+            </div>
+          ) : campaignMetrics.length === 0 ? (
+            /* Estado vazio instrutivo */
+            <div className="py-12 px-6 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-3">
+              <div className="h-12 w-12 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                <TrendingUp className="h-6 w-6" />
+              </div>
+              <h4 className="text-base font-semibold text-foreground">
+                Sem dados de campanha nos últimos 30 dias
+              </h4>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                O serviço{' '}
+                <span className="font-mono font-medium text-foreground">utmTrackingService</span>{' '}
+                rastreia automaticamente parâmetros como{' '}
+                <span className="font-mono">utm_source</span>,{' '}
+                <span className="font-mono">utm_medium</span> e{' '}
+                <span className="font-mono">utm_campaign</span> em acessos ao portal e grava na
+                coleção <span className="font-mono">campaign_visits</span>.
+              </p>
+              <div className="p-3 bg-muted/60 rounded-lg text-left w-full text-[11px] font-mono text-muted-foreground border">
+                <span className="text-foreground font-semibold block mb-1">
+                  Exemplo de Link com Rastreamento:
+                </span>
+                <code>
+                  https://portal.mudarcurso.com.br/?utm_source=meta&utm_medium=cpc&utm_campaign=vestibular_2026
+                </code>
+              </div>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-muted/50 text-muted-foreground uppercase text-[10px] tracking-wider border-b">
+                  <tr>
+                    <th className="py-2.5 px-3">Campanha</th>
+                    <th className="py-2.5 px-3">Canal / Origem</th>
+                    <th className="py-2.5 px-3 text-right">Visitas Registradas</th>
+                    <th className="py-2.5 px-3 text-right">Leads Gerados</th>
+                    <th className="py-2.5 px-3 text-right">Taxa de Conversão</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {campaignMetrics.map((item, idx) => (
+                    <tr
+                      key={`${item.campanha}-${item.canal}-${idx}`}
+                      className="hover:bg-muted/30 transition-colors"
+                    >
+                      <td className="py-3 px-3 font-semibold text-foreground flex items-center gap-2">
+                        <Sparkles className="h-3.5 w-3.5 text-primary opacity-70 shrink-0" />
+                        <span className="truncate max-w-[200px]">{item.campanha}</span>
+                      </td>
+                      <td className="py-3 px-3">
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] uppercase font-mono bg-background"
+                        >
+                          {item.canal}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-medium">
+                        {item.visitas.toLocaleString('pt-BR')}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-bold text-primary">
+                        {item.leads.toLocaleString('pt-BR')}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono">
+                        <span
+                          className={`inline-flex items-center gap-1 font-semibold ${
+                            item.taxa_conversao >= 10
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : item.taxa_conversao >= 3
+                                ? 'text-blue-600 dark:text-blue-400'
+                                : 'text-muted-foreground'
+                          }`}
+                        >
+                          {item.taxa_conversao.toFixed(1)}%
+                          {item.taxa_conversao > 0 && <ArrowUpRight className="h-3 w-3" />}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

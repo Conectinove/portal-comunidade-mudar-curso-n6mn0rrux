@@ -133,20 +133,64 @@ export async function saveCrmLeadsEmail(email: string): Promise<boolean> {
   )
 }
 
-export async function listCrmLeads(limit = 20): Promise<{ items: CrmLeadItem[]; total: number }> {
+export async function listCrmWebhookLeads(
+  limit = 20,
+): Promise<{ items: CrmLeadItem[]; total: number }> {
   try {
-    const res = await pb.collection('crm_leads').getList<CrmLeadItem>(1, limit, {
+    // 1. Tenta listar de crm_webhook_leads (populado pelo webhook /backend/v1/crm/leads)
+    const res = await pb.collection('crm_webhook_leads').getList(1, limit, {
+      sort: '-created',
+      requestKey: null,
+    })
+
+    if (res.items && res.items.length > 0) {
+      return {
+        items: res.items.map((i: any) => ({
+          id: i.id,
+          nome: i.nome || 'Não informado',
+          email: i.email || 'Não informado',
+          telefone: i.telefone || '',
+          curso_interesse: i.curso_interesse || '',
+          origem_canal: i.origem || 'webhook',
+          status: i.status || 'novo',
+          created: i.created,
+          notas: i.notas || '',
+        })),
+        total: res.totalItems,
+      }
+    }
+  } catch (err) {
+    console.warn('[centralIntegracoesService] Falha ao ler crm_webhook_leads:', err)
+  }
+
+  // 2. Fallback para crm_leads
+  try {
+    const res = await pb.collection('crm_leads').getList(1, limit, {
       sort: '-created',
       requestKey: null,
     })
     return {
-      items: res.items,
+      items: res.items.map((i: any) => ({
+        id: i.id,
+        nome: i.nome || 'Não informado',
+        email: i.email || 'Não informado',
+        telefone: i.telefone || '',
+        curso_interesse: i.curso_interesse || '',
+        origem_canal: i.origem_canal || i.origem || 'crm',
+        status: i.status || 'novo',
+        created: i.created,
+        notas: i.notas || '',
+      })),
       total: res.totalItems,
     }
   } catch (err) {
     console.warn('[centralIntegracoesService] Erro ao listar crm_leads:', err)
     return { items: [], total: 0 }
   }
+}
+
+export async function listCrmLeads(limit = 20): Promise<{ items: CrmLeadItem[]; total: number }> {
+  return listCrmWebhookLeads(limit)
 }
 
 export async function saveCrmWebhookUrl(url: string): Promise<boolean> {
@@ -158,6 +202,107 @@ export async function saveCrmWebhookUrl(url: string): Promise<boolean> {
     Boolean(cleanUrl),
   )
   return ok
+}
+
+export interface CampaignConversionMetric {
+  campanha: string
+  canal: string
+  visitas: number
+  leads: number
+  taxa_conversao: number
+}
+
+/**
+ * Retorna as métricas de conversão de campanhas dos últimos 30 dias:
+ * cruza dados de campaign_visits e crm_webhook_leads (ou crm_leads).
+ */
+export async function getCampaignMetricsLast30Days(): Promise<CampaignConversionMetric[]> {
+  try {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+    const filter = `created >= "${thirtyDaysAgo}"`
+
+    // 1. Visitas por campanha
+    let visits: any[] = []
+    try {
+      visits = await pb.collection('campaign_visits').getFullList({
+        filter,
+        sort: '-created',
+        requestKey: null,
+      })
+    } catch (e) {
+      console.warn('[centralIntegracoesService] Falha ao ler campaign_visits:', e)
+    }
+
+    // 2. Leads capturados
+    let leads: any[] = []
+    try {
+      leads = await pb.collection('crm_webhook_leads').getFullList({
+        filter,
+        sort: '-created',
+        requestKey: null,
+      })
+    } catch (e) {
+      console.warn('[centralIntegracoesService] Falha ao ler crm_webhook_leads:', e)
+    }
+
+    // Fallback para crm_leads se crm_webhook_leads vazio
+    if (leads.length === 0) {
+      try {
+        leads = await pb.collection('crm_leads').getFullList({
+          filter,
+          sort: '-created',
+          requestKey: null,
+        })
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const map = new Map<
+      string,
+      { campanha: string; canal: string; visitas: number; leads: number }
+    >()
+
+    for (const v of visits) {
+      const camp = (v.utm_campaign || v.campanha || 'Geral / Direto').trim()
+      const canal = (v.utm_source || v.canal || 'direto').trim()
+      const key = `${camp}:::${canal}`
+      if (!map.has(key)) {
+        map.set(key, { campanha: camp, canal, visitas: 0, leads: 0 })
+      }
+      map.get(key)!.visitas += 1
+    }
+
+    for (const l of leads) {
+      const camp = (l.campanha || l.utm_campaign || 'Geral / Direto').trim()
+      const canal = (l.origem || l.canal || l.origem_canal || l.utm_source || 'webhook').trim()
+      const key = `${camp}:::${canal}`
+      if (!map.has(key)) {
+        map.set(key, { campanha: camp, canal, visitas: 0, leads: 0 })
+      }
+      map.get(key)!.leads += 1
+    }
+
+    const result: CampaignConversionMetric[] = Array.from(map.values()).map((item) => {
+      const taxa = item.visitas > 0 ? (item.leads / item.visitas) * 100 : item.leads > 0 ? 100 : 0
+      return {
+        campanha: item.campanha,
+        canal: item.canal,
+        visitas: item.visitas,
+        leads: item.leads,
+        taxa_conversao: Math.round(taxa * 10) / 10,
+      }
+    })
+
+    // Ordena do maior para o menor (leads, taxa de conversão e visitas)
+    result.sort(
+      (a, b) => b.leads - a.leads || b.taxa_conversao - a.taxa_conversao || b.visitas - a.visitas,
+    )
+    return result
+  } catch (err) {
+    console.warn('[centralIntegracoesService] Erro ao consolidar métricas de campanhas:', err)
+    return []
+  }
 }
 
 export async function testCrmWebhookConnection(
@@ -587,6 +732,7 @@ export async function saveAdPlatformsConfig(config: AdPlatformsConfig): Promise<
     currentMulti.tiktok_pixel_id = payloadToSave.tiktok_pixel_id
     currentMulti.linkedin_partner_id = payloadToSave.linkedin_insight_tag
     currentMulti.pinterest_tag_id = payloadToSave.pinterest_tag_id
+    currentMulti.taboola_pixel_id = payloadToSave.taboola_pixel_id
     await setAppSetting(
       'multi_platform_ads_config',
       JSON.stringify(currentMulti),
