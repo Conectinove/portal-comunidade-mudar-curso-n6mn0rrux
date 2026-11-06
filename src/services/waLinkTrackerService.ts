@@ -3,7 +3,7 @@
  * Grava registros na coleção wa_link_clicks do PocketBase
  * Falhas de gravação NUNCA impedem a navegação do usuário.
  */
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export const TARGET_WA_LINK = 'https://wa.me/556984129320'
 export const TARGET_WA_NUMBER = '556984129320'

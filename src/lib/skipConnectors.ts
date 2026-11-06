@@ -1,7 +1,7 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
-import { useEffect, useState, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -135,35 +135,23 @@ export const execute = async (
   return { successful: res.successful, data: res.data, error }
 }
 
-/** Hook state for useSkipConnector */
-export interface UseSkipConnectorReturn {
-  status: ConnectorStatus | 'loading' | 'error'
-  isConnected: boolean
-  loading: boolean
-  error: string | null
-  refresh: () => Promise<void>
-}
-
 /**
- * Hook to read connector status for a specific toolkit (e.g. 'googlecalendar', 'outlook').
- * Stable implementation returning {status, isConnected, loading, error, refresh}.
+ * Hook para monitorar o status de conexão de um toolkit de conector do usuário logado.
  */
-export function useSkipConnector(toolkit: string): UseSkipConnectorReturn {
-  const [status, setStatus] = useState<ConnectorStatus | 'loading' | 'error'>('loading')
-  const [loading, setLoading] = useState<boolean>(true)
+export function useSkipConnector(toolkit: string) {
+  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    setLoading(true)
-    setError(null)
     try {
+      setLoading(true)
+      setError(null)
       const list = await listConnectors()
       const found = list.find((c) => c.toolkit.toLowerCase() === toolkit.toLowerCase())
-      const s = found?.status || 'not_connected'
-      setStatus(s)
+      setStatus(found ? found.status : 'not_connected')
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Falha ao carregar conector'
-      setError(msg)
+      setError(err instanceof Error ? err.message : 'Falha ao consultar conector')
       setStatus('not_connected')
     } finally {
       setLoading(false)
@@ -171,7 +159,7 @@ export function useSkipConnector(toolkit: string): UseSkipConnectorReturn {
   }, [toolkit])
 
   useEffect(() => {
-    void refresh()
+    refresh()
   }, [refresh])
 
   return {
