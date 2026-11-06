@@ -492,6 +492,70 @@ export function AdminEmailNotificationsTab() {
               />
             </div>
           </div>
+
+          {/* 5. Conclusão de Aula */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-border/70 hover:border-purple-500/40 hover:bg-purple-500/5 transition-all">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 mt-0.5">
+                <Award className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-foreground">Conclusão de Aula</h4>
+                  <Badge variant="secondary" className="text-[10px] font-bold">
+                    Sala de Aula
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Dispara confirmação de aula concluída com XP ganho e incentivo para continuar no
+                  curso.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 self-end sm:self-center">
+              <span className="text-xs font-bold text-muted-foreground">
+                {config.lesson_completed !== false ? 'Ativo' : 'Desativado'}
+              </span>
+              <Switch
+                checked={config.lesson_completed !== false}
+                onCheckedChange={() => handleToggle('lesson_completed')}
+                disabled={savingKey === 'lesson_completed'}
+                aria-label="Alternar notificação de conclusão de aula"
+              />
+            </div>
+          </div>
+
+          {/* 6. Feedback de Submissão */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-border/70 hover:border-pink-500/40 hover:bg-pink-500/5 transition-all">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20 mt-0.5">
+                <Sliders className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-foreground">Feedback de Submissão</h4>
+                  <Badge variant="secondary" className="text-[10px] font-bold">
+                    Pedagógico
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Notifica o aluno assim que o professor avalia e salva comentários de uma entrega
+                  de atividade ou redação.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 self-end sm:self-center">
+              <span className="text-xs font-bold text-muted-foreground">
+                {config.submission_feedback !== false ? 'Ativo' : 'Desativado'}
+              </span>
+              <Switch
+                checked={config.submission_feedback !== false}
+                onCheckedChange={() => handleToggle('submission_feedback')}
+                disabled={savingKey === 'submission_feedback'}
+                aria-label="Alternar notificação de feedback de submissão"
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 

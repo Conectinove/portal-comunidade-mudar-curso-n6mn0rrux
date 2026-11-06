@@ -1,8 +1,19 @@
 import pb from '@/lib/pocketbase/client'
 
+export type EmailEventType =
+  | 'goal_created'
+  | 'goal_near_deadline'
+  | 'goal_achieved'
+  | 'portal_general'
+  | 'lesson_completed'
+  | 'submission_feedback'
+  | 'community_event'
+  | 'achievement_unlocked'
+  | string
+
 export interface EmailTemplateItem {
   id: string
-  eventType: 'goal_created' | 'goal_near_deadline' | 'goal_achieved' | 'portal_general'
+  eventType: EmailEventType
   name: string
   description: string
   subject: string
@@ -115,6 +126,104 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateItem[] = [
       { tag: '{{link}}', description: 'Link para o portal', example: 'https://mudarcurso.com.br' },
     ],
   },
+  {
+    id: 'lesson_completed',
+    eventType: 'lesson_completed',
+    name: 'Conclusão de Aula',
+    description: 'Enviado ao aluno logo após finalizar uma aula na Sala de Aula.',
+    subject: 'Aula Concluída: {{titulo}} 🎓 (+{{xp}} XP)',
+    body: 'Parabéns, {{nome}}!\n\nVocê acabou de concluir a aula "{{titulo}}" do curso "{{curso}}".\n\nVocê acumulou +{{xp}} XP na sua jornada!\n\nContinue no ritmo e acesse a próxima aula:\n{{link}}\n\nOrgulho da sua dedicação,\nEquipe MudarCurso',
+    availableVariables: [
+      { tag: '{{nome}}', description: 'Nome do aluno destinatário', example: 'Lucas Silva' },
+      {
+        tag: '{{titulo}}',
+        description: 'Título da aula concluída',
+        example: 'Funções PROCV e SE no Excel',
+      },
+      {
+        tag: '{{curso}}',
+        description: 'Nome do curso ou trilha',
+        example: 'Informática Essencial',
+      },
+      { tag: '{{xp}}', description: 'Pontos de XP ganhos na aula', example: '20' },
+      {
+        tag: '{{link}}',
+        description: 'Link para continuar os estudos',
+        example: 'https://mudarcurso.com.br/sala-de-aula',
+      },
+    ],
+  },
+  {
+    id: 'submission_feedback',
+    eventType: 'submission_feedback',
+    name: 'Feedback de Submissão',
+    description: 'Notificação enviada ao aluno quando o professor avalia uma atividade prática.',
+    subject: 'Feedback da Atividade: {{titulo}} 📝 Nota: {{nota}}',
+    body: 'Olá, {{nome}}!\n\nO professor acabou de avaliar sua entrega da atividade "{{titulo}}".\n\nSua nota: {{nota}}\n\nComentários do professor:\n"{{feedback}}"\n\nVeja todos os detalhes e orientações no portal:\n{{link}}\n\nBons estudos,\nCoordenação Pedagógica MudarCurso',
+    availableVariables: [
+      { tag: '{{nome}}', description: 'Nome do aluno destinatário', example: 'Aline Souza' },
+      {
+        tag: '{{titulo}}',
+        description: 'Título da atividade ou redação',
+        example: 'Redação Dissertativa Tema 03',
+      },
+      { tag: '{{nota}}', description: 'Nota ou pontuação atribuída', example: '95/100' },
+      {
+        tag: '{{feedback}}',
+        description: 'Comentário ou parecer pedagógico',
+        example: 'Excelente argumentação e coesão textual!',
+      },
+      {
+        tag: '{{link}}',
+        description: 'Link para ver a atividade corrigida',
+        example: 'https://mudarcurso.com.br/aluno',
+      },
+    ],
+  },
+  {
+    id: 'community_event',
+    eventType: 'community_event',
+    name: 'Evento da Comunidade',
+    description: 'Aviso de novo webinar, encontro ao vivo ou mentoria agendada.',
+    subject: 'Novo Encontro Confirmado: {{titulo}} 📅',
+    body: 'Olá, {{nome}}!\n\nUm novo evento exclusivo da Comunidade MudarCurso foi agendado para você:\n\n📌 {{titulo}}\n🕒 Data e horário: {{data}}\n\nGaranta sua presença e prepare suas dúvidas:\n{{link}}\n\nTe esperamos lá,\nComunidade MudarCurso',
+    availableVariables: [
+      { tag: '{{nome}}', description: 'Nome do membro da comunidade', example: 'Roberto Mendes' },
+      {
+        tag: '{{titulo}}',
+        description: 'Nome do evento ou webinar',
+        example: 'Mentoria Ao Vivo de Redação',
+      },
+      { tag: '{{data}}', description: 'Data e horário do evento', example: '12/12 às 19:30' },
+      {
+        tag: '{{link}}',
+        description: 'Link da sala do evento',
+        example: 'https://mudarcurso.com.br/comunidade/eventos',
+      },
+    ],
+  },
+  {
+    id: 'achievement_unlocked',
+    eventType: 'achievement_unlocked',
+    name: 'Conquistas e Medalhas',
+    description: 'Enviado quando o aluno desbloqueia um novo crachá ou marco de gamificação.',
+    subject: 'Nova Conquista Desbloqueada: {{titulo}} 🎖️',
+    body: 'Incrível, {{nome}}!\n\nVocê conquistou o badge "{{titulo}}" e garantiu +{{xp}} XP no ranking da comunidade!\n\nVeja sua medalha no seu perfil e continue subindo no ranking:\n{{link}}\n\nParabéns pela conquista,\nEquipe MudarCurso',
+    availableVariables: [
+      { tag: '{{nome}}', description: 'Nome do aluno', example: 'Fernanda Lima' },
+      {
+        tag: '{{titulo}}',
+        description: 'Nome do crachá / conquista',
+        example: 'Mestre da Digitação',
+      },
+      { tag: '{{xp}}', description: 'Quantidade de XP adicionada', example: '50' },
+      {
+        tag: '{{link}}',
+        description: 'Link do perfil do aluno',
+        example: 'https://mudarcurso.com.br/comunidade/conquistas',
+      },
+    ],
+  },
 ]
 
 /**
@@ -133,8 +242,13 @@ export function interpolateVariables(
   let result = text
   const values: Record<string, string> = {
     nome: variables.nome || 'Aluno',
-    titulo: variables.titulo || 'Meta de Estudos',
+    titulo: variables.titulo || 'Atividade de Estudos',
     prazo: variables.prazo || 'Em breve',
+    curso: (variables.curso as string) || 'Curso MudarCurso',
+    xp: (variables.xp as string) || '20',
+    nota: (variables.nota as string) || '100',
+    feedback: (variables.feedback as string) || 'Parabéns pelo progresso!',
+    data: (variables.data as string) || 'Em breve',
     link:
       variables.link ||
       (typeof window !== 'undefined'
@@ -248,13 +362,18 @@ export async function saveEmailTemplatesConfig(
  * Renderiza o e-mail final para um tipo de evento aplicando o template configurado ou o padrão
  */
 export async function renderEmailForEvent(
-  eventType: 'goal_created' | 'goal_near_deadline' | 'goal_achieved' | 'portal_general',
+  eventType: EmailEventType,
   variables: {
     nome?: string
     titulo?: string
     prazo?: string
     link?: string
-    [key: string]: string | undefined
+    curso?: string
+    xp?: string | number
+    nota?: string | number
+    feedback?: string
+    data?: string
+    [key: string]: string | number | undefined
   },
 ): Promise<{ subject: string; body: string; isCustom: boolean }> {
   const configs = await getEmailTemplatesConfig()

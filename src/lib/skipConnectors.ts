@@ -1,11 +1,7 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
-import {
-  useState as useReactState,
-  useEffect as useReactEffect,
-  useCallback as useReactCallback,
-} from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -140,15 +136,15 @@ export const execute = async (
 }
 
 /**
- * React hook para escutar o status de um conector específico (ex: 'googlecalendar', 'googlesheets')
- * Atualiza no foco da janela e periodicamente.
+ * Hook para consultar o status de conexão de um toolkit para o usuário atual.
  */
 export function useSkipConnector(toolkit: string) {
-  const [status, setStatus] = useReactState<ConnectorStatus>('not_connected')
-  const [loading, setLoading] = useReactState<boolean>(true)
+  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
+  const [loading, setLoading] = useState(true)
 
-  const check = useReactCallback(async () => {
+  const refresh = useCallback(async () => {
     try {
+      setLoading(true)
       const list = await listConnectors()
       const found = list.find((c) => c.toolkit === toolkit)
       setStatus(found ? found.status : 'not_connected')
@@ -159,23 +155,19 @@ export function useSkipConnector(toolkit: string) {
     }
   }, [toolkit])
 
-  useReactEffect(() => {
-    check()
-    const onFocus = () => {
-      check()
-    }
-    window.addEventListener('focus', onFocus)
-    const interval = setInterval(check, 15000)
-    return () => {
-      window.removeEventListener('focus', onFocus)
-      clearInterval(interval)
-    }
-  }, [check])
+  useEffect(() => {
+    refresh()
+    const handleFocus = () => refresh()
+    window.addEventListener('focus', handleFocus)
+    return () => window.removeEventListener('focus', handleFocus)
+  }, [refresh])
 
   return {
     status,
-    loading,
     isConnected: status === 'connected',
-    refresh: check,
+    loading,
+    refresh,
+    connect: (returnUrl?: string) => connect(toolkit, returnUrl),
+    disconnect: () => disconnect(toolkit),
   }
 }

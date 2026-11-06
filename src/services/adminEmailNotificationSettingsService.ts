@@ -11,6 +11,10 @@ export interface EmailNotificationEventsConfig {
   goal_near_deadline: boolean // Lembrete automático de prazo
   goal_achieved: boolean // Parabéns por meta concluída
   portal_general: boolean // Eventos gerais e comunicados do portal
+  lesson_completed?: boolean // Conclusão de aula
+  submission_feedback?: boolean // Avaliação de entrega de atividade/redação
+  community_event?: boolean // Divulgação de evento da comunidade
+  achievement_unlocked?: boolean // Conquistas e crachás desbloqueados
   updated_at?: string
 }
 
@@ -44,6 +48,10 @@ export const DEFAULT_EMAIL_EVENTS_CONFIG: EmailNotificationEventsConfig = {
   goal_near_deadline: true,
   goal_achieved: true,
   portal_general: true,
+  lesson_completed: true,
+  submission_feedback: true,
+  community_event: true,
+  achievement_unlocked: true,
 }
 
 let cachedSettings: EmailNotificationEventsConfig | null = null
@@ -238,6 +246,15 @@ export function formatEmailEventLabel(eventType: string): string {
     case 'notify_lesson_completed':
     case 'lesson_completed':
       return 'Conclusão de Aula'
+    case 'submission_feedback':
+    case 'lesson_submission_evaluated':
+      return 'Feedback de Submissão'
+    case 'community_event':
+    case 'new_event_created':
+      return 'Evento da Comunidade'
+    case 'achievement_unlocked':
+    case 'badge_unlocked':
+      return 'Conquista Desbloqueada'
     case 'notify_certificate_issued':
     case 'certificate_issued':
       return 'Certificado Emitido'
@@ -278,6 +295,12 @@ export function translateEmailErrorMessage(rawMessage?: string): string {
   }
   if (lower.includes('connection refused') || lower.includes('failed to connect')) {
     return 'Falha ao estabelecer conexão com o servidor de e-mail'
+  }
+  if (lower.includes('stringtoescape') || lower.includes('webhook customizado')) {
+    return 'Suri AI: Webhook Customizado não configurado ou parâmetro pendente no portal Suri'
+  }
+  if (lower.includes('sms_nao_disponivel') || lower.includes('sem conector de sms')) {
+    return 'Canal SMS indisponível no plano: substituição recomendada via WhatsApp Suri AI'
   }
 
   return rawMessage

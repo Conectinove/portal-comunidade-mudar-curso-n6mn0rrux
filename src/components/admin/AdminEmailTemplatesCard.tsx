@@ -120,8 +120,21 @@ export function AdminEmailTemplatesCard() {
       ? 'Avançar no Módulo de Redação Nota 1000'
       : activeTemplate.id.includes('achieved')
         ? 'Digitação Rápida 60 PPM'
-        : 'Dominar Fórmulas do Excel',
+        : activeTemplate.id === 'lesson_completed'
+          ? 'Funções PROCV e SE no Excel'
+          : activeTemplate.id === 'submission_feedback'
+            ? 'Redação Dissertativa Tema 03'
+            : activeTemplate.id === 'community_event'
+              ? 'Mentoria Ao Vivo de Redação'
+              : activeTemplate.id === 'achievement_unlocked'
+                ? 'Mestre da Digitação'
+                : 'Dominar Fórmulas do Excel',
     prazo: activeTemplate.id.includes('deadline') ? '2 dias' : '15/12/2026',
+    curso: 'Informática Essencial',
+    xp: '20',
+    nota: '95/100',
+    feedback: 'Excelente argumentação, coesão e respeito à norma culta!',
+    data: '12/12 às 19:30',
     link:
       typeof window !== 'undefined'
         ? `${window.location.origin}/aluno`
