@@ -9,7 +9,7 @@ import {
   getEmailNotificationEventsConfig,
   saveEmailNotificationEventsConfig,
   checkEmailServiceStatus,
-  listRecentEmailAttempts,
+  listRecentNotificationAttempts,
   type EmailNotificationEventsConfig,
   type EmailServiceStatus,
   type EmailAttemptLog,
@@ -40,7 +40,7 @@ export function AdminEmailNotificationsTab() {
       const [cfg, status, recentLogs] = await Promise.all([
         getEmailNotificationEventsConfig(),
         checkEmailServiceStatus(),
-        listRecentEmailAttempts(50),
+        listRecentNotificationAttempts(100),
       ])
       setConfig(cfg)
       setServiceStatus(status)

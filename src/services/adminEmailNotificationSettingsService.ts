@@ -21,6 +21,8 @@ export interface EmailServiceStatus {
   lastChecked: string
 }
 
+export type NotificationChannel = 'email' | 'whatsapp' | 'push' | 'portal' | 'crm'
+
 export interface EmailAttemptLog {
   id: string
   created: string
@@ -31,6 +33,7 @@ export interface EmailAttemptLog {
   statusCode?: number
   title?: string
   errorMessage?: string
+  channel?: NotificationChannel
 }
 
 const SETTING_KEY = 'email_notifications_config'
@@ -281,12 +284,17 @@ export function translateEmailErrorMessage(rawMessage?: string): string {
 }
 
 /**
- * Busca os logs reais das últimas tentativas de envio por e-mail da coleção notification_logs.
+ * Busca os logs reais das últimas tentativas de envio da coleção notification_logs.
+ * Suporta filtro opcional por canal (padrão: todos ou especificado) para permitir visão unificada.
  */
-export async function listRecentEmailAttempts(limit = 30): Promise<EmailAttemptLog[]> {
+export async function listRecentNotificationAttempts(
+  limit = 50,
+  channel?: string,
+): Promise<EmailAttemptLog[]> {
   try {
+    const filter = channel && channel !== 'todos' ? `channel = "${channel}"` : undefined
     const records = await pb.collection('notification_logs').getList(1, limit, {
-      filter: 'channel = "email"',
+      filter,
       sort: '-created',
       requestKey: null,
     })
@@ -294,16 +302,26 @@ export async function listRecentEmailAttempts(limit = 30): Promise<EmailAttemptL
     return records.items.map((r: any) => ({
       id: r.id,
       created: r.created,
-      recipient: r.recipient_masked || 'E-mail não informado',
+      recipient: r.recipient_masked || (r.channel === 'push' ? 'Navegador Aluno' : 'Não informado'),
       eventType: r.event_type || 'geral',
       eventLabel: formatEmailEventLabel(r.event_type),
       status: r.status === 'success' ? 'success' : r.status === 'skipped' ? 'skipped' : 'error',
       statusCode: r.status_code,
       title: r.title,
       errorMessage: r.error_message ? translateEmailErrorMessage(r.error_message) : undefined,
+      channel: (r.channel as NotificationChannel) || 'email',
     }))
   } catch (err: any) {
-    console.warn('[adminEmailNotificationSettingsService] Erro ao buscar logs de e-mail:', err)
+    console.warn(
+      '[adminEmailNotificationSettingsService] Erro ao buscar logs de notificações:',
+      err,
+    )
     return []
   }
 }
+
+/**
+ * @deprecated Manter retrocompatibilidade com código existente
+ */
+export const listRecentEmailAttempts = (limit = 50) =>
+  listRecentNotificationAttempts(limit, undefined)

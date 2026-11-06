@@ -1,7 +1,11 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
-import { useState, useEffect, useCallback } from 'react'
+import {
+  useState as useReactState,
+  useEffect as useReactEffect,
+  useCallback as useReactCallback,
+} from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -136,13 +140,14 @@ export const execute = async (
 }
 
 /**
- * Hook para monitorar o status de um conector específico e permitir conexão/desconexão.
+ * React hook para escutar o status de um conector específico (ex: 'googlecalendar', 'googlesheets')
+ * Atualiza no foco da janela e periodicamente.
  */
 export function useSkipConnector(toolkit: string) {
-  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
-  const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useReactState<ConnectorStatus>('not_connected')
+  const [loading, setLoading] = useReactState<boolean>(true)
 
-  const refresh = useCallback(async () => {
+  const check = useReactCallback(async () => {
     try {
       const list = await listConnectors()
       const found = list.find((c) => c.toolkit === toolkit)
@@ -154,35 +159,23 @@ export function useSkipConnector(toolkit: string) {
     }
   }, [toolkit])
 
-  useEffect(() => {
-    refresh()
-    const onFocus = () => refresh()
+  useReactEffect(() => {
+    check()
+    const onFocus = () => {
+      check()
+    }
     window.addEventListener('focus', onFocus)
-    const interval = setInterval(refresh, 15000)
+    const interval = setInterval(check, 15000)
     return () => {
       window.removeEventListener('focus', onFocus)
       clearInterval(interval)
     }
-  }, [refresh])
-
-  const connectAction = useCallback(
-    async (returnUrl?: string) => {
-      await connect(toolkit, returnUrl)
-    },
-    [toolkit],
-  )
-
-  const disconnectAction = useCallback(async () => {
-    await disconnect(toolkit)
-    await refresh()
-  }, [toolkit, refresh])
+  }, [check])
 
   return {
     status,
-    isConnected: status === 'connected',
     loading,
-    refresh,
-    connect: connectAction,
-    disconnect: disconnectAction,
+    isConnected: status === 'connected',
+    refresh: check,
   }
 }
