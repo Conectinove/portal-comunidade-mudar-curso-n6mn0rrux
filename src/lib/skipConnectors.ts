@@ -1,7 +1,6 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
-import { useState, useEffect, useCallback } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -133,44 +132,4 @@ export const execute = async (
   // the check above does not narrow unknown to string | null.
   const error = typeof rawError === 'string' ? rawError : null
   return { successful: res.successful, data: res.data, error }
-}
-
-/** Hook to observe connection state of a toolkit for the signed-in user */
-export function useSkipConnector(toolkit: string): {
-  status: ConnectorStatus | null
-  isConnected: boolean
-  loading: boolean
-  error: string | null
-  refresh: () => Promise<void>
-} {
-  const [status, setStatus] = useState<ConnectorStatus | null>(null)
-  const [loading, setLoading] = useState<boolean>(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const refresh = useCallback(async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      const list = await listConnectors()
-      const found = list.find((c) => c.toolkit === toolkit)
-      setStatus(found ? found.status : 'not_connected')
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : String(err))
-      setStatus('not_connected')
-    } finally {
-      setLoading(false)
-    }
-  }, [toolkit])
-
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  return {
-    status,
-    isConnected: status === 'connected',
-    loading,
-    error,
-    refresh,
-  }
 }
