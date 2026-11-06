@@ -47,6 +47,7 @@ import {
   getStudentPerformance,
   type StudentPerformanceData,
 } from '@/services/studentPerformanceService'
+import { StudentCompetencyReportCard } from '@/components/student/StudentCompetencyReportCard'
 
 export interface StudentIndividualReportModalProps {
   open: boolean
@@ -95,6 +96,7 @@ export function StudentIndividualReportModal({
     certificacoes: true,
     badges: true,
     evolucao: true,
+    competencias: true,
   })
   const loadStudentData = useCallback(async () => {
     if (!studentId) return
@@ -1172,6 +1174,14 @@ export function StudentIndividualReportModal({
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* Seção: Relatório de Competências do Aluno (Evolução Temporal & Recomendações) */}
+              {sections.competencias && (
+                <StudentCompetencyReportCard
+                  studentId={resolvedUser?.id || studentId}
+                  studentName={resolvedUser?.name || studentName}
+                />
               )}
 
               {/* Seção 3: Gráfico Recharts de Evolução de Digitação */}

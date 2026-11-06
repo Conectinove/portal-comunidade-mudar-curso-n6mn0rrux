@@ -91,6 +91,7 @@ import { StudentAiRecommendationsSection } from '@/components/student/StudentAiR
 import { EdicaoAvancadaAlunoModal } from '@/components/student/EdicaoAvancadaAlunoModal'
 import { StudentProgressVisualDashboard } from '@/components/student/StudentProgressVisualDashboard'
 import { StudentGoalsManager } from '@/components/student/StudentGoalsManager'
+import { StudentCompetencyReportCard } from '@/components/student/StudentCompetencyReportCard'
 import { StudentGoogleCalendarPanel } from '@/components/student/StudentGoogleCalendarPanel'
 import { Calendar as CalendarCheckIcon } from 'lucide-react'
 
@@ -938,6 +939,7 @@ export default function StudentPortal() {
         {currentTab === 'progresso-geral' ? (
           <div className="mt-8 space-y-8">
             <StudentProgressVisualDashboard />
+            <StudentCompetencyReportCard studentId={user?.id || ''} studentName={user?.name} />
             <StudentGeneralProgressSection
               studentId={user?.id}
               studentName={user?.name}

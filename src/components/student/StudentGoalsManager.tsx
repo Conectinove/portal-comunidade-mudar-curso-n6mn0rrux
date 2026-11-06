@@ -90,8 +90,8 @@ const METRIC_OPTIONS: Array<{
     value: 'projeto',
     label: 'Projeto Prático / Documento (Editor ou Portfólio)',
     icon: Award,
-    unit: '% entrega',
-    defaultTarget: 100,
+    unit: 'projetos',
+    defaultTarget: 1,
   },
   {
     value: 'competencia',
@@ -151,11 +151,13 @@ export function StudentGoalsManager() {
     typingMinutes: number
     postsCount: number
     streakDays: number
+    projectsCount: number
   }>({
     completedLessons: 0,
     typingMinutes: 0,
     postsCount: 0,
     streakDays: 0,
+    projectsCount: 0,
   })
 
   // Competências reais calculadas
@@ -182,9 +184,23 @@ export function StudentGoalsManager() {
   const loadRealMetrics = useCallback(async () => {
     if (!user?.id) return
     try {
-      const [perf, progressList] = await Promise.all([
+      const [perf, progressList, portfolioItems, lessonSubmissions] = await Promise.all([
         getStudentPerformance(user.id).catch(() => null),
         listUserLessonProgress().catch(() => []),
+        pb
+          .collection('portfolio_items')
+          .getFullList({
+            filter: `author = "${user.id}" || user = "${user.id}"`,
+            requestKey: null,
+          })
+          .catch(() => []),
+        pb
+          .collection('lesson_submissions')
+          .getFullList({
+            filter: `student = "${user.id}" || user = "${user.id}"`,
+            requestKey: null,
+          })
+          .catch(() => []),
       ])
 
       const completedLessons = Array.isArray(progressList)
@@ -194,12 +210,14 @@ export function StudentGoalsManager() {
       const typingMinutes = perf?.typingMinutesPracticed || 0
       const postsCount = perf?.communityEngagement?.feedPosts || 0
       const streakDays = perf?.streak || user.streak || 0
+      const projectsCount = (portfolioItems?.length || 0) + (lessonSubmissions?.length || 0)
 
       setRealMetrics({
         completedLessons,
         typingMinutes,
         postsCount,
         streakDays,
+        projectsCount,
       })
 
       // Calcula radar de competências reais
@@ -253,6 +271,10 @@ export function StudentGoalsManager() {
       if (rawMetric === 'minutos_digitacao') return realMetrics.typingMinutes
       if (rawMetric === 'posts') return realMetrics.postsCount
       if (rawMetric === 'ofensiva') return realMetrics.streakDays
+      if (rawMetric === 'projeto') {
+        // Se a meta tiver um current_value explícito gravado maior que o real, usa o maior
+        return Math.max(realMetrics.projectsCount, Number(goal.current_value) || 0)
+      }
       // Fallback para current_value registrado
       return Number(goal.current_value) || 0
     },
