@@ -9,7 +9,10 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  Download,
+  Globe,
 } from 'lucide-react'
+import { downloadIcsFile, type CalendarExportEvent } from '@/utils/icsExporter'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -39,7 +42,7 @@ export function StudentGoogleCalendarPanel() {
   const outlookConn = useSkipConnector('outlook')
 
   // Provedor ativo
-  const [activeProvider, setActiveProvider] = useState<'google' | 'outlook'>('google')
+  const [activeProvider, setActiveProvider] = useState<'google' | 'outlook' | 'ics'>('google')
 
   const [events, setEvents] = useState<CalendarEventItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -60,10 +63,85 @@ export function StudentGoogleCalendarPanel() {
   )
   const [saving, setSaving] = useState(false)
 
-  const isConnected = activeProvider === 'google' ? googleConn.isConnected : outlookConn.isConnected
+  const isConnected =
+    activeProvider === 'ics'
+      ? true
+      : activeProvider === 'google'
+        ? googleConn.isConnected
+        : outlookConn.isConnected
+
+  // Exportação .ics de uma sessão individual
+  const handleExportSingleIcs = (evt: CalendarEventItem) => {
+    try {
+      const icsEvent: CalendarExportEvent = {
+        id: evt.id || `session-${Date.now()}`,
+        title: evt.title || 'Sessão de Estudo MudarCurso',
+        description: evt.description || 'Sessão de estudos agendada pelo portal MudarCurso.',
+        startDate: evt.start,
+        endDate: evt.end,
+        categories: ['Estudos', 'MudarCurso'],
+      }
+      downloadIcsFile(`sessao-estudo-${evt.id || 'agendamento'}.ics`, [icsEvent], 'MudarCurso')
+      toast({
+        title: 'Arquivo .ics exportado! 📅',
+        description: 'Abra no Apple Calendar, Google, Outlook ou calendário do seu celular.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao gerar .ics',
+        description: 'Não foi possível gerar o arquivo de calendário.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Exportação .ics de todos os eventos listados
+  const handleExportAllIcs = () => {
+    if (events.length === 0) {
+      // Gera um evento padrão para a próxima sessão
+      const tomorrow = new Date()
+      tomorrow.setDate(tomorrow.getDate() + 1)
+      tomorrow.setHours(19, 0, 0, 0)
+      const endTomorrow = new Date(tomorrow.getTime() + 60 * 60 * 1000)
+
+      const fallbackEvt: CalendarExportEvent = {
+        id: `sessao-${Date.now()}`,
+        title: 'Sessão de Estudo — Comunidade MudarCurso',
+        description: 'Bloco de foco em aulas práticas, exercícios e metas.',
+        startDate: tomorrow,
+        endDate: endTomorrow,
+        categories: ['Estudos', 'MudarCurso'],
+      }
+      downloadIcsFile('estudos-mudarcurso.ics', [fallbackEvt], 'MudarCurso - Estudos')
+      toast({
+        title: 'Calendário .ics gerado com sucesso! 📅',
+        description: 'Criamos um arquivo com sua próxima sessão de estudo para você importar.',
+      })
+      return
+    }
+
+    const icsEvents: CalendarExportEvent[] = events.map((e) => ({
+      id: e.id,
+      title: e.title,
+      description: e.description || 'Sessão de estudo no portal Comunidade MudarCurso.',
+      startDate: e.start,
+      endDate: e.end,
+      categories: ['Estudos', 'MudarCurso'],
+    }))
+
+    downloadIcsFile('minhas-sessoes-estudo.ics', icsEvents, 'MudarCurso - Sessões de Estudo')
+    toast({
+      title: 'Arquivo .ics baixado com sucesso! 📅',
+      description: `${events.length} sessões exportadas no padrão universal RFC 5545.`,
+    })
+  }
 
   // Carrega eventos do provedor ativo
   const loadEvents = useCallback(async () => {
+    if (activeProvider === 'ics') {
+      // Provedor universal .ics — não depende de API externa
+      return
+    }
     if (activeProvider === 'google') {
       if (!googleConn.isConnected) {
         setEvents([])
@@ -202,12 +280,23 @@ export function StudentGoogleCalendarPanel() {
           </p>
         </div>
 
-        {/* Botão de Agendamento */}
-        <div className="flex items-center gap-2">
+        {/* Botão de Agendamento e Exportação */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleExportAllIcs}
+            className="rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-violet-300 font-bold text-xs"
+            title="Exportar sessões de estudo em formato universal .ics"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Exportar .ics
+          </Button>
+
           <Button
             size="sm"
             onClick={() => {
-              setScheduleProvider(activeProvider)
+              setScheduleProvider(activeProvider === 'outlook' ? 'outlook' : 'google')
               setModalOpen(true)
             }}
             disabled={!googleConn.isConnected && !outlookConn.isConnected}
@@ -219,8 +308,8 @@ export function StudentGoogleCalendarPanel() {
         </div>
       </div>
 
-      {/* Seletor de Provedor & Status de Conexão */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Seletor de Provedor & Status de Conexão (Google, Outlook e Qualquer Outro Calendário .ics) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {/* Card Google Agenda */}
         <div
           onClick={() => setActiveProvider('google')}
@@ -294,104 +383,253 @@ export function StudentGoogleCalendarPanel() {
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Lista de Próximos Compromissos do Provedor Selecionado */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h4 className="font-extrabold text-sm text-zinc-900 dark:text-white flex items-center gap-1.5">
-              <Clock className="h-4 w-4 text-violet-600" />
-              Próximos Compromissos ({activeProvider === 'google' ? 'Google Agenda' : 'Outlook'})
-            </h4>
-            <Badge variant="outline" className="text-[10px] font-bold">
-              {isConnected ? 'Ativo' : 'Desconectado'}
-            </Badge>
-          </div>
-          {isConnected && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void loadEvents()}
-              disabled={loading}
-              className="h-8 px-2 text-xs font-bold text-zinc-500 hover:text-zinc-900"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />
-              Atualizar
-            </Button>
-          )}
-        </div>
-
-        {!isConnected ? (
-          <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/50 p-8 text-center dark:border-zinc-800 dark:bg-zinc-900/30 space-y-3">
-            <CalendarIcon className="mx-auto h-8 w-8 text-zinc-400" />
+        {/* Card Qualquer Outro Calendário (.ICS Universal) */}
+        <div
+          onClick={() => setActiveProvider('ics')}
+          className={`cursor-pointer rounded-2xl border p-4 transition-all ${
+            activeProvider === 'ics'
+              ? 'border-violet-500 bg-violet-50/50 shadow-xs dark:border-violet-700 dark:bg-violet-950/20 ring-1 ring-violet-500'
+              : 'border-zinc-200 bg-zinc-50/50 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900/40'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
-                Nenhuma conta de {activeProvider === 'google' ? 'Google Agenda' : 'Outlook'}{' '}
-                conectada
-              </p>
-              <p className="text-xs text-zinc-500 max-w-md mx-auto">
-                Clique no botão &ldquo;Conectar&rdquo; no card acima para autorizar o acesso à sua
-                agenda. Seus dados continuam 100% seguros na sua conta.
+              <div className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-violet-600" />
+                <strong className="text-sm font-black text-zinc-900 dark:text-white">
+                  Qualquer Calendário (.ics)
+                </strong>
+                <Badge className="bg-violet-600 text-white text-[10px] font-bold">Universal</Badge>
+              </div>
+              <p className="text-xs text-zinc-500 font-medium">
+                Apple Calendar, Thunderbird, Samsung, Yahoo ou celular.
               </p>
             </div>
-            <ConnectorButton
-              toolkit={activeProvider === 'google' ? 'googlecalendar' : 'outlook'}
-              name={activeProvider === 'google' ? 'Google Agenda' : 'Microsoft Outlook'}
-              className="mt-2 text-xs font-bold rounded-xl"
-            />
-          </div>
-        ) : loading ? (
-          <div className="rounded-2xl border border-zinc-100 p-8 text-center text-xs text-zinc-500 animate-pulse">
-            Carregando eventos da sua agenda...
-          </div>
-        ) : events.length === 0 ? (
-          <div className="rounded-2xl border border-zinc-100 bg-zinc-50/30 p-8 text-center dark:border-zinc-800 dark:bg-zinc-900/30 space-y-2">
-            <p className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
-              Nenhum evento próximo encontrado na sua agenda.
-            </p>
-            <p className="text-[11px] text-zinc-500">
-              Aproveite para agendar sua próxima sessão de estudo clicando em &ldquo;Agendar
-              Estudo&rdquo;.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {events.map((evt) => (
-              <div
-                key={evt.id}
-                className="rounded-2xl border border-violet-100 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 shadow-2xs space-y-2"
+            <div onClick={(e) => e.stopPropagation()}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleExportAllIcs}
+                className="h-8 text-xs font-bold rounded-xl border-violet-300 text-violet-700 hover:bg-violet-100 dark:border-violet-700 dark:text-violet-300"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-0.5 min-w-0">
-                    <strong className="text-xs font-extrabold text-zinc-900 dark:text-white line-clamp-1">
-                      {evt.title}
-                    </strong>
-                    <span className="text-[11px] text-violet-700 dark:text-violet-400 font-bold flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {formatEventDate(evt.start)}
-                    </span>
+                <Download className="h-3.5 w-3.5 mr-1" />
+                Baixar .ics
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Visualização de acordo com o Provedor Selecionado */}
+      {activeProvider === 'ics' ? (
+        /* Bloco "Qualquer outro calendário" com instruções e exportação universal */
+        <div className="rounded-2xl border border-violet-200/90 bg-violet-50/30 p-6 dark:border-zinc-800 dark:bg-zinc-900/40 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-violet-100 dark:border-zinc-800">
+            <div className="space-y-1">
+              <h4 className="font-extrabold text-sm text-zinc-900 dark:text-white flex items-center gap-2">
+                <Globe className="h-4 w-4 text-violet-600" />
+                Como importar sua agenda em qualquer aplicativo (.ics universal)
+              </h4>
+              <p className="text-xs text-zinc-500">
+                O arquivo .ics (RFC 5545) é o padrão universal aceito por todos os sistemas
+                operacionais e aplicativos de calendário.
+              </p>
+            </div>
+
+            <Button
+              size="sm"
+              onClick={handleExportAllIcs}
+              className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shrink-0"
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Baixar Calendário .ics
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-xl bg-white border border-violet-100 dark:bg-zinc-900 dark:border-zinc-800 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-100 text-violet-700 font-bold text-xs">
+                  1
+                </span>
+                <strong className="text-xs font-bold text-zinc-900 dark:text-white">
+                  Apple Calendar (Mac/iPhone)
+                </strong>
+              </div>
+              <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                Clique no arquivo baixado e escolha &ldquo;Adicionar ao Calendário&rdquo;. Os
+                eventos sincronizam automaticamente via iCloud com todos os seus dispositivos.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-violet-100 dark:bg-zinc-900 dark:border-zinc-800 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-100 text-blue-700 font-bold text-xs">
+                  2
+                </span>
+                <strong className="text-xs font-bold text-zinc-900 dark:text-white">
+                  Google Calendar Web
+                </strong>
+              </div>
+              <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                Acesse Configurações &gt; Importar e Exportar &gt; Selecione o arquivo .ics e
+                escolha em qual agenda deseja adicionar os blocos de estudo.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-violet-100 dark:bg-zinc-900 dark:border-zinc-800 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold text-xs">
+                  3
+                </span>
+                <strong className="text-xs font-bold text-zinc-900 dark:text-white">
+                  Celular / Android / Samsung
+                </strong>
+              </div>
+              <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                Abra o arquivo diretamente no WhatsApp, Telegram ou Gerenciador de Arquivos; seu app
+                padrão de calendário abrirá a tela de confirmação de importação.
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Lista de Próximos Compromissos do Provedor Selecionado (Google ou Outlook) */
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <h4 className="font-extrabold text-sm text-zinc-900 dark:text-white flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-violet-600" />
+                Próximos Compromissos ({activeProvider === 'google' ? 'Google Agenda' : 'Outlook'})
+              </h4>
+              <Badge variant="outline" className="text-[10px] font-bold">
+                {isConnected ? 'Ativo' : 'Desconectado'}
+              </Badge>
+            </div>
+            {isConnected && (
+              <div className="flex items-center gap-2">
+                {events.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportAllIcs}
+                    className="h-8 px-2 text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1" />
+                    Exportar Estes Eventos (.ics)
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void loadEvents()}
+                  disabled={loading}
+                  className="h-8 px-2 text-xs font-bold text-zinc-500 hover:text-zinc-900"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />
+                  Atualizar
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {!isConnected ? (
+            <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/50 p-8 text-center dark:border-zinc-800 dark:bg-zinc-900/30 space-y-3">
+              <CalendarIcon className="mx-auto h-8 w-8 text-zinc-400" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
+                  Nenhuma conta de {activeProvider === 'google' ? 'Google Agenda' : 'Outlook'}{' '}
+                  conectada
+                </p>
+                <p className="text-xs text-zinc-500 max-w-md mx-auto">
+                  Clique no botão &ldquo;Conectar&rdquo; no card acima para autorizar o acesso à sua
+                  agenda. Seus dados continuam 100% seguros na sua conta. Ou use a aba
+                  &ldquo;Qualquer Calendário (.ics)&rdquo; para exportar sem conectar conta externa.
+                </p>
+              </div>
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <ConnectorButton
+                  toolkit={activeProvider === 'google' ? 'googlecalendar' : 'outlook'}
+                  name={activeProvider === 'google' ? 'Google Agenda' : 'Microsoft Outlook'}
+                  className="text-xs font-bold rounded-xl"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setActiveProvider('ics')}
+                  className="rounded-xl text-xs font-bold"
+                >
+                  <Globe className="h-3.5 w-3.5 mr-1" />
+                  Usar formato .ics
+                </Button>
+              </div>
+            </div>
+          ) : loading ? (
+            <div className="rounded-2xl border border-zinc-100 p-8 text-center text-xs text-zinc-500 animate-pulse">
+              Carregando eventos da sua agenda...
+            </div>
+          ) : events.length === 0 ? (
+            <div className="rounded-2xl border border-zinc-100 bg-zinc-50/30 p-8 text-center dark:border-zinc-800 dark:bg-zinc-900/30 space-y-2">
+              <p className="text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                Nenhum evento próximo encontrado na sua agenda.
+              </p>
+              <p className="text-[11px] text-zinc-500">
+                Aproveite para agendar sua próxima sessão de estudo clicando em &ldquo;Agendar
+                Estudo&rdquo; ou baixe um arquivo .ics universal.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {events.map((evt) => (
+                <div
+                  key={evt.id}
+                  className="rounded-2xl border border-violet-100 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 shadow-2xs space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <strong className="text-xs font-extrabold text-zinc-900 dark:text-white line-clamp-1">
+                        {evt.title}
+                      </strong>
+                      <span className="text-[11px] text-violet-700 dark:text-violet-400 font-bold flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {formatEventDate(evt.start)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleExportSingleIcs(evt)}
+                        className="h-7 w-7 p-0 text-zinc-400 hover:text-violet-600 rounded-lg"
+                        title="Exportar esta sessão em .ics"
+                        aria-label="Exportar esta sessão em .ics"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </Button>
+                      {evt.htmlLink && (
+                        <a
+                          href={evt.htmlLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-zinc-400 hover:text-violet-600 p-1"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
                   </div>
-                  {evt.htmlLink && (
-                    <a
-                      href={evt.htmlLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-zinc-400 hover:text-violet-600"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
+
+                  {evt.description && (
+                    <p className="text-[11px] text-zinc-500 line-clamp-2">{evt.description}</p>
                   )}
                 </div>
-
-                {evt.description && (
-                  <p className="text-[11px] text-zinc-500 line-clamp-2">{evt.description}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Modal de Agendamento */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

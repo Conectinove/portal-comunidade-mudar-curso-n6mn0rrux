@@ -14,7 +14,15 @@ import {
   MessageSquare,
   TrendingUp,
   Award,
+  Download,
+  Calendar,
 } from 'lucide-react'
+import {
+  downloadIcsFile,
+  convertGoalsToIcsEvents,
+  convertSingleGoalToIcsEvent,
+  type CalendarExportEvent,
+} from '@/utils/icsExporter'
 import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -488,6 +496,44 @@ export function StudentGoalsManager() {
     }
   }
 
+  // Exportar prazos de metas em arquivo .ics universal
+  const handleExportAllGoalsIcs = () => {
+    const events = convertGoalsToIcsEvents(goals)
+    if (events.length === 0) {
+      toast({
+        title: 'Nenhum prazo encontrado',
+        description: 'Cadastre metas com data limite para poder exportá-las para a agenda.',
+      })
+      return
+    }
+    downloadIcsFile(events, 'metas-de-estudo-mudarcurso.ics')
+    toast({
+      title: 'Calendário exportado!',
+      description: `${events.length} prazo(s) exportado(s) em formato .ics. Abra o arquivo para adicioná-los à sua agenda.`,
+    })
+  }
+
+  const handleExportSingleGoalIcs = (goal: StudentGoalItem) => {
+    const event = convertSingleGoalToIcsEvent(goal)
+    if (!event) {
+      toast({
+        title: 'Meta sem prazo definido',
+        description: 'Defina uma data limite na meta para poder exportá-la para o calendário.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const safeTitle = (goal.title || goal.description || 'meta')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .slice(0, 30)
+    downloadIcsFile([event], `meta-${safeTitle}.ics`)
+    toast({
+      title: 'Meta exportada!',
+      description: 'Arquivo .ics baixado. Abra para sincronizar com seu calendário favorito.',
+    })
+  }
+
   // Filtragem
   const filteredGoals = useMemo(() => {
     if (filterStatus === 'todas') return goals
@@ -526,7 +572,17 @@ export function StudentGoalsManager() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={handleExportAllGoalsIcs}
+            className="border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-violet-300 font-bold text-xs h-9 rounded-xl"
+            title="Exportar todos os prazos de metas em arquivo .ics universal"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Exportar Prazos (.ics)
+          </Button>
+
           <Button
             onClick={handleOpenCreate}
             className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-9 rounded-xl shadow-xs shadow-violet-500/20"
@@ -760,6 +816,20 @@ export function StudentGoalsManager() {
                       <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                       {isCompleted ? 'Reabrir' : 'Concluir'}
                     </Button>
+
+                    {goal.due_date && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleExportSingleGoalIcs(goal)}
+                        className="h-7 w-7 p-0 text-zinc-500 hover:text-violet-700 rounded-lg"
+                        title="Exportar prazo desta meta em .ics"
+                        aria-label="Exportar prazo em .ics"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
 
                     <Button
                       type="button"

@@ -190,24 +190,46 @@ export function StudentGoalPreferencesCard() {
           </div>
 
           {/* Canal WhatsApp (Suri) */}
-          <div className="flex items-center justify-between p-3.5 rounded-2xl border border-emerald-100 bg-emerald-50/30 dark:border-zinc-800 dark:bg-zinc-900/60">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 dark:bg-emerald-950 dark:text-emerald-300">
-                <MessageCircle className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <Label className="text-xs font-extrabold text-zinc-900 dark:text-white block cursor-pointer">
-                  WhatsApp (Suri AI)
-                </Label>
-                <span className="text-[11px] text-zinc-500 block truncate">
-                  Disparo via Webhook Customizado do portal Suri
+          <div className="flex flex-col gap-2 p-3.5 rounded-2xl border border-emerald-100 bg-emerald-50/30 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="flex items-center justify-between gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 dark:bg-emerald-950 dark:text-emerald-300">
+                  <MessageCircle className="h-4 w-4" />
                 </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Label className="text-xs font-extrabold text-zinc-900 dark:text-white block cursor-pointer">
+                      WhatsApp (Suri AI)
+                    </Label>
+                    <Badge
+                      variant="outline"
+                      className="text-[9px] px-1.5 py-0 border-emerald-300 text-emerald-800 dark:border-emerald-700 dark:text-emerald-300"
+                    >
+                      Webhook Customizado
+                    </Badge>
+                  </div>
+                  <span className="text-[11px] text-zinc-500 block truncate">
+                    Notificações de metas criadas, prazos e conclusão
+                  </span>
+                </div>
               </div>
+              <Switch
+                checked={prefs.channel_whatsapp}
+                onCheckedChange={() => handleToggle('channel_whatsapp')}
+              />
             </div>
-            <Switch
-              checked={prefs.channel_whatsapp}
-              onCheckedChange={() => handleToggle('channel_whatsapp')}
-            />
+
+            <div className="rounded-xl bg-white/80 dark:bg-zinc-900/80 p-2.5 border border-emerald-100 dark:border-zinc-800 text-[10px] text-zinc-600 dark:text-zinc-400 space-y-1">
+              <p className="font-semibold text-emerald-900 dark:text-emerald-300 flex items-center gap-1">
+                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                Status da Integração Suri:
+              </p>
+              <p className="leading-snug">
+                O pipeline interno enfileira os disparos em Português (PT-BR). O envio final para o
+                seu WhatsApp depende do <strong>Webhook Customizado da Suri</strong> estar ativo no
+                painel da Suri AI (Fluxos &gt; Webhooks).
+              </p>
+            </div>
           </div>
 
           {/* Canal Navegador (Web Notification API) */}

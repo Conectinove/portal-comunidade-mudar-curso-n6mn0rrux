@@ -1,7 +1,6 @@
 // Connectors of the signed-in user: each user connects THEIR OWN accounts
 // (Google Sheets, Gmail…) and the app acts with them. Served by the app's
 // PocketBase — don't write routes or OAuth code for this, use these helpers.
-import { useState, useEffect, useCallback } from 'react'
 import pb from './pocketbase/client'
 
 export type ConnectorStatus = 'connected' | 'not_connected' | 'expired'
@@ -135,16 +134,18 @@ export const execute = async (
   return { successful: res.successful, data: res.data, error }
 }
 
-/** Hook reativo para verificar o status de conexão de um conector específico */
+import { useState, useEffect, useCallback } from 'react'
+
+/** Hook reativo para verificar e acompanhar status de um conector */
 export function useSkipConnector(toolkit: string) {
-  const [status, setStatus] = useState<ConnectorStatus | null>(null)
+  const [status, setStatus] = useState<ConnectorStatus>('not_connected')
   const [loading, setLoading] = useState(true)
 
-  const checkStatus = useCallback(async () => {
+  const refresh = useCallback(async () => {
     try {
-      const all = await listConnectors()
-      const found = all.find((c) => c.toolkit === toolkit)
-      setStatus(found?.status ?? 'not_connected')
+      const list = await listConnectors()
+      const found = list.find((c) => c.toolkit === toolkit)
+      setStatus(found ? found.status : 'not_connected')
     } catch {
       setStatus('not_connected')
     } finally {
@@ -153,27 +154,33 @@ export function useSkipConnector(toolkit: string) {
   }, [toolkit])
 
   useEffect(() => {
-    void checkStatus()
+    let mounted = true
+    void refresh()
 
-    const handleFocus = () => {
-      void checkStatus()
+    const onFocus = () => {
+      if (mounted) void refresh()
     }
-
-    window.addEventListener('focus', handleFocus)
-    const timer = setInterval(() => {
-      void checkStatus()
+    window.addEventListener('focus', onFocus)
+    const interval = setInterval(() => {
+      if (mounted) void refresh()
     }, 15000)
 
     return () => {
-      window.removeEventListener('focus', handleFocus)
-      clearInterval(timer)
+      mounted = false
+      window.removeEventListener('focus', onFocus)
+      clearInterval(interval)
     }
-  }, [checkStatus])
+  }, [refresh])
 
   return {
     status,
-    loading,
     isConnected: status === 'connected',
-    refresh: checkStatus,
+    loading,
+    refresh,
+    connect: (returnUrl?: string) => connect(toolkit, returnUrl),
+    disconnect: async () => {
+      await disconnect(toolkit)
+      await refresh()
+    },
   }
 }

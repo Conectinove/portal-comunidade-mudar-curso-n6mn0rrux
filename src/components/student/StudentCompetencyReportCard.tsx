@@ -8,12 +8,16 @@ import {
   Award,
   Sparkles,
   ArrowUpRight,
+  ArrowDownRight,
   BookOpen,
   CheckCircle2,
   AlertCircle,
   Lightbulb,
   Clock,
   Layers,
+  Flame,
+  AlertTriangle,
+  History,
 } from 'lucide-react'
 import {
   calculateStudentCompetencies,
@@ -126,46 +130,179 @@ export function StudentCompetencyReportCard({
       </CardHeader>
 
       <CardContent className="p-6 space-y-6">
-        {/* Grid de Competências com Nível e Histórico */}
+        {/* Resumo no topo: Crescimento vs Atenção e Destaques da Semana */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3.5 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 dark:border-emerald-950 dark:bg-emerald-950/20 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+                <TrendingUp className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                  Em Crescimento
+                </p>
+                <p className="text-sm font-black text-emerald-950 dark:text-emerald-100">
+                  {report.growingCount ??
+                    report.competencies.filter((c) => (c.weeklyDelta || 0) > 0 || c.score >= 70)
+                      .length}{' '}
+                  competências
+                </p>
+              </div>
+            </div>
+            <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-0 text-[10px] font-bold">
+              Subindo
+            </Badge>
+          </div>
+
+          <div className="p-3.5 rounded-2xl border border-amber-200/70 bg-amber-50/50 dark:border-amber-950 dark:bg-amber-950/20 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                  Em Atenção
+                </p>
+                <p className="text-sm font-black text-amber-950 dark:text-amber-100">
+                  {report.attentionCount ??
+                    report.competencies.filter((c) => c.score < 50 || (c.weeklyDelta || 0) <= 0)
+                      .length}{' '}
+                  competências
+                </p>
+              </div>
+            </div>
+            <Badge className="bg-amber-500/20 text-amber-700 dark:text-amber-300 border-0 text-[10px] font-bold">
+              Priorizar
+            </Badge>
+          </div>
+
+          {/* Destaque: Maior Avanço */}
+          {report.biggestAdvance && (
+            <div className="p-3.5 rounded-2xl border border-violet-200/70 bg-violet-50/50 dark:border-violet-950 dark:bg-violet-950/20 flex items-center justify-between">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300 shrink-0">
+                  <Flame className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-violet-800 dark:text-violet-300">
+                    Maior Avanço
+                  </p>
+                  <p className="text-xs font-black text-violet-950 dark:text-violet-100 truncate">
+                    {report.biggestAdvance.name}
+                  </p>
+                </div>
+              </div>
+              <Badge className="bg-violet-600 text-white border-0 text-[10px] font-black shrink-0">
+                +{report.biggestAdvance.weeklyDelta ?? 5}%
+              </Badge>
+            </div>
+          )}
+
+          {/* Destaque: Maior Ponto de Foco */}
+          {report.weakest && (
+            <div className="p-3.5 rounded-2xl border border-rose-200/70 bg-rose-50/50 dark:border-rose-950 dark:bg-rose-950/20 flex items-center justify-between">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300 shrink-0">
+                  <AlertCircle className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-rose-800 dark:text-rose-300">
+                    Ponto de Atenção
+                  </p>
+                  <p className="text-xs font-black text-rose-950 dark:text-rose-100 truncate">
+                    {report.weakest.name}
+                  </p>
+                </div>
+              </div>
+              <Badge
+                variant="outline"
+                className="border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-300 text-[10px] font-black shrink-0"
+              >
+                {report.weakest.score}%
+              </Badge>
+            </div>
+          )}
+        </div>
+
+        {/* Grid de Competências com Nível e Mini-Histórico */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {report.competencies.map((comp) => {
             const isSelected = comp.id === selectedComp?.id
-            const diffFromPrev =
-              comp.historicalLevel !== undefined ? comp.level - comp.historicalLevel : 0
+            const diffFromPrev = comp.weeklyDelta !== undefined ? comp.weeklyDelta : 0
 
             return (
               <button
                 key={comp.id}
                 type="button"
                 onClick={() => setSelectedCompId(comp.id)}
-                className={`text-left p-4 rounded-2xl border transition-all ${
+                className={`text-left p-4 rounded-2xl border transition-all flex flex-col justify-between ${
                   isSelected
                     ? 'border-violet-500 bg-violet-50/50 dark:bg-violet-950/20 shadow-xs ring-1 ring-violet-500'
                     : 'border-border/70 hover:border-violet-200 dark:hover:border-zinc-700 bg-card'
                 }`}
               >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-sm text-foreground flex items-center gap-1.5">
-                    {comp.name}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <span className="font-black text-sm text-violet-600 dark:text-violet-400">
-                      {comp.level}%
+                <div>
+                  <div className="flex items-center justify-between mb-2 gap-2">
+                    <span className="font-bold text-sm text-foreground leading-tight">
+                      {comp.name}
                     </span>
-                    {diffFromPrev > 0 && (
-                      <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px] px-1.5 py-0 h-4 font-bold flex items-center gap-0.5">
-                        <ArrowUpRight className="h-2.5 w-2.5" />+{diffFromPrev}%
-                      </Badge>
-                    )}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="font-black text-sm text-violet-600 dark:text-violet-400">
+                        {comp.level}%
+                      </span>
+                      {diffFromPrev > 0 ? (
+                        <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px] px-1.5 py-0 h-4 font-bold flex items-center gap-0.5">
+                          <ArrowUpRight className="h-2.5 w-2.5" />+{diffFromPrev}%
+                        </Badge>
+                      ) : diffFromPrev < 0 ? (
+                        <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-0 text-[10px] px-1.5 py-0 h-4 font-bold flex items-center gap-0.5">
+                          <ArrowDownRight className="h-2.5 w-2.5" />
+                          {diffFromPrev}%
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] px-1 py-0 h-4 text-muted-foreground border-border"
+                        >
+                          0%
+                        </Badge>
+                      )}
+                    </div>
                   </div>
+
+                  <Progress value={comp.level} className="h-2 mb-2" />
+
+                  {/* Mini-Histórico de 4 semanas em barras verticais */}
+                  {comp.weeklyHistory && comp.weeklyHistory.length > 0 && (
+                    <div className="mb-3 pt-1 border-t border-border/40">
+                      <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
+                        <span className="flex items-center gap-1">
+                          <History className="h-2.5 w-2.5" /> 4 sem.
+                        </span>
+                        <span>{comp.weeklyHistory.map((v) => `${v}%`).join(' → ')}</span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1 h-3 items-end">
+                        {comp.weeklyHistory.map((val, idx) => (
+                          <div
+                            key={idx}
+                            title={`Semana ${idx + 1}: ${val}%`}
+                            className={`rounded-xs w-full transition-all ${
+                              idx === comp.weeklyHistory!.length - 1
+                                ? 'bg-violet-600 dark:bg-violet-400'
+                                : 'bg-muted-foreground/30'
+                            }`}
+                            style={{ height: `${Math.max(20, Math.min(100, val))}%` }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <Progress value={comp.level} className="h-2 mb-2" />
-
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
                   <span className="capitalize">{comp.category || 'Técnica'}</span>
                   <span>
-                    Histórico:{' '}
+                    Semana anterior:{' '}
                     <strong className="text-foreground">
                       {comp.historicalLevel !== undefined
                         ? `${comp.historicalLevel}%`

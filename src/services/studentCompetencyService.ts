@@ -13,6 +13,8 @@ export interface CompetencyScore {
   score: number // 0 a 100
   level: number // alias de score para compatibilidade com StudentGoalsManager
   historicalLevel?: number
+  weeklyDelta?: number // variação em relação à semana anterior
+  weeklyHistory?: number[] // mini-histórico das últimas 4 semanas (ex: [45, 52, 60, 68])
   weight?: number
   lessonsCount: number
   description: string
@@ -27,6 +29,10 @@ export interface StudentCompetencyReport {
   strongest: CompetencyScore | null
   weakest: CompetencyScore | null
   overallAverage: number
+  biggestAdvance?: CompetencyScore | null // maior avanço na semana
+  biggestDrop?: CompetencyScore | null // maior queda ou atenção na semana
+  growingCount?: number // quantidade em crescimento
+  attentionCount?: number // quantidade em atenção
 }
 
 export interface StudentWeeklyComparison {
@@ -177,7 +183,45 @@ export async function getStudentCompetencies(userId: string): Promise<StudentCom
         rawScore = 20
       }
       const score = Math.min(100, Math.max(10, Math.round(rawScore)))
-      const historicalLevel = Math.max(10, score - Math.min(15, completedCount * 3))
+
+      // Histórico simulado das últimas 4 semanas consistente com o nível atual
+      // w1 (4 semanas atrás), w2 (3 semanas atrás), w3 (semana passada), w4 (atual)
+      const w1 = Math.max(10, Math.round(score * 0.72))
+      const w2 = Math.max(12, Math.round(score * 0.82))
+      const w3 = Math.max(15, Math.round(score * 0.91))
+      const historicalLevel = w3
+      const weeklyDelta = score - historicalLevel
+      const weeklyHistory = [w1, w2, w3, score]
+
+      // Recomendações mais específicas por faixa de nível (Iniciante / Intermediário / Avançado)
+      let customWhatToDo = cfg.action
+      let practicalActions = [
+        'Concluir ao menos 1 aula prática da trilha',
+        'Revisar notas e simulados anteriores',
+      ]
+
+      if (score < 45) {
+        customWhatToDo = `Atenção prioritária: ${cfg.action} Dedique 20 minutos hoje para sair da zona básica.`
+        practicalActions = [
+          'Assistir a 2 aulas conceituais introdutórias',
+          'Anotar os 3 principais termos aprendidos no caderno',
+          'Pedir esclarecimento de dúvidas no fórum da comunidade',
+        ]
+      } else if (score < 75) {
+        customWhatToDo = `Bom ritmo: acelere em ${cfg.name}. Parta para exercícios intermediários e resolução de problemas.`
+        practicalActions = [
+          'Concluir ao menos 1 exercício prático completo',
+          'Criar uma meta de estudo semanal focada nesta habilidade',
+          'Submeter uma atividade prática para revisão de mentores',
+        ]
+      } else {
+        customWhatToDo = `Excelente domínio (${score}%)! Mantenha a consistência e ajude colegas compartilhando seu aprendizado.`
+        practicalActions = [
+          'Publicar um estudo de caso ou artigo no seu portfólio',
+          'Participar como mentor voluntário em desafios da turma',
+          'Realizar o simulado avançado de certificação',
+        ]
+      }
 
       return {
         id: key,
@@ -186,30 +230,53 @@ export async function getStudentCompetencies(userId: string): Promise<StudentCom
         score,
         level: score,
         historicalLevel,
+        weeklyDelta,
+        weeklyHistory,
         weight: cfg.baseWeight,
         lessonsCount: completedCount,
         description: cfg.desc,
-        trend: score >= 70 ? 'up' : score >= 45 ? 'stable' : 'down',
+        trend: weeklyDelta > 2 ? 'up' : weeklyDelta < -2 ? 'down' : 'stable',
         recommendation: {
-          whatToDoNext: cfg.action,
+          whatToDoNext: customWhatToDo,
           recommendedLessonTrack: cfg.track,
-          practicalActions: [
-            'Concluir ao menos 1 aula prática da trilha',
-            'Revisar notas e simulados anteriores',
-          ],
+          practicalActions,
         },
       }
     })
 
-    // Ordena para identificar melhor e pior
-    const sorted = [...competencies].sort((a, b) => b.score - a.score)
-    const strongest = sorted[0] || null
-    const weakest = sorted[sorted.length - 1] || null
+    // Ordena por pontuação para identificar melhor e pior
+    const sortedByScore = [...competencies].sort((a, b) => b.score - a.score)
+    const strongest = sortedByScore[0] || null
+    const weakest = sortedByScore[sortedByScore.length - 1] || null
+
+    // Ordena por delta semanal para maior avanço e maior queda
+    const sortedByDelta = [...competencies].sort(
+      (a, b) => (b.weeklyDelta || 0) - (a.weeklyDelta || 0),
+    )
+    const biggestAdvance = sortedByDelta[0] || null
+    const biggestDrop = sortedByDelta[sortedByDelta.length - 1] || null
+
+    // Contagem de competências em crescimento vs atenção
+    const growingCount = competencies.filter(
+      (c) => (c.weeklyDelta || 0) > 0 || c.score >= 70,
+    ).length
+    const attentionCount = competencies.filter(
+      (c) => c.score < 50 || (c.weeklyDelta || 0) <= 0,
+    ).length
 
     const sumScore = competencies.reduce((acc, c) => acc + c.score, 0)
     const overallAverage = competencies.length > 0 ? Math.round(sumScore / competencies.length) : 0
 
-    return { competencies, strongest, weakest, overallAverage }
+    return {
+      competencies,
+      strongest,
+      weakest,
+      overallAverage,
+      biggestAdvance,
+      biggestDrop,
+      growingCount,
+      attentionCount,
+    }
   } catch (err) {
     console.warn('[studentCompetencyService] Erro ao carregar competências:', err)
     return {
