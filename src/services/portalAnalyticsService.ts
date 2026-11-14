@@ -9,6 +9,7 @@ export type PortalAnalyticsEventType =
   | 'campanha_utm_detectada'
   | 'etapa_funil_alcancada'
   | 'clique_wa_me'
+  | 'clique_whatsapp'
   | 'visualizacao_campanha'
   | 'interacao_portal'
 
