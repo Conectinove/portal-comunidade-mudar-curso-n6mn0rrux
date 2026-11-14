@@ -691,7 +691,8 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   </Badge>
                 )}
               </div>
-            </CardHeader>
+            </div>
+          </CardHeader>
 
             <CardContent className="space-y-4 pt-1">
               <div className="space-y-2">
@@ -1236,16 +1237,40 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
               </div>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void loadLeadsAndCampaigns()}
-              disabled={funnelLoading}
-              className="gap-1.5 h-8 text-xs shrink-0 self-start sm:self-auto"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${funnelLoading ? 'animate-spin' : ''}`} />
-              Atualizar Funil
-            </Button>
+            <div className="flex flex-col gap-2 shrink-0 self-start sm:self-auto">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Período do funil">
+                {([
+                  { days: 7, label: '7 dias' },
+                  { days: 30, label: '30 dias' },
+                  { days: 90, label: '90 dias' },
+                  { days: 0, label: 'Tudo' },
+                ] as const).map((p) => (
+                  <Button
+                    key={p.days}
+                    variant={(funnelDays === p.days) || (p.days === 30 && funnelDays === 30) ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => void handleFunnelPeriodChange(p.days)}
+                    disabled={funnelLoading}
+                    className="h-8 text-xs px-2.5"
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void loadLeadsAndCampaigns()}
+                disabled={funnelLoading}
+                className="gap-1.5 h-8 text-xs"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${funnelLoading ? 'animate-spin' : ''}`} />
+                Atualizar Funil
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+=======
           </div>
         </CardHeader>
 

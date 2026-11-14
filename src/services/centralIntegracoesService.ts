@@ -221,6 +221,39 @@ export interface CampaignConversionMetric {
   email_opens: number // aberturas de e-mail rastreadas
   interacoes: number // interações reais registradas
   taxa_engajamento: number // % de sessões/visitas com engajamento
+  plataforma?: string // plataforma de anúncios deduzida do utm_source
+}
+
+export interface PlatformSummaryMetric {
+  plataforma: string
+  visitas: number
+  leads: number
+  cliques_whatsapp: number
+  taxa_conversao: number
+  campanhas: number // nº de campanhas distintas nesta plataforma
+}
+
+/**
+ * Mapa utm_source → nome legível da plataforma de anúncios.
+ * As APIs das plataformas NÃO estão conectadas: a identificação vem
+ * exclusivamente do rastreamento UTM real do portal (utm_source).
+ */
+const UTM_SOURCE_PLATFORM_RULES: Array<{ test: RegExp; name: string }> = [
+  { test: /^(fb|facebook|instagram|ig|meta)/, name: 'Meta Ads' },
+  { test: /^(tiktok|tt)/, name: 'TikTok Ads' },
+  { test: /^(li|linkedin)/, name: 'LinkedIn Ads' },
+  { test: /^(pin|pinterest)/, name: 'Pinterest Ads' },
+  { test: /^(google|googleads|google-ads|google_ads|adwords|gad)/, name: 'Google Ads' },
+  { test: /^(taboola|tbl)/, name: 'Taboola' },
+]
+
+export function mapUtmSourceToPlatform(utmSource?: string | null): string {
+  const s = (utmSource || '').trim().toLowerCase()
+  if (!s) return 'Direto / Orgânico'
+  for (const rule of UTM_SOURCE_PLATFORM_RULES) {
+    if (rule.test.test(s)) return rule.name
+  }
+  return 'Outros'
 }
 
 export interface FunnelStepData {
@@ -431,6 +464,7 @@ export async function getCampaignMetricsLast30Days(): Promise<CampaignConversion
         email_opens: item.email_opens,
         interacoes: item.interacoes,
         taxa_engajamento: taxaEngajamento,
+        plataforma: mapUtmSourceToPlatform(item.canal),
       }
     })
 
