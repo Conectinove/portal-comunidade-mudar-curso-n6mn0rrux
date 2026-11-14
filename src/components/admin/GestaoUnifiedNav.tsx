@@ -748,6 +748,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Templates WATI Donna Simpática, copies para afiliados e WhatsApp',
   },
   {
+    id: 'campanhas',
+    label: 'Dashboard de Campanhas',
+    category: 'configuracoes',
+    icon: Target,
+    badgeColor: 'violet',
+    description: 'Visitas, leads, conversão e cliques WhatsApp por plataforma de anúncios (UTM)',
+  },
+  {
     id: 'central-integracoes',
     label: 'Central de Integrações',
     category: 'configuracoes',

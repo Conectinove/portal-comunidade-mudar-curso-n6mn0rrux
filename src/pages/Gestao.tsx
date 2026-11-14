@@ -38,7 +38,7 @@ import {
   Bell,
   Upload,
 } from 'lucide-react'
-import { Store } from 'lucide-react'
+import { Store, Target } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -82,6 +82,7 @@ import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMet
 import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { AdminEmailNotificationsTab } from '@/components/admin/AdminEmailNotificationsTab'
 import { AdminCentralIntegracoesTab } from '@/components/admin/AdminCentralIntegracoesTab'
+import { AdminCampanhasDashboardTab } from '@/components/admin/AdminCampanhasDashboardTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
 import { AdminSubmissoesReportTab } from '@/components/admin/AdminSubmissoesReportTab'
@@ -256,6 +257,7 @@ export default function Gestao() {
         'relatorio-submissoes',
         'notificacoes-email',
         'central-integracoes',
+        'campanhas',
         'turmas',
         'painel',
         'asaas',
@@ -1157,6 +1159,8 @@ export default function Gestao() {
       list.push({ label: 'Métricas de Engajamento', active: true })
     } else if (activeTab === 'metricas-uso') {
       list.push({ label: 'Métricas de Uso da Plataforma', active: true })
+    } else if (activeTab === 'campanhas') {
+      list.push({ label: 'Dashboard de Campanhas', active: true })
     } else if (activeTab === 'trilhas') {
       list.push({ label: 'Trilhas & Carreiras Consolidadas', active: true })
     } else if (activeTab === 'asaas') {
@@ -1572,6 +1576,15 @@ export default function Gestao() {
             >
               <Route className="h-4 w-4 text-indigo-500 data-[state=active]:text-white" />
               Trilhas
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="campanhas"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <Target className="h-4 w-4 text-violet-500 data-[state=active]:text-white" />
+              Campanhas
             </TabsTrigger>
           )}
           {(isAdminMaster || isVendedor) && (
@@ -2873,6 +2886,12 @@ export default function Gestao() {
         {/* ============================================================== */}
         {/* ABA CENTRAL DE INTEGRAÇÕES (ADMIN MASTER) */}
         {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="campanhas" className="space-y-6">
+            <AdminCampanhasDashboardTab />
+          </TabsContent>
+        )}
+
         {isAdminMaster && (
           <TabsContent value="central-integracoes" className="space-y-6">
             <AdminCentralIntegracoesTab />

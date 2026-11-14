@@ -111,9 +111,19 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
   const [campaignMetrics, setCampaignMetrics] = useState<CampaignConversionMetric[]>([])
   const [campaignsLoading, setCampaignsLoading] = useState<boolean>(false)
 
-  // 8. Funil de Conversão com Etapas Reais
+  // 8. Funil de Conversão com Etapas Reais (com seletor de período)
   const [funnelData, setFunnelData] = useState<ConversionFunnelReport | null>(null)
   const [funnelLoading, setFunnelLoading] = useState<boolean>(false)
+  const [funnelDays, setFunnelDays] = useState<number>(30)
+  const FUNNEL_PERIODS: Array<{ days: number; label: string }> = [
+    { days: 7, label: '7 dias' },
+    { days: 30, label: '30 dias' },
+    { days: 90, label: '90 dias' },
+    { days: 0, label: 'Tudo' },
+  ]
+
+  // 10. Exportação de Engajamento (CSV)
+  const [exportingEngagement, setExportingEngagement] = useState(false)
 
   // 9. Filtro e busca de leads para visualização e exportação
   const [leadSearchTerm, setLeadSearchTerm] = useState('')
@@ -148,7 +158,8 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
     }
   }
 
-  const loadLeadsAndCampaigns = async () => {
+  const loadLeadsAndCampaigns = async (funnelPeriodDays?: number) => {
+    const period = funnelPeriodDays ?? funnelDays
     setLeadsLoading(true)
     setCampaignsLoading(true)
     setFunnelLoading(true)
@@ -156,7 +167,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
       const [leadsRes, campRes, funnelRes] = await Promise.all([
         listCrmWebhookLeads(100),
         getCampaignMetricsLast30Days(),
-        getConversionFunnelData(30),
+        getConversionFunnelData(period),
       ])
       setLeadsList(leadsRes.items)
       setLeadsTotal(leadsRes.total)
@@ -171,6 +182,87 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
       setLeadsLoading(false)
       setCampaignsLoading(false)
       setFunnelLoading(false)
+    }
+  }
+
+  // Seletor de período do funil: refaz a consulta com o número de dias escolhido
+  const handleFunnelPeriodChange = async (days: number) => {
+    setFunnelDays(days)
+    setFunnelLoading(true)
+    try {
+      const funnelRes = await getConversionFunnelData(days)
+      setFunnelData(funnelRes)
+    } catch (err) {
+      console.warn('[AdminCentralIntegracoesTab] Erro ao refazer consulta do funil:', err)
+    } finally {
+      setFunnelLoading(false)
+    }
+  }
+
+  // Exportar Engajamento para CSV via Blob (BOM + ';' — compatível com Excel)
+  const handleExportEngagementCsv = () => {
+    if (campaignMetrics.length === 0) {
+      toast({
+        title: 'Nenhum dado de engajamento',
+        description: 'Não há métricas de engajamento consolidadas no período.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setExportingEngagement(true)
+    try {
+      const headers = [
+        'Campanha',
+        'Canal / Origem',
+        'Cliques WhatsApp',
+        'Aberturas de E-mail',
+        'Interações',
+        'Taxa de Engajamento (%)',
+      ]
+
+      const escapeCsv = (str: string | undefined | null) => {
+        if (!str) return '""'
+        const val = String(str).replace(/"/g, '""')
+        return `"${val}"`
+      }
+
+      const rows = campaignMetrics.map((c) => [
+        escapeCsv(c.campanha),
+        escapeCsv(c.canal),
+        c.wa_clicks,
+        c.email_opens,
+        c.interacoes,
+        c.taxa_engajamento.toFixed(1),
+      ])
+
+      const csvContent =
+        '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n')
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const dataStr = new Date().toISOString().slice(0, 10)
+      link.setAttribute('href', url)
+      link.setAttribute('download', `engajamento-mudarcurso-${dataStr}.csv`)
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
+      toast({
+        title: 'Exportação Concluída',
+        description: `${campaignMetrics.length} linhas de engajamento exportadas em CSV.`,
+      })
+    } catch (err) {
+      console.error('[AdminCentralIntegracoesTab] Erro ao exportar engajamento:', err)
+      toast({
+        title: 'Falha na Exportação',
+        description: 'Não foi possível gerar o arquivo CSV de engajamento.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportingEngagement(false)
     }
   }
 
@@ -1137,12 +1229,6 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
                   Funil de Conversão com Etapas Reais
-                  <Badge
-                    variant="outline"
-                    className="text-xs font-mono bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300"
-                  >
-                    Últimos 30 dias
-                  </Badge>
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Progresso do tráfego às matrículas: Visitas → Cadastros → Leads → Matrículas
