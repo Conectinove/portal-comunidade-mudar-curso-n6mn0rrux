@@ -1116,8 +1116,9 @@ export function GestaoUnifiedNav({
     )
   }
 
-  // Verificar se um item está ativo
-  const isItemActive = (item: GestaoNavItem) => {
+  // Verificar se um item está ativo (declaration hoisted: é usada pelo useMemo
+  // de activeCategoryId acima, que roda antes de uma const arrow ser inicializada)
+  function isItemActive(item: GestaoNavItem) {
     if (item.category === 'matriculas') {
       if (currentTab === 'matriculas') {
         if (item.id === 'nova-matricula') return currentSubSection === 'nova-matricula'
