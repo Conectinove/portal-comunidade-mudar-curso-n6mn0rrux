@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T15:44:32.961Z",
+  "generatedAt": "2026-11-15T16:17:36.459Z",
   "collections": [
     {
       "name": "users",
@@ -517,6 +517,19 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "pin_order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "promoted_course",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "courses"
         }
       ],
       "indexes": [
