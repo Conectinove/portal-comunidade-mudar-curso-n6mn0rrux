@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { Pin, BarChart3 } from 'lucide-react'
+import { AdminPinnedPostsReportTab } from '@/components/admin/AdminPinnedPostsReportTab'
 import {
   Search,
   Filter,
@@ -69,6 +71,7 @@ export interface UnifiedCommunityPost {
 export function AdminCommunityContentTab() {
   const navigate = useNavigate()
   const [items, setItems] = useState<UnifiedCommunityPost[]>([])
+  const [viewMode, setViewMode] = useState<'conteudo' | 'fixados' | 'analytics'>('conteudo')
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [originFilter, setOriginFilter] = useState<'todos' | 'central' | 'feed'>('todos')
@@ -243,359 +246,410 @@ export function AdminCommunityContentTab() {
 
   return (
     <div className="space-y-4">
-      {/* Resumo e Estatísticas */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Surface className="p-3.5 bg-gradient-to-br from-violet-500/10 to-indigo-500/5 border border-violet-100 dark:border-white/10">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
-            Total de Conteúdos
-          </span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-foreground">{counts.total}</span>
-            <Layers className="h-5 w-5 text-violet-600" />
-          </div>
-        </Surface>
-
-        <Surface className="p-3.5 bg-gradient-to-br from-pink-500/10 to-purple-500/5 border border-pink-100 dark:border-white/10">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
-            Central Editorial
-          </span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-pink-700 dark:text-pink-300">
-              {counts.central}
-            </span>
-            <Sparkles className="h-5 w-5 text-pink-600" />
-          </div>
-        </Surface>
-
-        <Surface className="p-3.5 bg-gradient-to-br from-sky-500/10 to-blue-500/5 border border-sky-100 dark:border-white/10">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
-            Feed da Comunidade
-          </span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-sky-700 dark:text-sky-300">
-              {counts.feed}
-            </span>
-            <MessageSquareText className="h-5 w-5 text-sky-600" />
-          </div>
-        </Surface>
-
-        <Surface className="p-3.5 bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border border-emerald-100 dark:border-white/10">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
-            Publicados Online
-          </span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300">
-              {counts.publicados}
-            </span>
-            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-          </div>
-        </Surface>
-
-        <Surface className="p-3.5 bg-gradient-to-br from-amber-500/10 to-orange-500/5 border border-amber-100 dark:border-white/10">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">
-            Rascunhos / Fila
-          </span>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-black text-amber-700 dark:text-amber-300">
-              {counts.rascunhos}
-            </span>
-            <Clock className="h-5 w-5 text-amber-600" />
-          </div>
-        </Surface>
+      {/* Alternador: Conteúdo unificado / Relatório de Posts Fixados */}
+      <div className="inline-flex w-full sm:w-auto items-center gap-1 rounded-xl border border-violet-100 bg-violet-50/60 p-1 dark:border-white/10 dark:bg-white/[0.03]">
+        <button
+          type="button"
+          onClick={() => setViewMode('conteudo')}
+          className={`min-h-[40px] flex-1 sm:flex-none rounded-lg px-4 py-1.5 text-xs font-black transition ${
+            viewMode === 'conteudo'
+              ? 'bg-white text-violet-700 shadow-sm dark:bg-violet-950 dark:text-violet-300'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          Conteúdo Unificado
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('fixados')}
+          className={`min-h-[40px] flex-1 sm:flex-none rounded-lg px-4 py-1.5 text-xs font-black transition ${
+            viewMode === 'fixados'
+              ? 'bg-white text-violet-700 shadow-sm dark:bg-violet-950 dark:text-violet-300'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Pin className="mr-1.5 inline h-3.5 w-3.5" />
+          Relatório de Posts Fixados
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('analytics')}
+          className={`min-h-[40px] flex-1 sm:flex-none rounded-lg px-4 py-1.5 text-xs font-black transition ${
+            viewMode === 'analytics'
+              ? 'bg-white text-violet-700 shadow-sm dark:bg-violet-950 dark:text-violet-300'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <BarChart3 className="mr-1.5 inline h-3.5 w-3.5" />
+          Analytics do Conteúdo
+        </button>
       </div>
 
-      {/* Barra de Filtros e Busca em Tempo Real */}
-      <Surface className="p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por título ou autor em tempo real..."
-              className="pl-9 h-10 rounded-xl text-xs"
-            />
+      {viewMode === 'fixados' && <AdminPinnedPostsReportTab />}
+
+      {viewMode === 'conteudo' && (
+        <>
+          {/* Resumo e Estatísticas */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Surface className="p-3.5 bg-gradient-to-br from-violet-500/10 to-indigo-500/5 border border-violet-100 dark:border-white/10">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                Total de Conteúdos
+              </span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-foreground">{counts.total}</span>
+                <Layers className="h-5 w-5 text-violet-600" />
+              </div>
+            </Surface>
+
+            <Surface className="p-3.5 bg-gradient-to-br from-pink-500/10 to-purple-500/5 border border-pink-100 dark:border-white/10">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                Central Editorial
+              </span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-pink-700 dark:text-pink-300">
+                  {counts.central}
+                </span>
+                <Sparkles className="h-5 w-5 text-pink-600" />
+              </div>
+            </Surface>
+
+            <Surface className="p-3.5 bg-gradient-to-br from-sky-500/10 to-blue-500/5 border border-sky-100 dark:border-white/10">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                Feed da Comunidade
+              </span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-sky-700 dark:text-sky-300">
+                  {counts.feed}
+                </span>
+                <MessageSquareText className="h-5 w-5 text-sky-600" />
+              </div>
+            </Surface>
+
+            <Surface className="p-3.5 bg-gradient-to-br from-emerald-500/10 to-teal-500/5 border border-emerald-100 dark:border-white/10">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                Publicados Online
+              </span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                  {counts.publicados}
+                </span>
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              </div>
+            </Surface>
+
+            <Surface className="p-3.5 bg-gradient-to-br from-amber-500/10 to-orange-500/5 border border-amber-100 dark:border-white/10">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                Rascunhos / Fila
+              </span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-amber-700 dark:text-amber-300">
+                  {counts.rascunhos}
+                </span>
+                <Clock className="h-5 w-5 text-amber-600" />
+              </div>
+            </Surface>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={originFilter} onValueChange={(v: any) => setOriginFilter(v)}>
-              <SelectTrigger className="w-[170px] h-10 rounded-xl text-xs font-bold">
-                <Filter className="h-3.5 w-3.5 mr-1.5 text-violet-600" />
-                <SelectValue placeholder="Origem" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todas as origens</SelectItem>
-                <SelectItem value="central">Central Editorial</SelectItem>
-                <SelectItem value="feed">Feed Comunidade</SelectItem>
-              </SelectContent>
-            </Select>
+          {/* Barra de Filtros e Busca em Tempo Real */}
+          <Surface className="p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar por título ou autor em tempo real..."
+                  className="pl-9 h-10 rounded-xl text-xs"
+                />
+              </div>
 
-            <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-              <SelectTrigger className="w-[160px] h-10 rounded-xl text-xs font-bold">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos os status</SelectItem>
-                <SelectItem value="publicado">Publicados</SelectItem>
-                <SelectItem value="rascunho">Rascunhos</SelectItem>
-                <SelectItem value="pendente">Pendentes</SelectItem>
-              </SelectContent>
-            </Select>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={originFilter} onValueChange={(v: any) => setOriginFilter(v)}>
+                  <SelectTrigger className="w-[170px] h-10 rounded-xl text-xs font-bold">
+                    <Filter className="h-3.5 w-3.5 mr-1.5 text-violet-600" />
+                    <SelectValue placeholder="Origem" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todas as origens</SelectItem>
+                    <SelectItem value="central">Central Editorial</SelectItem>
+                    <SelectItem value="feed">Feed Comunidade</SelectItem>
+                  </SelectContent>
+                </Select>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void loadUnifiedContent()}
-              disabled={loading}
-              className="h-10 rounded-xl text-xs font-bold gap-1 px-3"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Atualizar
-            </Button>
-          </div>
-        </div>
-      </Surface>
+                <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+                  <SelectTrigger className="w-[160px] h-10 rounded-xl text-xs font-bold">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os status</SelectItem>
+                    <SelectItem value="publicado">Publicados</SelectItem>
+                    <SelectItem value="rascunho">Rascunhos</SelectItem>
+                    <SelectItem value="pendente">Pendentes</SelectItem>
+                  </SelectContent>
+                </Select>
 
-      {/* Tabela Unificada de Conteúdos */}
-      <Surface className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-violet-50/70 dark:bg-white/5 border-b border-violet-100 dark:border-white/10 text-muted-foreground font-black uppercase text-[10px] tracking-wider">
-              <tr>
-                <th className="px-4 py-3">Título da Publicação</th>
-                <th className="px-3 py-3">Origem</th>
-                <th className="px-3 py-3">Autor</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3 text-center">Engajamento</th>
-                <th className="px-3 py-3">Data</th>
-                <th className="px-4 py-3 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-violet-100/70 dark:divide-white/5">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-xs text-muted-foreground">
-                    <RefreshCw className="mx-auto h-6 w-6 animate-spin text-violet-600 mb-2" />
-                    Carregando tabela unificada da Central e do Feed...
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-xs text-muted-foreground">
-                    <FileText className="mx-auto h-8 w-8 text-muted-foreground/50 mb-2" />
-                    Nenhum conteúdo encontrado para os filtros selecionados.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((item) => {
-                  const isCentral = item.origin === 'central'
-                  const publicUrl = isCentral
-                    ? `/comunidade/central/posts/${item.id}/visualizar`
-                    : `/comunidade/feed?post=${item.id}`
-                  const editorUrl = isCentral
-                    ? `/comunidade/central/posts/${item.id}/editor`
-                    : `/comunidade/feed?edit=${item.id}`
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void loadUnifiedContent()}
+                  disabled={loading}
+                  className="h-10 rounded-xl text-xs font-bold gap-1 px-3"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                  Atualizar
+                </Button>
+              </div>
+            </div>
+          </Surface>
 
-                  return (
-                    <tr
-                      key={`${item.origin}-${item.id}`}
-                      className="hover:bg-violet-50/40 dark:hover:bg-white/[0.02] transition"
-                    >
-                      {/* Título */}
-                      <td className="px-4 py-3 font-black text-foreground max-w-[280px]">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate" title={item.title}>
-                            {item.title}
-                          </span>
-                        </div>
-                        {isCentral && item.feedPostId && (
-                          <span className="block text-[10px] font-medium text-emerald-600 dark:text-emerald-400 mt-0.5">
-                            ✓ Espelhado no Feed ({item.feedPostId})
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Origem */}
-                      <td className="px-3 py-3 whitespace-nowrap">
-                        {isCentral ? (
-                          <Badge className="bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-extrabold border-0 text-[10px]">
-                            Central Editorial
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-extrabold border-0 text-[10px]">
-                            Feed da Comunidade
-                          </Badge>
-                        )}
-                      </td>
-
-                      {/* Autor */}
-                      <td className="px-3 py-3 font-semibold text-muted-foreground whitespace-nowrap">
-                        {item.authorName}
-                      </td>
-
-                      {/* Status */}
-                      <td className="px-3 py-3 whitespace-nowrap">
-                        {item.status === 'publicado' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                            Publicado
-                          </span>
-                        ) : item.status === 'pendente' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-black text-sky-800 dark:bg-sky-950 dark:text-sky-300">
-                            Pendente
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                            Rascunho
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Engajamento */}
-                      <td className="px-3 py-3 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2.5 text-[11px] font-bold text-muted-foreground">
-                          <span
-                            className="inline-flex items-center gap-1"
-                            title="Curtidas / Destinatários"
-                          >
-                            <ThumbsUp className="h-3 w-3 text-pink-500" />
-                            {item.likesCount}
-                          </span>
-                          {!isCentral && (
-                            <span className="inline-flex items-center gap-1" title="Comentários">
-                              <MessageCircle className="h-3 w-3 text-violet-500" />
-                              {item.commentsCount}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Data */}
-                      <td className="px-3 py-3 text-muted-foreground whitespace-nowrap text-[11px]">
-                        {new Date(item.createdAt).toLocaleDateString('pt-BR')}
-                      </td>
-
-                      {/* Ações */}
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          {/* Visualizar */}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            asChild
-                            className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
-                            title="Visualizar publicação pública"
-                          >
-                            <Link to={publicUrl} target="_blank" rel="noopener noreferrer">
-                              <Eye className="h-3.5 w-3.5" />
-                            </Link>
-                          </Button>
-
-                          {/* Editar */}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => navigate(editorUrl)}
-                            className="h-7 w-7 rounded-lg text-violet-600 hover:text-violet-800 hover:bg-violet-50 dark:text-violet-400"
-                            title={
-                              isCentral ? 'Abrir no Editor Central' : 'Abrir no Editor do Feed'
-                            }
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </Button>
-
-                          {/* Publicar / Despublicar */}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            disabled={isTogglingPublish && actionItem?.id === item.id}
-                            onClick={() => void handleTogglePublish(item)}
-                            className="h-7 w-7 rounded-lg text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 dark:text-emerald-400"
-                            title={
-                              item.status === 'publicado'
-                                ? 'Despublicar (tornar rascunho)'
-                                : 'Publicar agora'
-                            }
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          </Button>
-
-                          {/* Excluir com confirmação */}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDeletingItem(item)}
-                            className="h-7 w-7 rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50 dark:text-rose-400"
-                            title="Excluir com cascata"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
+          {/* Tabela Unificada de Conteúdos */}
+          <Surface className="overflow-hidden p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-violet-50/70 dark:bg-white/5 border-b border-violet-100 dark:border-white/10 text-muted-foreground font-black uppercase text-[10px] tracking-wider">
+                  <tr>
+                    <th className="px-4 py-3">Título da Publicação</th>
+                    <th className="px-3 py-3">Origem</th>
+                    <th className="px-3 py-3">Autor</th>
+                    <th className="px-3 py-3">Status</th>
+                    <th className="px-3 py-3 text-center">Engajamento</th>
+                    <th className="px-3 py-3">Data</th>
+                    <th className="px-4 py-3 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-violet-100/70 dark:divide-white/5">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-xs text-muted-foreground">
+                        <RefreshCw className="mx-auto h-6 w-6 animate-spin text-violet-600 mb-2" />
+                        Carregando tabela unificada da Central e do Feed...
                       </td>
                     </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Surface>
+                  ) : filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-xs text-muted-foreground">
+                        <FileText className="mx-auto h-8 w-8 text-muted-foreground/50 mb-2" />
+                        Nenhum conteúdo encontrado para os filtros selecionados.
+                      </td>
+                    </tr>
+                  ) : (
+                    filtered.map((item) => {
+                      const isCentral = item.origin === 'central'
+                      const publicUrl = isCentral
+                        ? `/comunidade/central/posts/${item.id}/visualizar`
+                        : `/comunidade/feed?post=${item.id}`
+                      const editorUrl = isCentral
+                        ? `/comunidade/central/posts/${item.id}/editor`
+                        : `/comunidade/feed?edit=${item.id}`
 
-      {/* Modal de Confirmação de Exclusão */}
-      <Dialog open={Boolean(deletingItem)} onOpenChange={(open) => !open && setDeletingItem(null)}>
-        <DialogContent className="max-w-md rounded-3xl">
-          <DialogHeader>
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400 mb-2">
-              <AlertTriangle className="h-6 w-6" />
+                      return (
+                        <tr
+                          key={`${item.origin}-${item.id}`}
+                          className="hover:bg-violet-50/40 dark:hover:bg-white/[0.02] transition"
+                        >
+                          {/* Título */}
+                          <td className="px-4 py-3 font-black text-foreground max-w-[280px]">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate" title={item.title}>
+                                {item.title}
+                              </span>
+                            </div>
+                            {isCentral && item.feedPostId && (
+                              <span className="block text-[10px] font-medium text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                ✓ Espelhado no Feed ({item.feedPostId})
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Origem */}
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            {isCentral ? (
+                              <Badge className="bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-extrabold border-0 text-[10px]">
+                                Central Editorial
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-extrabold border-0 text-[10px]">
+                                Feed da Comunidade
+                              </Badge>
+                            )}
+                          </td>
+
+                          {/* Autor */}
+                          <td className="px-3 py-3 font-semibold text-muted-foreground whitespace-nowrap">
+                            {item.authorName}
+                          </td>
+
+                          {/* Status */}
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            {item.status === 'publicado' ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                                Publicado
+                              </span>
+                            ) : item.status === 'pendente' ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-black text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                                Pendente
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                Rascunho
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Engajamento */}
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2.5 text-[11px] font-bold text-muted-foreground">
+                              <span
+                                className="inline-flex items-center gap-1"
+                                title="Curtidas / Destinatários"
+                              >
+                                <ThumbsUp className="h-3 w-3 text-pink-500" />
+                                {item.likesCount}
+                              </span>
+                              {!isCentral && (
+                                <span
+                                  className="inline-flex items-center gap-1"
+                                  title="Comentários"
+                                >
+                                  <MessageCircle className="h-3 w-3 text-violet-500" />
+                                  {item.commentsCount}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Data */}
+                          <td className="px-3 py-3 text-muted-foreground whitespace-nowrap text-[11px]">
+                            {new Date(item.createdAt).toLocaleDateString('pt-BR')}
+                          </td>
+
+                          {/* Ações */}
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              {/* Visualizar */}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                asChild
+                                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
+                                title="Visualizar publicação pública"
+                              >
+                                <Link to={publicUrl} target="_blank" rel="noopener noreferrer">
+                                  <Eye className="h-3.5 w-3.5" />
+                                </Link>
+                              </Button>
+
+                              {/* Editar */}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => navigate(editorUrl)}
+                                className="h-7 w-7 rounded-lg text-violet-600 hover:text-violet-800 hover:bg-violet-50 dark:text-violet-400"
+                                title={
+                                  isCentral ? 'Abrir no Editor Central' : 'Abrir no Editor do Feed'
+                                }
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </Button>
+
+                              {/* Publicar / Despublicar */}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                disabled={isTogglingPublish && actionItem?.id === item.id}
+                                onClick={() => void handleTogglePublish(item)}
+                                className="h-7 w-7 rounded-lg text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 dark:text-emerald-400"
+                                title={
+                                  item.status === 'publicado'
+                                    ? 'Despublicar (tornar rascunho)'
+                                    : 'Publicar agora'
+                                }
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              </Button>
+
+                              {/* Excluir com confirmação */}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setDeletingItem(item)}
+                                className="h-7 w-7 rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50 dark:text-rose-400"
+                                title="Excluir com cascata"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
-            <DialogTitle className="text-center font-black">Confirmar Exclusão</DialogTitle>
-            <DialogDescription className="text-center text-xs">
-              {deletingItem?.origin === 'central' ? (
-                <>
-                  Você está prestes a excluir o post <strong>"{deletingItem?.title}"</strong> da
-                  Central Editorial.
-                  <br />
-                  <span className="text-rose-600 font-bold block mt-2">
-                    ⚠️ Esta ação removerá automaticamente o post original e o espelho sincronizado
-                    no Feed.
-                  </span>
-                </>
-              ) : (
-                <>
-                  Você está prestes a excluir a publicação <strong>"{deletingItem?.title}"</strong>{' '}
-                  do Feed da Comunidade.
-                  <br />
-                  <span className="text-emerald-600 font-bold block mt-2">
-                    ℹ️ Se este post for um espelho de um artigo editorial, o post original da
-                    Central permanecerá preservado.
-                  </span>
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="mt-3 flex sm:justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isDeleting}
-              onClick={() => setDeletingItem(null)}
-              className="rounded-xl text-xs font-bold"
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={isDeleting}
-              onClick={() => void handleConfirmDelete()}
-              className="rounded-xl text-xs font-black gap-1.5"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {isDeleting ? 'Excluindo…' : 'Sim, excluir definitivamente'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </Surface>
+
+          {/* Modal de Confirmação de Exclusão */}
+          <Dialog
+            open={Boolean(deletingItem)}
+            onOpenChange={(open) => !open && setDeletingItem(null)}
+          >
+            <DialogContent className="max-w-md rounded-3xl">
+              <DialogHeader>
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400 mb-2">
+                  <AlertTriangle className="h-6 w-6" />
+                </div>
+                <DialogTitle className="text-center font-black">Confirmar Exclusão</DialogTitle>
+                <DialogDescription className="text-center text-xs">
+                  {deletingItem?.origin === 'central' ? (
+                    <>
+                      Você está prestes a excluir o post <strong>"{deletingItem?.title}"</strong> da
+                      Central Editorial.
+                      <br />
+                      <span className="text-rose-600 font-bold block mt-2">
+                        ⚠️ Esta ação removerá automaticamente o post original e o espelho
+                        sincronizado no Feed.
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      Você está prestes a excluir a publicação{' '}
+                      <strong>"{deletingItem?.title}"</strong> do Feed da Comunidade.
+                      <br />
+                      <span className="text-emerald-600 font-bold block mt-2">
+                        ℹ️ Se este post for um espelho de um artigo editorial, o post original da
+                        Central permanecerá preservado.
+                      </span>
+                    </>
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="mt-3 flex sm:justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isDeleting}
+                  onClick={() => setDeletingItem(null)}
+                  className="rounded-xl text-xs font-bold"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={isDeleting}
+                  onClick={() => void handleConfirmDelete()}
+                  className="rounded-xl text-xs font-black gap-1.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {isDeleting ? 'Excluindo…' : 'Sim, excluir definitivamente'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
     </div>
   )
 }
