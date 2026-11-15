@@ -28,6 +28,9 @@ import {
   Mail,
   FileSpreadsheet,
   FileType2,
+  Filter,
+  Star,
+  Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,6 +50,13 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { MagicAuthorConnectorsBar } from './MagicAuthorConnectorsBar'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import {
+  listSavedSearches,
+  saveSearch,
+  deleteSavedSearch,
+  type BrainSavedSearch,
+} from '@/services/magicAuthorBrainSavedSearches'
 import type {
   MagicAuthorBrainItem,
   MagicAuthorItemType,
@@ -63,6 +73,30 @@ import {
 } from '@/services/magicAuthorBrainSearch'
 import { listConnectors } from '@/lib/skipConnectors'
 
+// Fontes oferecidas no menu "Fonte" da busca (mesmas chaves dos chips)
+const SOURCE_OPTIONS: { key: string; label: string }[] = [
+  { key: 'drive', label: 'Drive' },
+  { key: 'notas', label: 'Notas particulares' },
+  { key: 'projeto', label: 'Projeto Genspark' },
+  { key: 'gmail', label: 'Gmail' },
+  { key: 'docs', label: 'Documentos (Docs)' },
+  { key: 'sheets', label: 'Planilhas' },
+  { key: 'notion', label: 'Notion' },
+  { key: 'slides', label: 'Slides' },
+  { key: 'onedrive-excel', label: 'Excel (OneDrive)' },
+]
+
+// Chave de fonte de um item: usa item.source quando existe e deduz pela
+// localização nos itens antigos (padrão dos chips Drive/Notas/Projeto).
+const sourceKeyOfItem = (item: MagicAuthorBrainItem): string => {
+  if (item.source) return item.source
+  const loc = item.location.toLowerCase()
+  if (loc.includes('notas')) return 'notas'
+  if (loc.includes('projeto')) return 'projeto'
+  if (loc.includes('drive')) return 'drive'
+  return 'outros'
+}
+
 export interface MagicAuthorBrainHomeProps {
   items: MagicAuthorBrainItem[]
   onOpenItem: (item: MagicAuthorBrainItem) => void
@@ -75,6 +109,7 @@ export interface MagicAuthorBrainHomeProps {
   attachedContexts?: MagicAuthorContextAttachment[]
   onRemoveContext?: (id: string) => void
   onOpenConnectorsModal?: () => void
+  onReloadItems?: () => void
 }
 
 export function MagicAuthorBrainHome({
@@ -89,6 +124,7 @@ export function MagicAuthorBrainHome({
   attachedContexts = [],
   onRemoveContext = () => {},
   onOpenConnectorsModal,
+  onReloadItems,
 }: MagicAuthorBrainHomeProps) {
   // Estado da Barra Central de Comando
   const [commandPrompt, setCommandPrompt] = useState('')
@@ -110,21 +146,30 @@ export function MagicAuthorBrainHome({
   // Estado honesto das fontes remotas: chips desabilitados sem conector conectado
   const [connectedToolkits, setConnectedToolkits] = useState<string[]>([])
 
-  useEffect(() => {
-    let mounted = true
+  const refreshConnectedToolkits = () => {
     listConnectors()
       .then((list) => {
-        if (mounted) {
-          setConnectedToolkits(list.filter((c) => c.status === 'connected').map((c) => c.toolkit))
-        }
+        setConnectedToolkits(list.filter((c) => c.status === 'connected').map((c) => c.toolkit))
       })
       .catch(() => {
         // Falha silenciosa: chips de fontes remotas ficam desabilitados
       })
-    return () => {
-      mounted = false
-    }
+  }
+
+  useEffect(() => {
+    refreshConnectedToolkits()
   }, [])
+
+  // Voltando da janela de consentimento (ex.: Google Drive): atualiza o status
+  // dos conectores e recarrega os itens do Segundo Cérebro.
+  useEffect(() => {
+    const onWindowFocus = () => {
+      refreshConnectedToolkits()
+      onReloadItems?.()
+    }
+    window.addEventListener('focus', onWindowFocus)
+    return () => window.removeEventListener('focus', onWindowFocus)
+  }, [onReloadItems])
 
   const isSourceConnected = (toolkits: string[]) =>
     toolkits.some((t) => connectedToolkits.includes(t))
@@ -141,6 +186,25 @@ export function MagicAuthorBrainHome({
 
   // Estado para exclusão com confirmação
   const [deleteCandidate, setDeleteCandidate] = useState<MagicAuthorBrainItem | null>(null)
+
+  // Buscas favoritas (salvas por usuário na coleção brain_saved_searches)
+  const [savedSearches, setSavedSearches] = useState<BrainSavedSearch[]>([])
+  const [savedLoading, setSavedLoading] = useState(true)
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false)
+  const [savedName, setSavedName] = useState('')
+  const [savingSearch, setSavingSearch] = useState(false)
+
+  const reloadSavedSearches = () => {
+    setSavedLoading(true)
+    listSavedSearches()
+      .then((list) => setSavedSearches(list))
+      .catch(() => setSavedSearches([]))
+      .finally(() => setSavedLoading(false))
+  }
+
+  useEffect(() => {
+    reloadSavedSearches()
+  }, [])
 
   // Submissão da barra central
   const handleCommandSubmit = (e: React.FormEvent) => {
@@ -177,7 +241,64 @@ export function MagicAuthorBrainHome({
   // Termos da busca para destacar em <mark>
   const searchTerms = useMemo(() => parseQueryTerms(debouncedQuery), [debouncedQuery])
 
-  // Filtragem dos itens recentes (sem termo de busca) pelos chips de fonte
+  // Contagem de itens por fonte (para o menu "Fonte" e o badge do controle)
+  const sourceCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    items.forEach((it) => {
+      const key = sourceKeyOfItem(it)
+      counts[key] = (counts[key] || 0) + 1
+    })
+    return counts
+  }, [items])
+
+  const activeSourceOption = SOURCE_OPTIONS.find((o) => o.key === activeChipFilter) || null
+
+  const hasSearchState =
+    Boolean(debouncedQuery) ||
+    activeChipFilter !== 'todos' ||
+    searchPeriod !== 'all' ||
+    searchSort !== 'relevancia'
+
+  const handleApplySavedSearch = (saved: BrainSavedSearch) => {
+    setSearchQuery(saved.query || '')
+    setActiveChipFilter(saved.source || 'todos')
+    setSearchPeriod(saved.period || 'all')
+    setSearchSort(saved.sort || 'relevancia')
+    toast.success(`Busca favorita "${saved.name}" aplicada.`)
+  }
+
+  const handleSaveCurrentSearch = async () => {
+    setSavingSearch(true)
+    try {
+      const result = await saveSearch(savedName, {
+        query: searchQuery.trim(),
+        source: activeChipFilter === 'todos' ? null : activeChipFilter,
+        period: searchPeriod,
+        sort: searchSort,
+      })
+      if (!result.ok) {
+        toast.error(result.reason || 'Não foi possível salvar a busca.')
+        return
+      }
+      toast.success(`Busca "${savedName.trim()}" salva nos favoritos!`)
+      setSaveDialogOpen(false)
+      setSavedName('')
+      reloadSavedSearches()
+    } finally {
+      setSavingSearch(false)
+    }
+  }
+
+  const handleDeleteSavedSearch = async (id: string) => {
+    const ok = await deleteSavedSearch(id)
+    if (ok) {
+      setSavedSearches((prev) => prev.filter((s) => s.id !== id))
+      toast.success('Busca favorita removida.')
+    } else {
+      toast.error('Não foi possível excluir a busca favorita.')
+    }
+  }
+
   const filteredItems = useMemo(() => {
     if (debouncedQuery) return searchMatches.map((m) => m.item)
     return items.filter((item) => {
@@ -722,6 +843,22 @@ export function MagicAuthorBrainHome({
             </button>
           </div>
 
+          {/* Conectar Google Drive dentro da busca: visível quando a conta do
+              usuário ainda não está conectada. Após conectar, o listener de
+              focus recarrega os conectores e os itens do Segundo Cérebro. */}
+          {!isSourceConnected(['googledrive', 'drive']) && (
+            <div className="flex items-center gap-2">
+              <ConnectorButton
+                toolkit="googledrive"
+                name="Google Drive"
+                className="[&_button]:inline-flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:px-3 [&_button]:min-h-[44px] [&_button]:rounded-full [&_button]:text-xs [&_button]:font-medium [&_button]:bg-blue-50 [&_button]:dark:bg-blue-950/40 [&_button]:text-blue-700 [&_button]:dark:text-blue-300 [&_button]:border [&_button]:border-blue-200/60 [&_button]:dark:border-blue-900 [&_button]:hover:bg-blue-100/60 [&_button]:transition-all"
+              />
+              <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                Conecte sua conta para buscar arquivos do Drive no Segundo Cérebro.
+              </span>
+            </div>
+          )}
+
           {/* Chips de período e ordenação da busca inteligente */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
@@ -776,6 +913,56 @@ export function MagicAuthorBrainHome({
             ))}
           </div>
 
+          {/* Menu "Fonte": seleção única com contagem por fonte e badge quando ativa */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-lg text-xs font-medium border transition-all ${
+                  activeChipFilter !== 'todos'
+                    ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:border-zinc-300'
+                }`}
+                title="Filtrar por uma única fonte"
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>{activeSourceOption ? activeSourceOption.label : 'Fonte'}</span>
+                {activeChipFilter !== 'todos' && (
+                  <span
+                    className={`ml-0.5 inline-flex items-center justify-center px-1.5 min-w-[18px] h-[18px] rounded-full text-[10px] font-bold ${
+                      activeChipFilter !== 'todos'
+                        ? 'bg-white/20 text-white dark:bg-zinc-900/20 dark:text-zinc-900'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'
+                    }`}
+                  >
+                    {sourceCounts[activeChipFilter] || 0}
+                  </span>
+                )}
+                <ChevronDown className="w-3 h-3 opacity-60" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56 max-h-72 overflow-y-auto text-xs">
+              <DropdownMenuItem
+                onClick={() => setActiveChipFilter('todos')}
+                className={activeChipFilter === 'todos' ? 'bg-zinc-100 dark:bg-zinc-800' : ''}
+              >
+                <span className="flex-1">Todas as fontes</span>
+                <span className="text-zinc-400 tabular-nums">{items.length}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {SOURCE_OPTIONS.map((opt) => (
+                <DropdownMenuItem
+                  key={opt.key}
+                  onClick={() => setActiveChipFilter(opt.key)}
+                  className={activeChipFilter === opt.key ? 'bg-zinc-100 dark:bg-zinc-800' : ''}
+                >
+                  <span className="flex-1">{opt.label}</span>
+                  <span className="text-zinc-400 tabular-nums">{sourceCounts[opt.key] || 0}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           {/* Lado direito: campo "Filtrar por nome ou pessoa" + alternador Lista/Grade */}
           <div className="flex items-center gap-2">
             <div className="relative flex-1 sm:w-60">
@@ -826,6 +1013,61 @@ export function MagicAuthorBrainHome({
               </button>
             </div>
           </div>
+        </div>
+
+        {/* Chips de buscas favoritas (acima dos resultados): aplicar tudo ao clicar, excluir no próprio chip */}
+        {!savedLoading && savedSearches.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+              <Star className="w-3 h-3 inline -mt-0.5 mr-1 text-amber-500" />
+              Favoritas
+            </span>
+            {savedSearches.map((s) => (
+              <span
+                key={s.id}
+                className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900 text-xs font-medium text-amber-800 dark:text-amber-200"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleApplySavedSearch(s)}
+                  className="inline-flex items-center gap-1 min-h-[28px] hover:underline"
+                  title="Aplicar esta busca favorita"
+                >
+                  {s.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteSavedSearch(s.id)}
+                  className="p-1 rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+                  title="Excluir busca favorita"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Botão "Salvar busca" — guarda o estado atual (termo + fonte + período + ordenação) */}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setSaveDialogOpen(true)}
+            disabled={!hasSearchState}
+            title={
+              hasSearchState
+                ? 'Salvar esta combinação de termo, fonte, período e ordenação'
+                : 'Digite um termo ou aplique um filtro para salvar a busca'
+            }
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-lg text-xs font-medium border transition-all ${
+              hasSearchState
+                ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100'
+                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-300 dark:text-zinc-600 cursor-not-allowed'
+            }`}
+          >
+            <Star className="w-3.5 h-3.5" />
+            <span>Salvar busca</span>
+          </button>
         </div>
 
         {/* Tabela Recentes com colunas EXATAS da referência: Título | Localização | Criado por | Modificado | ... */}
@@ -1093,6 +1335,55 @@ export function MagicAuthorBrainHome({
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Dialog "Salvar busca": nomeia o estado atual da busca (termo + fonte + período + ordenação) */}
+      <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+              Salvar busca nos favoritos
+            </DialogTitle>
+            <DialogDescription className="text-xs text-zinc-500">
+              Guarda termo, fonte, período e ordenação atuais para reaplicar com um clique.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={savedName}
+            onChange={(e) => setSavedName(e.target.value)}
+            placeholder="Ex.: Redações da semana no Drive"
+            className="text-xs h-10 min-h-[44px]"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && savedName.trim()) {
+                e.preventDefault()
+                handleSaveCurrentSearch()
+              }
+            }}
+          />
+          <div className="text-[11px] text-zinc-400">
+            Estado atual: {debouncedQuery ? `termo "${debouncedQuery}"` : 'sem termo'} ·{' '}
+            {activeSourceOption ? activeSourceOption.label : 'todas as fontes'} ·{' '}
+            {searchPeriod === 'all' ? 'todo período' : searchPeriod === '7d' ? '7 dias' : '30 dias'}{' '}
+            · {searchSort === 'relevancia' ? 'relevância' : 'mais recentes'}
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSaveCurrentSearch}
+              disabled={!savedName.trim() || savingSearch}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              {savingSearch ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Star className="w-4 h-4" />
+              )}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
