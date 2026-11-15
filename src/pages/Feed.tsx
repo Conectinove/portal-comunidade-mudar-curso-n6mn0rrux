@@ -575,15 +575,13 @@ export default function Feed() {
     }
 
     const list = [...visiblePosts]
-    list.sort((a, b) => Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top)))
+    const pinOf = (p: PostRecord) => (typeof p.pin_order === 'number' ? p.pin_order : 0)
     if (sortBy === 'melhores') {
       list.sort((a, b) => {
         if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
           return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
         // Entre fixados, mantém a ordem definida pelo admin (pin_order)
-        const pinOrderA = typeof a.pin_order === 'number' ? a.pin_order : 0
-        const pinOrderB = typeof b.pin_order === 'number' ? b.pin_order : 0
-        if (pinOrderA !== pinOrderB) return pinOrderB - pinOrderA
+        if (pinOf(a) !== pinOf(b)) return pinOf(b) - pinOf(a)
         // Melhores: combinação ponderada de likes e comentários
         const scoreA = (a.likes_count || 0) * 2 + (a.comments_count || 0)
         const scoreB = (b.likes_count || 0) * 2 + (b.comments_count || 0)
@@ -593,6 +591,8 @@ export default function Feed() {
       list.sort((a, b) => {
         if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
           return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
+        // Entre fixados, mantém a ordem definida pelo admin (pin_order)
+        if (pinOf(a) !== pinOf(b)) return pinOf(b) - pinOf(a)
         return (b.likes_count || 0) - (a.likes_count || 0)
       })
     } else {
@@ -600,6 +600,8 @@ export default function Feed() {
       list.sort((a, b) => {
         if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
           return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
+        // Entre fixados, mantém a ordem definida pelo admin (pin_order)
+        if (pinOf(a) !== pinOf(b)) return pinOf(b) - pinOf(a)
         return new Date(b.created).getTime() - new Date(a.created).getTime()
       })
     }

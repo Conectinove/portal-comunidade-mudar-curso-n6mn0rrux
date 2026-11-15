@@ -87,6 +87,7 @@ import {
   notifyPostCommented,
   notifyCommentReplied,
 } from '@/services/feedNotificationService'
+import type { RecordModel } from 'pocketbase'
 import type { CommentRecord, PostRecord, PostBlockItem } from '@/types/community'
 import { InteractiveBlockRenderer } from '@/components/community/InteractiveBlockRenderer'
 
@@ -1171,7 +1172,7 @@ function RedditPostCardComponent({
           <div className="mt-3 overflow-hidden rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-500/10 via-purple-500/5 to-pink-500/10 dark:border-violet-900/50">
             {promotedCourse.course_cover && (
               <img
-                src={fileUrl(promotedCourse, promotedCourse.course_cover)}
+                src={fileUrl(promotedCourse as unknown as RecordModel, promotedCourse.course_cover)}
                 alt={promotedCourse.title}
                 className="h-32 sm:h-40 w-full object-cover"
                 loading="lazy"
@@ -2164,7 +2165,7 @@ function RedditPostCardComponent({
 
       {/* Checkout do Curso Divulgado (Asaas — estado honesto quando não configurado) */}
       <CentralProductCheckoutModal
-        open={checkoutOpen}
+        open={checkoutOpen && !!promotedCourse}
         onOpenChange={setCheckoutOpen}
         postId={post.id}
         product={
@@ -2174,7 +2175,7 @@ function RedditPostCardComponent({
                 description: promotedCourse.description,
                 price: promotedCourse.price ?? 0,
                 imageUrl: promotedCourse.course_cover
-                  ? fileUrl(promotedCourse, promotedCourse.course_cover)
+                  ? fileUrl(promotedCourse as unknown as RecordModel, promotedCourse.course_cover)
                   : undefined,
                 courseSlug: promotedCourse.slug,
                 postId: post.id,
