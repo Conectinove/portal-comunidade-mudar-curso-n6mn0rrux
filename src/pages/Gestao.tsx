@@ -76,6 +76,7 @@ import { CadastrosPorOrigemPanel } from '@/components/admin/CadastrosPorOrigemPa
 import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
 import { AdminLogoSettingsPanel } from '@/components/admin/AdminLogoSettingsPanel'
+import { EdicaoAvancadaPortalModal } from '@/components/admin/EdicaoAvancadaPortalModal'
 import { AdminMarketingAiToolsTab } from '@/components/admin/AdminMarketingAiToolsTab'
 import { AdminMaterialsTab } from '@/components/admin/AdminMaterialsTab'
 import { AdminEngagementMetricsTab } from '@/components/admin/AdminEngagementMetricsTab'
@@ -434,6 +435,7 @@ export default function Gestao() {
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false)
   const [adminCourseManagementOpen, setAdminCourseManagementOpen] = useState(false)
   const [modalTrancarOpen, setModalTrancarOpen] = useState(false)
+  const [portalEdicaoAvancadaOpen, setPortalEdicaoAvancadaOpen] = useState(false)
   const [selectedEnrollmentForCancel, setSelectedEnrollmentForCancel] =
     useState<EnrollmentRecord | null>(null)
   const [tipoModalCancel, setTipoModalCancel] = useState<'cancelada' | 'trancada'>('cancelada')
@@ -1232,6 +1234,7 @@ export default function Gestao() {
             handleSelectNavTab('matriculas', 'nova-matricula')
           }
         }}
+        onOpenEdicaoAvancada={isAdminMaster ? () => setPortalEdicaoAvancadaOpen(true) : undefined}
       />
 
       {/* PAINEL DE SUGESTÕES AVANÇADAS EM TEMPO REAL (DADOS REAIS DO BANCO) */}
@@ -1243,6 +1246,14 @@ export default function Gestao() {
           setSelectedClassId(classId)
         }}
       />
+
+      {/* MODAL DE EDIÇÃO AVANÇADA DO PORTAL (EXCLUSIVO admin_master) */}
+      {isAdminMaster && (
+        <EdicaoAvancadaPortalModal
+          open={portalEdicaoAvancadaOpen}
+          onOpenChange={setPortalEdicaoAvancadaOpen}
+        />
+      )}
 
       {/* Seletor de Turma Ativa */}
       <Surface className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">

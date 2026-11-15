@@ -35,6 +35,7 @@ import {
   Rocket,
   Store,
   RefreshCw,
+  Palette,
   LayoutTemplate,
   HeartHandshake,
   Award,
@@ -806,6 +807,7 @@ interface GestaoUnifiedNavProps {
   onSelectTab: (tab: string, subSection?: string) => void
   breadcrumbs?: Array<{ label: string; onClick?: () => void; active?: boolean }>
   onQuickAction?: (action: 'nova-matricula' | 'exportar' | 'carne' | 'busca') => void
+  onOpenEdicaoAvancada?: () => void
 }
 
 export function GestaoUnifiedNav({
@@ -814,6 +816,7 @@ export function GestaoUnifiedNav({
   onSelectTab,
   breadcrumbs,
   onQuickAction,
+  onOpenEdicaoAvancada,
 }: GestaoUnifiedNavProps) {
   const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -1338,6 +1341,20 @@ export function GestaoUnifiedNav({
               <span>Nova Matrícula</span>
             </Button>
 
+            {/* Edição Avançada do Portal (EXCLUSIVO admin_master) */}
+            {perms.isAdminMaster && onOpenEdicaoAvancada && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onOpenEdicaoAvancada}
+                className="h-10 rounded-2xl border-violet-200 bg-white/80 dark:bg-card px-3.5 text-xs font-black text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:border-violet-400 gap-1.5 shadow-2xs"
+                title="Abrir Edição Avançada do Portal (aparência, identidade, navegação, seções e integrações)"
+              >
+                <Palette className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                <span className="hidden md:inline">Edição Avançada</span>
+              </Button>
+            )}
+
             {/* Toggle Mobile do Menu */}
             <Button
               type="button"
@@ -1538,6 +1555,18 @@ export function GestaoUnifiedNav({
                     >
                       📈 Fluxo de Caixa Integrado
                     </button>
+                    {perms.isAdminMaster && onOpenEdicaoAvancada && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGlobalSearchOpen(false)
+                          onOpenEdicaoAvancada()
+                        }}
+                        className="p-2.5 rounded-xl border border-violet-100 dark:border-violet-900 bg-violet-50/40 hover:bg-violet-100/60 transition text-left text-xs font-bold"
+                      >
+                        🎨 Edição Avançada do Portal
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
