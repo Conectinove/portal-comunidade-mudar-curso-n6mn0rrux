@@ -50,7 +50,6 @@ import {
   TrendingUp,
   Bot,
   Bell,
-  BarChart3,
 } from 'lucide-react'
 import { Suspense } from 'react'
 import { Loader2 } from 'lucide-react'
