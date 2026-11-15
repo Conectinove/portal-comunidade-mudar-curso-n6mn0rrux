@@ -397,6 +397,14 @@ export type PostRecord = RecordModel & {
   lead_capture_config?: Record<string, unknown>
   visibility?: PostVisibility
   pin_to_top?: boolean
+  pin_order?: number
+  promoted_course?: string
+  poll?: string[]
+  poll_votes_count?: number
+  poll_options?: string[]
+  poll_type?: 'single' | 'multiple'
+  poll_closed?: boolean
+  poll_ends_at?: string
   hidden?: boolean
   allow_comments?: boolean
   auto_broadcast_on_publish?: boolean
@@ -637,6 +645,7 @@ export interface PostSearchFilters {
   mediaOnly?: boolean
   aiFilter?: PostAiFilterType
   aiTopic?: string
+  typeChip?: 'all' | 'courses' | 'polls' | 'images'
 }
 
 export type AchievementRecord = RecordModel & {
