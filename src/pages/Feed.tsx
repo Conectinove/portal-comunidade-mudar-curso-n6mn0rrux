@@ -595,7 +595,25 @@ export default function Feed() {
   }, [posts, searchResults, hasActiveFilters, sortBy, userPostStates, searchFilters.aiFilter])
 
   return (
-    <div className="mx-auto max-w-[1400px] px-2 sm:px-4 py-3 sm:py-5">
+    <div className="mx-auto max-w-[1400px] w-full min-w-0 px-2 sm:px-4 py-3 sm:py-5 pb-24 sm:pb-5">
+      {/* Botão flutuante de criar publicação (mobile) — sempre acessível acima da barra inferior */}
+      <button
+        type="button"
+        onClick={() => {
+          if (isVisitante) {
+            handleInterceptGuestAction('criar uma publicação', 'publicar')
+          } else if (isAdmin) {
+            setCreateModalOpen(true)
+          } else {
+            setRedditCreatePostOpen(true)
+          }
+        }}
+        aria-label="Criar publicação"
+        title="Criar publicação"
+        className="fixed right-4 bottom-20 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-[#7C3AED] to-[#F472B6] text-white shadow-lg shadow-violet-600/30 transition-transform active:scale-95 sm:hidden"
+      >
+        <Plus className="h-6 w-6" />
+      </button>
       {/* Layout com 3 Colunas: Sidebar Esquerda | Feed Central | Sidebar Direita */}
       <div className="flex gap-6 items-start">
         {/* 1. Sidebar Esquerda de Navegação Estilo Reddit (Desktop >= 1024px) */}
@@ -684,7 +702,7 @@ export default function Feed() {
           </div>
 
           {/* Navegação Horizontal em Chips no Tablet / Mobile (< 1024px) */}
-          <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-bold">
+          <div className="flex lg:hidden w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-none text-xs font-bold">
             <button
               type="button"
               onClick={() => {

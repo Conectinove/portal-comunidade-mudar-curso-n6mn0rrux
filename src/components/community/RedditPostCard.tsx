@@ -192,6 +192,9 @@ function RedditPostCardComponent({
   const [copied, setCopied] = useState(false)
   const [shareModalOpen, setShareModalOpen] = useState(false)
 
+  // Expansão do corpo do texto ("ver mais" / "ver menos") no mobile
+  const [bodyExpanded, setBodyExpanded] = useState(false)
+
   // Modal para visitante
   const [guestModalOpen, setGuestModalOpen] = useState(false)
   const [guestActionText, setGuestActionText] = useState('participar do feed')
@@ -750,7 +753,7 @@ function RedditPostCardComponent({
         </span>
       )}
 
-      {/* Coluna Lateral de Votação Estilo Reddit (Desktop / Tablet) */}
+      {/* Coluna Lateral de Votação Estilo Reddit (Desktop / Tablet >= 640px) */}
       <div className="hidden sm:flex w-11 shrink-0 flex-col items-center bg-violet-50/40 py-3 dark:bg-black/20 border-r border-violet-100/60 dark:border-white/5">
         <button
           type="button"
@@ -826,7 +829,7 @@ function RedditPostCardComponent({
                 {relativeTime(post.created)}
               </span>
               {post.status === 'agendado' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300 border border-pink-200 dark:border-pink-900">
+                <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300 border border-pink-200 dark:border-pink-900">
                   <Calendar className="h-2.5 w-2.5" />
                   {post.scheduled_at
                     ? `Agendado para ${new Date(post.scheduled_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${new Date(post.scheduled_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
@@ -834,27 +837,27 @@ function RedditPostCardComponent({
                 </span>
               )}
               {isHidden && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                   <EyeOff className="h-2.5 w-2.5" /> Oculto
                 </span>
               )}
               {post.post_type === 'certificate' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300">
+                <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-pink-100 px-2 py-0.5 text-[9px] font-black text-pink-700 dark:bg-pink-950 dark:text-pink-300">
                   <Sparkles className="h-2.5 w-2.5" /> Certificado
                 </span>
               )}
               {post.post_type === 'duel' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2 py-0.5 text-[9px] font-black text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+                <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-purple-100 px-2 py-0.5 text-[9px] font-black text-purple-700 dark:bg-purple-950 dark:text-purple-300">
                   <Swords className="h-2.5 w-2.5" /> Duelo
                 </span>
               )}
               {post.post_type === 'playbook' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                   <Sparkles className="h-2.5 w-2.5" /> Playbook
                 </span>
               )}
               {isCentralMirror && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-2 py-0.5 text-[9px] font-black text-white shadow-2xs">
+                <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-2 py-0.5 text-[9px] font-black text-white shadow-2xs">
                   <Sparkles className="h-2.5 w-2.5" /> Central Editorial
                 </span>
               )}
@@ -1061,21 +1064,37 @@ function RedditPostCardComponent({
         {/* Título do Post em negrito grande (com link se for central mirror) */}
         {isCentralMirror && centralViewUrl ? (
           <Link to={centralViewUrl} className="group/title block mt-2">
-            <h3 className="text-base sm:text-lg font-black leading-snug text-foreground group-hover/title:text-violet-600 dark:group-hover/title:text-violet-400 transition-colors flex items-center gap-1.5">
+            <h3 className="text-[15px] sm:text-lg font-black leading-snug text-foreground group-hover/title:text-violet-600 dark:group-hover/title:text-violet-400 transition-colors flex items-center gap-1.5">
               <span>{displayTitle}</span>
               <ExternalLink className="h-3.5 w-3.5 opacity-60 inline" />
             </h3>
           </Link>
         ) : (
-          <h3 className="mt-2 text-base sm:text-lg font-black leading-snug text-foreground">
+          <h3 className="mt-2 text-[15px] sm:text-lg font-black leading-snug text-foreground">
             {displayTitle}
           </h3>
         )}
 
-        {/* Corpo de texto se houver */}
+        {/* Corpo de texto se houver (truncável com "ver mais" no mobile; sempre completo no desktop) */}
         {displayBody && (
-          <div className="mt-1.5 whitespace-pre-wrap text-xs sm:text-sm text-foreground/80 leading-relaxed font-normal">
-            {displayBody}
+          <div className="mt-1.5">
+            <p
+              className={cn(
+                'whitespace-pre-wrap text-[13px] sm:text-sm text-foreground/80 leading-relaxed font-normal',
+                !bodyExpanded && 'line-clamp-6 sm:line-clamp-none',
+              )}
+            >
+              {displayBody}
+            </p>
+            {displayBody.length > 220 && (
+              <button
+                type="button"
+                onClick={() => setBodyExpanded((v) => !v)}
+                className="mt-1 inline-flex min-h-[44px] items-center text-xs font-black text-[#7C3AED] hover:underline"
+              >
+                {bodyExpanded ? 'ver menos' : 'ver mais'}
+              </button>
+            )}
           </div>
         )}
 
@@ -1252,27 +1271,30 @@ function RedditPostCardComponent({
             <img
               src={post.image ? fileUrl(post, post.image) : post.cover_image}
               alt="Imagem do post"
-              className="max-h-[500px] w-full object-contain mx-auto"
+              className="max-h-[420px] sm:max-h-[500px] w-full object-cover sm:object-contain mx-auto"
               loading="lazy"
               decoding="async"
             />
           </div>
         )}
-
         {/* Barra de Ações Inferior Estilo Reddit */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-violet-100/80 pt-2.5 dark:border-white/5 text-xs text-muted-foreground">
-          {/* Votação compacta no mobile */}
-          <div className="flex sm:hidden items-center rounded-full bg-violet-50/80 px-2 py-1 dark:bg-white/5 border border-violet-100/60 dark:border-white/10">
+        <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-violet-100/80 pt-2.5 dark:border-white/5 text-xs text-muted-foreground">
+          {/* Votação compacta no mobile (áreas de toque >= 44px) */}
+          <div className="flex sm:hidden items-center rounded-full bg-violet-50/80 px-1.5 py-1 dark:bg-white/5 border border-violet-100/60 dark:border-white/10">
             <button
               type="button"
               onClick={() => handleVote('up')}
-              className={cn('p-0.5 rounded', userVote === 'up' && 'text-orange-500')}
+              aria-label="Votar positivo"
+              className={cn(
+                'flex h-9 w-9 items-center justify-center rounded-full',
+                userVote === 'up' && 'text-orange-500',
+              )}
             >
-              <ArrowUp className="h-3.5 w-3.5 stroke-[2.5]" />
+              <ArrowUp className="h-4 w-4 stroke-[2.5]" />
             </button>
             <span
               className={cn(
-                'mx-1.5 font-black text-xs',
+                'mx-0.5 font-black text-xs',
                 userVote === 'up' && 'text-orange-500',
                 userVote === 'down' && 'text-blue-500',
                 !userVote && 'text-foreground',
@@ -1283,9 +1305,13 @@ function RedditPostCardComponent({
             <button
               type="button"
               onClick={() => handleVote('down')}
-              className={cn('p-0.5 rounded', userVote === 'down' && 'text-blue-500')}
+              aria-label="Votar negativo"
+              className={cn(
+                'flex h-9 w-9 items-center justify-center rounded-full',
+                userVote === 'down' && 'text-blue-500',
+              )}
             >
-              <ArrowDown className="h-3.5 w-3.5 stroke-[2.5]" />
+              <ArrowDown className="h-4 w-4 stroke-[2.5]" />
             </button>
           </div>
 
@@ -1321,7 +1347,8 @@ function RedditPostCardComponent({
             <button
               type="button"
               onClick={toggleComments}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1 font-bold hover:bg-violet-50 dark:hover:bg-white/5 transition"
+              aria-label="Ver comentários"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1 font-bold hover:bg-violet-50 dark:hover:bg-white/5 transition"
             >
               <MessageCircle className="h-4 w-4" />
               <span>{post.comments_count || 0}</span>
@@ -1333,10 +1360,10 @@ function RedditPostCardComponent({
           <button
             type="button"
             onClick={handleShare}
-            className="flex items-center gap-1.5 rounded-full px-3 py-1 font-bold hover:bg-violet-50 dark:hover:bg-white/5 transition"
+            className="flex min-h-[44px] items-center gap-1.5 rounded-full px-2.5 py-1 font-bold hover:bg-violet-50 dark:hover:bg-white/5 transition"
           >
             <Share2 className="h-4 w-4" />
-            <span>Compartilhar</span>
+            <span className="hidden xs:inline">Compartilhar</span>
             {Boolean(post.shares_count && post.shares_count > 0) && (
               <span className="rounded-full bg-violet-100 px-1.5 py-0.2 text-[10px] font-extrabold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                 {post.shares_count}
@@ -1349,7 +1376,7 @@ function RedditPostCardComponent({
             type="button"
             onClick={handleToggleSave}
             className={cn(
-              'flex items-center gap-1.5 rounded-full px-3 py-1 font-bold transition',
+              'flex min-h-[44px] items-center gap-1.5 rounded-full px-2.5 py-1 font-bold transition',
               isSaved
                 ? 'text-violet-600 bg-violet-50 dark:bg-violet-950/40 dark:text-violet-300'
                 : 'hover:bg-violet-50 dark:hover:bg-white/5',
@@ -1357,7 +1384,7 @@ function RedditPostCardComponent({
             title={isSaved ? 'Remover dos salvos' : 'Salvar post'}
           >
             <Bookmark className={cn('h-4 w-4', isSaved && 'fill-current')} />
-            <span>{isSaved ? 'Salvo' : 'Salvar'}</span>
+            <span className="hidden xs:inline">{isSaved ? 'Salvo' : 'Salvar'}</span>
           </button>
 
           {/* Atalhos rápidos diretos na barra inferior para Admin Master e autor */}
@@ -1675,6 +1702,34 @@ function RedditPostCardComponent({
           </div>
         )}
       </div>
+
+      {/* Folha de comentários em overlay (mobile < 640px) — desktop mantém a sessão inline */}
+      {allowComments && commentsOpen && (
+        <div
+          className="fixed inset-0 z-50 sm:hidden bg-black/50 backdrop-blur-[2px]"
+          onClick={closeMobileSheet}
+        >
+          <div
+            className="absolute inset-x-0 bottom-0 max-h-[85vh] flex flex-col rounded-t-3xl bg-background shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-violet-100/80 dark:border-white/10">
+              <span className="text-sm font-black text-foreground">Comentários</span>
+              <button
+                type="button"
+                onClick={closeMobileSheet}
+                aria-label="Fechar comentários"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:bg-violet-50 dark:hover:bg-white/10"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 overscroll-contain">
+              {renderCommentsList(false)}
+            </div>
+          </div>
+        </div>
+      )}
 
       <GuestAuthDialog
         open={guestModalOpen}
