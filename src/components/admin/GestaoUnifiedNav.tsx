@@ -1074,6 +1074,7 @@ export function GestaoUnifiedNav({
             'matriculas-pendentes',
             'matriculas-ativas',
             'contratos',
+            'central-integracoes',
           ].includes(item.id) || item.category === 'matriculas',
       )
     }
@@ -1341,8 +1342,8 @@ export function GestaoUnifiedNav({
               <span>Nova Matrícula</span>
             </Button>
 
-            {/* Edição Avançada do Portal (EXCLUSIVO admin_master) */}
-            {perms.isAdminMaster && onOpenEdicaoAvancada && (
+            {/* Edição Avançada do Portal (visível para perfis administrativos; controle em canAccessAdvancedEdition) */}
+            {onOpenEdicaoAvancada && (
               <Button
                 type="button"
                 variant="outline"
@@ -1555,7 +1556,7 @@ export function GestaoUnifiedNav({
                     >
                       📈 Fluxo de Caixa Integrado
                     </button>
-                    {perms.isAdminMaster && onOpenEdicaoAvancada && (
+                    {onOpenEdicaoAvancada && (
                       <button
                         type="button"
                         onClick={() => {

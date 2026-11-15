@@ -186,10 +186,16 @@ export function isMasterAdmin(user: UserRecord | null | undefined): boolean {
 }
 
 /**
- * Regra central para acesso a recursos de Edição Avançada (exclusivo para Admin Master)
+ * Regra central para acesso a recursos de Edição Avançada do Portal.
+ * A ENTRADA fica visível para os perfis administrativos que acessam /gestao
+ * (admin_master e vendedor). Aluno, aluno premium, visitante e professor comum
+ * continuam sem acesso. Seções internas exclusivas de master são filtradas
+ * dentro do próprio modal (EdicaoAvancadaPortalModal).
  */
 export function canAccessAdvancedEdition(user: UserRecord | null | undefined): boolean {
-  return isMasterAdmin(user)
+  if (!user) return false
+  if (isMasterAdmin(user)) return true
+  return normalizeUserRole(user.role) === 'vendedor'
 }
 
 export function getUserPermissions(user: UserRecord | null | undefined) {

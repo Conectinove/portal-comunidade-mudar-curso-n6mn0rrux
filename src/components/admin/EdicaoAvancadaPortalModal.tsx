@@ -38,6 +38,8 @@ import {
   type PrintedMaterialTemplate,
   type PrintedMaterialData,
 } from '@/lib/printedMaterialsEngine'
+import { useAuth } from '@/contexts/AuthContext'
+import { isMasterAdmin } from '@/lib/roles'
 import {
   Palette,
   Sparkles,
@@ -75,6 +77,8 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
   onSaved,
 }) => {
   const { toast } = useToast()
+  const { user } = useAuth()
+  const isMaster = isMasterAdmin(user)
   const { logo: currentPortalLogo, saveLogo: savePortalLogoGlobal } = usePortalLogo()
 
   const [activeTab, setActiveTab] = useState<
@@ -532,7 +536,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     variant="outline"
                     className="border-purple-500/30 text-purple-600 bg-purple-500/10 text-xs"
                   >
-                    Admin Master
+                    {isMaster ? 'Admin Master' : 'Perfil Administrativo'}
                   </Badge>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
@@ -600,10 +604,12 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                 <Layout className="w-3.5 h-3.5" />
                 Seções
               </TabsTrigger>
-              <TabsTrigger value="analytics" className="text-xs gap-1.5 py-1.5">
-                <BarChart3 className="w-3.5 h-3.5" />
-                Analytics
-              </TabsTrigger>
+              {isMaster && (
+                <TabsTrigger value="analytics" className="text-xs gap-1.5 py-1.5">
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  Analytics
+                </TabsTrigger>
+              )}
               <TabsTrigger value="materiais" className="text-xs gap-1.5 py-1.5">
                 <Printer className="w-3.5 h-3.5" />
                 Materiais
@@ -1556,7 +1562,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             </div>
           )}
 
-          {activeTab === 'analytics' && (
+          {isMaster && activeTab === 'analytics' && (
             <div className="space-y-6 animate-in fade-in-50 duration-200">
               {/* Card Dedicado Google Analytics 4 */}
               <GoogleAnalyticsSettingsCard

@@ -92,7 +92,7 @@ import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
 import AdminPesquisasPanel from '@/components/admin/AdminPesquisasPanel'
 import { AccessDenied } from '@/components/common/AccessDenied'
-import { getUserPermissions } from '@/lib/roles'
+import { canAccessAdvancedEdition, getUserPermissions } from '@/lib/roles'
 import { ModuloPedagogicoIntegrado } from '@/components/admin/matriculas/ModuloPedagogicoTab'
 import { GestaoUnifiedNav } from '@/components/admin/GestaoUnifiedNav'
 import { GestaoAdvancedSuggestions } from '@/components/admin/GestaoAdvancedSuggestions'
@@ -243,6 +243,8 @@ export default function Gestao() {
   const isProfessor = perms.isProfessor
   const canAccessGestao = perms.canAccessManagement
   const isAdmin = isAdminMaster
+  // Edição Avançada do Portal: admin_master e vendedor (perfis administrativos)
+  const canEditPortal = canAccessAdvancedEdition(user)
 
   // Abas permitidas por perfil
   const allowedTabs = useMemo(() => {
@@ -305,6 +307,7 @@ export default function Gestao() {
         'popups-lead-capture',
         'importar-alunos',
         'marketing-ai-tools',
+        'central-integracoes',
       ]
     }
     return []
@@ -1234,7 +1237,7 @@ export default function Gestao() {
             handleSelectNavTab('matriculas', 'nova-matricula')
           }
         }}
-        onOpenEdicaoAvancada={isAdminMaster ? () => setPortalEdicaoAvancadaOpen(true) : undefined}
+        onOpenEdicaoAvancada={canEditPortal ? () => setPortalEdicaoAvancadaOpen(true) : undefined}
       />
 
       {/* PAINEL DE SUGESTÕES AVANÇADAS EM TEMPO REAL (DADOS REAIS DO BANCO) */}
@@ -1247,8 +1250,8 @@ export default function Gestao() {
         }}
       />
 
-      {/* MODAL DE EDIÇÃO AVANÇADA DO PORTAL (EXCLUSIVO admin_master) */}
-      {isAdminMaster && (
+      {/* MODAL DE EDIÇÃO AVANÇADA DO PORTAL (admin_master e vendedor; seções master-only filtradas dentro do modal) */}
+      {canEditPortal && (
         <EdicaoAvancadaPortalModal
           open={portalEdicaoAvancadaOpen}
           onOpenChange={setPortalEdicaoAvancadaOpen}
@@ -2903,7 +2906,7 @@ export default function Gestao() {
           </TabsContent>
         )}
 
-        {isAdminMaster && (
+        {(isAdminMaster || isVendedor) && (
           <TabsContent value="central-integracoes" className="space-y-6">
             <AdminCentralIntegracoesTab />
           </TabsContent>
