@@ -23,6 +23,17 @@ export interface RoleConfig {
   canManageUsersAndRoles: boolean // Troca de papéis e admin completo
 }
 
+/**
+ * Edição Avançada de Posts/Boletins da Central: liberada para TODOS os perfis
+ * autenticados (aluno, premium, professor, vendedor e admin_master). Visitante
+ * continua sem acesso. Professor/admin não perdem nada — o gate anterior
+ * (canCreateContent) continua valendo para as demais ferramentas de criação.
+ */
+export function canUseAdvancedPostEditor(user: UserRecord | null | undefined): boolean {
+  if (!user) return false
+  return normalizeUserRole(user.role) !== 'visitante'
+}
+
 export const USER_ROLES: Record<UserRole, RoleConfig> = {
   visitante: {
     key: 'visitante',
