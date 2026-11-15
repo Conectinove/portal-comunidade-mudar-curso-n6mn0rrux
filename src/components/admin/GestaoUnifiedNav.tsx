@@ -820,6 +820,10 @@ export function GestaoUnifiedNav({
 }: GestaoUnifiedNavProps) {
   const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [expandedCategory, setExpandedCategory] = useState<GestaoSectionCategory | null>(null)
+  const [mobileExpandedCategories, setMobileExpandedCategories] = useState<GestaoSectionCategory[]>(
+    [],
+  )
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<GestaoGlobalSearchResult[]>([])
@@ -1088,6 +1092,29 @@ export function GestaoUnifiedNav({
       items: filteredNavItems.filter((item) => item.category === cat.id),
     })).filter((cat) => cat.items.length > 0)
   }, [filteredNavItems])
+
+  // Categoria que contém o item ativo (para auto-expandir desktop e mobile)
+  const activeCategoryId = useMemo<GestaoSectionCategory | null>(() => {
+    const activeItem = filteredNavItems.find((item) => isItemActive(item))
+    return activeItem ? activeItem.category : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredNavItems, currentTab, currentSubSection])
+
+  // Auto-expandir a seção ativa no desktop e no mobile
+  useEffect(() => {
+    if (activeCategoryId) {
+      setExpandedCategory((prev) => prev ?? activeCategoryId)
+      setMobileExpandedCategories((prev) =>
+        prev.includes(activeCategoryId) ? prev : [...prev, activeCategoryId],
+      )
+    }
+  }, [activeCategoryId])
+
+  const toggleMobileCategory = (catId: GestaoSectionCategory) => {
+    setMobileExpandedCategories((prev) =>
+      prev.includes(catId) ? prev.filter((c) => c !== catId) : [...prev, catId],
+    )
+  }
 
   // Verificar se um item está ativo
   const isItemActive = (item: GestaoNavItem) => {
@@ -1379,25 +1406,110 @@ export function GestaoUnifiedNav({
               const Icon = cat.icon
               // Identificar se a aba ativa pertence a esta categoria
               const hasActiveChild = cat.items.some((item) => isItemActive(item))
+              const expanded = expandedCategory === cat.id
 
               return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    const firstItem = cat.items[0]
-                    if (firstItem) handleItemClick(firstItem)
-                  }}
-                  className={cn(
-                    'flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all duration-150 ease-out shrink-0',
-                    hasActiveChild
-                      ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-xs'
-                      : 'bg-white/60 dark:bg-card/60 text-muted-foreground hover:text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/30 border border-violet-100/60 dark:border-violet-900/30',
+                <div key={cat.id} className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (hasActiveChild || expanded) {
+                        // Colapsa (ou alterna) o painel da própria categoria
+                        setExpandedCategory(expanded ? null : cat.id)
+                        return
+                      }
+                      // Primeiro clique numa categoria inativa: abre o painel dela
+                      setExpandedCategory(cat.id)
+                    }}
+                    className={cn(
+                      'flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all duration-150 ease-out shrink-0 min-h-[44px]',
+                      hasActiveChild
+                        ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-xs'
+                        : expanded
+                          ? 'bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-300 dark:border-violet-800'
+                          : 'bg-white/60 dark:bg-card/60 text-muted-foreground hover:text-foreground hover:bg-violet-50 dark:hover:bg-violet-950/30 border border-violet-100/60 dark:border-violet-900/30',
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{cat.title}</span>
+                    <ChevronDown
+                      className={cn(
+                        'h-3 w-3 transition-transform duration-150',
+                        expanded && 'rotate-180',
+                      )}
+                    />
+                  </button>
+
+                  {/* Painel expansível: itens da seção */}
+                  {expanded && (
+                    <div className="absolute left-0 top-full z-40 mt-2 w-72 rounded-2xl border border-violet-100 bg-white p-2 shadow-xl dark:border-violet-900 dark:bg-card animate-in fade-in slide-in-from-top-1 duration-150">
+                      <div className="max-h-80 overflow-y-auto space-y-0.5 pr-0.5">
+                        {cat.items.map((item) => {
+                          const active = isItemActive(item)
+                          const ItemIcon = item.icon
+                          const badgeVal = item.badgeKey ? badges[item.badgeKey] : 0
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                setExpandedCategory(null)
+                                handleItemClick(item)
+                              }}
+                              className={cn(
+                                'flex w-full items-center justify-between gap-2 p-2.5 rounded-xl text-left transition min-h-[44px]',
+                                active
+                                  ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-xs'
+                                  : 'hover:bg-violet-50 dark:hover:bg-violet-950/40',
+                              )}
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <ItemIcon
+                                  className={cn(
+                                    'h-4 w-4 shrink-0',
+                                    active ? 'text-white' : 'text-violet-600 dark:text-violet-400',
+                                  )}
+                                />
+                                <span className="min-w-0">
+                                  <span
+                                    className={cn(
+                                      'block truncate text-xs font-black',
+                                      active ? 'text-white' : 'text-foreground',
+                                    )}
+                                  >
+                                    {item.label}
+                                  </span>
+                                  {item.description && (
+                                    <span
+                                      className={cn(
+                                        'block truncate text-[10px] font-semibold',
+                                        active ? 'text-white/80' : 'text-muted-foreground',
+                                      )}
+                                    >
+                                      {item.description}
+                                    </span>
+                                  )}
+                                </span>
+                              </span>
+                              {badgeVal > 0 && (
+                                <span
+                                  className={cn(
+                                    'text-[10px] font-black px-2 py-0.5 rounded-full shrink-0',
+                                    active
+                                      ? 'bg-white/20 text-white'
+                                      : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+                                  )}
+                                >
+                                  {badgeVal}
+                                </span>
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
                   )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{cat.title}</span>
-                </button>
+                </div>
               )
             })}
           </div>
@@ -1593,52 +1705,73 @@ export function GestaoUnifiedNav({
             </Button>
           </div>
 
-          <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-            {groupedNav.map((cat) => (
-              <div key={cat.id} className="space-y-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300 block">
-                  {cat.title}
-                </span>
-                <div className="space-y-1">
-                  {cat.items.map((item) => {
-                    const active = isItemActive(item)
-                    const Icon = item.icon
-                    const badgeVal = item.badgeKey ? badges[item.badgeKey] : 0
+          <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
+            {groupedNav.map((cat) => {
+              const expanded = mobileExpandedCategories.includes(cat.id)
+              const hasActiveChild = cat.items.some((item) => isItemActive(item))
+              return (
+                <div key={cat.id} className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleMobileCategory(cat.id)}
+                    className={cn(
+                      'flex w-full items-center justify-between p-2.5 rounded-2xl text-[10px] font-black uppercase tracking-wider transition min-h-[44px]',
+                      hasActiveChild
+                        ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-xs'
+                        : 'bg-violet-50/60 dark:bg-white/[0.03] text-violet-700 dark:text-violet-300',
+                    )}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      {React.createElement(cat.icon, { className: 'h-3.5 w-3.5' })}
+                      {cat.title}
+                    </span>
+                    <ChevronDown
+                      className={cn('h-3.5 w-3.5 transition-transform', expanded && 'rotate-180')}
+                    />
+                  </button>
+                  {expanded && (
+                    <div className="space-y-1">
+                      {cat.items.map((item) => {
+                        const active = isItemActive(item)
+                        const Icon = item.icon
+                        const badgeVal = item.badgeKey ? badges[item.badgeKey] : 0
 
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleItemClick(item)}
-                        className={cn(
-                          'flex w-full items-center justify-between p-2.5 rounded-2xl text-xs font-bold transition duration-150 ease-out text-left',
-                          active
-                            ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-xs'
-                            : 'hover:bg-violet-50 dark:hover:bg-violet-950/40 text-foreground',
-                        )}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span>{item.label}</span>
-                        </div>
-                        {badgeVal > 0 && (
-                          <span
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleItemClick(item)}
                             className={cn(
-                              'text-[10px] font-black px-2 py-0.5 rounded-full',
+                              'flex w-full items-center justify-between p-2.5 rounded-2xl text-xs font-bold transition duration-150 ease-out text-left min-h-[44px]',
                               active
-                                ? 'bg-white/20 text-white'
-                                : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+                                ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-xs'
+                                : 'hover:bg-violet-50 dark:hover:bg-violet-950/40 text-foreground',
                             )}
                           >
-                            {badgeVal}
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
+                            <div className="flex items-center gap-2.5">
+                              <Icon className="h-4 w-4 shrink-0" />
+                              <span>{item.label}</span>
+                            </div>
+                            {badgeVal > 0 && (
+                              <span
+                                className={cn(
+                                  'text-[10px] font-black px-2 py-0.5 rounded-full',
+                                  active
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+                                )}
+                              >
+                                {badgeVal}
+                              </span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}
