@@ -39,7 +39,6 @@ import {
   Link as LinkIcon,
   RefreshCw,
   ShieldCheck,
-  ExternalLink,
   Flame,
   Users,
   Target,
@@ -56,8 +55,15 @@ import {
   GraduationCap,
   Activity,
   MousePointerClick,
-  ChevronRight,
 } from 'lucide-react'
+
+// Ícones das etapas do funil (o campo `icone` do serviço guarda o nome do lucide icon)
+const FUNNEL_STEP_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  Eye,
+  UserCheck,
+  GraduationCap,
+  MousePointerClick,
+}
 
 // Central de Integrações do Gestor Mudar Curso
 export const AdminCentralIntegracoesTab: React.FC = () => {
@@ -691,8 +697,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   </Badge>
                 )}
               </div>
-            </div>
-          </CardHeader>
+            </CardHeader>
 
             <CardContent className="space-y-4 pt-1">
               <div className="space-y-2">
@@ -1238,39 +1243,41 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
             </div>
 
             <div className="flex flex-col gap-2 shrink-0 self-start sm:self-auto">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Período do funil">
-                {([
-                  { days: 7, label: '7 dias' },
-                  { days: 30, label: '30 dias' },
-                  { days: 90, label: '90 dias' },
-                  { days: 0, label: 'Tudo' },
-                ] as const).map((p) => (
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Período do funil"
+              >
+                {FUNNEL_PERIODS.map((p) => (
                   <Button
                     key={p.days}
-                    variant={(funnelDays === p.days) || (p.days === 30 && funnelDays === 30) ? 'default' : 'outline'}
+                    variant={funnelDays === p.days ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => void handleFunnelPeriodChange(p.days)}
                     disabled={funnelLoading}
+                    onClick={() => void handleFunnelPeriodChange(p.days)}
                     className="h-8 text-xs px-2.5"
                   >
                     {p.label}
                   </Button>
                 ))}
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void loadLeadsAndCampaigns()}
-                disabled={funnelLoading}
-                className="gap-1.5 h-8 text-xs"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${funnelLoading ? 'animate-spin' : ''}`} />
-                Atualizar Funil
-              </Button>
+              <div className="flex items-center justify-end">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleExportEngagementCsv}
+                  disabled={exportingEngagement || campaignMetrics.length === 0}
+                  className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground gap-1"
+                >
+                  {exportingEngagement ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Download className="h-3 w-3" />
+                  )}
+                  Exportar Engajamento (CSV)
+                </Button>
+              </div>
             </div>
-          </div>
-        </CardHeader>
-=======
           </div>
         </CardHeader>
 
@@ -1301,13 +1308,15 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
               {/* Resumo em cards das 4 etapas */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {funnelData.etapas.map((etapa, idx) => {
+                  const StepIcon = FUNNEL_STEP_ICONS[etapa.icone] || Activity
                   return (
                     <div
                       key={etapa.id}
                       className="p-3.5 rounded-lg border bg-card/60 relative overflow-hidden flex flex-col justify-between"
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-medium text-muted-foreground">
+                        <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                          <StepIcon className="h-3 w-3" />
                           Etapa {idx + 1}
                         </span>
                         <Badge variant="outline" className="text-[10px] font-mono">
