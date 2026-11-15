@@ -35,6 +35,7 @@ import {
   Swords,
   Trash2,
   Trophy,
+  X,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -312,6 +313,9 @@ function RedditPostCardComponent({
       await loadPostComments()
     }
   }
+
+  // Fecha a folha (sheet) de comentários no mobile
+  const closeMobileSheet = () => setCommentsOpen(false)
 
   const handleAddComment = async (e: FormEvent) => {
     e.preventDefault()
@@ -1286,7 +1290,7 @@ function RedditPostCardComponent({
               onClick={() => handleVote('up')}
               aria-label="Votar positivo"
               className={cn(
-                'flex h-9 w-9 items-center justify-center rounded-full',
+                'flex h-11 w-11 items-center justify-center rounded-full',
                 userVote === 'up' && 'text-orange-500',
               )}
             >
@@ -1307,7 +1311,7 @@ function RedditPostCardComponent({
               onClick={() => handleVote('down')}
               aria-label="Votar negativo"
               className={cn(
-                'flex h-9 w-9 items-center justify-center rounded-full',
+                'flex h-11 w-11 items-center justify-center rounded-full',
                 userVote === 'down' && 'text-blue-500',
               )}
             >
@@ -1431,7 +1435,7 @@ function RedditPostCardComponent({
 
         {/* Sessão de Comentários Aberta */}
         {allowComments && commentsOpen && (
-          <div className="mt-3.5 space-y-3 rounded-2xl bg-violet-50/50 p-3 sm:p-4 dark:bg-black/20 border border-violet-100/60 dark:border-white/5">
+          <div className="mt-3.5 hidden sm:block space-y-3 rounded-2xl bg-violet-50/50 p-3 sm:p-4 dark:bg-black/20 border border-violet-100/60 dark:border-white/5">
             {loadingComments && (
               <div className="flex justify-center py-2">
                 <LoaderCircle className="h-4 w-4 animate-spin text-[#7C3AED]" />
@@ -1710,10 +1714,10 @@ function RedditPostCardComponent({
           onClick={closeMobileSheet}
         >
           <div
-            className="absolute inset-x-0 bottom-0 max-h-[85vh] flex flex-col rounded-t-3xl bg-background shadow-2xl"
+            className="absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-3xl bg-background shadow-2xl dark:bg-[#1E1B4B]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-violet-100/80 dark:border-white/10">
+            <div className="flex items-center justify-between border-b border-violet-100/80 px-4 py-3 dark:border-white/10">
               <span className="text-sm font-black text-foreground">Comentários</span>
               <button
                 type="button"
@@ -1724,8 +1728,215 @@ function RedditPostCardComponent({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 overscroll-contain">
-              {renderCommentsList(false)}
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
+              {loadingComments && (
+                <div className="flex justify-center py-2">
+                  <LoaderCircle className="h-5 w-5 animate-spin text-[#7C3AED]" />
+                </div>
+              )}
+
+              {!loadingComments && comments.length === 0 && (
+                <p className="py-2 text-center text-xs text-muted-foreground">
+                  Seja a primeira pessoa a comentar neste post!
+                </p>
+              )}
+
+              {comments
+                .filter((c) => !c.parent)
+                .map((item) => {
+                  const replies = comments.filter((c) => c.parent === item.id)
+                  const isCommentAuthor = user?.id && item.author === user.id
+                  const canModerateThis = isAdmin || isCommentAuthor
+                  const isPending = item.status === 'pendente'
+
+                  return (
+                    <div key={item.id} className="space-y-2">
+                      <div className="flex gap-2.5">
+                        <MemberAvatar user={item.expand?.author} size="sm" />
+                        <div className="flex-1 rounded-2xl bg-white p-3 text-xs shadow-2xs dark:bg-[#1E1B4B] border border-violet-100/50 dark:border-white/5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <strong className="font-black text-foreground">
+                                {item.expand?.author?.name || 'Membro'}
+                              </strong>
+                              {isPending && (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                  Pendente
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-muted-foreground shrink-0">
+                              {relativeTime(item.created)}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                            {item.content}
+                          </p>
+
+                          <div className="mt-1 flex items-center justify-between border-t border-violet-50 pt-1 dark:border-white/5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isVisitante) {
+                                  if (onActionAttempt) {
+                                    onActionAttempt('responder ao comentário', 'comentar')
+                                  } else {
+                                    setGuestActionText('responder ao comentário')
+                                    setGuestModalOpen(true)
+                                  }
+                                  return
+                                }
+                                setReplyingTo(replyingTo?.id === item.id ? null : item)
+                                setReplyText('')
+                              }}
+                              className="inline-flex min-h-[44px] items-center gap-1 text-[11px] font-bold text-[#7C3AED] hover:underline"
+                            >
+                              <MessageCircle className="h-3 w-3" />
+                              {replyingTo?.id === item.id ? 'Cancelar resposta' : 'Responder'}
+                            </button>
+
+                            {canModerateThis && (
+                              <div className="flex items-center gap-1">
+                                {isAdmin && isPending && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleModerateCommentAction(item.id, 'aprovado')
+                                      }
+                                      disabled={modifyingCommentId === item.id}
+                                      className="rounded-full px-2 py-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 transition"
+                                    >
+                                      Aprovar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleModerateCommentAction(item.id, 'rejeitado')
+                                      }
+                                      disabled={modifyingCommentId === item.id}
+                                      className="rounded-full px-2 py-1 text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 transition"
+                                    >
+                                      Rejeitar
+                                    </button>
+                                  </>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => requestDeleteComment(item.id, item.content)}
+                                  disabled={modifyingCommentId === item.id}
+                                  className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-red-600 rounded transition"
+                                  title="Excluir comentário (com confirmação)"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {replyingTo?.id === item.id && (
+                        <div className="ml-8 flex gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                            placeholder={`Respondendo a ${item.expand?.author?.name || 'membro'}...`}
+                            maxLength={600}
+                            autoFocus
+                            className="flex-1 rounded-full border border-violet-200 bg-white px-3.5 py-1.5 text-xs focus:outline-hidden focus:ring-2 focus:ring-[#7C3AED] dark:border-white/10 dark:bg-card"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={submittingReply || !replyText.trim()}
+                            onClick={() => handleAddReply(item)}
+                            className="h-11 rounded-full bg-[#7C3AED] px-4 text-xs font-bold text-white hover:bg-[#6D28D9]"
+                          >
+                            {submittingReply ? (
+                              <LoaderCircle className="h-3 w-3 animate-spin" />
+                            ) : (
+                              'Enviar'
+                            )}
+                          </Button>
+                        </div>
+                      )}
+
+                      {replies.length > 0 && (
+                        <div className="ml-8 space-y-2 border-l-2 border-violet-200 pl-3 pt-1 dark:border-violet-900/60">
+                          {replies.map((reply) => (
+                            <div key={reply.id} className="flex gap-2">
+                              <MemberAvatar user={reply.expand?.author} size="sm" />
+                              <div className="flex-1 rounded-2xl bg-white/90 p-2.5 text-xs shadow-2xs dark:bg-[#1E1B4B]/80 border border-violet-100/40 dark:border-white/5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <strong className="font-black text-foreground">
+                                    {reply.expand?.author?.name || 'Membro'}
+                                  </strong>
+                                  <span className="text-[10px] text-muted-foreground">
+                                    {relativeTime(reply.created)}
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                                  {reply.content}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+
+              {/* Input de novo comentário (raiz) */}
+              <form onSubmit={handleAddComment} className="flex gap-2 pt-1">
+                <input
+                  type="text"
+                  value={commentText}
+                  onChange={(e) => {
+                    if (isVisitante) {
+                      if (onActionAttempt) {
+                        onActionAttempt('comentar nesta publicação', 'comentar')
+                      } else {
+                        setGuestModalOpen(true)
+                      }
+                      return
+                    }
+                    setCommentText(e.target.value)
+                  }}
+                  onFocus={() => {
+                    if (isVisitante) {
+                      if (onActionAttempt) {
+                        onActionAttempt('comentar nesta publicação', 'comentar')
+                      } else {
+                        setGuestModalOpen(true)
+                      }
+                    }
+                  }}
+                  placeholder={
+                    isVisitante
+                      ? 'Crie sua conta grátis para comentar...'
+                      : 'Adicionar um comentário amigável...'
+                  }
+                  maxLength={800}
+                  className="flex-1 rounded-full border border-violet-100 bg-white px-3.5 py-2 text-xs focus:outline-hidden focus:ring-2 focus:ring-[#7C3AED] dark:border-white/10 dark:bg-card"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={submittingComment || (!isVisitante && !commentText.trim())}
+                  className="h-11 rounded-full bg-[#7C3AED] px-4 text-xs font-bold text-white hover:bg-[#6D28D9]"
+                >
+                  {submittingComment ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  ) : isVisitante ? (
+                    'Entrar'
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </form>
             </div>
           </div>
         </div>
