@@ -2,10 +2,10 @@
 // título, conteúdo e fonte, com extração de trecho para destaque.
 // Busca LEXICAL (sem IA/embeddings) — a UI rotula como "Busca inteligente".
 
-import type { BrainSearchItem } from '@/types/magicAuthorBrain'
+import type { MagicAuthorBrainItem } from '@/types/magicAuthorBrain'
 
 export interface BrainSearchMatch {
-  item: BrainSearchItem
+  item: MagicAuthorBrainItem
   score: number
   snippet: string
   field: 'title' | 'content' | 'source'
@@ -52,12 +52,14 @@ const SOURCE_LABELS: Record<string, string> = {
   link: 'link',
 }
 
+const SOURCE_LABELS_BY_LOCATION: Record<string, string> = {}
+
 // Calcula score (0-100+) de um item contra a consulta
-function scoreItem(item: BrainSearchItem, terms: string[], rawQuery: string): number {
+function scoreItem(item: MagicAuthorBrainItem, terms: string[], rawQuery: string): number {
   const title = normalize(item.title)
-  const content = normalize(stripHtml(item.content || ''))
+  const content = normalize(stripHtml(item.contentHtml || ''))
   const source = normalize(
-    item.sourceLabel || SOURCE_LABELS[item.source] || String(item.source || ''),
+    SOURCE_LABELS[item.source] || SOURCE_LABELS_BY_LOCATION[item.location] || item.location || '',
   )
 
   let score = 0
@@ -122,7 +124,7 @@ export function parseQueryTerms(query: string): string[] {
 
 // Busca por relevância: retorna matches ordenados (score desc, depois data)
 export function searchBrainItems(
-  items: BrainSearchItem[],
+  items: MagicAuthorBrainItem[],
   query: string,
   sourceFilter: string | null,
 ): BrainSearchMatch[] {
@@ -146,10 +148,8 @@ export function searchBrainItems(
 
   matches.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score
-    const da = new Date(a.item.updatedAt || a.item.createdAt || 0).getTime() || 0
-    const db = new Date(b.item.updatedAt || b.item.createdAt || 0).includes
-      ? new Date(b.item.updatedAt || b.item.createdAt || 0).getTime() || 0
-      : 0
+    const da = new Date(a.item.createdAt || 0).getTime() || 0
+    const db = new Date(b.item.createdAt || 0).getTime() || 0
     return db - da
   })
 
