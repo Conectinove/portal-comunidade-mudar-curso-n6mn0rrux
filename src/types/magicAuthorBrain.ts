@@ -28,7 +28,16 @@ export interface MagicAuthorBrainItem {
   contentHtml?: string
   blocks?: MagicAuthorBlock[]
   icon?: string
-  source?: 'drive' | 'notas' | 'projeto' | 'gmail' | 'docs' | 'sheets'
+  source?:
+    | 'drive'
+    | 'notas'
+    | 'projeto'
+    | 'gmail'
+    | 'docs'
+    | 'sheets'
+    | 'notion'
+    | 'slides'
+    | 'onedrive-excel'
 }
 
 export interface MagicAuthorContextAttachment {
