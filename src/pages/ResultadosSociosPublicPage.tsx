@@ -217,7 +217,7 @@ export default function ResultadosSociosPublicPage() {
             asChild
             className="w-full rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-black text-xs h-11"
           >
-            <Link to="/central">
+            <Link to="/comunidade/central">
               <ArrowLeft className="h-4 w-4 mr-2" /> Voltar ao Portal
             </Link>
           </Button>

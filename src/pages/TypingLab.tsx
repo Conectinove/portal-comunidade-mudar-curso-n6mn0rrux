@@ -1859,7 +1859,7 @@ export default function TypingLabPage() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => navigate('/certificados')}
+            onClick={() => navigate('/comunidade/certificados')}
             className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200"
             title="Ver e emitir certificados"
           >

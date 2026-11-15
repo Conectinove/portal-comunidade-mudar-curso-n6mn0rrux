@@ -1552,7 +1552,7 @@ export default function SalaDeAula() {
               const slug = activeCourse?.slug || 'domine-informatica'
               navigate(`/curso/${slug}#artefatos`)
             }}
-            onOpenLab={() => navigate('/simulado')}
+            onOpenLab={() => navigate('/comunidade/simulado')}
             onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
             onPlayLesson={(lesson) => openPlayer(lesson)}
             onOpenMagicAuthor={() => setMagicAuthorOpen(true)}

@@ -109,7 +109,7 @@ export const FeedTikTokAdsSection: React.FC<FeedTikTokAdsSectionProps> = ({ days
               size="sm"
               className="h-7 text-xs gap-1 border-border/70"
             >
-              <Link to="/admin?tab=marketing">
+              <Link to="/comunidade/admin?tab=marketing">
                 <span>Configurar</span>
                 <ExternalLink className="w-3 h-3" />
               </Link>
@@ -140,7 +140,7 @@ export const FeedTikTokAdsSection: React.FC<FeedTikTokAdsSectionProps> = ({ days
               size="sm"
               className="h-8 text-xs font-medium bg-black text-white hover:bg-zinc-800 dark:bg-cyan-600 dark:hover:bg-cyan-700"
             >
-              <Link to="/admin?tab=marketing">Configurar TikTok Ads em Marketing</Link>
+              <Link to="/comunidade/admin?tab=marketing">Configurar TikTok Ads em Marketing</Link>
             </Button>
           </div>
         ) : (

@@ -171,7 +171,7 @@ export function FooterNewsletterSubscription() {
                 <span>
                   Respeitamos sua privacidade. Cancele quando quiser na{' '}
                   <Link
-                    to="/configuracoes#privacidade"
+                    to="/comunidade/configuracoes#privacidade"
                     className="underline hover:text-white font-medium"
                   >
                     Política de Privacidade

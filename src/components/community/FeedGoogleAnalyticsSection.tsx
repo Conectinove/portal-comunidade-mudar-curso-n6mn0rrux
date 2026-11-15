@@ -123,7 +123,7 @@ export function FeedGoogleAnalyticsSection({
             variant="outline"
             className="h-8 text-xs font-semibold gap-1.5 border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
           >
-            <Link to="/admin?tab=integracoes">
+            <Link to="/comunidade/admin?tab=integracoes">
               <Sliders className="h-3.5 w-3.5" />
               Configurar GA
             </Link>
@@ -156,7 +156,7 @@ export function FeedGoogleAnalyticsSection({
             size="sm"
             className="h-8 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold gap-1.5 shadow-xs"
           >
-            <Link to="/admin?tab=integracoes">
+            <Link to="/comunidade/admin?tab=integracoes">
               Configurar em Admin &gt; Integrações <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </Button>

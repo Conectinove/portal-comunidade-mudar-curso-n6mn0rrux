@@ -90,7 +90,7 @@ export function FeedGoogleAdsSection({ days }: FeedGoogleAdsSectionProps) {
           size="sm"
           className="h-7 text-[11px] font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/50 self-start sm:self-auto"
         >
-          <Link to="/admin?tab=marketing">
+          <Link to="/comunidade/admin?tab=marketing">
             Configurar Google Ads <ArrowUpRight className="ml-1 h-3 w-3" />
           </Link>
         </Button>
@@ -116,7 +116,7 @@ export function FeedGoogleAdsSection({ days }: FeedGoogleAdsSectionProps) {
             size="sm"
             className="h-7 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold rounded-lg"
           >
-            <Link to="/admin?tab=marketing">Ir para Admin &gt; Marketing</Link>
+            <Link to="/comunidade/admin?tab=marketing">Ir para Admin &gt; Marketing</Link>
           </Button>
         </div>
       )}

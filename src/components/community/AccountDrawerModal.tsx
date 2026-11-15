@@ -192,7 +192,7 @@ export function AccountDrawerModal({
                       type="button"
                       onClick={() => {
                         onOpenChange(false)
-                        navigate('/configuracoes')
+                        navigate('/comunidade/configuracoes')
                       }}
                       className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-semibold transition-colors hover:bg-zinc-50 dark:hover:bg-white/5"
                     >

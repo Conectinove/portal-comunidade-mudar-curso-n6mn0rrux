@@ -202,7 +202,7 @@ export const NewsletterBand: React.FC<NewsletterBandProps> = ({
               <p className="text-[11px] sm:text-xs text-white/90 leading-normal">
                 Ao enviar este formulário, declaro que li e aceito a{' '}
                 <Link
-                  to="/configuracoes#privacidade"
+                  to="/comunidade/configuracoes#privacidade"
                   className="underline hover:text-white transition font-medium"
                 >
                   Política de Privacidade
