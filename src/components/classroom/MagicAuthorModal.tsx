@@ -103,6 +103,11 @@ import {
 } from '@/services/magicAuthorConfigService'
 import { InsertBetweenBlockDivider } from '@/components/classroom/InsertBetweenBlockDivider'
 import { MagicAuthorBrainExperience } from '@/components/classroom/MagicAuthorBrainExperience'
+import {
+  cleanParagraphText,
+  htmlToBlockLines,
+  sanitizeModuleBlocks,
+} from '@/lib/magicAuthorBlockSanitize'
 
 export interface MagicAuthorProps {
   open: boolean
@@ -375,7 +380,10 @@ export function MagicAuthorModal({
         const stored = await getCourseModuleBlocks(currentCourseSlug || 'domine-informatica')
         if (!isMounted) return
 
-        const initialMap: Record<string, MagicAuthorBlock[]> = { ...stored }
+        const initialMap: Record<string, MagicAuthorBlock[]> = {}
+        Object.entries(stored || {}).forEach(([key, blocks]) => {
+          initialMap[key] = sanitizeModuleBlocks(blocks as MagicAuthorBlock[])
+        })
 
         // Inicializar módulos que não têm blocos cadastrados
         effectiveModules.forEach((mod) => {
@@ -403,9 +411,13 @@ export function MagicAuthorModal({
                 {
                   id: generateBlockId(),
                   type: 'paragraph',
-                  content:
-                    lessonForContent.content.replace(/<[^>]*>?/gm, '').trim() ||
-                    lessonForContent.content,
+                  content: cleanParagraphText(
+                    htmlToBlockLines(lessonForContent.content).join('\n'),
+                    [
+                      lessonForContent.title || mod.title || '',
+                      lessonForContent.description || mod.description || '',
+                    ],
+                  ),
                 },
               ]
             } else {
