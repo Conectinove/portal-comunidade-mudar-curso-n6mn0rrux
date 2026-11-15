@@ -274,10 +274,16 @@ export default function SalaDeAula() {
         .filter((m) => m.course === activeCourseId || (m as any).course_id === activeCourseId)
         .sort((a, b) => (a.order || 0) - (b.order || 0))
 
+      // Alunos só veem módulos publicados (status !== 'rascunho'); gestão vê todos
+      const visibleModules = canManageCourse
+        ? currentCourseModules
+        : currentCourseModules.filter((m) => m.status !== 'rascunho')
       setCourseModules(
-        currentCourseModules.length > 0
-          ? currentCourseModules
-          : fetchedModules.filter((m) => !m.course || m.course === 'rquat03qlyrt9pz'),
+        visibleModules.length > 0
+          ? visibleModules
+          : fetchedModules
+              .filter((m) => !m.course || m.course === 'rquat03qlyrt9pz')
+              .filter((m) => canManageCourse || m.status !== 'rascunho'),
       )
 
       if (fetchedHeader) {
@@ -485,6 +491,31 @@ export default function SalaDeAula() {
   const openCreateModal = () => {
     setLessonToEdit(null)
     setEditorOpen(true)
+  }
+
+  // Compartilhar a Sala de Aula (ou módulo ativo) com alunos: copia o link público
+  const handleShareWithStudents = async () => {
+    const identifier = activeCourse?.slug || activeCourse?.id || selectedCourseId
+    if (!identifier) {
+      toast.error('Selecione um curso antes de compartilhar.')
+      return
+    }
+    const url = `${window.location.origin}/comunidade/sala-de-aula?curso=${encodeURIComponent(identifier)}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success(
+        `Link da sala "${activeCourse?.title || headerSettings.title}" copiado! Envie aos alunos. 🔗`,
+        {
+          description: url,
+          duration: 5000,
+        },
+      )
+    } catch {
+      toast.error('Não foi possível copiar o link automaticamente.', {
+        description: url,
+        duration: 8000,
+      })
+    }
   }
 
   const openEditModal = (lesson: ClassroomLessonRecord) => {
@@ -1225,6 +1256,17 @@ export default function SalaDeAula() {
                 <span>Portal do Curso</span>
               </Button>
             )}
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleShareWithStudents()}
+              className="h-11 px-3.5 rounded-full border-emerald-300/80 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/60 text-xs font-black gap-1.5 shadow-2xs"
+              title="Copiar o link público da Sala de Aula para enviar aos alunos (WhatsApp, e-mail…)"
+            >
+              <Share2 className="h-4 w-4 text-emerald-600" />
+              <span>Compartilhar com Alunos</span>
+            </Button>
 
             {activeCourse && (
               <Button

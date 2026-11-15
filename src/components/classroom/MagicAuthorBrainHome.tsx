@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import {
   Search,
   Plus,
@@ -25,6 +25,9 @@ import {
   HardDrive,
   Sparkles,
   ArrowRight,
+  Mail,
+  FileSpreadsheet,
+  FileType2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -51,6 +54,11 @@ import type {
   ModelIntensity,
 } from '@/types/magicAuthorBrain'
 import { toast } from 'sonner'
+import {
+  searchBrainItems,
+  parseQueryTerms,
+  type BrainSearchMatch,
+} from '@/services/magicAuthorBrainSearch'
 
 export interface MagicAuthorBrainHomeProps {
   items: MagicAuthorBrainItem[]
@@ -89,7 +97,14 @@ export function MagicAuthorBrainHome({
   // Chips da captura: Todos, Drive, Notas particulares, Projeto Genspark (no portal adaptados para: Todos, Drive, Notas particulares, Projeto Genspark, Aulas, Quiz, Materiais, Apresentações)
   const [activeChipFilter, setActiveChipFilter] = useState<string>('todos')
   const [searchQuery, setSearchQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [viewLayout, setViewLayout] = useState<'lista' | 'grade'>('lista')
+
+  // Debounce de 300ms na busca inteligente
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 300)
+    return () => clearTimeout(t)
+  }, [searchQuery])
 
   // Toast / feedback de conexão no canto inferior direito estilo Genspark
   // Aparece somente quando uma conta Gmail está de fato conectada
@@ -109,8 +124,32 @@ export function MagicAuthorBrainHome({
     onNewAiLesson(trimmed, commandIntensity)
   }
 
-  // Filtragem dos itens recentes
+  // Busca inteligente: ranking por relevância (título + conteúdo + fonte)
+  // via magicAuthorBrainSearch.ts — lexical, sem IA/embeddings simulados.
+  const searchMatches: BrainSearchMatch[] = useMemo(() => {
+    if (!debouncedQuery) return []
+    return searchBrainItems(
+      items,
+      debouncedQuery,
+      activeChipFilter === 'todos' ? null : activeChipFilter,
+    )
+  }, [items, debouncedQuery, activeChipFilter])
+
+  // Trecho de cada item encontrado (para o destaque <mark> na listagem)
+  const snippetByItemId = useMemo(() => {
+    const map: Record<string, string> = {}
+    searchMatches.forEach((mt) => {
+      map[mt.item.id] = mt.snippet
+    })
+    return map
+  }, [searchMatches])
+
+  // Termos da busca para destacar em <mark>
+  const searchTerms = useMemo(() => parseQueryTerms(debouncedQuery), [debouncedQuery])
+
+  // Filtragem dos itens recentes (sem termo de busca) pelos chips de fonte
   const filteredItems = useMemo(() => {
+    if (debouncedQuery) return searchMatches.map((m) => m.item)
     return items.filter((item) => {
       // Filtragem por chip
       if (
@@ -134,22 +173,47 @@ export function MagicAuthorBrainHome({
       ) {
         return false
       }
+      if (activeChipFilter === 'gmail' && item.source !== 'gmail') return false
+      if (activeChipFilter === 'docs' && item.source !== 'docs') return false
+      if (activeChipFilter === 'sheets' && item.source !== 'sheets') return false
       if (activeChipFilter === 'aula' && item.type !== 'aula') return false
       if (activeChipFilter === 'quiz' && item.type !== 'quiz') return false
       if (activeChipFilter === 'material' && item.type !== 'material') return false
       if (activeChipFilter === 'apresentacao' && item.type !== 'apresentacao') return false
-
-      // Filtragem por busca
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase()
-        const matchTitle = item.title.toLowerCase().includes(q)
-        const matchCreator = item.createdBy.toLowerCase().includes(q)
-        const matchLoc = item.location.toLowerCase().includes(q)
-        if (!matchTitle && !matchCreator && !matchLoc) return false
-      }
       return true
     })
-  }, [items, activeChipFilter, searchQuery])
+  }, [items, activeChipFilter, debouncedQuery, searchMatches])
+
+  // Destaca os termos da busca no snippet com <mark> (lexical, sem IA)
+  const renderHighlighted = (text: string) => {
+    const value = String(text || '')
+    if (searchTerms.length === 0) return value
+    const pattern = searchTerms
+      .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .sort((a, b) => b.length - a.length)
+      .join('|')
+    if (!pattern) return value
+    let key = 0
+    return value.split(new RegExp(`(${pattern})`, 'gi')).map((part, i) => {
+      const isMatch = searchTerms.some(
+        (t) =>
+          part
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '') === t,
+      )
+      return isMatch ? (
+        <mark
+          key={`hl-${i}-${key++}`}
+          className="bg-yellow-200 dark:bg-yellow-500/40 rounded px-0.5"
+        >
+          {part}
+        </mark>
+      ) : (
+        <React.Fragment key={`txt-${i}-${key++}`}>{part}</React.Fragment>
+      )
+    })
+  }
 
   const confirmDelete = () => {
     if (!deleteCandidate) return
@@ -509,6 +573,50 @@ export function MagicAuthorBrainHome({
               <Sparkles className="w-3.5 h-3.5" />
               <span>Projeto Genspark</span>
             </button>
+
+            {/* Chip: Gmail */}
+            <button
+              type="button"
+              onClick={() => setActiveChipFilter(activeChipFilter === 'gmail' ? 'todos' : 'gmail')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                activeChipFilter === 'gmail'
+                  ? 'bg-red-600 text-white'
+                  : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200/60 dark:border-red-900 hover:bg-red-100/60'
+              }`}
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Gmail</span>
+            </button>
+
+            {/* Chip: Docs */}
+            <button
+              type="button"
+              onClick={() => setActiveChipFilter(activeChipFilter === 'docs' ? 'todos' : 'docs')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                activeChipFilter === 'docs'
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200/60 dark:border-sky-900 hover:bg-sky-100/60'
+              }`}
+            >
+              <FileType2 className="w-3.5 h-3.5" />
+              <span>Docs</span>
+            </button>
+
+            {/* Chip: Planilhas (Sheets) */}
+            <button
+              type="button"
+              onClick={() =>
+                setActiveChipFilter(activeChipFilter === 'sheets' ? 'todos' : 'sheets')
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                activeChipFilter === 'sheets'
+                  ? 'bg-green-600 text-white'
+                  : 'bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 border border-green-200/60 dark:border-green-900 hover:bg-green-100/60'
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Planilhas</span>
+            </button>
           </div>
 
           {/* Lado direito: campo "Filtrar por nome ou pessoa" + alternador Lista/Grade */}
@@ -517,11 +625,21 @@ export function MagicAuthorBrainHome({
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
               <Input
                 type="text"
-                placeholder="Filtrar por nome ou pessoa"
+                placeholder="Buscar por título, conteúdo ou fonte…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 text-xs h-7.5 rounded-lg bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
+                className="pl-8 text-xs h-9 rounded-lg bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 min-h-[44px]"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+                  title="Limpar busca"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             <div className="flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 p-0.5 bg-zinc-50 dark:bg-zinc-900">
@@ -556,12 +674,26 @@ export function MagicAuthorBrainHome({
         {/* Tabela Recentes com colunas EXATAS da referência: Título | Localização | Criado por | Modificado | ... */}
         {filteredItems.length === 0 ? (
           <div className="p-8 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 text-center space-y-1.5 bg-white dark:bg-zinc-900">
-            <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-              Nenhum documento encontrado
-            </p>
-            <p className="text-[11px] text-zinc-400">
-              Altere o filtro de chip ou crie uma nova aula com o Segundo Cérebro.
-            </p>
+            {debouncedQuery ? (
+              <>
+                <Search className="w-6 h-6 mx-auto text-zinc-300 dark:text-zinc-600" />
+                <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  Nada encontrado para "{debouncedQuery}"
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Tente outros termos ou conecte mais fontes (Drive, Gmail, Docs, Planilhas).
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  Nenhum documento encontrado
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Altere o filtro de chip ou crie uma nova aula com o Segundo Cérebro.
+                </p>
+              </>
+            )}
           </div>
         ) : viewLayout === 'lista' ? (
           <div className="rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-2xs">
@@ -587,8 +719,15 @@ export function MagicAuthorBrainHome({
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-2.5 min-w-[200px]">
                           {renderFileIcon(item)}
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate max-w-xs sm:max-w-md">
-                            {item.title}
+                          <span className="flex flex-col gap-0.5 min-w-0">
+                            <span className="font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate max-w-xs sm:max-w-md">
+                              {debouncedQuery ? renderHighlighted(item.title) : item.title}
+                            </span>
+                            {debouncedQuery && snippetByItemId[item.id] && (
+                              <span className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                                {renderHighlighted(snippetByItemId[item.id])}
+                              </span>
+                            )}
                           </span>
                         </div>
                       </td>
@@ -673,9 +812,16 @@ export function MagicAuthorBrainHome({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 truncate">
                     {renderFileIcon(item)}
-                    <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-blue-600 truncate">
-                      {item.title}
-                    </h4>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-blue-600 truncate">
+                        {debouncedQuery ? renderHighlighted(item.title) : item.title}
+                      </h4>
+                      {debouncedQuery && snippetByItemId[item.id] && (
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-0.5">
+                          {renderHighlighted(snippetByItemId[item.id])}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>

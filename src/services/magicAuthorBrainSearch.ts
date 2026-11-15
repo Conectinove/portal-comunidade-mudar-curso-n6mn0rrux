@@ -141,7 +141,7 @@ export function searchBrainItems(
     matches.push({
       item,
       score,
-      snippet: extractSnippet(item.content || '', terms),
+      snippet: extractSnippet(item.contentHtml || '', terms),
       field: normalize(item.title).includes(terms[0]) ? 'title' : 'content',
     })
   }

@@ -39,6 +39,8 @@ import {
   Share2,
   SlidersHorizontal,
   Download,
+  ListChecks,
+  FileDown,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -87,8 +89,11 @@ import {
   generateTurboLessonContent,
   listQuizzes,
   listQuizQuestions,
+  createQuiz,
+  createQuizQuestion,
   setCoursePublishedStatus,
 } from '@/services/community'
+import { generateQuestionsFromBlocks, openModulePdfWindow } from '@/services/magicAuthorQuizExport'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions, canAccessAdvancedEdition } from '@/lib/roles'
 import { MagicAuthorNewCourseModal } from '@/components/classroom/MagicAuthorNewCourseModal'
@@ -326,7 +331,10 @@ export function MagicAuthorModal({
   // Estados de Avaliações / Quizzes existentes
   const [availableQuizzes, setAvailableQuizzes] = useState<QuizRecord[]>([])
   const [loadingQuizzes, setLoadingQuizzes] = useState(false)
+  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false)
+  const [isExportingPdf, setIsExportingPdf] = useState(false)
 
+  // Módulo ativo + blocos atuais (declarados ANTES dos handlers que os usam)
   const effectiveModules = localModules.length > 0 ? localModules : modules
   const activeModule = effectiveModules[activeModuleIndex] || {
     id: 'mock-1',
@@ -336,8 +344,100 @@ export function MagicAuthorModal({
     icon: '💻',
     order: 1,
   }
-
   const activeModuleId = activeModule.id || `mod-${activeModule.order || activeModuleIndex + 1}`
+  const currentBlocks: MagicAuthorBlock[] = moduleBlocksMap[activeModuleId] || []
+
+  // GERAR QUIZ: extrai texto dos blocos do módulo, gera perguntas determinísticas
+  // e persiste no quiz do módulo (coleções quizzes / quiz_questions — sem coleção nova)
+  const handleGenerateQuizFromBlocks = useCallback(async () => {
+    const moduleTitle = activeModule.title || 'Módulo sem título'
+    const blocks = currentBlocks.filter((b) => !b.disabled)
+
+    // Estado vazio honesto: sem texto suficiente nos blocos, não gera
+    const hasText = blocks.some((b) => {
+      if (b.type === 'heading') return Boolean((b.title || '').trim())
+      if (b.type === 'list') return (b.listItems || []).some((i) => String(i).trim().length > 8)
+      return Boolean((b.content || '').trim())
+    })
+    if (!hasText) {
+      toast.error(
+        'Este módulo ainda não tem blocos de texto suficientes para gerar um quiz. Adicione títulos, parágrafos ou listas primeiro.',
+      )
+      return
+    }
+
+    setIsGeneratingQuiz(true)
+    try {
+      const questions = generateQuestionsFromBlocks(blocks, moduleTitle)
+      if (questions.length === 0) {
+        toast.error(
+          'Não foi possível gerar perguntas com o texto atual do módulo. Escreva frases completas (com "é/são") ou use listas e títulos com descrição.',
+        )
+        return
+      }
+
+      // Reaproveita o quiz do módulo quando existir; senão cria um novo
+      const existingQuiz = availableQuizzes.find((q) => q.title === `Quiz · ${moduleTitle}`)
+      let quizId: string
+      if (existingQuiz) {
+        quizId = existingQuiz.id
+      } else {
+        const created = await createQuiz({
+          title: `Quiz · ${moduleTitle}`,
+          description: `Quiz gerado automaticamente a partir dos blocos do módulo "${moduleTitle}".`,
+          track: 'Geral',
+          published: true,
+        })
+        quizId = created.id
+      }
+
+      // Persiste as perguntas no quiz (ordem sequencial)
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i]
+        await createQuizQuestion({
+          quiz: quizId,
+          statement: q.statement,
+          options: q.options,
+          correct_option: q.correct_option,
+          explanation: q.explanation,
+          order: i + 1,
+        })
+      }
+
+      // Recarrega a lista de quizzes da aba Avaliações
+      const refreshed = await listQuizzes(true)
+      setAvailableQuizzes(refreshed)
+      toast.success(`Quiz gerado com ${questions.length} perguntas e salvo na aba Avaliações!`)
+    } catch (err) {
+      console.error('Erro ao gerar quiz a partir dos blocos:', err)
+      toast.error('Falha ao salvar o quiz. Tente novamente em instantes.')
+    } finally {
+      setIsGeneratingQuiz(false)
+    }
+  }, [activeModule, currentBlocks, availableQuizzes])
+
+  // EXPORTAR PDF: abre janela de impressão estilizada com o conteúdo do módulo
+  const handleExportModulePdf = useCallback(() => {
+    if (currentBlocks.length === 0) {
+      toast.error('Este módulo não possui blocos para exportar. Adicione conteúdo primeiro.')
+      return
+    }
+    setIsExportingPdf(true)
+    try {
+      const ok = openModulePdfWindow({
+        moduleTitle: activeModule.title || 'Módulo sem título',
+        courseTitle: currentCourseTitle || 'Portal Comunidade Mudar Curso',
+        blocks: currentBlocks,
+      })
+      if (ok) {
+        toast.success('Janela de impressão aberta — escolha "Salvar como PDF".')
+      } else {
+        toast.error('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
+      }
+    } finally {
+      setIsExportingPdf(false)
+    }
+  }, [activeModule, currentBlocks, currentCourseTitle])
 
   // Carregar configurações de blocos habilitados do curso
   useEffect(() => {
@@ -519,9 +619,6 @@ export function MagicAuthorModal({
       isMounted = false
     }
   }, [open])
-
-  // Blocos do módulo atual
-  const currentBlocks: MagicAuthorBlock[] = moduleBlocksMap[activeModuleId] || []
 
   // Atualiza blocos do módulo ativo salvando snapshot no histórico
   const updateCurrentBlocks = useCallback(
@@ -2085,17 +2182,51 @@ export function MagicAuthorModal({
                 }`}
               >
                 <div className="bg-white rounded-2xl border border-violet-100 p-5 space-y-4 shadow-sm dark:bg-slate-900/60 dark:border-violet-900/40">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
                     <h3 className="text-sm font-black text-slate-800 dark:text-slate-200 flex items-center gap-2">
                       <span>📝</span>
                       <span>Blocos do Módulo ({currentBlocks.length})</span>
                     </h3>
-                    <span className="text-xs text-muted-foreground dark:text-slate-400">
-                      {selectedBlockId
-                        ? 'Novo bloco entrará abaixo do selecionado'
-                        : 'Novo bloco entrará ao final do conteúdo'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {/* Ação: Gerar Quiz a partir dos blocos de texto do módulo */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isGeneratingQuiz || isLoadingBlocks}
+                        onClick={() => void handleGenerateQuizFromBlocks()}
+                        className="min-h-[44px] text-xs font-bold rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/40"
+                      >
+                        {isGeneratingQuiz ? (
+                          <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                        ) : (
+                          <ListChecks className="h-3.5 w-3.5 mr-1.5 text-violet-500" />
+                        )}
+                        <span>{isGeneratingQuiz ? 'Gerando...' : 'Gerar Quiz'}</span>
+                      </Button>
+                      {/* Ação: Exportar módulo em PDF (janela de impressão) */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isExportingPdf || isLoadingBlocks}
+                        onClick={handleExportModulePdf}
+                        className="min-h-[44px] text-xs font-bold rounded-xl border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/40"
+                      >
+                        {isExportingPdf ? (
+                          <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                        ) : (
+                          <FileDown className="h-3.5 w-3.5 mr-1.5 text-violet-500" />
+                        )}
+                        <span>Exportar PDF</span>
+                      </Button>
+                    </div>
                   </div>
+                  <span className="text-xs text-muted-foreground dark:text-slate-400">
+                    {selectedBlockId
+                      ? 'Novo bloco entrará abaixo do selecionado'
+                      : 'Novo bloco entrará ao final do conteúdo'}
+                  </span>
 
                   {/* LISTA DE BLOCOS RENDERIZADOS OU SKELETON DO CARREGADOR */}
                   {isLoadingBlocks ? (
