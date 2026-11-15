@@ -97,6 +97,9 @@ export default function CentralPostAdvancedEditor() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const permissions = getUserPermissions(user)
+  // Edição avançada liberada para QUALQUER perfil que já pode editar conteúdo
+  // (autor/admin): o acesso à página continua restrito a quem já tem essa permissão.
+  const canUseAdvancedEditor = permissions.canCreateContent
 
   // Estados do Post
   const [loading, setLoading] = useState(true)
@@ -265,6 +268,7 @@ export default function CentralPostAdvancedEditor() {
   }, [handleUndo, handleRedo])
 
   // Carregar post existente ou novo
+  // (carregamento não depende de permissão: hooks ficam acima de qualquer early-return)
   useEffect(() => {
     let isMounted = true
     async function loadPost() {
@@ -328,13 +332,44 @@ export default function CentralPostAdvancedEditor() {
     }
   }, [id])
 
-  if (!permissions.isAdminMaster) {
+  // Mantém post.advanced_styles.blocks sincronizado com o estado `blocks`
+  // e dispara o autosave com debounce (1,2s). Ambos os hooks ficam ANTES do
+  // early-return de permissão para nunca violar rules-of-hooks.
+  useEffect(() => {
+    if (loading) return
+    setPost((prev) => {
+      if (prev.advanced_styles?.blocks === blocks) return prev
+      return { ...prev, advanced_styles: { ...prev.advanced_styles, blocks } }
+    })
+  }, [blocks, loading])
+
+  useEffect(() => {
+    if (loading) return
+    if (!id || id === 'novo') return
+    if (!dirtyRef.current) return
+    const t = setTimeout(async () => {
+      if (!dirtyRef.current) return
+      dirtyRef.current = false
+      try {
+        await handleSave(undefined, undefined, true)
+        setAutoSavedAt(
+          new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        )
+      } catch {
+        dirtyRef.current = true
+      }
+    }, 1200)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [post, blocks, loading, id])
+
+  if (!canUseAdvancedEditor) {
     return (
       <AccessDenied
         title="Acesso Restrito — Editor Avançado"
-        description="Esta ferramenta de edição avançada é exclusiva para o Administrador Master."
-        requiredRole="Admin Master"
-        allowedRoles={['admin_master']}
+        description="Esta ferramenta de edição avançada é exclusiva para autores e administradores de conteúdo."
+        requiredRole="Professor / Admin"
+        allowedRoles={['professor', 'admin_master']}
         backUrl="/comunidade/central"
         backLabel="Voltar para a Central"
       />
@@ -390,6 +425,7 @@ export default function CentralPostAdvancedEditor() {
         advanced_styles: {
           ...prev.advanced_styles,
           ...updatedStyles,
+          blocks: prev.advanced_styles?.blocks,
         },
       }
     })
@@ -417,6 +453,7 @@ export default function CentralPostAdvancedEditor() {
       advanced_styles: {
         ...prev.advanced_styles,
         paragraphStyles: updatedP,
+        blocks: prev.advanced_styles?.blocks,
       },
     }))
   }
@@ -772,6 +809,9 @@ export default function CentralPostAdvancedEditor() {
 
       const completeStyles: CentralPostStyles & { blocks: CentralBlock[] } = {
         ...currentStyles,
+        fontFamily: currentStyles.fontFamily,
+        textColor: currentStyles.textColor,
+        blockStyles: currentStyles.blockStyles,
         canvasBg: currentStyles.canvasBg,
         postBg: currentStyles.postBg,
         borderColor: currentStyles.borderColor,
@@ -781,8 +821,6 @@ export default function CentralPostAdvancedEditor() {
         paddingMode: currentStyles.paddingMode,
         borderRadius: currentStyles.borderRadius,
         borderWidth: currentStyles.borderWidth,
-        fontFamily: currentStyles.fontFamily,
-        textColor: currentStyles.textColor,
         paragraphStyles: {
           ...paragraphStyles,
         },
@@ -846,36 +884,6 @@ export default function CentralPostAdvancedEditor() {
       setSaving(false)
     }
   }
-
-  // Mantém post.advanced_styles.blocks sincronizado com o estado `blocks`
-  useEffect(() => {
-    if (loading) return
-    setPost((prev) => {
-      if (prev.advanced_styles?.blocks === blocks) return prev
-      return { ...prev, advanced_styles: { ...prev.advanced_styles, blocks } }
-    })
-  }, [blocks, loading])
-
-  // Autosave com debounce (1,2s): qualquer mudança de Estilo/blocos é salva sozinha
-  useEffect(() => {
-    if (loading) return
-    if (!id || id === 'novo') return
-    if (!dirtyRef.current) return
-    const t = setTimeout(async () => {
-      if (!dirtyRef.current) return
-      dirtyRef.current = false
-      try {
-        await handleSave(undefined, undefined, true)
-        setAutoSavedAt(
-          new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-        )
-      } catch {
-        dirtyRef.current = true
-      }
-    }, 1200)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [post, blocks, loading, id])
 
   const toggleSection = (s: string) => {
     setOpenSections((prev) => ({ ...prev, [s]: !prev[s] }))
@@ -982,6 +990,10 @@ export default function CentralPostAdvancedEditor() {
         border_width_px: 2,
         padding_px: 34,
         margin_px: 32,
+        advanced_styles: {
+          ...prev.advanced_styles,
+          blocks: prev.advanced_styles?.blocks,
+        },
       }))
       updateBlocksWithHistory(aulaVivoBlocks)
       setSelectedBlockId(aulaVivoBlocks[0].id)
@@ -1052,6 +1064,10 @@ export default function CentralPostAdvancedEditor() {
         border_width_px: 2,
         padding_px: 32,
         margin_px: 28,
+        advanced_styles: {
+          ...prev.advanced_styles,
+          blocks: prev.advanced_styles?.blocks,
+        },
       }))
       updateBlocksWithHistory(workshopBlocks)
       setSelectedBlockId(workshopBlocks[0].id)
@@ -1491,6 +1507,10 @@ export default function CentralPostAdvancedEditor() {
         border_width_px: 2,
         padding_px: 32,
         margin_px: 28,
+        advanced_styles: {
+          ...prev.advanced_styles,
+          blocks: prev.advanced_styles?.blocks,
+        },
       }))
       updateBlocksWithHistory(webinarBlocks)
       setSelectedBlockId(webinarBlocks[0].id)
@@ -2234,6 +2254,10 @@ export default function CentralPostAdvancedEditor() {
         border_width_px: 2,
         padding_px: 36,
         margin_px: 30,
+        advanced_styles: {
+          ...prev.advanced_styles,
+          blocks: prev.advanced_styles?.blocks,
+        },
       }))
       setBlocks(caseBlocks)
       setSelectedBlockId(caseBlocks[0].id)
@@ -2286,6 +2310,10 @@ export default function CentralPostAdvancedEditor() {
         border_width_px: 2,
         padding_px: 30,
         margin_px: 20,
+        advanced_styles: {
+          ...prev.advanced_styles,
+          blocks: prev.advanced_styles?.blocks,
+        },
       }))
       setBlocks(comBlocks)
       setSelectedBlockId(comBlocks[0].id)
@@ -2346,6 +2374,10 @@ export default function CentralPostAdvancedEditor() {
         border_width_px: 2,
         padding_px: 34,
         margin_px: 30,
+        advanced_styles: {
+          ...prev.advanced_styles,
+          blocks: prev.advanced_styles?.blocks,
+        },
       }))
       setBlocks(matriculasBlocks)
       setSelectedBlockId(matriculasBlocks[0].id)
@@ -2400,6 +2432,10 @@ export default function CentralPostAdvancedEditor() {
         border_width_px: 2,
         padding_px: 32,
         margin_px: 28,
+        advanced_styles: {
+          ...prev.advanced_styles,
+          blocks: prev.advanced_styles?.blocks,
+        },
       }))
       setBlocks(socialBlocks)
       setSelectedBlockId(socialBlocks[0].id)
@@ -2466,6 +2502,10 @@ export default function CentralPostAdvancedEditor() {
         border_width_px: 2,
         padding_px: 32,
         margin_px: 28,
+        advanced_styles: {
+          ...prev.advanced_styles,
+          blocks: prev.advanced_styles?.blocks,
+        },
       }))
       setBlocks(semanaBlocks)
       setSelectedBlockId(semanaBlocks[0].id)
