@@ -28,6 +28,7 @@ import {
   evaluateAndAwardBadges,
 } from '@/services/community'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
+import { dispatchSalaDeAulaShareToCrm } from '@/services/salaDeAulaCrmDispatch'
 import type { ClassroomLessonRecord, LessonProgressRecord } from '@/types/community'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Suspense } from 'react'
@@ -501,6 +502,13 @@ export default function SalaDeAula() {
       return
     }
     const url = `${window.location.origin}/comunidade/sala-de-aula?curso=${encodeURIComponent(identifier)}`
+    // CRM: evento 'compartilhamento' no log unificado (fire-and-forget, nunca falha o share)
+    void dispatchSalaDeAulaShareToCrm({
+      courseId: activeCourse?.id || selectedCourseId,
+      courseTitle: activeCourse?.title || headerSettings.title,
+      link: url,
+      autor: user?.name || 'Professor MudarCurso',
+    })
     try {
       await navigator.clipboard.writeText(url)
       toast.success(
