@@ -92,8 +92,8 @@ export function MagicAuthorBrainHome({
   const [viewLayout, setViewLayout] = useState<'lista' | 'grade'>('lista')
 
   // Toast / feedback de conexão no canto inferior direito estilo Genspark
-  const [gmailToastVisible, setGmailToastVisible] = useState(true)
-  const [gmailEmailCount, setGmailEmailCount] = useState<number>(6000)
+  // Aparece somente quando uma conta Gmail está de fato conectada
+  const [gmailToastVisible, setGmailToastVisible] = useState(false)
 
   // Estado para exclusão com confirmação
   const [deleteCandidate, setDeleteCandidate] = useState<MagicAuthorBrainItem | null>(null)
@@ -343,10 +343,7 @@ export function MagicAuthorBrainHome({
         attachedContexts={attachedContexts}
         onRemoveContext={onRemoveContext}
         onCloseBar={() => setConnectorsBarOpen(false)}
-        onGmailConnected={(count) => {
-          if (count) setGmailEmailCount(count)
-          setGmailToastVisible(true)
-        }}
+        onGmailConnected={() => setGmailToastVisible(true)}
       />
 
       {/* 2. SEÇÃO "COMECE AQUI" COM 3 CARDS GRANDES NO ESTILO DA CAPTURA */}
@@ -727,7 +724,7 @@ export function MagicAuthorBrainHome({
                   Gmail adicionado ao seu cérebro
                 </h4>
                 <p className="text-[11px] text-zinc-500">
-                  {gmailEmailCount.toLocaleString('pt-BR')} e-mails · agora sincronizados
+                  Conta conectada · pergunte sobre seus e-mails
                 </p>
               </div>
             </div>

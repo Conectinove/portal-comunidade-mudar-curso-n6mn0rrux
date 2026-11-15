@@ -98,16 +98,20 @@ export const INITIAL_BRAIN_ITEMS: MagicAuthorBrainItem[] = [
   },
 ]
 
-export function loadBrainItems(lessons: ClassroomLessonRecord[] = []): MagicAuthorBrainItem[] {
-  let saved: MagicAuthorBrainItem[] = []
-  if (typeof window !== 'undefined') {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) saved = JSON.parse(raw)
-    } catch {
-      // ignore
-    }
+// Itens criados pelo usuário (nota, upload, geração com IA), persistidos no navegador
+function readSavedItems(): MagicAuthorBrainItem[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) return JSON.parse(raw) as MagicAuthorBrainItem[]
+  } catch {
+    // ignore
   }
+  return []
+}
+
+export function loadBrainItems(lessons: ClassroomLessonRecord[] = []): MagicAuthorBrainItem[] {
+  const saved = readSavedItems()
 
   // Mesclar com lições existentes se fornecidas
   const lessonItems: MagicAuthorBrainItem[] = lessons.slice(0, 15).map((l) => ({
@@ -122,7 +126,7 @@ export function loadBrainItems(lessons: ClassroomLessonRecord[] = []): MagicAuth
     contentHtml: l.content || undefined,
   }))
 
-  const combined = [...saved, ...INITIAL_BRAIN_ITEMS, ...lessonItems]
+  const combined = [...saved, ...lessonItems]
   // Deduplicar por id
   const map = new Map<string, MagicAuthorBrainItem>()
   combined.forEach((item) => {
@@ -134,7 +138,7 @@ export function loadBrainItems(lessons: ClassroomLessonRecord[] = []): MagicAuth
 export function saveBrainItem(item: MagicAuthorBrainItem): void {
   if (typeof window === 'undefined') return
   try {
-    const existing = loadBrainItems()
+    const existing = readSavedItems()
     const updated = [item, ...existing.filter((i) => i.id !== item.id)]
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, 50)))
   } catch {
@@ -145,7 +149,7 @@ export function saveBrainItem(item: MagicAuthorBrainItem): void {
 export function deleteBrainItem(itemId: string): void {
   if (typeof window === 'undefined') return
   try {
-    const existing = loadBrainItems()
+    const existing = readSavedItems()
     const updated = existing.filter((i) => i.id !== itemId)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
   } catch {

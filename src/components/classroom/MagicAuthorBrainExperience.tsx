@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { MagicAuthorSidebar } from './MagicAuthorSidebar'
 import { MagicAuthorBrainHome } from './MagicAuthorBrainHome'
+import { MagicAuthorConnectPanel } from './MagicAuthorConnectPanel'
 import { MagicAuthorChatPreview } from './MagicAuthorChatPreview'
 import {
   loadBrainItems,
@@ -54,6 +55,7 @@ export function MagicAuthorBrainExperience({
 
   // Contextos pedagógicos anexados globalmente
   const [globalContexts, setGlobalContexts] = useState<MagicAuthorContextAttachment[]>([])
+  const [connectPanelOpen, setConnectPanelOpen] = useState(false)
 
   // Carregar itens recentes ao abrir
   useEffect(() => {
@@ -98,10 +100,7 @@ export function MagicAuthorBrainExperience({
 
   // 2. "Nova pasta"
   const handleNewFolder = () => {
-    const folderName = prompt('Nome da nova pasta:')
-    if (folderName?.trim()) {
-      toast.success(`Pasta "${folderName.trim()}" criada em Meu Drive.`)
-    }
+    toast.info('Pastas ainda não existem no Segundo Cérebro. Use "Nova página" ou "Upload".')
   }
 
   // 3 e 4. Upload de arquivos / pasta
@@ -276,12 +275,8 @@ export function MagicAuthorBrainExperience({
           onAiSlides={handleAiSlides}
           onAiPdf={handleAiPdf}
           onAiMarkdown={handleAiMarkdown}
-          onOpenGmail={() => {
-            toast.info('Conector Gmail selecionado no seu Segundo Cérebro.')
-          }}
-          onConnectMore={() => {
-            toast.info('Abra a barra de conectores abaixo da busca para conectar mais contas.')
-          }}
+          onOpenGmail={() => setConnectPanelOpen(true)}
+          onConnectMore={() => setConnectPanelOpen(true)}
           onOpenProfile={() => toast.info('Perfil do Segundo Cérebro: Ronaldo Barreto')}
           onOpenSettings={() => toast.info('Preferências de Memória e IA do MagicAuthor ativas.')}
           collapsed={sidebarCollapsed}
@@ -312,17 +307,19 @@ export function MagicAuthorBrainExperience({
             onAiPdf={handleAiPdf}
             onAiMarkdown={handleAiMarkdown}
             onOpenGmail={() => {
-              toast.info('Conector Gmail selecionado.')
               setMobileDrawerOpen(false)
+              setConnectPanelOpen(true)
             }}
             onConnectMore={() => {
-              toast.info('Conectores disponíveis na tela principal.')
               setMobileDrawerOpen(false)
+              setConnectPanelOpen(true)
             }}
             collapsed={false}
           />
         </SheetContent>
       </Sheet>
+
+      <MagicAuthorConnectPanel open={connectPanelOpen} onOpenChange={setConnectPanelOpen} />
 
       {/* 3. ÁREA DE CONTEÚDO PRINCIPAL */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#fafafa] dark:bg-zinc-950">
