@@ -171,8 +171,10 @@ export default function CentralPostAdvancedEditor() {
   const [studentPreviewOpen, setStudentPreviewOpen] = useState(false)
   const [importModalOpen, setImportModalOpen] = useState(false)
 
-  // Modal / painel lateral colapsado ou aberto
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  // Modal / painel lateral colapsado ou aberto (fechado por padrão no mobile)
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= 1024,
+  )
 
   // Menu Slash "/" estado
   const [slashMenuOpen, setSlashMenuOpen] = useState(false)
@@ -186,9 +188,14 @@ export default function CentralPostAdvancedEditor() {
   // Referência do container do editor
   const editorContainerRef = useRef<HTMLDivElement>(null)
 
+  // Autosave do painel de estilo (corrige bug 0.0.283: mudanças de Estilo não eram salvas)
+  const dirtyRef = useRef(false)
+  const [autoSavedAt, setAutoSavedAt] = useState<string | null>(null)
+
   // Função utilitária para atualizar blocos e empurrar estado no histórico de Undo/Redo
   const updateBlocksWithHistory = useCallback(
     (updater: CentralBlock[] | ((prev: CentralBlock[]) => CentralBlock[]), addToHistory = true) => {
+      dirtyRef.current = true
       setBlocks((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater
         if (addToHistory) {
@@ -361,6 +368,7 @@ export default function CentralPostAdvancedEditor() {
 
   // Manipulador de estilo de post
   const updateStyle = (key: keyof CentralPostStyles, value: any) => {
+    dirtyRef.current = true
     setPost((prev) => {
       const updatedStyles: CentralPostStyles = {
         ...currentStyles,
@@ -377,9 +385,11 @@ export default function CentralPostAdvancedEditor() {
         padding_mode: updatedStyles.paddingMode,
         border_radius_px: updatedStyles.borderRadius,
         border_width_px: updatedStyles.borderWidth,
+        // NÃO sobrescreve blocks com valor stale: o efeito de sincronização mantém
+        // post.advanced_styles.blocks sempre igual ao estado `blocks` (fonte da verdade)
         advanced_styles: {
+          ...prev.advanced_styles,
           ...updatedStyles,
-          blocks,
         },
       }
     })
@@ -387,6 +397,7 @@ export default function CentralPostAdvancedEditor() {
 
   // Manipulador de estilo de parágrafo (aplica ao bloco selecionado e ao post)
   const updateParagraphStyle = (key: keyof CentralParagraphStyles, value: any) => {
+    dirtyRef.current = true
     const updatedP = {
       ...paragraphStyles,
       [key]: value,
@@ -404,9 +415,8 @@ export default function CentralPostAdvancedEditor() {
     setPost((prev) => ({
       ...prev,
       advanced_styles: {
-        ...currentStyles,
+        ...prev.advanced_styles,
         paragraphStyles: updatedP,
-        blocks,
       },
     }))
   }
@@ -754,6 +764,7 @@ export default function CentralPostAdvancedEditor() {
   const handleSave = async (
     statusOverride?: 'rascunho' | 'publicado' | 'agendado',
     extraOptions?: { scheduled_at?: string },
+    silent = false,
   ) => {
     try {
       setSaving(true)
@@ -812,13 +823,15 @@ export default function CentralPostAdvancedEditor() {
       } else if (saved.advanced_styles?.blocks) {
         setBlocks(saved.advanced_styles.blocks)
       }
-      toast.success(
-        effectiveStatus === 'publicado'
-          ? 'Post publicado com sucesso e espelhado no Feed da comunidade! 🚀'
-          : effectiveStatus === 'agendado'
-            ? `Post agendado para ${toSave.scheduled_at ? new Date(toSave.scheduled_at).toLocaleString('pt-BR') : 'publicação automática'}! ⏰`
-            : 'Post e configurações de estilo salvos no banco!',
-      )
+      if (!silent) {
+        toast.success(
+          effectiveStatus === 'publicado'
+            ? 'Post publicado com sucesso e espelhado no Feed da comunidade! 🚀'
+            : effectiveStatus === 'agendado'
+              ? `Post agendado para ${toSave.scheduled_at ? new Date(toSave.scheduled_at).toLocaleString('pt-BR') : 'publicação automática'}! ⏰`
+              : 'Post e configurações de estilo salvos no banco!',
+        )
+      }
       // Se publicou com sucesso, abre modal de compartilhamento Web & Zap
       if (effectiveStatus === 'publicado' && saved.id) {
         setShareModalOpen(true)
@@ -833,6 +846,36 @@ export default function CentralPostAdvancedEditor() {
       setSaving(false)
     }
   }
+
+  // Mantém post.advanced_styles.blocks sincronizado com o estado `blocks`
+  useEffect(() => {
+    if (loading) return
+    setPost((prev) => {
+      if (prev.advanced_styles?.blocks === blocks) return prev
+      return { ...prev, advanced_styles: { ...prev.advanced_styles, blocks } }
+    })
+  }, [blocks, loading])
+
+  // Autosave com debounce (1,2s): qualquer mudança de Estilo/blocos é salva sozinha
+  useEffect(() => {
+    if (loading) return
+    if (!id || id === 'novo') return
+    if (!dirtyRef.current) return
+    const t = setTimeout(async () => {
+      if (!dirtyRef.current) return
+      dirtyRef.current = false
+      try {
+        await handleSave(undefined, undefined, true)
+        setAutoSavedAt(
+          new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        )
+      } catch {
+        dirtyRef.current = true
+      }
+    }, 1200)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [post, blocks, loading, id])
 
   const toggleSection = (s: string) => {
     setOpenSections((prev) => ({ ...prev, [s]: !prev[s] }))
@@ -2833,16 +2876,26 @@ export default function CentralPostAdvancedEditor() {
 
         {/* Centro / Direita: Status, Palavras, Ícones, Pré-visualização, Próximo, Avatar */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Status Badge: Rascunho | Sincronizado / Inicializado */}
+          {/* Status Badge: Rascunho | Sincronizado / Salvando... (reflete autosave real) */}
           <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-muted/40 text-[11px] font-bold text-muted-foreground">
             <span className="text-foreground font-black capitalize">
               {post.status || 'Rascunho'}
             </span>
             <span>|</span>
-            <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-              Sincronizado{' '}
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            </span>
+            {saving ? (
+              <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                Salvando...
+              </span>
+            ) : autoSavedAt ? (
+              <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                Salvo às {autoSavedAt}
+              </span>
+            ) : (
+              <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                Sincronizado{' '}
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              </span>
+            )}
           </div>
 
           {/* Contador de palavras: 662 palavras */}
@@ -3512,6 +3565,11 @@ export default function CentralPostAdvancedEditor() {
             </div>
 
             <div className="flex items-center gap-1">
+              {autoSavedAt && (
+                <span className="mr-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                  Salvo {autoSavedAt}
+                </span>
+              )}
               {/* Alternar abas Post / Parágrafo */}
               <Button
                 variant={styleTab === 'paragraph' ? 'default' : 'ghost'}
@@ -3530,7 +3588,7 @@ export default function CentralPostAdvancedEditor() {
                 variant="ghost"
                 size="icon"
                 onClick={() => handleSave()}
-                className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+                className="h-9 w-9 rounded-lg text-muted-foreground hover:text-foreground"
                 title="Salvar Estilo"
               >
                 <Save className="h-4 w-4" />

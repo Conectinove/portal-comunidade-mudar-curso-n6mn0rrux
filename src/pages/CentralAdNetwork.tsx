@@ -136,11 +136,10 @@ export default function CentralAdNetwork() {
 
           <div className="flex flex-wrap items-center gap-3">
             <Button
-              size="sm"
               onClick={() => {
                 toast.info('Recurso Lite ativado pelo Admin Master para fins de demonstração!')
               }}
-              className="rounded-xl text-xs font-black bg-white text-violet-950 hover:bg-violet-50 dark:bg-card dark:text-foreground border border-violet-200 dark:border-violet-800 shadow-sm gap-1.5"
+              className="min-h-[44px] rounded-xl text-xs font-black bg-white text-violet-950 hover:bg-violet-50 dark:bg-card dark:text-foreground border border-violet-200 dark:border-violet-800 shadow-sm gap-1.5"
             >
               <Zap className="h-3.5 w-3.5 text-violet-600 fill-violet-600" />
               <span>Desbloqueie com Plano Lite</span>
@@ -149,7 +148,7 @@ export default function CentralAdNetwork() {
             <button
               type="button"
               onClick={() => setCalculatorOpen(true)}
-              className="text-xs font-extrabold text-violet-900 dark:text-violet-300 hover:underline flex items-center gap-1"
+              className="min-h-[44px] px-3 text-xs font-extrabold text-violet-900 dark:text-violet-300 hover:underline flex items-center gap-1.5 rounded-lg active:bg-violet-100/60"
             >
               <Calculator className="h-3.5 w-3.5" />
               <span>Calcule seus ganhos</span>
@@ -178,7 +177,7 @@ export default function CentralAdNetwork() {
                   <button
                     type="button"
                     onClick={() => setCalculatorOpen(true)}
-                    className="font-bold text-pink-600 dark:text-pink-400 hover:underline"
+                    className="min-h-[44px] inline-flex items-center font-bold text-pink-600 dark:text-pink-400 hover:underline"
                   >
                     Saiba mais.
                   </button>
@@ -205,7 +204,7 @@ export default function CentralAdNetwork() {
               <div className="pt-2">
                 <Button
                   onClick={() => navigate('/comunidade/central/posts/novo/editor')}
-                  className="rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-md shadow-violet-500/20 gap-1.5"
+                  className="min-h-[44px] rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-md shadow-violet-500/20 gap-1.5"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Criar Novo Post com Anúncio</span>
@@ -295,7 +294,7 @@ export default function CentralAdNetwork() {
                 })
                 setModalOpen(true)
               }}
-              className="rounded-xl text-xs font-bold gap-1.5 self-start sm:self-auto"
+              className="min-h-[44px] rounded-xl text-xs font-bold gap-1.5 self-start sm:self-auto"
             >
               <Plus className="h-3.5 w-3.5 text-violet-600" />
               <span>Adicionar Oferta (Admin)</span>
@@ -349,7 +348,7 @@ export default function CentralAdNetwork() {
                           `Anúncio ${offer.partner_name} reivindicado com sucesso! Pronto para inserção no post.`,
                         )
                       }}
-                      className="flex-1 rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-xs"
+                      className="flex-1 min-h-[44px] rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-xs"
                     >
                       {offer.cta_text || 'Reivindicar anúncio'}
                     </Button>
@@ -362,19 +361,19 @@ export default function CentralAdNetwork() {
                         setEditingOffer(offer)
                         setModalOpen(true)
                       }}
-                      className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+                      className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground"
                       title="Editar oferta"
                     >
-                      <Edit2 className="h-3.5 w-3.5" />
+                      <Edit2 className="h-4 w-4" />
                     </Button>
                     <Button
                       size="icon"
                       variant="ghost"
                       onClick={() => handleDeleteOffer(offer.id)}
-                      className="h-8 w-8 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      className="h-11 w-11 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                       title="Excluir oferta"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -453,7 +452,7 @@ export default function CentralAdNetwork() {
           <DialogFooter className="pt-2">
             <Button
               onClick={() => setCalculatorOpen(false)}
-              className="w-full rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white"
+              className="w-full min-h-[44px] rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white"
             >
               Fechar Calculadora
             </Button>
@@ -582,7 +581,7 @@ export default function CentralAdNetwork() {
               variant="outline"
               size="sm"
               onClick={() => setModalOpen(false)}
-              className="rounded-xl text-xs"
+              className="min-h-[44px] rounded-xl text-xs"
             >
               Cancelar
             </Button>
@@ -590,7 +589,7 @@ export default function CentralAdNetwork() {
               size="sm"
               onClick={handleSaveOffer}
               disabled={saving}
-              className="rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white"
+              className="min-h-[44px] rounded-xl text-xs font-black bg-gradient-to-r from-violet-600 to-pink-600 text-white"
             >
               {saving ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin mr-1" />
