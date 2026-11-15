@@ -441,6 +441,7 @@ export type PostRecord = RecordModel & {
     certificate?: CertificateRecord
     duel_friend?: UserRecord
     community?: CommunityRecord
+    promoted_course?: CourseRecord
   }
   liked?: boolean
   comments_count?: number

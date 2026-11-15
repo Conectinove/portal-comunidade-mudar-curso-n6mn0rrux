@@ -604,8 +604,8 @@ export async function listPosts(
 ): Promise<ListResult<PostRecord>> {
   const result = await pb.collection<PostRecord>('posts').getList(page, perPage, {
     filter,
-    sort: '-pin_to_top,-created',
-    expand: 'author,certificate,duel_friend,community',
+    sort: '-pin_to_top,-pin_order,-created',
+    expand: 'author,certificate,duel_friend,community,promoted_course',
   })
   return { ...result, items: await enrichPosts(result.items) }
 }
@@ -652,15 +652,28 @@ export async function searchPosts(
     filterParts.push(`(image != "" || cover_image != "")`)
   }
 
-  let sortClause = '-created'
+  // Chips de tipo de conteúdo: cursos/ofertas, enquetes e posts com imagem
+  if (filters.typeChip && filters.typeChip !== 'all') {
+    if (filters.typeChip === 'courses') {
+      filterParts.push(`promoted_course != ""`)
+    } else if (filters.typeChip === 'polls') {
+      filterParts.push(
+        `(blocks ~ '"type":"quiz"' || poll_options != "" || blocks ~ '"type":"nps"')`,
+      )
+    } else if (filters.typeChip === 'images') {
+      filterParts.push(`(image != "" || cover_image != "")`)
+    }
+  }
+
+  let sortClause = '-pin_to_top,-pin_order,-created'
   if (filters.sort === 'top_voted') {
-    sortClause = '-likes_count,-created'
+    sortClause = '-pin_to_top,-pin_order,-likes_count,-created'
   } else if (filters.sort === 'top_viewed') {
-    sortClause = '-views_count,-created'
+    sortClause = '-pin_to_top,-pin_order,-views_count,-created'
   } else if (filters.sort === 'relevant') {
-    sortClause = '-pin_to_top,-likes_count,-created'
+    sortClause = '-pin_to_top,-pin_order,-likes_count,-created'
   } else {
-    sortClause = '-created'
+    sortClause = '-pin_to_top,-pin_order,-created'
   }
 
   // Se não houver query nem filtros específicos que justifiquem a busca, mas foi chamado com query string vazia
@@ -688,7 +701,7 @@ export async function searchPosts(
   const result = await pb.collection<PostRecord>('posts').getList(1, limit, {
     filter: finalFilter,
     sort: sortClause,
-    expand: 'author,certificate,duel_friend,community',
+    expand: 'author,certificate,duel_friend,community,promoted_course',
   })
   return enrichPosts(result.items)
 }
@@ -901,9 +914,25 @@ export async function listAllPostsForAdmin({
   return { ...result, items: await enrichPosts(result.items) }
 }
 
-/** Fixa (ou desafixa) um post no topo do feed. */
+/** Fixa (ou desafixa) um post no topo do feed, gravando também a ordem entre os fixados. */
 export async function pinPost(postId: string, pin: boolean): Promise<PostRecord> {
-  return pb.collection<PostRecord>('posts').update(postId, { pin_to_top: pin })
+  let pinOrder = 0
+  if (pin) {
+    try {
+      const last = await pb.collection<PostRecord>('posts').getList(1, 1, {
+        filter: 'pin_to_top = true',
+        sort: '-pin_order',
+        fields: 'pin_order',
+      })
+      const lastOrder = last.items[0]?.pin_order
+      pinOrder = (typeof lastOrder === 'number' ? lastOrder : 0) + 1
+    } catch {
+      pinOrder = Date.now()
+    }
+  }
+  return pb
+    .collection<PostRecord>('posts')
+    .update(postId, { pin_to_top: pin, pin_order: pin ? pinOrder : 0 })
 }
 
 /** Oculta (ou reexibe) um post no feed público. Posts ocultos continuam visíveis aqui no painel. */

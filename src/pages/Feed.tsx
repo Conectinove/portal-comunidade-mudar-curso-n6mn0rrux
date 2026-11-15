@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  BarChart3,
   Bookmark,
   Flame,
+  GraduationCap,
+  Image as ImageIcon,
   LayoutGrid,
   List,
   LoaderCircle,
@@ -104,6 +107,7 @@ export default function Feed() {
     period: 'all',
     sort: 'recent',
     mediaOnly: false,
+    typeChip: 'all',
   })
   const [isSearching, setIsSearching] = useState(false)
   const [searchResults, setSearchResults] = useState<PostRecord[]>([])
@@ -332,9 +336,13 @@ export default function Feed() {
     searchFilters.authorId ||
     (searchFilters.sort && searchFilters.sort !== 'recent') ||
     searchFilters.mediaOnly ||
+    (searchFilters.typeChip && searchFilters.typeChip !== 'all') ||
     (searchFilters.aiFilter && searchFilters.aiFilter !== 'all') ||
     Boolean(searchFilters.aiTopic && searchFilters.aiTopic.trim()),
   )
+
+  const activeTypeChip =
+    searchFilters.typeChip && searchFilters.typeChip !== 'all' ? searchFilters.typeChip : null
 
   // Busca e filtragem avançada via searchPosts com debounce de 300ms
   useEffect(() => {
@@ -572,6 +580,10 @@ export default function Feed() {
       list.sort((a, b) => {
         if (Boolean(a.pin_to_top) !== Boolean(b.pin_to_top))
           return Number(Boolean(b.pin_to_top)) - Number(Boolean(a.pin_to_top))
+        // Entre fixados, mantém a ordem definida pelo admin (pin_order)
+        const pinOrderA = typeof a.pin_order === 'number' ? a.pin_order : 0
+        const pinOrderB = typeof b.pin_order === 'number' ? b.pin_order : 0
+        if (pinOrderA !== pinOrderB) return pinOrderB - pinOrderA
         // Melhores: combinação ponderada de likes e comentários
         const scoreA = (a.likes_count || 0) * 2 + (a.comments_count || 0)
         const scoreB = (b.likes_count || 0) * 2 + (b.comments_count || 0)
@@ -1086,6 +1098,37 @@ export default function Feed() {
                 </div>
               )}
 
+              {/* Chips de Tipo de Conteúdo: Cursos/Ofertas, Enquetes e Com Imagem */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { key: 'all', label: 'Tudo' },
+                    { key: 'courses', label: '🎓 Cursos/Ofertas' },
+                    { key: 'polls', label: '📊 Enquetes' },
+                    { key: 'images', label: '🖼️ Com imagem' },
+                  ] as const
+                ).map((chip) => {
+                  const isActive =
+                    chip.key === 'all' ? !activeTypeChip : activeTypeChip === chip.key
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() => setSearchFilters((prev) => ({ ...prev, typeChip: chip.key }))}
+                      aria-pressed={isActive}
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-black transition ${
+                        isActive
+                          ? 'border-transparent bg-gradient-to-r from-[#7C3AED] to-[#F472B6] text-white shadow-sm'
+                          : 'border-violet-200 bg-white text-foreground/80 hover:border-[#7C3AED] hover:text-[#7C3AED] dark:border-white/10 dark:bg-[#1E1B4B] dark:text-white/80 dark:hover:border-white/25'
+                      }`}
+                    >
+                      {chip.label}
+                      {isActive && chip.key !== 'all' && <X className="h-3 w-3" />}
+                    </button>
+                  )
+                })}
+              </div>
+
               {/* Barra de Filtros Estilo Reddit: Ordenação ("Melhores / Mais novos / Mais votados") + Ícone de Visualização */}
               <div className="flex items-center justify-between rounded-2xl border border-violet-100/90 bg-card px-4 py-2.5 shadow-2xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
                 <div className="flex items-center gap-2">
@@ -1295,19 +1338,39 @@ export default function Feed() {
               ) : sortedPosts.length === 0 ? (
                 <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/30 p-10 text-center dark:border-violet-900/40 dark:bg-[#1E1B4B]/30 space-y-3">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-                    <MessageSquareText className="h-7 w-7" />
+                    {activeTypeChip === 'courses' ? (
+                      <GraduationCap className="h-7 w-7" />
+                    ) : activeTypeChip === 'polls' ? (
+                      <BarChart3 className="h-7 w-7" />
+                    ) : activeTypeChip === 'images' ? (
+                      <ImageIcon className="h-7 w-7" />
+                    ) : (
+                      <MessageSquareText className="h-7 w-7" />
+                    )}
                   </div>
                   <h3 className="text-base font-black text-foreground">
-                    {hasActiveFilters
-                      ? 'Nenhum resultado encontrado para esta busca'
-                      : 'Ainda não há publicações no feed'}
+                    {activeTypeChip === 'courses'
+                      ? 'Nenhuma publicação com curso divulgado por aqui'
+                      : activeTypeChip === 'polls'
+                        ? 'Nenhuma enquete encontrada'
+                        : activeTypeChip === 'images'
+                          ? 'Nenhuma publicação com imagem'
+                          : hasActiveFilters
+                            ? 'Nenhum resultado encontrado para esta busca'
+                            : 'Ainda não há publicações no feed'}
                   </h3>
                   <p className="mx-auto max-w-sm text-xs text-muted-foreground leading-relaxed">
-                    {hasActiveFilters
-                      ? 'Tente ajustar os termos pesquisados, limpar filtros de período ou selecionar outra categoria temática.'
-                      : isAdmin
-                        ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
-                        : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'}
+                    {activeTypeChip === 'courses'
+                      ? 'Assim que um administrador divulgar um curso com botão de compra, ele aparece aqui.'
+                      : activeTypeChip === 'polls'
+                        ? 'Participe das enquetes da comunidade — volte mais tarde ou crie a sua.'
+                        : activeTypeChip === 'images'
+                          ? 'Publicações com imagem ou capa aparecem neste filtro.'
+                          : hasActiveFilters
+                            ? 'Tente ajustar os termos pesquisados, limpar filtros de período ou selecionar outra categoria temática.'
+                            : isAdmin
+                              ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
+                              : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'}
                   </p>
                   {hasActiveFilters ? (
                     <Button
@@ -1319,6 +1382,7 @@ export default function Feed() {
                           period: 'all',
                           sort: 'recent',
                           mediaOnly: false,
+                          typeChip: 'all',
                         })
                       }}
                       variant="outline"
