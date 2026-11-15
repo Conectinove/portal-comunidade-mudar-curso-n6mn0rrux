@@ -1255,3 +1255,114 @@ export async function saveAdminMasterEmail(email: string): Promise<boolean> {
 
   return ok
 }
+
+// ----------------------------------------------------------------------
+// 5. ASAAS (PAGAMENTOS) — status real via /backend/v1/asaas/status
+// ----------------------------------------------------------------------
+
+export interface AsaasSalesFunnelSettings {
+  enablePix: boolean
+  enableBoleto: boolean
+  enableCard: boolean
+  authorCommissionPercent: number
+}
+
+export interface AsaasStatusInfo {
+  configured: boolean
+  connected: boolean
+  environment: string
+  api_base: string
+  masked_key: string
+  account_name: string
+  account_email: string
+  settings: AsaasSalesFunnelSettings
+  error?: string
+}
+
+const ASAAS_SALES_FUNNEL_DEFAULT: AsaasSalesFunnelSettings = {
+  enablePix: true,
+  enableBoleto: true,
+  enableCard: true,
+  authorCommissionPercent: 10,
+}
+
+/**
+ * Status REAL do Asaas, consultado no endpoint do servidor /backend/v1/asaas/status
+ * (hook asaas_status.js). Quando a ASAAS_API_KEY não está definida no servidor,
+ * `configured` vem false — a UI mostra o aviso âmbar para colar a chave.
+ * Nunca expõe a chave secreta (apenas versão mascarada).
+ */
+export async function getAsaasStatus(): Promise<AsaasStatusInfo> {
+  try {
+    const res = await pb.send<AsaasStatusInfo>('/backend/v1/asaas/status', {
+      method: 'GET',
+      requestKey: null,
+    })
+    return {
+      configured: Boolean(res?.configured),
+      connected: Boolean(res?.connected),
+      environment: res?.environment || 'production',
+      api_base: res?.api_base || 'https://api.asaas.com/v3',
+      masked_key: res?.masked_key || 'Não configurada',
+      account_name: res?.account_name || '',
+      account_email: res?.account_email || '',
+      settings: { ...ASAAS_SALES_FUNNEL_DEFAULT, ...(res?.settings || {}) },
+      error: res?.error,
+    }
+  } catch (err: any) {
+    console.warn('[centralIntegracoesService] Erro ao consultar status Asaas:', err)
+    return {
+      configured: false,
+      connected: false,
+      environment: 'production',
+      api_base: 'https://api.asaas.com/v3',
+      masked_key: 'Não configurada',
+      account_name: '',
+      account_email: '',
+      settings: { ...ASAAS_SALES_FUNNEL_DEFAULT },
+      error:
+        err?.response?.message ||
+        'Não foi possível consultar o status do Asaas no servidor. Verifique sua sessão.',
+    }
+  }
+}
+
+/**
+ * Lê as preferências do checkout (PIX/Boleto/Cartão) gravadas em
+ * app_settings (key "asaas_sales_funnel", value_text JSON) — sem migração.
+ */
+export async function getAsaasSalesFunnelSettings(): Promise<AsaasSalesFunnelSettings> {
+  const rec = await getAppSetting('asaas_sales_funnel')
+  if (!rec?.value_text) return { ...ASAAS_SALES_FUNNEL_DEFAULT }
+  try {
+    const parsed = JSON.parse(rec.value_text)
+    return {
+      enablePix: parsed.enablePix !== false,
+      enableBoleto: parsed.enableBoleto !== false,
+      enableCard: parsed.enableCard !== false,
+      authorCommissionPercent: Number(parsed.authorCommissionPercent) || 10,
+    }
+  } catch {
+    return { ...ASAAS_SALES_FUNNEL_DEFAULT }
+  }
+}
+
+/**
+ * Persiste PIX/Boleto/Cartão em app_settings (key "asaas_sales_funnel").
+ */
+export async function saveAsaasSalesFunnelSettings(
+  settings: AsaasSalesFunnelSettings,
+): Promise<boolean> {
+  const payload: AsaasSalesFunnelSettings = {
+    enablePix: Boolean(settings.enablePix),
+    enableBoleto: Boolean(settings.enableBoleto),
+    enableCard: Boolean(settings.enableCard),
+    authorCommissionPercent: Number(settings.authorCommissionPercent) || 10,
+  }
+  return await setAppSetting(
+    'asaas_sales_funnel',
+    JSON.stringify(payload),
+    'Preferências do checkout de cursos via Asaas: meios de pagamento habilitados e comissão do autor',
+    true,
+  )
+}
