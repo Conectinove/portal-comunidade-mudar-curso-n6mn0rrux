@@ -58,7 +58,10 @@ import {
   searchBrainItems,
   parseQueryTerms,
   type BrainSearchMatch,
+  type BrainSearchPeriod,
+  type BrainSearchSort,
 } from '@/services/magicAuthorBrainSearch'
+import { listConnectors } from '@/lib/skipConnectors'
 
 export interface MagicAuthorBrainHomeProps {
   items: MagicAuthorBrainItem[]
@@ -100,6 +103,32 @@ export function MagicAuthorBrainHome({
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [viewLayout, setViewLayout] = useState<'lista' | 'grade'>('lista')
 
+  // Período e ordenação da busca inteligente (aplicados no serviço)
+  const [searchPeriod, setSearchPeriod] = useState<BrainSearchPeriod>('all')
+  const [searchSort, setSearchSort] = useState<BrainSearchSort>('relevancia')
+
+  // Estado honesto das fontes remotas: chips desabilitados sem conector conectado
+  const [connectedToolkits, setConnectedToolkits] = useState<string[]>([])
+
+  useEffect(() => {
+    let mounted = true
+    listConnectors()
+      .then((list) => {
+        if (mounted) {
+          setConnectedToolkits(list.filter((c) => c.status === 'connected').map((c) => c.toolkit))
+        }
+      })
+      .catch(() => {
+        // Falha silenciosa: chips de fontes remotas ficam desabilitados
+      })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const isSourceConnected = (toolkits: string[]) =>
+    toolkits.some((t) => connectedToolkits.includes(t))
+
   // Debounce de 300ms na busca inteligente
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 300)
@@ -132,8 +161,9 @@ export function MagicAuthorBrainHome({
       items,
       debouncedQuery,
       activeChipFilter === 'todos' ? null : activeChipFilter,
+      { period: searchPeriod, sort: searchSort },
     )
-  }, [items, debouncedQuery, activeChipFilter])
+  }, [items, debouncedQuery, activeChipFilter, searchPeriod, searchSort])
 
   // Trecho de cada item encontrado (para o destaque <mark> na listagem)
   const snippetByItemId = useMemo(() => {
@@ -176,6 +206,9 @@ export function MagicAuthorBrainHome({
       if (activeChipFilter === 'gmail' && item.source !== 'gmail') return false
       if (activeChipFilter === 'docs' && item.source !== 'docs') return false
       if (activeChipFilter === 'sheets' && item.source !== 'sheets') return false
+      if (activeChipFilter === 'notion' && item.source !== 'notion') return false
+      if (activeChipFilter === 'slides' && item.source !== 'slides') return false
+      if (activeChipFilter === 'onedrive-excel' && item.source !== 'onedrive-excel') return false
       if (activeChipFilter === 'aula' && item.type !== 'aula') return false
       if (activeChipFilter === 'quiz' && item.type !== 'quiz') return false
       if (activeChipFilter === 'material' && item.type !== 'material') return false
@@ -617,6 +650,130 @@ export function MagicAuthorBrainHome({
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Planilhas</span>
             </button>
+
+            {/* Chip: Notion — só ativo com o conector conectado (estado honesto) */}
+            <button
+              type="button"
+              disabled={!isSourceConnected(['notion'])}
+              onClick={() =>
+                setActiveChipFilter(activeChipFilter === 'notion' ? 'todos' : 'notion')
+              }
+              title={
+                isSourceConnected(['notion'])
+                  ? 'Filtrar por itens do Notion'
+                  : 'Conecte sua conta Notion na barra de conectores para buscar nesta fonte'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                activeChipFilter === 'notion'
+                  ? 'bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'bg-zinc-50 dark:bg-zinc-950/40 text-zinc-700 dark:text-zinc-300 border border-zinc-200/60 dark:border-zinc-800 hover:bg-zinc-100/60'
+              } ${!isSourceConnected(['notion']) ? 'opacity-40 cursor-not-allowed' : ''}`}
+            >
+              <span className="w-3.5 h-3.5 rounded bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center text-[8px] font-black">
+                N
+              </span>
+              <span>Notion</span>
+            </button>
+
+            {/* Chip: Slides — só ativo com o conector conectado */}
+            <button
+              type="button"
+              disabled={!isSourceConnected(['googleslides', 'slides'])}
+              onClick={() =>
+                setActiveChipFilter(activeChipFilter === 'slides' ? 'todos' : 'slides')
+              }
+              title={
+                isSourceConnected(['googleslides', 'slides'])
+                  ? 'Filtrar por apresentações (Slides)'
+                  : 'Conecte sua conta Google Slides para buscar nesta fonte'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                activeChipFilter === 'slides'
+                  ? 'bg-orange-600 text-white'
+                  : 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200/60 dark:border-orange-900 hover:bg-orange-100/60'
+              } ${!isSourceConnected(['googleslides', 'slides']) ? 'opacity-40 cursor-not-allowed' : ''}`}
+            >
+              <Presentation className="w-3.5 h-3.5" />
+              <span>Slides</span>
+            </button>
+
+            {/* Chip: Excel (OneDrive) — só ativo com o conector conectado */}
+            <button
+              type="button"
+              disabled={!isSourceConnected(['onedrive', 'excel'])}
+              onClick={() =>
+                setActiveChipFilter(
+                  activeChipFilter === 'onedrive-excel' ? 'todos' : 'onedrive-excel',
+                )
+              }
+              title={
+                isSourceConnected(['onedrive', 'excel'])
+                  ? 'Filtrar por planilhas do Excel (OneDrive)'
+                  : 'Conecte sua conta OneDrive/Excel para buscar nesta fonte'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                activeChipFilter === 'onedrive-excel'
+                  ? 'bg-[#217346] text-white'
+                  : 'bg-[#217346]/5 dark:bg-[#217346]/20 text-[#217346] dark:text-emerald-300 border border-[#217346]/20 dark:border-emerald-900 hover:bg-[#217346]/10'
+              } ${!isSourceConnected(['onedrive', 'excel']) ? 'opacity-40 cursor-not-allowed' : ''}`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Excel</span>
+            </button>
+          </div>
+
+          {/* Chips de período e ordenação da busca inteligente */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+              Período
+            </span>
+            {(
+              [
+                { key: 'all', label: 'Todos' },
+                { key: '7d', label: '7 dias' },
+                { key: '30d', label: '30 dias' },
+              ] as { key: BrainSearchPeriod; label: string }[]
+            ).map((p) => (
+              <button
+                key={`period-${p.key}`}
+                type="button"
+                onClick={() => setSearchPeriod(p.key)}
+                title={`Filtrar resultados do período: ${p.label.toLowerCase()}`}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-all ${
+                  searchPeriod === p.key
+                    ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-2xs'
+                    : 'bg-zinc-100 dark:bg-zinc-800/60 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+
+            <span className="h-4 w-px bg-zinc-200 dark:bg-zinc-800 mx-1" />
+
+            <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+              Ordenar
+            </span>
+            {(
+              [
+                { key: 'relevancia', label: 'Relevância' },
+                { key: 'recentes', label: 'Mais recentes' },
+              ] as { key: BrainSearchSort; label: string }[]
+            ).map((s) => (
+              <button
+                key={`sort-${s.key}`}
+                type="button"
+                onClick={() => setSearchSort(s.key)}
+                title={`Ordenar resultados por ${s.label.toLowerCase()}`}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-all ${
+                  searchSort === s.key
+                    ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-2xs'
+                    : 'bg-zinc-100 dark:bg-zinc-800/60 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
           </div>
 
           {/* Lado direito: campo "Filtrar por nome ou pessoa" + alternador Lista/Grade */}

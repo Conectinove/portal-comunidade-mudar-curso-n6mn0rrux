@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/hooks/use-toast'
 import { multiPlatformAdsService, MultiPlatformAdConfig } from '@/services/multiPlatformAdsService'
+import { validateAdId } from '@/lib/adIdValidators'
 import {
   Save,
   RefreshCw,
@@ -15,6 +16,7 @@ import {
   Share2,
   Globe,
   ShieldCheck,
+  HelpCircle,
 } from 'lucide-react'
 
 export const MultiPlatformAdsSettingsCard: React.FC = () => {
@@ -86,6 +88,39 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
     Boolean(config.bing_uet_id?.trim()),
   ].filter(Boolean).length
 
+  // Aviso inline de formato por plataforma (só aparece quando preenchido e inválido)
+  const idWarning = (platform: 'google' | 'meta' | 'tiktok' | 'linkedin', value?: string) =>
+    validateAdId(platform, value)
+
+  const InlineWarning: React.FC<{
+    platform: 'google' | 'meta' | 'tiktok' | 'linkedin'
+    value?: string
+  }> = ({ platform, value }) => {
+    const v = idWarning(platform, value)
+    if (!v.whereToGet) return null
+    return (
+      <>
+        {!v.valid && (
+          <p className="flex items-start gap-1 text-[10px] text-red-600 dark:text-red-400 font-medium pt-1">
+            <AlertCircle className="h-3 w-3 shrink-0 mt-px" />
+            {v.message}
+          </p>
+        )}
+      </>
+    )
+  }
+
+  const WhereHint: React.FC<{ platform: 'google' | 'meta' | 'tiktok' | 'linkedin' }> = ({
+    platform,
+  }) => {
+    const v = validateAdId(platform, '')
+    return (
+      <span title={v.whereToGet} className="inline-flex items-center align-middle">
+        <HelpCircle className="h-3 w-3 text-muted-foreground/70 hover:text-muted-foreground cursor-help" />
+      </span>
+    )
+  }
+
   return (
     <Card className="rounded-[24px] border-border shadow-sm overflow-hidden">
       <CardHeader className="bg-gradient-to-r from-pink-500/10 via-purple-500/10 to-blue-500/10 border-b border-border/50 pb-5">
@@ -96,7 +131,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
             </div>
             <div>
               <CardTitle className="text-base font-black flex items-center gap-2">
-                Plataformas de Anúncios & Conversões
+                Plataformas de Anúncios &amp; Conversões
                 <Badge
                   variant="outline"
                   className="text-[11px] font-bold border-pink-500/30 text-pink-600 dark:text-pink-400"
@@ -132,6 +167,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                   G
                 </div>
                 <span className="text-xs font-black">Google Ads</span>
+                <WhereHint platform="google" />
               </div>
               {config.google_ads_conversion_id ? (
                 <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
@@ -153,6 +189,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 placeholder="AW-1111111111"
                 className="h-9 text-xs font-mono rounded-xl"
               />
+              <InlineWarning platform="google" value={config.google_ads_conversion_id} />
             </div>
             <p className="text-[10px] text-muted-foreground">
               Dispara gtag(&apos;config&apos;) e conversões de matrícula e certificado emitido.
@@ -167,6 +204,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                   YT
                 </div>
                 <span className="text-xs font-black">Google Display / YouTube Ads</span>
+                <WhereHint platform="google" />
               </div>
               {config.google_display_id || config.google_ads_conversion_id ? (
                 <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
@@ -188,6 +226,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 placeholder="Ex: AW-987654321 / YT-CAMP"
                 className="h-9 text-xs font-mono rounded-xl"
               />
+              <InlineWarning platform="google" value={config.google_display_id} />
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] font-semibold">
@@ -214,7 +253,8 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 <div className="h-7 w-7 rounded-lg bg-indigo-500/10 text-indigo-600 font-bold flex items-center justify-center text-xs">
                   f
                 </div>
-                <span className="text-xs font-black">Meta Ads (Facebook & Instagram)</span>
+                <span className="text-xs font-black">Meta Ads (Facebook &amp; Instagram)</span>
+                <WhereHint platform="meta" />
               </div>
               {config.facebook_pixel_id ? (
                 <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
@@ -234,6 +274,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 placeholder="Ex: 184920492817291"
                 className="h-9 text-xs font-mono rounded-xl"
               />
+              <InlineWarning platform="meta" value={config.facebook_pixel_id} />
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] font-semibold">
@@ -261,6 +302,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                   TT
                 </div>
                 <span className="text-xs font-black">TikTok Ads</span>
+                <WhereHint platform="tiktok" />
               </div>
               {config.tiktok_pixel_id ? (
                 <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
@@ -280,6 +322,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 placeholder="Ex: C8XXXXXXXXXX"
                 className="h-9 text-xs font-mono rounded-xl"
               />
+              <InlineWarning platform="tiktok" value={config.tiktok_pixel_id} />
             </div>
             <p className="text-[10px] text-muted-foreground">
               Rastreia PageViews, CompletePayment (matrículas) e CompleteRegistration.
@@ -294,6 +337,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                   in
                 </div>
                 <span className="text-xs font-black">LinkedIn Ads (Insight Tag)</span>
+                <WhereHint platform="linkedin" />
               </div>
               {config.linkedin_partner_id ? (
                 <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-0 text-[10px]">
@@ -313,6 +357,7 @@ export const MultiPlatformAdsSettingsCard: React.FC = () => {
                 placeholder="Ex: 5829103"
                 className="h-9 text-xs font-mono rounded-xl"
               />
+              <InlineWarning platform="linkedin" value={config.linkedin_partner_id} />
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] font-semibold">
