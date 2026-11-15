@@ -8,7 +8,7 @@ import { useToast } from '@/hooks/use-toast'
 import {
   getCrmWebhookConfig,
   saveCrmWebhookUrl,
-  testCrmWebhookConnection,
+  pingCrmWebhookServer,
   getSuriWebhookConfig,
   saveSuriCustomWebhookUrl,
   testSuriWebhookConnection,
@@ -21,11 +21,14 @@ import {
   listCrmWebhookLeads,
   getCampaignMetricsLast30Days,
   getConversionFunnelData,
+  suriWebhookHasFlowPath,
   AdPlatformsConfig,
   CrmLeadItem,
+  CrmPingResult,
   CampaignConversionMetric,
   ConversionFunnelReport,
 } from '@/services/centralIntegracoesService'
+import PlaceholderValueBadge from '@/components/admin/PlaceholderValueBadge'
 import {
   Globe,
   MessageSquare,
@@ -73,10 +76,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
   const [crmUrl, setCrmUrl] = useState('')
   const [crmLoading, setCrmLoading] = useState(false)
   const [crmTesting, setCrmTesting] = useState(false)
-  const [crmTestResult, setCrmTestResult] = useState<{
-    success?: boolean
-    message?: string
-  } | null>(null)
+  const [crmTestResult, setCrmTestResult] = useState<CrmPingResult | null>(null)
 
   // 2. Suri WhatsApp Estado
   const [suriUrl, setSuriUrl] = useState('')
@@ -467,8 +467,12 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
     }
   }
 
+  // Teste REAL de conexão: chama o endpoint do servidor /backend/v1/crm/ping
+  // (hook crm_sync.js), que faz a chamada HTTP de verdade à URL salva, mede a
+  // latência e traduz os erros (401/403/404/5xx/timeout/host inexistente).
   const handleTestCrm = async () => {
-    if (!crmUrl.trim()) {
+    const targetUrl = crmUrl.trim()
+    if (!targetUrl) {
       toast({
         title: 'URL Vazia',
         description: 'Cole a URL do webhook do CRM antes de testar.',
@@ -480,12 +484,23 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
     setCrmTesting(true)
     setCrmTestResult(null)
     try {
-      const res = await testCrmWebhookConnection(crmUrl)
-      setCrmTestResult(res)
+      const res: CrmPingResult = await pingCrmWebhookServer(targetUrl)
+      setCrmTestResult({ success: res.success, message: res.message })
       toast({
-        title: res.success ? 'Conexão OK' : 'Atenção no teste',
+        title: res.success ? 'Conexão OK' : 'Falha na conexão com o CRM',
         description: res.message,
         variant: res.success ? 'default' : 'destructive',
+      })
+    } catch (err: any) {
+      const msg =
+        err?.response?.message ||
+        err?.message ||
+        'Não foi possível executar o teste de conexão no servidor.'
+      setCrmTestResult({ success: false, message: msg })
+      toast({
+        title: 'Falha na conexão com o CRM',
+        description: msg,
+        variant: 'destructive',
       })
     } finally {
       setCrmTesting(false)
@@ -500,19 +515,15 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
     try {
       const ok = await saveSuriCustomWebhookUrl(suriUrl)
       if (ok) {
-        const isFull = Boolean(
-          suriUrl &&
-          suriUrl.startsWith('http') &&
-          suriUrl !== 'https://api.suri.ai' &&
-          suriUrl !== 'https://api.suri.ai/' &&
-          (suriUrl.includes('/flow/') || suriUrl.includes('hook') || suriUrl.includes('webhook')),
-        )
+        // Mesma regra do backend (suri_integration.js): só /flow/hook conta como configurado
+        const isFull = suriWebhookHasFlowPath(suriUrl)
         setSuriStatus(isFull ? 'configurado' : 'aguardando_webhook')
         toast({
-          title: 'Webhook Suri Salvo',
+          title: isFull ? 'Webhook Suri Salvo' : 'Configuração pendente',
           description: isFull
             ? 'URL do Webhook Customizado configurada e ativada no fluxo Suri AI!'
-            : 'URL salva. Aguardando URL completa do Webhook Customizado gerada na Suri.',
+            : 'URL salva, mas sem path de fluxo. Crie o Webhook Customizado no portal da Suri (Fluxos→Webhooks) e cole a URL do fluxo.',
+          variant: isFull ? 'default' : 'destructive',
         })
       } else {
         toast({
@@ -697,6 +708,7 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   </Badge>
                 )}
               </div>
+              <PlaceholderValueBadge value={crmUrl} className="mt-2" />
             </CardHeader>
 
             <CardContent className="space-y-4 pt-1">
@@ -743,6 +755,9 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   <div className="flex-1">
                     <span className="font-semibold block mb-0.5">
                       {crmTestResult.success ? 'Conexão OK' : 'Falha no Teste'}
+                      {typeof crmTestResult.response_time_ms === 'number' && (
+                        <span className="font-normal"> · {crmTestResult.response_time_ms}ms</span>
+                      )}
                     </span>
                     <span>{crmTestResult.message}</span>
                   </div>
@@ -813,9 +828,53 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   {suriStatus === 'configurado' ? 'Configurado' : 'Aguardando Webhook'}
                 </Badge>
               </div>
+              <PlaceholderValueBadge value={suriUrl} className="mt-2" />
             </CardHeader>
 
             <CardContent className="space-y-4 pt-1">
+              {/* STATUS REAL do webhook (regra do backend suri_integration.js) */}
+              <div
+                className={`p-3 rounded-lg text-xs flex items-start gap-2 border ${
+                  suriStatus === 'configurado'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                }`}
+              >
+                {suriStatus === 'configurado' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                )}
+                <div className="flex-1">
+                  {suriStatus === 'configurado' ? (
+                    <>
+                      <span className="font-semibold block mb-0.5">
+                        Webhook ativo: disparo pelo path /flow/hook
+                      </span>
+                      <span>
+                        A URL salva contém o path de fluxo. Os disparos de WhatsApp usam
+                        exclusivamente esta URL do Webhook Customizado.
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-semibold block mb-0.5">
+                        Status: aguardando webhook — disparos bloqueados
+                      </span>
+                      <span>
+                        A URL salva não contém path de fluxo.{' '}
+                        <span className="font-semibold">
+                          Crie o Webhook Customizado no portal da Suri (Fluxos→Webhooks) e cole a
+                          URL do fluxo
+                        </span>{' '}
+                        no campo abaixo. Enquanto isso, o backend registra todo disparo como{' '}
+                        <span className="font-mono">aguardando_webhook</span>.
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="suri_custom_webhook_url" className="text-sm font-medium">
                   URL Completa do Webhook Customizado Suri
@@ -915,6 +974,25 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                 <Badge variant="outline" className="text-xs font-mono">
                   Pixels Ativos
                 </Badge>
+              </div>
+              <div className="mt-2">
+                <PlaceholderValueBadge
+                  value={
+                    [
+                      adsConfig.meta_pixel_id,
+                      adsConfig.ga_measurement_id,
+                      adsConfig.tiktok_pixel_id,
+                      adsConfig.microsoft_clarity_id,
+                      adsConfig.google_ads_conversion_id,
+                      adsConfig.linkedin_insight_tag,
+                      adsConfig.pinterest_tag_id,
+                      adsConfig.taboola_pixel_id,
+                    ]
+                      .filter(Boolean)
+                      .join(', ') || ''
+                  }
+                  contextLabel="nesta seção"
+                />
               </div>
             </CardHeader>
 
@@ -1105,6 +1183,12 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                 >
                   Alertas Ativos
                 </Badge>
+              </div>
+              <div className="mt-2">
+                <PlaceholderValueBadge
+                  value={[adminEmail, leadsEmail].filter(Boolean).join(', ') || ''}
+                  contextLabel="nesta seção"
+                />
               </div>
             </CardHeader>
 

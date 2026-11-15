@@ -9,6 +9,44 @@ export interface CrmConfig {
   last_test_status?: string
 }
 
+// ----------------------------------------------------------------------
+// DETECÇÃO DE PLACEHOLDER (valores de exemplo gravados por engano)
+// ----------------------------------------------------------------------
+
+/**
+ * Detecta se um valor salvo é um placeholder/exemplo (ex.: domínio exemplo-crm.com),
+ * caso em que a UI mostra o badge "valor de exemplo — troque pelo real".
+ */
+export function isPlaceholderValue(value?: string | null): boolean {
+  const v = (value || '').trim().toLowerCase()
+  if (!v) return false
+  return (
+    v.includes('exemplo-crm.com') ||
+    v.includes('exemplo.com') ||
+    v.includes('example.com') ||
+    v.includes('seu-crm.com') ||
+    v.includes('sua-url') ||
+    v.includes('seudominio') ||
+    v.includes('seu-dominio') ||
+    v.includes('xxx') ||
+    v.includes('placeholder') ||
+    v.includes('troque-pela-url') ||
+    v.includes('insira-aqui')
+  )
+}
+
+/**
+ * Espelha a regra do backend (suri_integration.js): o disparo real só funciona
+ * quando custom_webhook_url contém o path de fluxo (/flow/hook). Uma URL que é
+ * só a base da Suri deixa a integração em status 'aguardando_webhook'.
+ */
+export function suriWebhookHasFlowPath(url?: string | null): boolean {
+  const u = (url || '').trim()
+  if (!u || !u.startsWith('http')) return false
+  if (u === 'https://api.suri.ai' || u === 'https://api.suri.ai/') return false
+  return u.includes('/flow/hook') || u.includes('/flow/') || u.includes('hook')
+}
+
 export interface SuriWebhookConfig {
   custom_webhook_url: string
   status: 'configurado' | 'aguardando_webhook'
@@ -657,6 +695,69 @@ export async function getConversionFunnelData(days = 30): Promise<ConversionFunn
   }
 }
 
+export interface CrmPingResult {
+  success: boolean
+  message: string
+  status_code?: number
+  response_time_ms?: number
+  response_sample?: string
+}
+
+/**
+ * Teste REAL de conexão com o CRM via endpoint do servidor /backend/v1/crm/ping
+ * (hook crm_sync.js): faz a chamada HTTP de verdade à URL salva, mede a latência
+ * e devolve mensagem amigável em português para 401/403/404/5xx/timeout/host inexistente.
+ */
+export async function pingCrmWebhookServer(url?: string): Promise<CrmPingResult> {
+  const endpoint = (url || (await getCrmWebhookConfig()).webhook_url || '').trim()
+  if (!endpoint || !endpoint.startsWith('http')) {
+    return {
+      success: false,
+      message: 'Informe uma URL válida iniciada por http:// ou https://',
+    }
+  }
+
+  try {
+    const res = await pb.send<{
+      success: boolean
+      status_code?: number
+      response_time_ms?: number
+      friendly_message?: string
+      response_sample?: string
+    }>('/backend/v1/crm/ping', {
+      method: 'POST',
+      body: {
+        endpoint_url: endpoint,
+        http_method: 'POST',
+      },
+    })
+    return {
+      success: Boolean(res?.success),
+      message:
+        res?.friendly_message ||
+        (res?.success
+          ? `Conexão OK: CRM respondeu HTTP ${res?.status_code} em ${res?.response_time_ms}ms.`
+          : 'O servidor do CRM respondeu, mas a verificação falhou.'),
+      status_code: res?.status_code,
+      response_time_ms: res?.response_time_ms,
+      response_sample: res?.response_sample,
+    }
+  } catch (err: any) {
+    // O endpoint devolve badRequestError com mensagem amigável para URL inválida
+    const serverMsg: string = err?.response?.message || err?.message || ''
+    return {
+      success: false,
+      message:
+        serverMsg ||
+        'Não foi possível executar o teste de conexão no servidor. Verifique a URL do CRM.',
+    }
+  }
+}
+
+/**
+ * Teste direto no navegador (fallback) — mantido para compatibilidade, mas o botão
+ * "Testar conexão" do card do CRM usa o ping real do servidor (pingCrmWebhookServer).
+ */
 export async function testCrmWebhookConnection(
   url: string,
 ): Promise<{ success: boolean; message: string; statusCode?: number }> {
