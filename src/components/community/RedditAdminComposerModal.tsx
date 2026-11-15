@@ -19,6 +19,7 @@ import {
   FileText,
   Trash2,
   Calendar,
+  GraduationCap,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -35,9 +36,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
-import { createPost, runPostAiAssist } from '@/services/community'
+import { createPost, listCourses, runPostAiAssist } from '@/services/community'
 import { generateImage } from '@/lib/proceduralImageGenerator'
-import type { PostBlockItem, PostRecord } from '@/types/community'
+import type { CourseRecord, PostBlockItem, PostRecord } from '@/types/community'
 import { InteractiveBlockPicker } from './InteractiveBlockPicker'
 import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
 import { FeedAiToolkitModal } from './FeedAiToolkitModal'
@@ -100,6 +101,9 @@ export function RedditAdminComposerModal({
   const [composerTab, setComposerTab] = useState<'geral' | 'capa' | 'blocos' | 'seo'>('geral')
   const [blocks, setBlocks] = useState<PostBlockItem[]>([])
   const [pinToTop, setPinToTop] = useState(false)
+  const [promotedCourseId, setPromotedCourseId] = useState('')
+  const [catalogCourses, setCatalogCourses] = useState<CourseRecord[]>([])
+  const [loadingCourses, setLoadingCourses] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publishDirectly, setPublishDirectly] = useState(true)
   const [isScheduled, setIsScheduled] = useState(false)
@@ -129,6 +133,18 @@ export function RedditAdminComposerModal({
       }
     }
   }, [coverPreview])
+
+  // Carrega o catálogo de cursos ativos/publicados para o seletor de curso divulgado
+  useEffect(() => {
+    if (!isModalOpen || catalogCourses.length > 0 || loadingCourses) return
+    setLoadingCourses(true)
+    listCourses()
+      .then((items) =>
+        setCatalogCourses(items.filter((c) => c.active !== false && c.is_published !== false)),
+      )
+      .catch((err) => console.warn('Não foi possível carregar o catálogo de cursos:', err))
+      .finally(() => setLoadingCourses(false))
+  }, [isModalOpen])
 
   // Normalização de Slug automática ao digitar o Título
   const normalizeSlug = (text: string) => {
@@ -268,6 +284,7 @@ export function RedditAdminComposerModal({
             (coverPreview && coverPreview.startsWith('data:') ? coverPreview : undefined),
           blocks: blocks.length > 0 ? blocks : undefined,
           pin_to_top: pinToTop,
+          promoted_course: promotedCourseId || undefined,
           seo_title: finalMetaTitle,
           seo_description: finalMetaDesc,
           meta_title: finalMetaTitle,
@@ -314,6 +331,7 @@ export function RedditAdminComposerModal({
       setOgImage('')
       setBlocks([])
       setPinToTop(false)
+      setPromotedCourseId('')
       setIsScheduled(false)
       setScheduledAt('')
       setImage(undefined)
@@ -1071,6 +1089,44 @@ export function RedditAdminComposerModal({
                   }`}
                 />
               </button>
+            </div>
+
+            {/* Curso Divulgado (promoted_course) */}
+            <div className="flex items-start justify-between gap-3 pt-2 border-t border-violet-100/60 dark:border-white/5 flex-col sm:flex-row">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 dark:bg-violet-950">
+                  <GraduationCap className="h-4 w-4 text-violet-600 dark:text-violet-300" />
+                </span>
+                <div>
+                  <strong className="block text-foreground font-black">
+                    Curso Divulgado (opcional)
+                  </strong>
+                  <span className="text-[11px] text-muted-foreground">
+                    Exibe um bloco de oferta com capa, preço e botão Comprar (checkout Asaas) no
+                    card do post no Feed
+                  </span>
+                </div>
+              </div>
+              <div className="w-full sm:w-72 shrink-0">
+                <select
+                  value={promotedCourseId}
+                  onChange={(e) => setPromotedCourseId(e.target.value)}
+                  disabled={loadingCourses}
+                  className="h-11 w-full rounded-xl border border-violet-200 bg-white px-3 text-xs font-bold text-foreground shadow-xs focus:outline-hidden focus:ring-2 focus:ring-violet-500/40 dark:border-violet-900/60 dark:bg-slate-900"
+                >
+                  <option value="">
+                    {loadingCourses ? 'Carregando cursos…' : 'Nenhum curso divulgado'}
+                  </option>
+                  {catalogCourses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                      {typeof course.price === 'number' && course.price > 0
+                        ? ` — ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(course.price)}`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 

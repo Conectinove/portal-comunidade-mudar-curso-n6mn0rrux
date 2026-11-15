@@ -31,6 +31,7 @@ import {
   Send,
   Share2,
   Shield,
+  ShoppingBag,
   Sparkles,
   Swords,
   Trash2,
@@ -60,6 +61,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
+import { CentralProductCheckoutModal } from '@/components/central/CentralProductCheckoutModal'
 import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
 import { getUserPermissions } from '@/lib/roles'
@@ -207,6 +209,9 @@ function RedditPostCardComponent({
   const [isDeletingComment, setIsDeletingComment] = useState(false)
   const [isTogglingPublish, setIsTogglingPublish] = useState(false)
   const [isTogglingPin, setIsTogglingPin] = useState(false)
+
+  // Checkout do curso divulgado (Asaas via hook central)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
 
   const handleVote = async (direction: 'up' | 'down') => {
     if (!user || isVisitante) {
@@ -592,8 +597,20 @@ function RedditPostCardComponent({
     setIsTogglingPin(true)
     const nextPin = !post.pin_to_top
     try {
-      await pinPost(post.id, nextPin)
-      onChange({ ...post, pin_to_top: nextPin })
+      const pinResult = await pinPost(post.id, nextPin)
+      const rawPinOrder =
+        pinResult && typeof pinResult === 'object'
+          ? (pinResult as Record<string, unknown>).pin_order
+          : undefined
+      const pinOrder =
+        rawPinOrder !== undefined && rawPinOrder !== null && !isNaN(Number(rawPinOrder))
+          ? Number(rawPinOrder)
+          : undefined
+      onChange({
+        ...post,
+        pin_to_top: nextPin,
+        ...(pinOrder !== undefined ? { pin_order: pinOrder } : {}),
+      })
       toast.success(
         nextPin ? 'Publicação fixada no topo do Feed! 📌' : 'Publicação desafixada do topo.',
       )
@@ -649,6 +666,13 @@ function RedditPostCardComponent({
     (post.slug && post.slug.startsWith('central-')) ||
     post.content?.includes('/comunidade/central/posts/'),
   )
+  const promotedCourse = post.expand?.promoted_course
+  const promotedCoursePrice =
+    typeof promotedCourse?.price === 'number' && promotedCourse.price > 0
+      ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+          promotedCourse.price,
+        )
+      : 'Sob consulta'
   const centralMatch = post.content?.match(
     /\/comunidade\/central\/posts\/([a-zA-Z0-9_-]+)\/visualizar/,
   )
@@ -1138,6 +1162,48 @@ function RedditPostCardComponent({
                 <span>Abrir Publicação</span>
                 <ExternalLink className="h-3 w-3" />
               </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Bloco de Oferta do Curso Divulgado (promoted_course) */}
+        {promotedCourse && (
+          <div className="mt-3 overflow-hidden rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-500/10 via-purple-500/5 to-pink-500/10 dark:border-violet-900/50">
+            {promotedCourse.course_cover && (
+              <img
+                src={fileUrl(promotedCourse, promotedCourse.course_cover)}
+                alt={promotedCourse.title}
+                className="h-32 sm:h-40 w-full object-cover"
+                loading="lazy"
+                decoding="async"
+              />
+            )}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white shadow-xs">
+                  <GraduationCap className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                    Curso divulgado
+                  </span>
+                  <strong className="block text-sm font-black text-foreground truncate mt-0.5">
+                    {promotedCourse.title}
+                  </strong>
+                  <span className="text-xs font-bold text-violet-700 dark:text-violet-300">
+                    {promotedCoursePrice}
+                  </span>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setCheckoutOpen(true)}
+                className="min-h-[44px] rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black gap-1.5 shrink-0 px-4"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                Comprar
+              </Button>
             </div>
           </div>
         )}
@@ -2095,6 +2161,27 @@ function RedditPostCardComponent({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Checkout do Curso Divulgado (Asaas — estado honesto quando não configurado) */}
+      <CentralProductCheckoutModal
+        open={checkoutOpen}
+        onOpenChange={setCheckoutOpen}
+        postId={post.id}
+        product={
+          promotedCourse
+            ? {
+                title: promotedCourse.title,
+                description: promotedCourse.description,
+                price: promotedCourse.price ?? 0,
+                imageUrl: promotedCourse.course_cover
+                  ? fileUrl(promotedCourse, promotedCourse.course_cover)
+                  : undefined,
+                courseSlug: promotedCourse.slug,
+                postId: post.id,
+              }
+            : null
+        }
+      />
 
       {/* Modal de Compartilhamento no Feed */}
       <FeedShareModal

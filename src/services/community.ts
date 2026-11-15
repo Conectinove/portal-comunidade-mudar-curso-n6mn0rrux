@@ -774,6 +774,7 @@ export async function createPost(
     twitter_description?: string
     twitter_image?: string
     pin_to_top?: boolean
+    promoted_course?: string
     scheduled_at?: string
   },
 ): Promise<PostRecord> {
@@ -819,6 +820,7 @@ export async function createPost(
   if (extra?.twitter_description) data.append('twitter_description', extra.twitter_description)
   if (extra?.twitter_image) data.append('twitter_image', extra.twitter_image)
   if (extra?.pin_to_top !== undefined) data.append('pin_to_top', String(extra.pin_to_top))
+  if (extra?.promoted_course) data.append('promoted_course', extra.promoted_course)
   if (extra?.blocks) {
     data.append('blocks', JSON.stringify(extra.blocks))
     data.append('content_blocks', JSON.stringify(extra.blocks))
