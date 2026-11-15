@@ -1,4 +1,5 @@
 import pb from '@/lib/pocketbase/client'
+import { dispatchCentralPostToCrm } from '@/services/centralPostCrmDispatch'
 
 export interface CentralParagraphStyles {
   fontFamily: string
@@ -399,6 +400,19 @@ export async function saveCentralPost(
     savedRecord = await pb.collection('central_posts').create(payload, { requestKey: null })
   }
 
+  // Disparar evento CRM quando o post é publicado (Frente 1 — Integração posts↔CRM)
+  if (isPublishing) {
+    void dispatchCentralPostToCrm({
+      id: savedRecord.id,
+      title: savedRecord.title,
+      author_name: savedRecord.author_name,
+      slug: savedRecord.slug,
+      status: savedRecord.status,
+      published_at: savedRecord.published_at,
+      feed_post_id: savedRecord.feed_post_id,
+    })
+  }
+
   // Sincronizar espelho na coleção "posts" do Feed
   try {
     const syncedFeedPostId = await syncCentralPostToFeed(savedRecord, effectiveStatus)
@@ -563,6 +577,19 @@ export async function togglePublishCentralPost(
   const updatedRecord = await pb
     .collection('central_posts')
     .update(id, payload, { requestKey: null })
+
+  // Disparar evento CRM quando publica via toggle (Frente 1 — Integração posts↔CRM)
+  if (nextStatus === 'publicado') {
+    void dispatchCentralPostToCrm({
+      id: updatedRecord.id,
+      title: updatedRecord.title,
+      author_name: updatedRecord.author_name,
+      slug: updatedRecord.slug,
+      status: updatedRecord.status,
+      published_at: updatedRecord.published_at,
+      feed_post_id: updatedRecord.feed_post_id,
+    })
+  }
 
   // Sincronizar espelho no feed
   try {

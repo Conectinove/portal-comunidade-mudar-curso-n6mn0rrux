@@ -50,6 +50,7 @@ import {
   TrendingUp,
   Bot,
   Bell,
+  BarChart3,
 } from 'lucide-react'
 import { Suspense } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -195,6 +196,12 @@ const AdminLeadCapturePanel = lazyWithRetry(() =>
 const AdminCommunityContentTab = lazyWithRetry(() =>
   import('@/components/admin/AdminCommunityContentTab').then((m) => ({
     default: m.AdminCommunityContentTab,
+  })),
+)
+
+const AdminPostMetricsTab = lazyWithRetry(() =>
+  import('@/components/admin/AdminPostMetricsTab').then((m) => ({
+    default: m.AdminPostMetricsTab,
   })),
 )
 const CommunityHealthTab = lazyWithRetry(() =>
@@ -1236,6 +1243,13 @@ export default function Admin() {
             <Layers className="h-3.5 w-3.5" />
             Conteúdo da Comunidade
           </TabsTrigger>
+          <TabsTrigger
+            value="metricas-posts"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-pink-600/15 via-violet-600/15 to-indigo-600/15 text-pink-700 dark:text-pink-300 data-[state=active]:from-pink-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-pink-600" />
+            Métricas de Posts
+          </TabsTrigger>
           <TabsTrigger value="health" className="rounded-xl font-black text-xs gap-1.5">
             <Activity className="h-3.5 w-3.5 text-pink-500" />
             Saúde da Comunidade
@@ -1734,6 +1748,13 @@ export default function Admin() {
         <TabsContent value="community-content" className="space-y-4">
           <Suspense fallback={<AdminTabFallback label="Conteúdo da Comunidade" />}>
             <AdminCommunityContentTab />
+          </Suspense>
+        </TabsContent>
+
+        {/* TAB: MÉTRICAS DE POSTS (CENTRAL + FEED) */}
+        <TabsContent value="metricas-posts" className="space-y-4">
+          <Suspense fallback={<AdminTabFallback label="Métricas de Posts" />}>
+            <AdminPostMetricsTab />
           </Suspense>
         </TabsContent>
 
