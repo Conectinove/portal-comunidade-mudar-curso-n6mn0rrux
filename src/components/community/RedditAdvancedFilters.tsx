@@ -52,7 +52,8 @@ export function RedditAdvancedFilters({
     (filters.sort && filters.sort !== 'recent') ||
     filters.mediaOnly ||
     (filters.aiFilter && filters.aiFilter !== 'all') ||
-    Boolean(filters.aiTopic && filters.aiTopic.trim()),
+    Boolean(filters.aiTopic && filters.aiTopic.trim()) ||
+    Boolean(filters.typeChip && filters.typeChip !== 'all'),
   )
 
   const activeChips: Array<{ key: string; label: string; onRemove: () => void }> = []
@@ -125,6 +126,21 @@ export function RedditAdvancedFilters({
       key: 'aiTopic',
       label: `Tema IA: ${filters.aiTopic}`,
       onRemove: () => onChange({ ...filters, aiTopic: undefined }),
+    })
+  }
+
+  if (filters.typeChip && filters.typeChip !== 'all') {
+    const typeChipLabels: Record<string, string> = {
+      courses: '🎓 Cursos/Ofertas',
+      polls: '📊 Enquetes',
+      images: '🖼️ Com imagem',
+      pinned: '📌 Fixados',
+      unanswered: '💬 Sem resposta',
+    }
+    activeChips.push({
+      key: 'typeChip',
+      label: typeChipLabels[filters.typeChip] || filters.typeChip,
+      onRemove: () => onChange({ ...filters, typeChip: 'all' }),
     })
   }
 

@@ -8,7 +8,9 @@ import {
   LayoutGrid,
   List,
   LoaderCircle,
+  MessageCircleDashed,
   MessageSquareText,
+  Pin,
   Plus,
   ShieldCheck,
   SlidersHorizontal,
@@ -1108,6 +1110,8 @@ export default function Feed() {
                     { key: 'courses', label: '🎓 Cursos/Ofertas' },
                     { key: 'polls', label: '📊 Enquetes' },
                     { key: 'images', label: '🖼️ Com imagem' },
+                    { key: 'pinned', label: '📌 Fixados' },
+                    { key: 'unanswered', label: '💬 Sem resposta' },
                   ] as const
                 ).map((chip) => {
                   const isActive =
@@ -1346,6 +1350,10 @@ export default function Feed() {
                       <BarChart3 className="h-7 w-7" />
                     ) : activeTypeChip === 'images' ? (
                       <ImageIcon className="h-7 w-7" />
+                    ) : activeTypeChip === 'pinned' ? (
+                      <Pin className="h-7 w-7" />
+                    ) : activeTypeChip === 'unanswered' ? (
+                      <MessageCircleDashed className="h-7 w-7" />
                     ) : (
                       <MessageSquareText className="h-7 w-7" />
                     )}
@@ -1357,9 +1365,13 @@ export default function Feed() {
                         ? 'Nenhuma enquete encontrada'
                         : activeTypeChip === 'images'
                           ? 'Nenhuma publicação com imagem'
-                          : hasActiveFilters
-                            ? 'Nenhum resultado encontrado para esta busca'
-                            : 'Ainda não há publicações no feed'}
+                          : activeTypeChip === 'pinned'
+                            ? 'Nenhum post fixado no momento'
+                            : activeTypeChip === 'unanswered'
+                              ? 'Nenhuma publicação sem resposta'
+                              : hasActiveFilters
+                                ? 'Nenhum resultado encontrado para esta busca'
+                                : 'Ainda não há publicações no feed'}
                   </h3>
                   <p className="mx-auto max-w-sm text-xs text-muted-foreground leading-relaxed">
                     {activeTypeChip === 'courses'
@@ -1368,11 +1380,15 @@ export default function Feed() {
                         ? 'Participe das enquetes da comunidade — volte mais tarde ou crie a sua.'
                         : activeTypeChip === 'images'
                           ? 'Publicações com imagem ou capa aparecem neste filtro.'
-                          : hasActiveFilters
-                            ? 'Tente ajustar os termos pesquisados, limpar filtros de período ou selecionar outra categoria temática.'
-                            : isAdmin
-                              ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
-                              : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'}
+                          : activeTypeChip === 'pinned'
+                            ? 'Os avisos fixados no topo do feed aparecem neste filtro.'
+                            : activeTypeChip === 'unanswered'
+                              ? 'Aqui aparecem as publicações que ainda não receberam nenhum comentário — ajude respondendo.'
+                              : hasActiveFilters
+                                ? 'Tente ajustar os termos pesquisados, limpar filtros de período ou selecionar outra categoria temática.'
+                                : isAdmin
+                                  ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
+                                  : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'}
                   </p>
                   {hasActiveFilters ? (
                     <Button

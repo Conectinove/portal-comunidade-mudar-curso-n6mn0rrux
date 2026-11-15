@@ -652,7 +652,8 @@ export async function searchPosts(
     filterParts.push(`(image != "" || cover_image != "")`)
   }
 
-  // Chips de tipo de conteúdo: cursos/ofertas, enquetes e posts com imagem
+  // Chips de tipo de conteúdo: cursos/ofertas, enquetes, posts com imagem,
+  // fixados e sem resposta (nenhum comentário)
   if (filters.typeChip && filters.typeChip !== 'all') {
     if (filters.typeChip === 'courses') {
       filterParts.push(`promoted_course != ""`)
@@ -662,6 +663,10 @@ export async function searchPosts(
       )
     } else if (filters.typeChip === 'images') {
       filterParts.push(`(image != "" || cover_image != "")`)
+    } else if (filters.typeChip === 'pinned') {
+      filterParts.push(`pin_to_top = true`)
+    } else if (filters.typeChip === 'unanswered') {
+      filterParts.push(`(comments_count = 0 || comments_count = null)`)
     }
   }
 

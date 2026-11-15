@@ -646,7 +646,7 @@ export interface PostSearchFilters {
   mediaOnly?: boolean
   aiFilter?: PostAiFilterType
   aiTopic?: string
-  typeChip?: 'all' | 'courses' | 'polls' | 'images'
+  typeChip?: 'all' | 'courses' | 'polls' | 'images' | 'pinned' | 'unanswered'
 }
 
 export type AchievementRecord = RecordModel & {
