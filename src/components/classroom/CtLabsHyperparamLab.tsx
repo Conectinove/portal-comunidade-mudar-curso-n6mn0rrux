@@ -28,8 +28,11 @@ type Props = {
   /** Carga inicial das execuções salvas (para compor a lista de tentativas com histórico) */
   initialRuns: AiModelRunRecord[]
   onApplyRun: (run: AiModelRunRecord) => void
-  lessonTitle: string
-  moduleTitle: string
+  courseId?: string
+  courseTitle?: string
+  lessonId?: string
+  lessonTitle?: string
+  moduleTitle?: string
 }
 
 const PARAM_DEFS: {
@@ -145,6 +148,9 @@ export function CtLabsHyperparamLab({
   runGeneration,
   initialRuns,
   onApplyRun,
+  courseId,
+  courseTitle,
+  lessonId,
   lessonTitle,
   moduleTitle,
 }: CtLabsHyperparamLabProps) {
@@ -178,8 +184,9 @@ export function CtLabsHyperparamLab({
           expected,
         )
         const saved = await saveAiModelRun({
-          courseId: '',
-          lessonId: '',
+          courseId: courseId || '',
+          courseTitle: courseTitle || '',
+          lessonId: lessonId || '',
           lessonTitle: lessonTitle || '—',
           moduleTitle: moduleTitle || '—',
           params: { ...params },

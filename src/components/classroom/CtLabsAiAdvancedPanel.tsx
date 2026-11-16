@@ -22,6 +22,8 @@ import { Progress } from '@/components/ui/progress'
 import { toast } from 'sonner'
 import { logMagicAuthorUsage } from '@/services/magicAuthorUsage'
 import type { ClassroomLessonRecord, CourseModuleRecord } from '@/types/community'
+import CtLabsModelLabPanel from '@/components/classroom/CtLabsModelLabPanel'
+import type { HyperparamTrialValues } from '@/components/classroom/CtLabsHyperparamLab'
 
 /** Resultado da auditoria de completude de uma aula */
 export type CtLabsAuditItem = {
@@ -48,6 +50,12 @@ export type CtLabsGeneratedSections = {
 type Props = {
   modules: CourseModuleRecord[]
   lessons: ClassroomLessonRecord[]
+  /** Contexto do curso aberto (alimentado pelo painel hospedeiro; opcional p/ robustez) */
+  courseId?: string
+  courseTitle?: string
+  /** Contexto de aula/módulo para o laboratório (opcional — cai para a primeira aula) */
+  lessonTitle?: string
+  moduleTitle?: string
   /** Gera o conteúdo da aula (4 seções) usando o mecanismo de IA do MagicAuthor; null = IA indisponível */
   onGenerateLessonContent: (
     lessonTitle: string,
@@ -192,6 +200,10 @@ type EditorState = {
 export function CtLabsAiAdvancedPanel({
   modules,
   lessons,
+  courseId,
+  courseTitle,
+  lessonTitle: lessonTitleProp,
+  moduleTitle: moduleTitleProp,
   onGenerateLessonContent,
   onApproveLesson,
 }: Props) {
@@ -500,6 +512,35 @@ export function CtLabsAiAdvancedPanel({
           </p>
         </div>
       )}
+
+      {/* ===== Laboratório de Modelos IA (sem gating por curso — regra do painel IA Avançada) ===== */}
+      <CtLabsModelLabPanel
+        courseId={courseId || ''}
+        courseTitle={courseTitle || ''}
+        lessonTitle={lessonTitleProp || editor?.lessonTitle || lessons[0]?.title || ''}
+        moduleTitle={moduleTitleProp || editor?.moduleTitle || modules[0]?.title || ''}
+        runGeneration={async (_params: HyperparamTrialValues) => {
+          const sections = await onGenerateLessonContent(
+            lessonTitleProp || editor?.lessonTitle || lessons[0]?.title || 'Aula do curso',
+            moduleTitleProp || editor?.moduleTitle || modules[0]?.title || 'Módulo do curso',
+          )
+          if (!sections) {
+            throw new Error('IA indisponível no momento — nenhuma seção foi gerada.')
+          }
+          return {
+            introduction: sections.introduction,
+            theory: sections.theory,
+            practice: sections.practice,
+            exercise: sections.exercise,
+          }
+        }}
+        onApplyRun={(run) => {
+          // Comportamento neutro: apenas informa que a execução foi aplicada ao contexto
+          toast.info(
+            `Execução aplicada (${run.score} pts) — use “Completar com IA” na aula para gerar novo conteúdo revisável.`,
+          )
+        }}
+      />
     </div>
   )
 }

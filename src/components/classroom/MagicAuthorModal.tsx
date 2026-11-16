@@ -2137,6 +2137,10 @@ export function MagicAuthorModal({
               <CtLabsAiAdvancedPanel
                 modules={effectiveModules}
                 lessons={lessons}
+                courseId={(activeModule as any).course || (activeModule as any).course_id || ''}
+                courseTitle={currentCourseTitle || currentCourseSlug || courseSlug || ''}
+                lessonTitle={targetLesson?.title || activeModule.title || ''}
+                moduleTitle={activeModule.title || ''}
                 onGenerateLessonContent={handleCtLabsGenerateSections}
                 onApproveLesson={handleCtLabsApproveLesson}
               />

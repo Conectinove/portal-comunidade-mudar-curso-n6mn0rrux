@@ -18,6 +18,7 @@ export type AiModelRunRecord = {
 
 export type AiModelRunInput = {
   courseId: string
+  courseTitle: string
   lessonId: string
   lessonTitle: string
   moduleTitle: string
@@ -71,7 +72,9 @@ function toRecord(anyRec: Record<string, any>): AiModelRunRecord {
 export async function saveAiModelRun(input: AiModelRunInput): Promise<AiModelRunRecord | null> {
   try {
     const rec = await pb.collection(COLLECTION).create({
-      course: input.lessonTitle,
+      // `user` é obrigatório pela regra createRule da coleção (@request.body.user = @request.auth.id)
+      user: pb.authStore.model?.id || '',
+      course: input.courseTitle,
       course_id: input.courseId,
       lesson: input.lessonTitle,
       lesson_id: input.lessonId,
