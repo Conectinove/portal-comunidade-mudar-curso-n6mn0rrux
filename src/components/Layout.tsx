@@ -183,9 +183,9 @@ const ALL_NAV_ITEMS: NavItem[] = [
 const mobileItems = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Feed', path: '/comunidade/feed', icon: MessageSquareText },
-  { label: 'Notificações', path: '/comunidade/notificacoes', icon: Bell },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays },
-  { label: 'Donna', path: '/comunidade/assistente', icon: Sparkles },
+  { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
+  { label: 'Assistente', path: '/comunidade/assistente', icon: Sparkles },
 ]
 
 function matchesPath(pathname: string, path: string, exact?: boolean) {
@@ -1316,16 +1316,10 @@ export default function Layout() {
       <nav className="mobile-nav" aria-label="Navegação móvel">
         {mobileItems.map((item) => {
           const active = matchesPath(location.pathname, item.path)
-          const isNotif = item.path === '/comunidade/notificacoes'
           return (
             <Link key={item.label} to={item.path} className={cn(active && 'active', 'relative')}>
               <div className="relative inline-flex items-center justify-center">
                 <item.icon />
-                {isNotif && unread > 0 && (
-                  <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow-xs animate-pulse ring-2 ring-background">
-                    {unread > 99 ? '99+' : unread}
-                  </span>
-                )}
               </div>
               <span>{item.label}</span>
             </Link>

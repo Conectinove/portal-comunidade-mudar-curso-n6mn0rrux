@@ -674,6 +674,84 @@
   }
 }
 
+/* ==========================================================
+   MODO "MOBILE AVANÇADO" (refino responsivo global)
+   ========================================================== */
+
+/* 1. Nenhuma página estoura a viewport: tabelas longas rolam dentro do card */
+@media (max-width: 1023px) {
+  .app-main {
+    overflow-x: hidden;
+  }
+  .community-card table,
+  table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .community-card pre,
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  img,
+  video,
+  iframe {
+    max-width: 100%;
+  }
+}
+
+/* 2. Modais grandes viram folha de tela cheia (bottom-sheet) abaixo de 640px.
+   Vale para qualquer Dialog cuja largura no desktop seja >= 4xl (modais de
+   configuração, editores, relatórios, incorporações) — os modais pequenos
+   (sm:max-w-md/lg/2xl/3xl) continuam como diálogo central. */
+@media (max-width: 639px) {
+  [data-radix-popper-content-wrapper] {
+    max-width: calc(100vw - 1rem) !important;
+  }
+  .dialog-fullscreen-mobile {
+    position: fixed;
+    inset: 0;
+    left: 0 !important;
+    top: 0 !important;
+    transform: none !important;
+    translate: none !important;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+    gap: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: sheet-slide-up-mobile 0.28s cubic-bezier(0.32, 0.72, 0, 1) both;
+    overflow-y: auto;
+  }
+  .dialog-fullscreen-mobile::before {
+    /* alça visual de bottom-sheet */
+    content: '';
+    position: sticky;
+    top: 0.5rem;
+    z-index: 30;
+    display: block;
+    width: 2.75rem;
+    height: 0.3rem;
+    margin: 0 auto 0.5rem;
+    border-radius: 9999px;
+    background: currentColor;
+    opacity: 0.25;
+  }
+}
+
+@keyframes sheet-slide-up-mobile {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

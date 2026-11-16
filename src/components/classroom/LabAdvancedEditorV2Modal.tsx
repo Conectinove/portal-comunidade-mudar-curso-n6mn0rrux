@@ -1069,7 +1069,7 @@ ${paragraphs}
     <>
       <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
         <DialogContent
-          className="max-w-6xl w-[96vw] max-h-[94vh] h-[92vh] p-0 flex flex-col bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl overflow-hidden"
+          className="dialog-fullscreen-mobile max-w-6xl w-[96vw] max-h-[94vh] h-[92vh] p-0 flex flex-col bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-2xl overflow-hidden"
           aria-describedby={undefined}
         >
           {/* Header Superior — Responsivo com Drawer/Menu em Mobile e Botões em Desktop */}

@@ -1902,7 +1902,7 @@ export function AdvancedIntegrationsSection() {
 
       {/* MODAL 2: Gerenciar Embeds */}
       <Dialog open={manageEmbedsOpen} onOpenChange={setManageEmbedsOpen}>
-        <DialogContent className="max-w-xl rounded-3xl p-6 bg-white dark:bg-card border-violet-100 dark:border-violet-900/40 max-h-[85vh] overflow-y-auto">
+        <DialogContent className="dialog-fullscreen-mobile max-w-xl rounded-3xl p-6 bg-white dark:bg-card border-violet-100 dark:border-violet-900/40 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center justify-between">
               <span>Gerenciar Incorporações ({embeds.length})</span>
