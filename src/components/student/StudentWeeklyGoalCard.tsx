@@ -48,23 +48,29 @@ export function StudentWeeklyGoalCard() {
       })
       setGoals(records)
 
-      const values: Record<string, number> = {}
-      for (const goal of records) {
-        if (goal.target_metric === 'semanal_xp') {
+      // Uma consulta por métrica (e não por meta): metas com a mesma métrica compartilham o valor
+      const metrics = [...new Set(records.map((g) => g.target_metric))]
+      const valuesByMetric: Partial<Record<WeeklyMetric, number>> = {}
+      for (const m of metrics) {
+        if (m === 'semanal_xp') {
           const xp = await pb.collection('xp_history').getFullList<{ amount: number }>({
             filter: `user='${user.id}' && amount > 0 && created >= '${weekStart}'`,
             fields: 'amount',
             requestKey: null,
           })
-          values[goal.id] = xp.reduce((sum, r) => sum + (r.amount || 0), 0)
+          valuesByMetric[m] = xp.reduce((sum, r) => sum + (r.amount || 0), 0)
         } else {
           const lessons = await pb.collection('lesson_progress').getFullList({
             filter: `user='${user.id}' && status='concluida' && completed_at >= '${weekStart}'`,
             fields: 'id',
             requestKey: null,
           })
-          values[goal.id] = lessons.length
+          valuesByMetric[m] = lessons.length
         }
+      }
+      const values: Record<string, number> = {}
+      for (const goal of records) {
+        values[goal.id] = valuesByMetric[goal.target_metric] ?? 0
       }
       setProgress(values)
     } catch (err) {
