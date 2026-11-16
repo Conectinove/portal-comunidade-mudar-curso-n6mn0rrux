@@ -46,6 +46,14 @@ import {
   BoletimPanel,
   ModulosPanel,
 } from '@/components/admin/ConfiguracoesCorePanels'
+import {
+  PedagogicoPanel,
+  CarreirasPanel,
+} from '@/components/admin/ConfiguracoesPedagogicoCarreirasPanels'
+import {
+  CompliancePanel,
+  AvancadoPanel,
+} from '@/components/admin/ConfiguracoesComplianceAvancadoPanels'
 
 /* ============================== Navegação ============================== */
 
@@ -161,7 +169,7 @@ const SECTIONS: SectionDef[] = [
   },
 ]
 
-const PLACEHOLDER_IDS: SectionId[] = ['pedagogico', 'carreiras', 'compliance', 'avancado', 'github']
+const PLACEHOLDER_IDS: SectionId[] = ['github']
 
 /** IDs do menu cujo conteúdo são os subpainéis de notificação. */
 const NOTIF_IDS: SectionId[] = ['whatsapp', 'alunos', 'saques', 'pessoais']
@@ -279,6 +287,10 @@ export default function Configuracoes() {
           {active === 'aparencia' && <AparenciaPanel />}
           {active === 'boletim' && <BoletimPanel />}
           {active === 'modulos' && <ModulosPanel />}
+          {active === 'pedagogico' && <PedagogicoPanel />}
+          {active === 'carreiras' && <CarreirasPanel />}
+          {active === 'compliance' && <CompliancePanel />}
+          {active === 'avancado' && <AvancadoPanel />}
           {PLACEHOLDER_IDS.includes(active) && (
             <ComingSoonPanel
               icon={(() => {

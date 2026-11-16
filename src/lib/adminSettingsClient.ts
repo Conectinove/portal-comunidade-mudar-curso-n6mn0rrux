@@ -93,6 +93,46 @@ export interface AdminSectionState {
   md_carreiras?: boolean
   md_gamificacao?: boolean
   md_certificados?: boolean
+  // Pedagógico
+  pd_presenca_minima?: string
+  pd_aproveitamento_minimo?: string
+  pd_nota_minima?: string
+  pd_prazo_acesso_meses?: string
+  pd_tolerancia_atraso_dias?: string
+  pd_certificado_automatico?: boolean
+  pd_certificado_carga_horaria?: string
+  pd_certificado_texto?: string
+  pd_permitir_pular_aulas?: boolean
+  // Carreiras & Vagas
+  ca_secao_ativa?: boolean
+  ca_moderacao_previa?: boolean
+  ca_parceiros?: Array<{ nome?: string; url?: string }>
+  ca_vaga_titulo_padrao?: string
+  ca_vaga_area_padrao?: string
+  ca_vaga_contrato_padrao?: string
+  ca_vaga_faixa_salarial_padrao?: string
+  ca_email_indicacao?: string
+  ca_link_indicacao?: string
+  // Compliance
+  cm_politica_privacidade?: string
+  cm_termos_uso?: string
+  cm_aviso_legal?: string
+  cm_consentimento_termos?: boolean
+  cm_consentimento_idade?: boolean
+  cm_idade_minima?: string
+  cm_lgpd_retencao_meses?: string
+  cm_lgpd_email_dpo?: string
+  cm_exibir_politica_cookies?: boolean
+  cm_rodape_legal?: string
+  // Avançado
+  av_modo_manutencao?: boolean
+  av_manutencao_mensagem?: string
+  av_banner_ativo?: boolean
+  av_banner_texto?: string
+  av_upload_max_mb?: string
+  av_max_tentativas_login?: string
+  av_api_key_portal?: string
+  av_observacoes?: string
 }
 
 export async function getAdminSection(key: AdminSettingsKey): Promise<AdminSectionState | null> {
