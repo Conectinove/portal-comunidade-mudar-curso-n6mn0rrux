@@ -25,6 +25,7 @@ import {
   Rocket,
   Siren,
   Moon,
+  LoaderCircle,
 } from 'lucide-react'
 
 import { toast } from 'sonner'

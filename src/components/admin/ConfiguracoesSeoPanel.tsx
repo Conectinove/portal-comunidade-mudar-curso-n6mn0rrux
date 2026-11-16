@@ -67,7 +67,7 @@ export function SeoPanel() {
       getAdminSection('seo'),
       (async () => {
         try {
-          const { pb } = await import('@/lib/pocketbase/client')
+          const pb = (await import('@/lib/pocketbase/client')).default
           const res = await pb.collection('landing_pages').getList(1, 100, {
             fields: 'id,name,title,description',
           })

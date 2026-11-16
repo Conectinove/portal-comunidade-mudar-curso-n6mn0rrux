@@ -40,7 +40,7 @@ import {
   saveAdminSection,
   type AdminSectionState,
 } from '@/lib/adminSettingsClient'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 /* ============================== Navegação ============================== */
 

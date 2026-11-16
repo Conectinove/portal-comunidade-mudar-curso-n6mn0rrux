@@ -219,7 +219,7 @@ export function WhatsAppTestLab({
     }
     setSending(true)
     try {
-      const { pb } = await import('@/lib/pocketbase/client')
+      const pb = (await import('@/lib/pocketbase/client')).default
       const res = await pb.send<{ success: boolean; error?: string; status_code?: number }>(
         '/backend/v1/whatsapp/test-send',
         {
