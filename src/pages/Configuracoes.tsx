@@ -35,6 +35,7 @@ import {
 import { SeoPanel } from '@/components/admin/ConfiguracoesSeoPanel'
 import { ComingSoonPanel } from '@/components/admin/ConfiguracoesShared'
 import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
+import { FerramentasMcpPanel } from '@/components/community/FerramentasMcpPanel'
 import {
   getAdminSection,
   saveAdminSection,
@@ -324,6 +325,7 @@ function IntegracoesPanel() {
         </div>
       </div>
       <AdvancedIntegrationsSection />
+      <FerramentasMcpPanel />
     </div>
   )
 }
