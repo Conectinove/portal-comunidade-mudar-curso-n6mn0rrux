@@ -252,7 +252,8 @@ export function StudentGoalsManager() {
         sort: '-created',
         requestKey: null,
       })
-      setGoals(records)
+      // Metas semanais (target_metric "semanal_*") têm painel próprio: não entram nesta lista
+      setGoals(records.filter((r) => !String(r.target_metric || '').startsWith('semanal_')))
     } catch (err) {
       console.warn('Erro ao carregar metas da coleção student_goals:', err)
     } finally {

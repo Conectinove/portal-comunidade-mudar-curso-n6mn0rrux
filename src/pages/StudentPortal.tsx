@@ -91,6 +91,10 @@ import { StudentAiRecommendationsSection } from '@/components/student/StudentAiR
 import { EdicaoAvancadaAlunoModal } from '@/components/student/EdicaoAvancadaAlunoModal'
 import { StudentProgressVisualDashboard } from '@/components/student/StudentProgressVisualDashboard'
 import { StudentGoalsManager } from '@/components/student/StudentGoalsManager'
+import { StudentWeeklyGoalCard } from '@/components/student/StudentWeeklyGoalCard'
+import { StudentXpEvolutionChart } from '@/components/student/StudentXpEvolutionChart'
+import { StudentDisciplineRecommendations } from '@/components/student/StudentDisciplineRecommendations'
+import { StudentClassCalendar } from '@/components/student/StudentClassCalendar'
 import { StudentCompetencyReportCard } from '@/components/student/StudentCompetencyReportCard'
 import { StudentGoogleCalendarPanel } from '@/components/student/StudentGoogleCalendarPanel'
 import { Calendar as CalendarCheckIcon } from 'lucide-react'
@@ -1032,12 +1036,32 @@ export default function StudentPortal() {
               <StudentProgressVisualDashboard />
             </section>
 
-            {/* 2) Painel de Metas Personalizadas do Aluno (com barra de progresso real) */}
+            {/* 2) Evolução de XP ao longo do tempo (histórico real de xp_history) */}
+            <section className="animate-in fade-in duration-300">
+              <StudentXpEvolutionChart />
+            </section>
+
+            {/* 3) Meta semanal personalizada com progresso da semana atual */}
+            <section className="animate-in fade-in duration-300">
+              <StudentWeeklyGoalCard />
+            </section>
+
+            {/* 4) Painel de Metas Personalizadas do Aluno (com barra de progresso real) */}
             <section className="animate-in fade-in duration-300">
               <StudentGoalsManager />
             </section>
 
-            {/* 3) Integração Google Calendar com Agendamento de Estudos */}
+            {/* 5) Calendário de aulas das turmas matriculadas */}
+            <section className="animate-in fade-in duration-300">
+              <StudentClassCalendar />
+            </section>
+
+            {/* 6) Recomendações de aulas por disciplina */}
+            <section className="animate-in fade-in duration-300">
+              <StudentDisciplineRecommendations />
+            </section>
+
+            {/* 7) Integração Google Calendar com Agendamento de Estudos */}
             <section className="animate-in fade-in duration-300">
               <StudentGoogleCalendarPanel />
             </section>
