@@ -4,22 +4,17 @@ import type { RecordModel } from 'pocketbase'
 /**
  * Notícias do portal — coleção `news_items` (criada por migração idempotente).
  * Publicadas em /gestao (aba "Notícias") e exibidas ao vivo no /comunidade.
+ * Campos em inglês (title/content/published) — nomes reais gravados pelo
+ * useNewsPublisher e lidos por GestaoNewsPublisherTab/NewsLiveSection.
  */
 
 export interface NewsItemRecord extends RecordModel {
-  titulo: string
-  conteudo: string
-  resumo?: string
-  publicado: boolean
+  title: string
+  content: string
+  published: boolean
   destaque?: boolean
   criado_por: string
   criado_por_nome?: string
-  publicado_em?: string
-  updated: string
-  created: string
-  id: string
-  collectionId?: string
-  collectionName?: string
   expand?: {
     criado_por?: { name?: string; email?: string }
   }
@@ -27,9 +22,9 @@ export interface NewsItemRecord extends RecordModel {
 
 export const NEWS_COLLECTION = 'news_items'
 
-/** Lista notícias; `onlyPublished` filtra publicado=true (feed público). */
+/** Lista notícias; `onlyPublished` filtra published=true (feed público). */
 export async function listNews(onlyPublished = false, limit = 50): Promise<NewsItemRecord[]> {
-  const filter = onlyPublished ? 'publicado = true' : ''
+  const filter = onlyPublished ? 'published = true' : ''
   const list = await pb.collection(NEWS_COLLECTION).getList(1, limit, {
     sort: '-created',
     filter,
@@ -38,10 +33,9 @@ export async function listNews(onlyPublished = false, limit = 50): Promise<NewsI
 }
 
 export async function createNews(data: {
-  titulo: string
-  conteudo: string
-  resumo?: string
-  publicado?: boolean
+  title: string
+  content: string
+  published?: boolean
   destaque?: boolean
   criado_por: string
   criado_por_nome?: string
@@ -52,10 +46,7 @@ export async function createNews(data: {
 export async function updateNews(
   id: string,
   data: Partial<
-    Pick<
-      NewsItemRecord,
-      'titulo' | 'conteudo' | 'resumo' | 'publicado' | 'destaque' | 'publicado_em'
-    >
+    Pick<NewsItemRecord, 'title' | 'content' | 'published' | 'destaque' | 'criado_por_nome'>
   >,
 ): Promise<NewsItemRecord> {
   return (await pb.collection(NEWS_COLLECTION).update(id, data)) as unknown as NewsItemRecord

@@ -1,9 +1,69 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ExternalLink, Maximize2, RefreshCw } from 'lucide-react'
+import {
+  Calendar,
+  Code,
+  ExternalLink,
+  FileText,
+  Globe,
+  Layout,
+  MapPin,
+  Maximize2,
+  MessageSquare,
+  Music,
+  RefreshCw,
+  Video,
+} from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { resolveEmbedSource } from '@/lib/embedResolver'
+import type { EmbedProvider } from '@/lib/embedResolver'
+import type { LucideIcon } from 'lucide-react'
+
+/** Ícone representativo por provedor/kind do embed. */
+const KIND_ICONS: Partial<Record<EmbedProvider, LucideIcon>> = {
+  youtube: Video,
+  vimeo: Video,
+  loom: Video,
+  tiktok: Video,
+  instagram: Video,
+  spotify: Music,
+  canva: Layout,
+  slideshare: FileText,
+  codepen: Code,
+  tally: FileText,
+  typeform: FileText,
+  google_form: FileText,
+  calendly: Calendar,
+  google_maps: MapPin,
+  twitter_x: MessageSquare,
+  generic_iframe: Globe,
+  raw_sanitized_iframe: Code,
+  unknown: Globe,
+}
+
+/** Rótulo curto do selo de provider (versão resumida do providerLabel). */
+const KIND_BADGES: Partial<Record<EmbedProvider, string>> = {
+  youtube: 'YouTube',
+  vimeo: 'Vimeo',
+  loom: 'Loom',
+  spotify: 'Spotify',
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  twitter_x: 'X / Twitter',
+  canva: 'Canva',
+  slideshare: 'SlideShare',
+  codepen: 'CodePen',
+  tally: 'Tally',
+  typeform: 'Typeform',
+  calendly: 'Calendly',
+  google_form: 'Google Forms',
+  google_maps: 'Google Maps',
+  generic_iframe: 'Web',
+  raw_sanitized_iframe: 'Iframe',
+  unknown: 'Embed',
+}
 
 interface EmbedNativeRendererProps {
   url: string
@@ -47,6 +107,9 @@ export function EmbedNativeRenderer({
   // Largura fixa escolhida, mas nunca estourando a largura do container/mobile.
   const fixedWidth = width
   const fixedHeight = height
+
+  const KindIcon = KIND_ICONS[resolved.provider] ?? Globe
+  const providerBadge = KIND_BADGES[resolved.provider] ?? resolved.providerLabel
 
   const controls = (
     <div className="flex items-center gap-1">
@@ -118,7 +181,7 @@ export function EmbedNativeRenderer({
         ref={wrapperRef}
       >
         <div
-          className="overflow-hidden rounded-xl border border-border/70 bg-muted/20"
+          className="relative overflow-hidden rounded-xl border border-border/70 bg-muted/20"
           style={
             !fixedHeight && !fixedWidth
               ? undefined
@@ -129,6 +192,16 @@ export function EmbedNativeRenderer({
           }
         >
           {iframe(false)}
+          {/* Selo discreto do provider + ícone do tipo de conteúdo */}
+          <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1.5">
+            <Badge
+              variant="secondary"
+              className="gap-1 border border-border/60 bg-background/85 px-2 py-0.5 text-[10px] font-medium text-foreground/80 shadow-sm backdrop-blur-sm"
+            >
+              <KindIcon className="h-3 w-3" aria-hidden="true" />
+              {providerBadge}
+            </Badge>
+          </div>
         </div>
         {(caption || controls) && (
           <figcaption

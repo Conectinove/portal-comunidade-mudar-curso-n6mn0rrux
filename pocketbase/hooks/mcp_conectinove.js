@@ -132,7 +132,31 @@ routerAdd(
           data: r.data,
         })
       }
-      var tools = (r.data && r.data.result && r.data.result.tools) || []
+      var allTools = (r.data && r.data.result && r.data.result.tools) || []
+      // Propaga annotations do servidor MCP (readOnlyHint etc.) para o payload
+      // — alimenta o badge leitura/escrita do FerramentasMcpPanel.
+      var tools = []
+      for (var i = 0; i < allTools.length; i++) {
+        var t = allTools[i]
+        if (!t || typeof t.name !== 'string') continue
+        var annotations = t.annotations || {}
+        var readOnlyHint =
+          typeof annotations.readOnlyHint === 'boolean' ? annotations.readOnlyHint : null
+        var isWriteByName =
+          t.name === 'criar_lead' ||
+          t.name === 'atualizar_lead' ||
+          t.name === 'registrar_interesse_whatsapp'
+        var writable = readOnlyHint === null ? isWriteByName : !readOnlyHint
+        tools.push({
+          name: t.name,
+          title: t.title || t.name,
+          description: t.description || '',
+          inputSchema: t.inputSchema || {},
+          annotations: annotations,
+          readOnlyHint: readOnlyHint,
+          writable: writable,
+        })
+      }
       return e.json(200, { sucesso: true, tools: tools })
     } catch (err) {
       console.error('[mcp_conectinove] tools_list falhou:', err)

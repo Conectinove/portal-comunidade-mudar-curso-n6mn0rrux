@@ -34,6 +34,16 @@ import {
 import { cn } from '@/lib/utils'
 import { callMcpTool, listMcpTools, type McpTool } from '@/lib/mcpClient'
 
+/** Entrada do histórico de chamadas MCP da sessão (console do painel). */
+type McpCallLogEntry = {
+  id: string
+  tool: string
+  toolTitle: string
+  ok: boolean
+  at: Date
+  resumo: string
+}
+
 type McpStatus = {
   state: 'idle' | 'testing' | 'ok' | 'fail'
   message: string
@@ -58,6 +68,7 @@ export function FerramentasMcpPanel() {
   const [resultJson, setResultJson] = useState<string>(EMPTY_RESULT)
   const [confirmTool, setConfirmTool] = useState<McpTool | null>(null)
   const [showTools, setShowTools] = useState(true)
+  const [history, setHistory] = useState<McpCallLogEntry[]>([])
 
   const loadTools = useCallback(async (announce: boolean) => {
     const res = await listMcpTools()
@@ -80,29 +91,54 @@ export function FerramentasMcpPanel() {
     void loadTools(true)
   }, [loadTools])
 
-  const runTool = useCallback(async (tool: McpTool, args: Record<string, string>) => {
-    setRunning(true)
-    try {
-      const res = await callMcpTool(tool.name, args)
-      if (res.sucesso) {
-        const extra =
-          res.lead_gravado && res.lead_gravado.gravado
-            ? '\n\n✔ Lead também gravado no CRM do portal (crm_leads, id ' +
-              res.lead_gravado.lead_id +
-              ').'
-            : res.lead_gravado && res.lead_gravado.duplicado
-              ? '\n\nℹ Lead já existia no CRM do portal (idempotência por e-mail+telefone).'
-              : ''
-        setResultJson(JSON.stringify(res.data ?? res, null, 2) + extra)
-        toast.success(`Ferramenta "${tool.title}" executada com sucesso.`)
-      } else {
-        setResultJson(JSON.stringify({ erro: res.mensagem, detalhe: res.data ?? null }, null, 2))
-        toast.error(res.mensagem || 'A ferramenta MCP retornou erro.')
-      }
-    } finally {
-      setRunning(false)
-    }
+  const pushHistory = useCallback((entry: Omit<McpCallLogEntry, 'id' | 'at'>) => {
+    setHistory((prev) =>
+      [
+        { ...entry, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: new Date() },
+        ...prev,
+      ].slice(0, 20),
+    )
   }, [])
+
+  const runTool = useCallback(
+    async (tool: McpTool, args: Record<string, string>) => {
+      setRunning(true)
+      try {
+        const res = await callMcpTool(tool.name, args)
+        const resumo = res.sucesso ? 'OK' : res.mensagem || 'Erro na execução'
+        pushHistory({ tool: tool.name, toolTitle: tool.title, ok: res.sucesso, resumo })
+        if (res.sucesso) {
+          const extra =
+            res.lead_gravado && res.lead_gravado.gravado
+              ? '\n\n✔ Lead também gravado no CRM do portal (crm_leads, id ' +
+                res.lead_gravado.lead_id +
+                ').'
+              : res.lead_gravado && res.lead_gravado.duplicado
+                ? '\n\nℹ Lead já existia no CRM do portal (idempotência por e-mail+telefone).'
+                : ''
+          setResultJson(JSON.stringify(res.data ?? res, null, 2) + extra)
+          toast.success(`Ferramenta "${tool.title}" executada com sucesso.`)
+        } else {
+          setResultJson(JSON.stringify({ erro: res.mensagem, detalhe: res.data ?? null }, null, 2))
+          toast.error(res.mensagem || 'A ferramenta MCP retornou erro.')
+        }
+      } catch (err: any) {
+        pushHistory({
+          tool: tool.name,
+          toolTitle: tool.title,
+          ok: false,
+          resumo: err?.message || 'Falha de rede/proxy na chamada MCP',
+        })
+        setResultJson(
+          JSON.stringify({ erro: err?.message || 'Falha inesperada na chamada MCP.' }, null, 2),
+        )
+        toast.error(err?.message || 'Falha inesperada na chamada MCP.')
+      } finally {
+        setRunning(false)
+      }
+    },
+    [pushHistory],
+  )
 
   const handleTestConnection = useCallback(async () => {
     setStatus((prev) => ({ ...prev, state: 'testing', message: 'Testando conexão…' }))
@@ -426,6 +462,65 @@ export function FerramentasMcpPanel() {
               {resultJson}
             </pre>
           </div>
+
+          {history.length > 0 && (
+            <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Histórico da sessão ({history.length})
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setHistory([])}
+                  className="h-6 rounded-md px-2 text-[10px] font-bold text-slate-500 hover:text-slate-700"
+                >
+                  Limpar
+                </Button>
+              </div>
+              <ul className="max-h-56 space-y-1.5 overflow-auto">
+                {history.map((h) => (
+                  <li
+                    key={h.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-1.5 text-[11px] dark:border-slate-800 dark:bg-slate-900/40"
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {h.ok ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" />
+                      )}
+                      <span className="truncate font-bold text-foreground">{h.toolTitle}</span>
+                      <span className="truncate font-mono text-[10px] text-muted-foreground">
+                        {h.tool}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          'max-w-[240px] truncate text-[10px]',
+                          h.ok
+                            ? 'text-emerald-700 dark:text-emerald-300'
+                            : 'text-rose-600 dark:text-rose-400',
+                        )}
+                        title={h.resumo}
+                      >
+                        {h.resumo}
+                      </span>
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        {h.at.toLocaleTimeString('pt-BR', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
 
