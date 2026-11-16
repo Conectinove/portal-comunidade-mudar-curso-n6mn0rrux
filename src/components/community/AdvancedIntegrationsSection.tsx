@@ -30,6 +30,12 @@ import {
   AlertCircle,
   FileText,
   Award,
+  Monitor,
+  Tablet,
+  Smartphone,
+  Lock,
+  Save,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -59,6 +65,7 @@ import {
   canUseAdvancedEditor,
   type UserEmbedSize,
   EMBED_SIZE_PRESETS,
+  clampEmbedSize,
 } from '@/lib/embedPermissions'
 import {
   listUserEmbeds,
@@ -277,6 +284,24 @@ export function AdvancedIntegrationsSection() {
   const [importJsonText, setImportJsonText] = useState('')
   const [editingEmbed, setEditingEmbed] = useState<UserEmbedRecord | null>(null)
   const [embedToDelete, setEmbedToDelete] = useState<UserEmbedRecord | null>(null)
+
+  // Tamanho ajustável do embed (modal Nova Incorporação / Editar)
+  const [embedModalWidth, setEmbedModalWidth] = useState('')
+  const [embedModalHeight, setEmbedModalHeight] = useState('')
+  const [activeEmbedSizePreset, setActiveEmbedSizePreset] = useState<string | null>(null)
+
+  // Modo de edição avançada da toolbar (ajuste rápido do preview)
+  const [advancedModeEnabled, setAdvancedModeEnabled] = useState(false)
+  const [previewWidth, setPreviewWidth] = useState('')
+  const [previewHeight, setPreviewHeight] = useState('')
+  const [previewOverride, setPreviewOverride] = useState<UserEmbedSize | null>(null)
+  const [savingPreviewSize, setSavingPreviewSize] = useState(false)
+
+  // Edição de tamanho inline no bloco Gerenciar (N)
+  const [embedSizeEdits, setEmbedSizeEdits] = useState<
+    Record<string, { width: string; height: string }>
+  >({})
+  const [savingSizeEditId, setSavingSizeEditId] = useState<string | null>(null)
 
   // Iframe controls
   const [iframeKey, setIframeKey] = useState(0)
@@ -522,6 +547,123 @@ export function AdvancedIntegrationsSection() {
     }
   }
 
+  // ===== Helpers de tamanho da incorporação =====
+  const parseSizeInput = (raw: string): number | null => {
+    const n = Number(
+      String(raw)
+        .trim()
+        .replace(',', '.')
+        .replace(/[^\d.]/g, ''),
+    )
+    return Number.isFinite(n) && n > 0 ? n : null
+  }
+
+  const getModalEmbedSize = (): UserEmbedSize | null => {
+    const w = parseSizeInput(embedModalWidth)
+    const h = parseSizeInput(embedModalHeight)
+    if (w === null && h === null) return null
+    return clampEmbedSize({
+      width: w ?? EMBED_SIZE_PRESETS[0].size.width,
+      height: h ?? EMBED_SIZE_PRESETS[0].size.height,
+    })
+  }
+
+  const applyEmbedSizePreset = (preset: (typeof EMBED_SIZE_PRESETS)[number]) => {
+    const clamped = clampEmbedSize(preset.size)
+    setEmbedModalWidth(String(clamped.width))
+    setEmbedModalHeight(String(clamped.height))
+    setActiveEmbedSizePreset(preset.id)
+  }
+
+  const resetEmbedSizeModal = () => {
+    setEmbedModalWidth('')
+    setEmbedModalHeight('')
+    setActiveEmbedSizePreset(null)
+  }
+
+  const openNewEmbedModal = () => {
+    setEditingEmbed(null)
+    setEmbedModalTitle('')
+    setEmbedModalUrl('')
+    resetEmbedSizeModal()
+    setNewEmbedModalOpen(true)
+  }
+
+  const openEditEmbedModal = (emb: UserEmbedRecord) => {
+    setEditingEmbed(emb)
+    setEmbedModalTitle(emb.title)
+    setEmbedModalUrl(emb.source_url)
+    setEmbedModalWidth(emb.embed_width ? String(emb.embed_width) : '')
+    setEmbedModalHeight(emb.embed_height ? String(emb.embed_height) : '')
+    setActiveEmbedSizePreset(
+      EMBED_SIZE_PRESETS.find(
+        (p) => p.size.width === emb.embed_width && p.size.height === emb.embed_height,
+      )?.id || null,
+    )
+    setNewEmbedModalOpen(true)
+  }
+
+  // Ajuste rápido pelo modo avançado: aplica no preview e, se for um embed salvo, persiste
+  const handleApplyPreviewAdjust = async () => {
+    const w = parseSizeInput(previewWidth)
+    const h = parseSizeInput(previewHeight)
+    if (w === null || h === null) {
+      toast.error('Informe largura e altura em pixels (números válidos).')
+      return
+    }
+    const clamped = clampEmbedSize({ width: w, height: h })
+    setPreviewOverride(clamped)
+    setPreviewWidth(String(clamped.width))
+    setPreviewHeight(String(clamped.height))
+    if (activeEmbedRecord) {
+      setSavingPreviewSize(true)
+      try {
+        const updated = await updateUserEmbed(activeEmbedRecord.id, {
+          embed_width: clamped.width,
+          embed_height: clamped.height,
+        })
+        setEmbeds((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+        toast.success(`Tamanho salvo no embed: ${clamped.width}×${clamped.height}px.`)
+      } catch (err: any) {
+        toast.error(err.message || 'Falha ao salvar o tamanho do embed.')
+      } finally {
+        setSavingPreviewSize(false)
+      }
+    } else {
+      toast.success('Tamanho aplicado ao preview da aba atual.')
+    }
+  }
+
+  // Salva o tamanho editado inline no bloco Gerenciar
+  const handleSaveEmbedSize = async (emb: UserEmbedRecord) => {
+    const edit = embedSizeEdits[emb.id]
+    const w = parseSizeInput(edit?.width ?? (emb.embed_width ? String(emb.embed_width) : ''))
+    const h = parseSizeInput(edit?.height ?? (emb.embed_height ? String(emb.embed_height) : ''))
+    if (w === null || h === null) {
+      toast.error('Informe largura e altura válidas em pixels.')
+      return
+    }
+    setSavingSizeEditId(emb.id)
+    try {
+      const clamped = clampEmbedSize({ width: w, height: h })
+      const updated = await updateUserEmbed(emb.id, {
+        embed_width: clamped.width,
+        embed_height: clamped.height,
+      })
+      setEmbeds((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+      setEmbedSizeEdits((prev) => {
+        const next = { ...prev }
+        delete next[emb.id]
+        return next
+      })
+      toast.success(`Tamanho de "${emb.title}" salvo: ${clamped.width}×${clamped.height}px.`)
+    } catch (err: any) {
+      toast.error(err.message || 'Falha ao salvar o tamanho do embed.')
+    } finally {
+      setSavingSizeEditId(null)
+    }
+  }
+
   // Embed Actions
   const handleReloadEmbed = () => {
     setIframeKey((prev) => prev + 1)
@@ -572,11 +714,14 @@ export function AdvancedIntegrationsSection() {
 
     setSavingModalEmbed(true)
     try {
+      const modalSize = getModalEmbedSize()
       if (editingEmbed) {
         const updated = await updateUserEmbed(editingEmbed.id, {
           title: embedModalTitle.trim(),
           source_url: parsed.url,
           embed_type: parsed.embedType,
+          embed_width: modalSize?.width,
+          embed_height: modalSize?.height,
         })
         setEmbeds((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
         toast.success('Incorporação atualizada!')
@@ -586,6 +731,8 @@ export function AdvancedIntegrationsSection() {
           title: embedModalTitle.trim(),
           source_url: parsed.url,
           embed_type: parsed.embedType,
+          embed_width: modalSize?.width,
+          embed_height: modalSize?.height,
         })
         setEmbeds((prev) => [created, ...prev])
         setActiveEmbedIndex(0)
@@ -593,6 +740,7 @@ export function AdvancedIntegrationsSection() {
       }
       setEmbedModalTitle('')
       setEmbedModalUrl('')
+      resetEmbedSizeModal()
       setNewEmbedModalOpen(false)
     } catch (err: any) {
       toast.error(err.message || 'Falha ao salvar incorporação.')
@@ -820,6 +968,22 @@ export function AdvancedIntegrationsSection() {
   if (currentActiveTool?.id === 'incorporar' && embeds.length > 0) {
     currentEmbedUrl = embeds[activeEmbedIndex]?.source_url || currentActiveTool.url
   }
+
+  // Tamanho efetivo do preview principal (override do modo avançado > tamanho salvo no embed)
+  const activeEmbedRecord = activeTabId === 'incorporar' ? embeds[activeEmbedIndex] : undefined
+  const activeEmbedCustomSize =
+    activeEmbedRecord?.embed_width && activeEmbedRecord?.embed_height
+      ? clampEmbedSize({
+          width: activeEmbedRecord.embed_width,
+          height: activeEmbedRecord.embed_height,
+        })
+      : null
+  const effectivePreviewSize = previewOverride || activeEmbedCustomSize || null
+
+  // Preview ao vivo dentro do modal Nova Incorporação
+  const liveModalParsed = embedModalUrl.trim() ? parseAndSanitizeUserEmbed(embedModalUrl) : null
+  const modalPreviewUrl = liveModalParsed?.valid && liveModalParsed.url ? liveModalParsed.url : ''
+  const modalPreviewSize = getModalEmbedSize()
 
   return (
     <div className="space-y-6">
@@ -1078,9 +1242,66 @@ export function AdvancedIntegrationsSection() {
       {/* 5. TOOLBAR DA ABA ATIVA */}
       <div className="rounded-2xl border border-violet-100 bg-white dark:bg-card dark:border-violet-900/40 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge className="bg-violet-600 hover:bg-violet-600 text-white rounded-lg px-2.5 py-1 text-xs font-bold shadow-none">
-            Edição avançada
-          </Badge>
+          {canUseAdvancedEditor(user?.role) ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setAdvancedModeEnabled((prev) => !prev)}
+              aria-pressed={advancedModeEnabled}
+              className={cn(
+                'rounded-xl font-bold text-xs h-11 px-3 gap-1.5 shadow-xs border transition',
+                advancedModeEnabled
+                  ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white border-transparent'
+                  : 'border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300',
+              )}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Edição avançada
+              {advancedModeEnabled && <Check className="h-3.5 w-3.5" />}
+            </Button>
+          ) : (
+            <Badge
+              className="bg-slate-100 hover:bg-slate-100 dark:bg-slate-900 text-slate-400 dark:text-slate-500 rounded-lg px-2.5 py-1 text-xs font-bold shadow-none cursor-not-allowed border border-slate-200 dark:border-slate-800"
+              title="Disponível apenas para quem pode criar conteúdo."
+            >
+              <Lock className="h-3 w-3 mr-1" />
+              Edição avançada
+            </Badge>
+          )}
+
+          {canUseAdvancedEditor(user?.role) && advancedModeEnabled && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Input
+                inputMode="numeric"
+                value={previewWidth}
+                onChange={(e) => setPreviewWidth(e.target.value)}
+                placeholder="Largura (px)"
+                className="w-24 rounded-xl text-xs h-11"
+              />
+              <span className="text-xs font-bold text-muted-foreground">×</span>
+              <Input
+                inputMode="numeric"
+                value={previewHeight}
+                onChange={(e) => setPreviewHeight(e.target.value)}
+                placeholder="Altura (px)"
+                className="w-24 rounded-xl text-xs h-11"
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={savingPreviewSize}
+                onClick={() => void handleApplyPreviewAdjust()}
+                className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-11 px-3 gap-1.5"
+              >
+                {savingPreviewSize ? (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                Aplicar
+              </Button>
+            </div>
+          )}
 
           <Button
             type="button"
@@ -1089,6 +1310,7 @@ export function AdvancedIntegrationsSection() {
               setEditingEmbed(null)
               setEmbedModalTitle('')
               setEmbedModalUrl('')
+              resetEmbedSizeModal()
               setNewEmbedModalOpen(true)
             }}
             className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-8 px-3 gap-1.5 shadow-xs"
@@ -1473,7 +1695,26 @@ export function AdvancedIntegrationsSection() {
               </div>
             )}
 
-            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-violet-200/60 dark:border-violet-900/50 shadow-md">
+            <div
+              className={cn(
+                'relative w-full mx-auto rounded-xl overflow-hidden bg-slate-950 border border-violet-200/60 dark:border-violet-900/50 shadow-md transition-[width,height] duration-300',
+              )}
+              style={
+                effectivePreviewSize
+                  ? {
+                      width: `min(${effectivePreviewSize.width}px, 100%)`,
+                      height: `${effectivePreviewSize.height}px`,
+                    }
+                  : undefined
+              }
+            >
+              {!effectivePreviewSize && (
+                <div className="absolute inset-0 pointer-events-none z-10 flex items-end justify-end p-2">
+                  <Badge className="bg-slate-900/70 hover:bg-slate-900/70 text-white rounded-lg px-2 py-0.5 text-[10px] font-bold shadow-none">
+                    16:9 responsivo
+                  </Badge>
+                </div>
+              )}
               <iframe
                 key={iframeKey}
                 src={
@@ -1482,6 +1723,11 @@ export function AdvancedIntegrationsSection() {
                 }
                 title={currentActiveTool?.name || 'Recurso incorporado'}
                 className="w-full h-full border-0"
+                style={
+                  effectivePreviewSize
+                    ? { width: '100%', height: `${effectivePreviewSize.height}px` }
+                    : undefined
+                }
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
                 loading="lazy"
@@ -1527,6 +1773,105 @@ export function AdvancedIntegrationsSection() {
                 placeholder="https://... ou <iframe src=...>"
                 className="rounded-xl text-xs font-mono"
               />
+            </div>
+
+            {/* Tamanho da incorporação: inputs + presets */}
+            <div className="space-y-2.5 rounded-2xl border border-violet-100 dark:border-violet-900/40 bg-violet-50/40 dark:bg-violet-950/20 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  Tamanho da incorporação
+                </label>
+                {modalPreviewSize && (
+                  <span className="text-[11px] font-bold text-violet-600 dark:text-violet-300">
+                    {modalPreviewSize.width} × {modalPreviewSize.height} px
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <span className="text-[11px] font-bold text-muted-foreground">Largura (px)</span>
+                  <Input
+                    inputMode="numeric"
+                    value={embedModalWidth}
+                    onChange={(e) => {
+                      setEmbedModalWidth(e.target.value)
+                      setActiveEmbedSizePreset(null)
+                    }}
+                    placeholder={String(EMBED_SIZE_PRESETS[0].size.width)}
+                    className="rounded-xl text-xs min-h-[44px]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[11px] font-bold text-muted-foreground">Altura (px)</span>
+                  <Input
+                    inputMode="numeric"
+                    value={embedModalHeight}
+                    onChange={(e) => {
+                      setEmbedModalHeight(e.target.value)
+                      setActiveEmbedSizePreset(null)
+                    }}
+                    placeholder={String(EMBED_SIZE_PRESETS[0].size.height)}
+                    className="rounded-xl text-xs min-h-[44px]"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {EMBED_SIZE_PRESETS.map((preset) => {
+                  const Icon =
+                    preset.id === 'desktop' ? Monitor : preset.id === 'tablet' ? Tablet : Smartphone
+                  const isActive = activeEmbedSizePreset === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyEmbedSizePreset(preset)}
+                      className={cn(
+                        'flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition',
+                        isActive
+                          ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                          : 'border-violet-200 bg-white text-slate-700 hover:bg-violet-50 dark:border-violet-800 dark:bg-transparent dark:text-slate-200',
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {preset.label}
+                    </button>
+                  )
+                })}
+                <button
+                  type="button"
+                  onClick={resetEmbedSizeModal}
+                  className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent px-3 text-xs font-bold text-muted-foreground hover:text-foreground transition"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Limpar
+                </button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Presets:{' '}
+                {EMBED_SIZE_PRESETS.map((p) => `${p.label} ${p.size.width}×${p.size.height}`).join(
+                  ' · ',
+                )}{' '}
+                — valores fora dos limites são ajustados automaticamente.
+              </p>
+
+              {/* Preview ao vivo com o tamanho escolhido */}
+              {modalPreviewUrl && modalPreviewSize && (
+                <div className="overflow-hidden rounded-xl border border-violet-200 dark:border-violet-800 bg-slate-950">
+                  <iframe
+                    key={`modal-preview-${iframeKey}`}
+                    src={modalPreviewUrl}
+                    title="Pré-visualização do embed"
+                    className="border-0"
+                    style={{
+                      width: '100%',
+                      height: `${modalPreviewSize.height}px`,
+                    }}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                    loading="lazy"
+                  />
+                </div>
+              )}
             </div>
 
             <DialogFooter className="pt-2">
@@ -1599,6 +1944,65 @@ export function AdvancedIntegrationsSection() {
                     <span className="block text-[11px] text-muted-foreground truncate font-mono">
                       {emb.source_url}
                     </span>
+                    {/* Edição de tamanho inline */}
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <Input
+                        inputMode="numeric"
+                        value={
+                          embedSizeEdits[emb.id]?.width ??
+                          (emb.embed_width ? String(emb.embed_width) : '')
+                        }
+                        onChange={(e) =>
+                          setEmbedSizeEdits((prev) => ({
+                            ...prev,
+                            [emb.id]: {
+                              width: e.target.value,
+                              height:
+                                embedSizeEdits[emb.id]?.height ??
+                                (emb.embed_height ? String(emb.embed_height) : ''),
+                            },
+                          }))
+                        }
+                        placeholder="Largura (px)"
+                        className="w-24 rounded-lg text-[11px] min-h-[44px]"
+                      />
+                      <span className="text-[11px] font-bold text-muted-foreground">×</span>
+                      <Input
+                        inputMode="numeric"
+                        value={
+                          embedSizeEdits[emb.id]?.height ??
+                          (emb.embed_height ? String(emb.embed_height) : '')
+                        }
+                        onChange={(e) =>
+                          setEmbedSizeEdits((prev) => ({
+                            ...prev,
+                            [emb.id]: {
+                              width:
+                                embedSizeEdits[emb.id]?.width ??
+                                (emb.embed_width ? String(emb.embed_width) : ''),
+                              height: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="Altura (px)"
+                        className="w-24 rounded-lg text-[11px] min-h-[44px]"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={savingSizeEditId === emb.id}
+                        onClick={() => void handleSaveEmbedSize(emb)}
+                        className="h-11 px-3 text-[11px] font-bold rounded-lg border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800"
+                      >
+                        {savingSizeEditId === emb.id ? (
+                          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Save className="h-3.5 w-3.5" />
+                        )}
+                        Salvar tamanho
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
@@ -1611,6 +2015,15 @@ export function AdvancedIntegrationsSection() {
                         setEditingEmbed(emb)
                         setEmbedModalTitle(emb.title)
                         setEmbedModalUrl(emb.source_url)
+                        setEmbedModalWidth(emb.embed_width ? String(emb.embed_width) : '')
+                        setEmbedModalHeight(emb.embed_height ? String(emb.embed_height) : '')
+                        setActiveEmbedSizePreset(
+                          EMBED_SIZE_PRESETS.find(
+                            (p) =>
+                              p.size.width === emb.embed_width &&
+                              p.size.height === emb.embed_height,
+                          )?.id || null,
+                        )
                         setNewEmbedModalOpen(true)
                       }}
                       className="h-8 px-2 text-xs font-bold text-violet-600 hover:bg-violet-100"

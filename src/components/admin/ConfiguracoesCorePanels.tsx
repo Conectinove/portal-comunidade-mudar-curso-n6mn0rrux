@@ -229,7 +229,7 @@ export function AparenciaPanel() {
           <SelectField
             label="Tema do portal"
             value={state.ap_theme || 'system'}
-            onChange={(v) => patch({ ap_theme: v })}
+            onChange={(v) => patch({ ap_theme: v as 'system' | 'light' | 'dark' })}
             options={[
               { value: 'system', label: 'Seguir o sistema (claro/escuro)' },
               { value: 'light', label: 'Claro' },
