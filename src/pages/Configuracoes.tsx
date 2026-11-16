@@ -41,6 +41,11 @@ import {
   type AdminSectionState,
 } from '@/lib/adminSettingsClient'
 import pb from '@/lib/pocketbase/client'
+import {
+  AparenciaPanel,
+  BoletimPanel,
+  ModulosPanel,
+} from '@/components/admin/ConfiguracoesCorePanels'
 
 /* ============================== Navegação ============================== */
 
@@ -156,16 +161,7 @@ const SECTIONS: SectionDef[] = [
   },
 ]
 
-const PLACEHOLDER_IDS: SectionId[] = [
-  'aparencia',
-  'boletim',
-  'modulos',
-  'pedagogico',
-  'carreiras',
-  'compliance',
-  'avancado',
-  'github',
-]
+const PLACEHOLDER_IDS: SectionId[] = ['pedagogico', 'carreiras', 'compliance', 'avancado', 'github']
 
 /** IDs do menu cujo conteúdo são os subpainéis de notificação. */
 const NOTIF_IDS: SectionId[] = ['whatsapp', 'alunos', 'saques', 'pessoais']
@@ -280,6 +276,9 @@ export default function Configuracoes() {
           {active === 'pessoais' && <PersonalNotificationsPanel />}
           {active === 'integracoes' && <IntegracoesPanel />}
           {active === 'seo' && <SeoPanel />}
+          {active === 'aparencia' && <AparenciaPanel />}
+          {active === 'boletim' && <BoletimPanel />}
+          {active === 'modulos' && <ModulosPanel />}
           {PLACEHOLDER_IDS.includes(active) && (
             <ComingSoonPanel
               icon={(() => {

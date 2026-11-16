@@ -9035,6 +9035,8 @@ export interface UserEmbedRecord {
   title: string
   source_url: string
   embed_type: UserEmbedType
+  embed_width?: number
+  embed_height?: number
   created: string
   updated: string
 }
@@ -9187,6 +9189,8 @@ export async function createUserEmbed(data: {
   title: string
   source_url: string
   embed_type?: UserEmbedType
+  embed_width?: number
+  embed_height?: number
 }): Promise<UserEmbedRecord> {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) {
@@ -9203,7 +9207,9 @@ export async function createUserEmbed(data: {
 
 export async function updateUserEmbed(
   id: string,
-  data: Partial<Pick<UserEmbedRecord, 'title' | 'source_url' | 'embed_type'>>,
+  data: Partial<
+    Pick<UserEmbedRecord, 'title' | 'source_url' | 'embed_type' | 'embed_width' | 'embed_height'>
+  >,
 ): Promise<UserEmbedRecord> {
   return pb.collection('user_embeds').update<UserEmbedRecord>(id, data)
 }

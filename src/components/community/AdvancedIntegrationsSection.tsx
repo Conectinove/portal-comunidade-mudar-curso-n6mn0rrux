@@ -56,6 +56,11 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
 import {
+  canUseAdvancedEditor,
+  type UserEmbedSize,
+  EMBED_SIZE_PRESETS,
+} from '@/lib/embedPermissions'
+import {
   listUserEmbeds,
   createUserEmbed,
   updateUserEmbed,

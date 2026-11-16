@@ -13,6 +13,14 @@ export type AdminSettingsKey =
   | 'personal_notifications'
   | 'seo'
   | 'conversion_tools'
+  | 'aparencia'
+  | 'boletim'
+  | 'modulos'
+  | 'pedagogico'
+  | 'carreiras'
+  | 'compliance'
+  | 'avancado'
+  | 'github'
 
 export interface AdminSectionState {
   savedAt?: string
@@ -61,6 +69,30 @@ export interface AdminSectionState {
   conv_chat_ao_vivo?: boolean
   // SEO de landing pages: { [landingId]: { title, description } }
   landing_seo?: Record<string, { title?: string; description?: string }>
+  // Aparência
+  ap_theme?: 'system' | 'light' | 'dark'
+  ap_gradient_id?: string
+  ap_logo_url?: string
+  ap_portal_name?: string
+  ap_compact_mode?: boolean
+  // Boletim Automático
+  bo_turma_enabled?: boolean
+  bo_turma_alvo?: string
+  bo_turma_periodo?: string
+  bo_turma_hora?: string
+  bo_turma_whatsapp?: boolean
+  bo_individual_enabled?: boolean
+  bo_individual_email?: string
+  bo_individual_periodo?: string
+  bo_individual_dia?: string
+  bo_alertar_falhas?: boolean
+  // Módulos
+  md_sala_de_aula?: boolean
+  md_comunidade?: boolean
+  md_boletim?: boolean
+  md_carreiras?: boolean
+  md_gamificacao?: boolean
+  md_certificados?: boolean
 }
 
 export async function getAdminSection(key: AdminSettingsKey): Promise<AdminSectionState | null> {
