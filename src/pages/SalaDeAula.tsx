@@ -617,7 +617,7 @@ export default function SalaDeAula() {
             open={courseSettingsModalOpen}
             onClose={() => setCourseSettingsModalOpen(false)}
             settings={headerSettings}
-            courseSlug="domine-informatica"
+            courseSlug={activeCourse?.slug || 'domine-informatica'}
             onSave={async (updated) => {
               const merged = { ...headerSettings, ...updated }
               const saved = await saveCourseHeaderSettings(merged)
@@ -645,7 +645,9 @@ export default function SalaDeAula() {
             open={magicAuthorOpen}
             onClose={() => setMagicAuthorOpen(false)}
             modules={courseModules}
-            lessons={lessons}
+            lessons={activeCourseLessons}
+            courseSlug={activeCourse?.slug || undefined}
+            courseTitle={activeCourse?.title || headerSettings.title}
             onSave={() => void loadData()}
             onNavigateToCourseHome={() => {
               setViewMode('modern')
@@ -689,8 +691,8 @@ export default function SalaDeAula() {
           <CourseMindMapModal
             isOpen={mindMapOpen}
             onClose={() => setMindMapOpen(false)}
-            courseSlug="domine-informatica"
-            courseTitle={headerSettings.title || 'Informática Essencial'}
+            courseSlug={activeCourse?.slug || 'domine-informatica'}
+            courseTitle={activeCourse?.title || headerSettings.title || 'Informática Essencial'}
           />
         </Suspense>
       )}
@@ -699,8 +701,8 @@ export default function SalaDeAula() {
           <MagicCastModal
             isOpen={magicCastOpen}
             onClose={() => setMagicCastOpen(false)}
-            courseSlug="domine-informatica"
-            courseTitle={headerSettings.title || 'Informática Essencial'}
+            courseSlug={activeCourse?.slug || 'domine-informatica'}
+            courseTitle={activeCourse?.title || headerSettings.title || 'Informática Essencial'}
           />
         </Suspense>
       )}
