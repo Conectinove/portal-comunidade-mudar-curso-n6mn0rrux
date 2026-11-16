@@ -108,6 +108,9 @@ import {
 } from '@/services/magicAuthorConfigService'
 import { InsertBetweenBlockDivider } from '@/components/classroom/InsertBetweenBlockDivider'
 import { MagicAuthorBrainExperience } from '@/components/classroom/MagicAuthorBrainExperience'
+import { CtLabsAiAdvancedPanel } from '@/components/classroom/CtLabsAiAdvancedPanel'
+import type { CtLabsGeneratedSections } from '@/components/classroom/CtLabsAiAdvancedPanel'
+import { updateClassroomLesson } from '@/services/community'
 import {
   cleanParagraphText,
   htmlToBlockLines,
@@ -298,6 +301,7 @@ export function MagicAuthorModal({
     | 'modelos'
     | 'lab_aulas'
     | 'notas'
+    | 'ia_avancada'
 
   const [activeCtLabsTab, setActiveCtLabsTab] = useState<CtLabsTab>('conteudo')
 
@@ -1507,6 +1511,132 @@ export function MagicAuthorModal({
     }
   }
 
+  // ===== IA Avançada CtLabs — Completar Módulos & Aulas =====
+  // Gera as 4 seções didáticas (Introdução, Teoria, Prática, Exercícios) reusando o motor
+  // turbo-ai do MagicAuthor (generateTurboLessonContent). Retorna null em falha => estado honesto.
+  const handleCtLabsGenerateSections = useCallback(
+    async (lessonTitle: string, moduleTitle: string): Promise<CtLabsGeneratedSections | null> => {
+      try {
+        const toneMap: Record<string, string> = {
+          didatico: 'Didático & Prático (com analogias e exemplos da rotina)',
+          direto: 'Direto ao ponto, objetivo e sem rodeios',
+          inspirador: 'Inspirador e motivador para aceleração profissional',
+          tecnico: 'Técnico e preciso com terminologia profissional correta',
+          descontraido: 'Descontraído, acessível e conversacional',
+        }
+        const advPromptContext = [
+          advancedConfig.aiSystemInstructions
+            ? `Diretriz Oficial: ${advancedConfig.aiSystemInstructions}`
+            : '',
+          `Tom: ${toneMap[advancedConfig.aiTone] || advancedConfig.aiTone}`,
+          `Público-Alvo: ${advancedConfig.aiAudienceLevel}`,
+          `Idioma: ${advancedConfig.aiLanguage || 'pt-BR'}`,
+          `Curso: ${currentCourseTitle || currentCourseSlug || courseSlug}`,
+          `Módulo: ${moduleTitle}`,
+          `Instrução: Gere conteúdo didático completo para a aula "${lessonTitle}" dividido claramente em 4 seções com os títulos "Introdução", "Teoria", "Prática" e "Exercícios" (use exatamente esses 4 títulos de seção em linhas próprias, no formato ## Introdução etc.).`,
+        ]
+          .filter(Boolean)
+          .join('. ')
+
+        const result = await generateTurboLessonContent({
+          lesson_title: lessonTitle,
+          content_type: 'aula_completa',
+          additional_context: advPromptContext,
+        })
+
+        const raw = (result?.content || '').trim()
+        if (!raw) return null
+
+        // Divide o conteúdo gerado nas 4 seções esperadas (markdown ## ou ###)
+        const grab = (names: string[]): string => {
+          for (const name of names) {
+            const re = new RegExp(
+              `^#{0,4}\\s*${name}\\s*$([\\s\\S]*?)(?=^#{0,4}\\s*(?:Introdução|Teoria|Prática|Exercícios)\\s*$|$)`,
+              'im',
+            )
+            const m = raw.match(re)
+            if (m && m[1] && m[1].trim()) return m[1].trim()
+          }
+          return ''
+        }
+
+        const sections: CtLabsGeneratedSections = {
+          introduction: grab(['Introdução']),
+          theory: grab(['Teoria', 'Desenvolvimento Técnico']),
+          practice: grab(['Prática', 'Checklist Prático']),
+          exercise: grab(['Exercícios', 'Exercício', 'Atividade']),
+        }
+
+        // Se a IA não respeitou as seções, distribui o texto integral na Introdução
+        if (
+          !sections.introduction &&
+          !sections.theory &&
+          !sections.practice &&
+          !sections.exercise
+        ) {
+          sections.introduction = raw
+        }
+        return sections
+      } catch (err) {
+        console.error('[CtLabs] Erro ao gerar conteúdo IA:', err)
+        return null
+      }
+    },
+    [advancedConfig, currentCourseTitle, currentCourseSlug, courseSlug],
+  )
+
+  // Grava o conteúdo aprovado (revisão humana) em UMA aula específica, sem tocar nas outras
+  const handleCtLabsApproveLesson = async (lessonId: string, html: string) => {
+    const lesson = lessons.find((l) => l.id === lessonId)
+    if (!lesson) {
+      toast.error('Aula não encontrada neste curso.')
+      return
+    }
+    try {
+      const existingTags = Array.isArray(lesson.tags) ? [...lesson.tags] : []
+      if (!existingTags.includes('MagicAuthor')) existingTags.push('MagicAuthor')
+
+      await updateClassroomLesson(lessonId, {
+        content: html,
+        published: true,
+        tags: existingTags,
+      })
+
+      // Sincroniza os blocos do módulo correspondente para a auditoria e o editor refletirem
+      const modId = (lesson as any).module_id as string | undefined
+      if (modId && moduleBlocksMap[modId]) {
+        setModuleBlocksMap((prev) => ({
+          ...prev,
+          [modId]: [
+            {
+              id: generateBlockId(),
+              type: 'heading',
+              level: 2,
+              title: lesson.title || 'Aula',
+              subtitle: 'Conteúdo completado via IA Avançada CtLabs',
+            },
+            {
+              id: generateBlockId(),
+              type: 'paragraph',
+              content: htmlToBlockLines(html).join('\n') || 'Conteúdo gerado pela IA.',
+            },
+          ],
+        }))
+      }
+
+      toast.success(`Aula "${lesson.title}" completada e publicada com sucesso!`)
+      onSave?.({
+        lessonId,
+        contentHtml: html,
+        title: lesson.title,
+        description: lesson.description,
+      })
+    } catch (err) {
+      console.error('[CtLabs] Erro ao salvar aula aprovada:', err)
+      throw err
+    }
+  }
+
   // Adicionar Módulo a partir de Modelo ou em Branco
   const handleCreateModuleFromTemplate = async (template?: ModuleTemplateRecord) => {
     try {
@@ -1795,6 +1925,7 @@ export function MagicAuthorModal({
           { id: 'modelos', label: 'Modelos', icon: '📐' },
           { id: 'lab_aulas', label: 'Lab Aulas', icon: '🎓' },
           { id: 'notas', label: 'Notas', icon: '📝' },
+          { id: 'ia_avancada', label: 'IA Avançada', icon: '🧪' },
         ].map((tab) => {
           const isActive = activeCtLabsTab === tab.id
           return (
@@ -1972,6 +2103,18 @@ export function MagicAuthorModal({
                 moduleTitle={activeModule.title}
                 moduleDescription={activeModule.description}
                 onInsertBlocks={(blocks) => insertMultipleBlocks(blocks)}
+              />
+            </div>
+          )}
+
+          {/* ABA: IA AVANÇADA CTLABS — COMPLETAR MÓDULOS & AULAS (AUDITORIA + REVISÃO HUMANA) */}
+          {activeCtLabsTab === 'ia_avancada' && (
+            <div className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 max-w-3xl w-full mx-auto pb-28">
+              <CtLabsAiAdvancedPanel
+                modules={effectiveModules}
+                lessons={lessons}
+                onGenerateLessonContent={handleCtLabsGenerateSections}
+                onApproveLesson={handleCtLabsApproveLesson}
               />
             </div>
           )}
