@@ -1,8 +1,13 @@
 import { useState, useCallback } from 'react'
+import { Newspaper } from 'lucide-react'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { CARD_BASE } from '@/lib/designTokens'
 import { useRealtime } from '@/hooks/use-realtime'
 import pb from '@/lib/pocketbase/client'
 import type { NewsItemRecord } from '@/lib/news'
+import { cn } from '@/lib/utils'
 
 export interface UseNewsPublisher {
   items: NewsItemRecord[]
@@ -112,18 +117,35 @@ export function NewsLiveSection() {
   })
 
   if (loading) {
-    return <div className="h-48 rounded-xl border bg-muted/20 animate-pulse" />
+    return <SkeletonCardRows rows={2} />
   }
 
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nenhuma notícia publicada ainda.</p>
+    return (
+      <EmptyState
+        icon={<Newspaper className="h-5 w-5" />}
+        title="Nenhuma notícia publicada ainda"
+        description="Assim que a equipe publicar novidades, elas aparecem aqui em tempo real — sem precisar recarregar."
+      />
+    )
   }
 
   return (
     <div className="space-y-3">
       {items.map((n) => (
-        <article key={n.id} className="rounded-xl border bg-card p-4">
-          <h3 className="font-bold text-foreground">{n.title}</h3>
+        <article
+          key={n.id}
+          className={cn(
+            CARD_BASE,
+            'p-4 transition-[border-color,box-shadow] duration-200 hover:border-primary/30 hover:shadow-md',
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-bold text-foreground">{n.title}</h3>
+            <Badge variant="secondary" className="shrink-0 rounded-md text-[10px] font-bold">
+              Ao vivo
+            </Badge>
+          </div>
           <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{n.content}</p>
         </article>
       ))}

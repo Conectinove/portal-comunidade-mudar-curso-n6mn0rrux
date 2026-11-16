@@ -31,7 +31,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Confetti, EmptyState, Surface } from '@/components/community/CommunityUI'
+import { Confetti, Surface } from '@/components/community/CommunityUI'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { AccessDenied } from '@/components/common/AccessDenied'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { useAuth } from '@/contexts/AuthContext'
@@ -458,26 +459,15 @@ export default function Recompensas() {
             2. CONTEÚDO PRINCIPAL (ESTADOS: LOADING, CATÁLOGO DENSO, RESGATADOS)
             ========================================================= */}
         {loading ? (
-          <Surface className="grid min-h-52 place-items-center rounded-2xl border border-violet-100 dark:border-violet-900/50">
-            <div className="flex flex-col items-center gap-2 text-xs font-bold text-muted-foreground">
-              <LoaderCircle className="h-6 w-6 animate-spin text-violet-600" />
-              <span>Carregando recompensas da comunidade...</span>
-            </div>
-          </Surface>
+          <SkeletonCardRows rows={3} />
         ) : tab === 'rewards' ? (
           <div>
             {filteredRewards.length === 0 ? (
-              <Surface className="p-8 rounded-2xl border border-dashed border-violet-200 dark:border-violet-800 text-center space-y-3">
-                <Gift className="h-9 w-9 mx-auto text-violet-400" />
-                <div className="space-y-1">
-                  <h3 className="text-sm font-black text-foreground">
-                    Nenhuma recompensa encontrada
-                  </h3>
-                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                    Não encontramos itens que correspondam aos filtros selecionados.
-                  </p>
-                </div>
-                <div className="flex items-center justify-center gap-2 pt-1">
+              <EmptyState
+                icon={<Gift className="h-6 w-6" />}
+                title="Nenhuma recompensa encontrada"
+                description="Não encontramos itens que correspondam aos filtros selecionados."
+                action={
                   <Button
                     type="button"
                     variant="outline"
@@ -491,8 +481,8 @@ export default function Recompensas() {
                   >
                     Limpar Filtros
                   </Button>
-                </div>
-              </Surface>
+                }
+              />
             ) : (
               /* GRID DENSO 2–3 COLUNAS com espaçamento reduzido (gap-3) */
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

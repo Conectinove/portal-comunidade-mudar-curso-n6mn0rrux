@@ -15,11 +15,11 @@ import {
   Github,
   Plug,
   Lock,
-  LoaderCircle,
   Settings2,
 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -201,14 +201,7 @@ export default function Configuracoes() {
   }, [])
 
   if (accessOk === null) {
-    return (
-      <div className="grid min-h-64 place-items-center">
-        <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
-          <LoaderCircle className="h-4 w-4 animate-spin text-violet-500" />
-          Carregando configurações…
-        </div>
-      </div>
-    )
+    return <SkeletonCardRows rows={3} />
   }
 
   if (!accessOk) {

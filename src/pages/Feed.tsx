@@ -29,7 +29,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { AdminPostsManagerModal } from '@/components/community/AdminPostsManagerModal'
-import { EmptyState, MemberAvatar } from '@/components/community/CommunityUI'
+import { MemberAvatar } from '@/components/community/CommunityUI'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
 import { EditPostModal } from '@/components/community/EditPostModal'
@@ -1314,52 +1315,26 @@ export default function Feed() {
 
               {/* Lista de Posts */}
               {loading ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="rounded-2xl border border-violet-100 bg-white p-4 dark:border-[#2e285d] dark:bg-[#1E1B4B] animate-pulse space-y-3"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-8 rounded-full bg-violet-100 dark:bg-white/10" />
-                        <div className="space-y-1.5 flex-1">
-                          <div className="h-3 w-32 rounded bg-violet-100 dark:bg-white/10" />
-                          <div className="h-2.5 w-20 rounded bg-violet-50 dark:bg-white/5" />
-                        </div>
-                      </div>
-                      <div className="h-4 w-3/4 rounded bg-violet-100 dark:bg-white/10" />
-                      <div className="space-y-1">
-                        <div className="h-3 w-full rounded bg-violet-50 dark:bg-white/5" />
-                        <div className="h-3 w-5/6 rounded bg-violet-50 dark:bg-white/5" />
-                      </div>
-                    </div>
-                  ))}
-                  <div className="grid place-items-center py-2 text-xs font-bold text-violet-600 dark:text-violet-300">
-                    <span className="flex items-center gap-2">
-                      <LoaderCircle className="animate-spin h-4 w-4" />
-                      Carregando publicações do feed...
-                    </span>
-                  </div>
-                </div>
+                <SkeletonCardRows rows={4} />
               ) : sortedPosts.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/30 p-10 text-center dark:border-violet-900/40 dark:bg-[#1E1B4B]/30 space-y-3">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-                    {activeTypeChip === 'courses' ? (
-                      <GraduationCap className="h-7 w-7" />
+                <EmptyState
+                  icon={
+                    activeTypeChip === 'courses' ? (
+                      <GraduationCap className="h-6 w-6" />
                     ) : activeTypeChip === 'polls' ? (
-                      <BarChart3 className="h-7 w-7" />
+                      <BarChart3 className="h-6 w-6" />
                     ) : activeTypeChip === 'images' ? (
-                      <ImageIcon className="h-7 w-7" />
+                      <ImageIcon className="h-6 w-6" />
                     ) : activeTypeChip === 'pinned' ? (
-                      <Pin className="h-7 w-7" />
+                      <Pin className="h-6 w-6" />
                     ) : activeTypeChip === 'unanswered' ? (
-                      <MessageCircleDashed className="h-7 w-7" />
+                      <MessageCircleDashed className="h-6 w-6" />
                     ) : (
-                      <MessageSquareText className="h-7 w-7" />
-                    )}
-                  </div>
-                  <h3 className="text-base font-black text-foreground">
-                    {activeTypeChip === 'courses'
+                      <MessageSquareText className="h-6 w-6" />
+                    )
+                  }
+                  title={
+                    activeTypeChip === 'courses'
                       ? 'Nenhuma publicação com curso divulgado por aqui'
                       : activeTypeChip === 'polls'
                         ? 'Nenhuma enquete encontrada'
@@ -1371,10 +1346,10 @@ export default function Feed() {
                               ? 'Nenhuma publicação sem resposta'
                               : hasActiveFilters
                                 ? 'Nenhum resultado encontrado para esta busca'
-                                : 'Ainda não há publicações no feed'}
-                  </h3>
-                  <p className="mx-auto max-w-sm text-xs text-muted-foreground leading-relaxed">
-                    {activeTypeChip === 'courses'
+                                : 'Ainda não há publicações no feed'
+                  }
+                  description={
+                    activeTypeChip === 'courses'
                       ? 'Assim que um administrador divulgar um curso com botão de compra, ele aparece aqui.'
                       : activeTypeChip === 'polls'
                         ? 'Participe das enquetes da comunidade — volte mais tarde ou crie a sua.'
@@ -1388,39 +1363,41 @@ export default function Feed() {
                                 ? 'Tente ajustar os termos pesquisados, limpar filtros de período ou selecionar outra categoria temática.'
                                 : isAdmin
                                   ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
-                                  : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'}
-                  </p>
-                  {hasActiveFilters ? (
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('')
-                        setSearchFilters({
-                          query: '',
-                          period: 'all',
-                          sort: 'recent',
-                          mediaOnly: false,
-                          typeChip: 'all',
-                        })
-                      }}
-                      variant="outline"
-                      className="rounded-full text-xs font-bold gap-1.5 border-violet-300 dark:border-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950/40"
-                    >
-                      Limpar Filtros de Busca
-                    </Button>
-                  ) : (
-                    isAdmin && (
+                                  : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'
+                  }
+                  action={
+                    hasActiveFilters ? (
                       <Button
                         type="button"
-                        onClick={() => setCreateModalOpen(true)}
-                        className="rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-5 text-xs font-black text-white shadow-md hover:opacity-95 gap-1.5"
+                        onClick={() => {
+                          setSearchQuery('')
+                          setSearchFilters({
+                            query: '',
+                            period: 'all',
+                            sort: 'recent',
+                            mediaOnly: false,
+                            typeChip: 'all',
+                          })
+                        }}
+                        variant="outline"
+                        className="rounded-full text-xs font-bold gap-1.5 border-violet-300 dark:border-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950/40"
                       >
-                        <Plus className="h-4 w-4" />
-                        Criar Primeiro Post
+                        Limpar Filtros de Busca
                       </Button>
+                    ) : (
+                      isAdmin && (
+                        <Button
+                          type="button"
+                          onClick={() => setCreateModalOpen(true)}
+                          className="rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-5 text-xs font-black text-white shadow-md hover:opacity-95 gap-1.5"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Criar Primeiro Post
+                        </Button>
+                      )
                     )
-                  )}
-                </div>
+                  }
+                />
               ) : (
                 <div className="space-y-3 sm:space-y-4">
                   {sortedPosts.map((post) => {

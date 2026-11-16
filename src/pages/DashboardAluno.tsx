@@ -44,7 +44,12 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { EmptyState } from '@/components/design/PortalPrimitives'
 import { cn } from '@/lib/utils'
+
+const METRIC_CARD_CLASS =
+  'rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs transition-colors duration-200 dark:border-violet-900/40 dark:bg-card/80'
+
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { isMasterAdmin } from '@/lib/roles'
@@ -1082,7 +1087,7 @@ export default function DashboardAluno() {
 
           {/* Resumo de métricas rápidas (4 cards) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 pt-1">
-            <div className="rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs dark:border-violet-900/40 dark:bg-card/80">
+            <div className={cn(METRIC_CARD_CLASS, 'grid min-h-[44px] place-items-center')}>
               <span className="block text-[10px] font-bold text-muted-foreground uppercase">
                 Aulas Concluídas
               </span>
@@ -1090,8 +1095,7 @@ export default function DashboardAluno() {
                 {completedLessons.length}
               </strong>
             </div>
-
-            <div className="rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs dark:border-violet-900/40 dark:bg-card/80">
+            <div className={cn(METRIC_CARD_CLASS, 'grid min-h-[44px] place-items-center')}>
               <span className="block text-[10px] font-bold text-muted-foreground uppercase">
                 Em Andamento
               </span>
@@ -1099,8 +1103,7 @@ export default function DashboardAluno() {
                 {inProgressLessons.length}
               </strong>
             </div>
-
-            <div className="rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs dark:border-violet-900/40 dark:bg-card/80">
+            <div className={cn(METRIC_CARD_CLASS, 'grid min-h-[44px] place-items-center')}>
               <span className="block text-[10px] font-bold text-muted-foreground uppercase">
                 Horas Semanais
               </span>
@@ -1108,8 +1111,7 @@ export default function DashboardAluno() {
                 {weeklyHours}h
               </strong>
             </div>
-
-            <div className="rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs dark:border-violet-900/40 dark:bg-card/80">
+            <div className={cn(METRIC_CARD_CLASS, 'grid min-h-[44px] place-items-center')}>
               <span className="block text-[10px] font-bold text-muted-foreground uppercase">
                 Certificados
               </span>
@@ -1447,9 +1449,17 @@ export default function DashboardAluno() {
               ))}
 
               {communityPosts.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-violet-200 p-4 text-center text-xs text-muted-foreground dark:border-violet-900">
-                  Nenhuma postagem recente. Seja o primeiro a compartilhar!
-                </div>
+                <EmptyState
+                  className="p-6"
+                  icon={<MessageCircle className="h-5 w-5" />}
+                  title="Nenhuma postagem recente"
+                  description="Seja o primeiro a compartilhar no feed da comunidade."
+                  action={
+                    <Button asChild size="sm" className="rounded-full text-xs font-bold">
+                      <Link to="/comunidade/feed">Ir para o feed</Link>
+                    </Button>
+                  }
+                />
               )}
             </div>
           </div>

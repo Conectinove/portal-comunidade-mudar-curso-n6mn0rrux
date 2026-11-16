@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader, Surface } from '@/components/community/CommunityUI'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { Button } from '@/components/ui/button'
@@ -308,21 +309,16 @@ export default function Eventos() {
 
       {/* Conteúdo Principal */}
       {loading ? (
-        <div className="grid min-h-52 place-items-center">
-          <LoaderCircle className="animate-spin text-violet-500 h-8 w-8" />
-        </div>
+        <SkeletonCardRows rows={3} />
       ) : (
         <div className="space-y-6">
           {/* Grid de Cards de Eventos Próximos */}
           {upcomingList.length === 0 && pastList.length === 0 ? (
-            <Surface className="p-12 text-center">
-              <CalendarDays className="mx-auto h-10 w-10 text-muted-foreground/50 mb-3" />
-              <h3 className="text-base font-black">Nenhum evento encontrado</h3>
-              <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                Não há eventos agendados com os filtros atuais. Fique atento às novidades da
-                comunidade!
-              </p>
-            </Surface>
+            <EmptyState
+              icon={<CalendarDays className="h-6 w-6" />}
+              title="Nenhum evento encontrado"
+              description="Não há eventos agendados com os filtros atuais. Fique atento às novidades da comunidade!"
+            />
           ) : (
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {upcomingList.map((ev) => {

@@ -88,7 +88,7 @@ import { OnboardingChecklistCard } from '@/components/community/OnboardingCheckl
 import { ContinueLearningCard } from '@/components/classroom/ContinueLearningCard'
 import { moodMeta } from '@/types/community'
 import { Confetti, MemberAvatar, MoodPicker, Surface } from '@/components/community/CommunityUI'
-import { GestaoModuleSkeleton } from '@/components/admin/GestaoModuleSkeleton'
+import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { AnimatedCounter } from '@/components/community/AnimatedCounter'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
@@ -698,7 +698,7 @@ export default function Index() {
   if (loading) {
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
-        <GestaoModuleSkeleton count={3} message="Carregando portal da comunidade..." />
+        <SkeletonCardRows rows={3} />
       </div>
     )
   }

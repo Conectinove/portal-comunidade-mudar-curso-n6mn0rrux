@@ -41,6 +41,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
+import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
 import { getCommunityPermissions } from '@/services/communityPermissionsService'
@@ -927,9 +928,7 @@ export default function Grupos() {
       )}
 
       {loading ? (
-        <div className="grid min-h-52 place-items-center">
-          <LoaderCircle className="animate-spin text-violet-500" />
-        </div>
+        <SkeletonCardRows rows={3} />
       ) : (
         <div className="cards-grid lg:grid-cols-3">
           {groups.map((group) => {

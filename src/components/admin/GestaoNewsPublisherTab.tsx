@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useNewsPublisher } from '@/hooks/useNewsPublisher'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import type { NewsItemRecord } from '@/lib/news'
 
 interface NewsForm {
@@ -80,19 +81,24 @@ export function GestaoNewsPublisherTab() {
         </CardHeader>
         <CardContent className="space-y-3">
           {loading ? (
-            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Carregando notícias…
-            </div>
+            <SkeletonCardRows rows={2} />
           ) : items.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Nenhuma notícia criada ainda. Clique em “Nova notícia” para começar.
-            </p>
+            <EmptyState
+              icon={<Newspaper className="h-5 w-5" />}
+              title="Nenhuma notícia criada ainda"
+              description="Publique a primeira novidade para a comunidade — ela aparece ao vivo no /comunidade, sem recarregar."
+              action={
+                <Button size="sm" className="gap-1.5" onClick={openCreate}>
+                  <Plus className="h-4 w-4" />
+                  Nova notícia
+                </Button>
+              }
+            />
           ) : (
             items.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 p-4"
+                className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/30 p-4 transition-colors duration-200 hover:border-primary/30 sm:flex-row sm:items-start sm:justify-between"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
