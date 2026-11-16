@@ -284,6 +284,10 @@ export interface PostEmbedItem {
   type: 'youtube' | 'vimeo' | 'spotify' | 'instagram' | 'twitter' | 'custom'
   url: string
   caption?: string
+  /** Largura salva (px) da incorporação nativa; ausente = responsiva 16:9 */
+  embed_width?: number
+  /** Altura salva (px) da incorporação nativa; ausente = responsiva 16:9 */
+  embed_height?: number
 }
 
 export interface PostBroadcastStatus {
