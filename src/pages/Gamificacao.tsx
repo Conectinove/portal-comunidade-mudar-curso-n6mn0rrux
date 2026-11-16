@@ -30,6 +30,7 @@ import {
 import { fetchUserBadges, type Badge } from '@/services/badgeService'
 import { getRanking, type RankingItem } from '@/services/rankingService'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { Progress } from '@/components/ui/progress'
 import { Badge as UiBadge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -106,6 +107,14 @@ export const GamificacaoPage: React.FC = () => {
   const progressPercent = nextLvl
     ? Math.min(100, Math.round((xpCurrentInLevel / xpNeeded) * 100))
     : 100
+
+  if (loading) {
+    return (
+      <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-8">
+        <SkeletonCardRows rows={6} />
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in-50 duration-300">
@@ -417,10 +426,12 @@ export const GamificacaoPage: React.FC = () => {
             </CardHeader>
             <CardContent>
               {history.length === 0 ? (
-                <div className="text-center py-8 text-xs text-muted-foreground">
-                  Nenhum registro de XP recente encontrado. Conclua uma aula para ganhar seus
-                  primeiros pontos!
-                </div>
+                <EmptyState
+                  className="py-6"
+                  icon={<Clock className="h-5 w-5" />}
+                  title="Nenhum registro de XP recente"
+                  description="Conclua uma aula para ganhar seus primeiros pontos!"
+                />
               ) : (
                 <div className="space-y-3">
                   {history.map((h) => (
