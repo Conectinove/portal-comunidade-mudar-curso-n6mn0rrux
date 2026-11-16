@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { EMBED_SIZE_MIN, EMBED_SIZE_PRESETS, clampEmbedSize } from '@/lib/embedPermissions'
 import { resolveEmbedSource } from '@/lib/embedResolver'
+import { EmbedNativeRenderer } from './EmbedNativeRenderer'
 
 export interface EmbedInsertResult {
   url: string
