@@ -72,6 +72,8 @@ import {
   type BrainSearchSort,
 } from '@/services/magicAuthorBrainSearch'
 import { listConnectors } from '@/lib/skipConnectors'
+import { logBrainSearchUsage } from '@/services/magicAuthorBrainUsage'
+import { dispatchBrainSavedSearchToCrm } from '@/services/brainSavedSearchCrmDispatch'
 
 // Fontes oferecidas no menu "Fonte" da busca (mesmas chaves dos chips)
 const SOURCE_OPTIONS: { key: string; label: string }[] = [
@@ -180,6 +182,22 @@ export function MagicAuthorBrainHome({
     return () => clearTimeout(t)
   }, [searchQuery])
 
+  // Telemetria de uso da busca (fire-and-forget): registra quando o debounce
+  // conclui com termo não vazio. Nunca quebra a busca.
+  useEffect(() => {
+    if (!debouncedQuery) return
+    void logBrainSearchUsage({
+      term: debouncedQuery,
+      sources: activeChipFilter === 'todos' ? [] : [activeChipFilter],
+      period: searchPeriod,
+      sort: searchSort,
+      resultsCount: searchMatches.length,
+    }).catch(() => {
+      // fire-and-forget: falha de telemetria não pode quebrar a busca
+    })
+    // searchMatches fica fora de propósito: logar 1x por termo/filtro concluído
+  }, [debouncedQuery, activeChipFilter, searchPeriod, searchSort])
+
   // Toast / feedback de conexão no canto inferior direito estilo Genspark
   // Aparece somente quando uma conta Gmail está de fato conectada
   const [gmailToastVisible, setGmailToastVisible] = useState(false)
@@ -282,6 +300,16 @@ export function MagicAuthorBrainHome({
       }
       toast.success(`Busca "${savedName.trim()}" salva nos favoritos!`)
       setSaveDialogOpen(false)
+      // Evento CRM (fire-and-forget): o salvamento nunca deve falhar por causa do CRM
+      void dispatchBrainSavedSearchToCrm({
+        name: savedName.trim(),
+        query: searchQuery.trim(),
+        source: activeChipFilter === 'todos' ? null : activeChipFilter,
+        period: searchPeriod,
+        sort: searchSort,
+      }).catch(() => {
+        // silencioso: sem URL de CRM real o dispatcher registra aguardando_crm
+      })
       setSavedName('')
       reloadSavedSearches()
     } finally {

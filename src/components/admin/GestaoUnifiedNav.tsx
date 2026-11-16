@@ -43,6 +43,7 @@ import {
   Target,
   Mail,
   Activity,
+  Plug,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -763,6 +764,22 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     icon: Globe,
     badgeColor: 'blue',
     description: 'Ativação e credenciais de CRM Webhook, Suri WhatsApp, Anúncios e Admin Master',
+  },
+  {
+    id: 'integracoes',
+    label: 'Integrações (Diagnóstico)',
+    category: 'configuracoes',
+    icon: Plug,
+    badgeColor: 'emerald',
+    description: 'Status real por integração: Asaas, Suri, CRM, Plataformas de Anúncios e Drive',
+  },
+  {
+    id: 'busca-metricas',
+    label: 'Métricas de Busca',
+    category: 'configuracoes',
+    icon: Search,
+    badgeColor: 'violet',
+    description: 'Uso real da busca do Segundo Cérebro: termos, fontes e buscas salvas',
   },
   {
     id: 'notificacoes-email',

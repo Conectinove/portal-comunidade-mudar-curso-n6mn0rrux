@@ -37,8 +37,10 @@ import {
   Loader2,
   Bell,
   Upload,
+  Plug,
+  FolderSearch,
 } from 'lucide-react'
-import { Store, Target } from 'lucide-react'
+import { Store, Target, Globe } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -84,6 +86,8 @@ import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab'
 import { AdminEmailNotificationsTab } from '@/components/admin/AdminEmailNotificationsTab'
 import { AdminCentralIntegracoesTab } from '@/components/admin/AdminCentralIntegracoesTab'
 import { AdminCampanhasDashboardTab } from '@/components/admin/AdminCampanhasDashboardTab'
+import { IntegracoesDashboardTab } from '@/components/admin/IntegracoesDashboardTab'
+import { BuscaMetricsTab } from '@/components/admin/BuscaMetricsTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
 import { AdminSubmissoesReportTab } from '@/components/admin/AdminSubmissoesReportTab'
@@ -260,6 +264,8 @@ export default function Gestao() {
         'relatorio-submissoes',
         'notificacoes-email',
         'central-integracoes',
+        'integracoes',
+        'busca-metricas',
         'campanhas',
         'turmas',
         'painel',
@@ -308,6 +314,7 @@ export default function Gestao() {
         'importar-alunos',
         'marketing-ai-tools',
         'central-integracoes',
+        'integracoes',
       ]
     }
     return []
@@ -1360,11 +1367,29 @@ export default function Gestao() {
         <TabsList className="flex w-full overflow-x-auto rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1 scrollbar-none">
           {(isAdminMaster || isVendedor) && (
             <TabsTrigger
-              value="portal-vendas"
+              value="central-integracoes"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
             >
-              <Store className="h-4 w-4" />
-              Portal de Vendas
+              <Globe className="h-4 w-4 text-blue-500 data-[state=active]:text-white" />
+              Central de Integrações
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="integracoes"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <Plug className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              Integrações
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="busca-metricas"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <FolderSearch className="h-4 w-4 text-indigo-500 data-[state=active]:text-white" />
+              Métricas de Busca
             </TabsTrigger>
           )}
           {(isAdminMaster || isVendedor) && (
@@ -2909,6 +2934,24 @@ export default function Gestao() {
         {(isAdminMaster || isVendedor) && (
           <TabsContent value="central-integracoes" className="space-y-6">
             <AdminCentralIntegracoesTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA INTEGRAÇÕES — DIAGNÓSTICO REAL POR INTEGRAÇÃO (ADMIN MASTER) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="integracoes" className="space-y-6">
+            <IntegracoesDashboardTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA MÉTRICAS DE BUSCA — USO REAL DA BUSCA DO SEGUNDO CÉREBRO    */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="busca-metricas" className="space-y-6">
+            <BuscaMetricsTab />
           </TabsContent>
         )}
 
