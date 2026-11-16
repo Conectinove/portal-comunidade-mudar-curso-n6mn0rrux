@@ -719,6 +719,8 @@ export type NotificationRecord = RecordModel & {
   title: string
   body?: string
   read: boolean
+  type?: string
+  link?: string
 }
 
 export type ChatRoomRecord = RecordModel & {

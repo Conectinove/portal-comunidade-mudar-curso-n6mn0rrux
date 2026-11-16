@@ -241,7 +241,7 @@ export default function Layout() {
   useEffect(() => {
     if (!user) return
     void listNotifications()
-      .then(setNotifications)
+      .then((result) => setNotifications(result.items))
       .catch(() => setNotifications([]))
   }, [user])
 
@@ -859,7 +859,12 @@ export default function Layout() {
                       to="/comunidade/notificacoes"
                     >
                       <Bell className="h-4 w-4 text-violet-500" />
-                      Tipos de Notificações
+                      Central de Notificações
+                      {unread > 0 && (
+                        <span className="ml-auto inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 px-1.5 text-[10px] font-black text-white">
+                          {unread > 99 ? '99+' : unread}
+                        </span>
+                      )}
                     </Link>
                     <Link className="popover-menu-item" to="/comunidade/minha-conta">
                       <ShieldCheck className="h-4 w-4 text-muted-foreground" />
@@ -1436,7 +1441,12 @@ export default function Layout() {
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/notificacoes">
                 <Bell />
-                Tipos de Notificações
+                Central de Notificações
+                {unread > 0 && (
+                  <span className="ml-auto inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 px-1.5 text-[10px] font-black text-white">
+                    {unread > 99 ? '99+' : unread}
+                  </span>
+                )}
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/minha-conta">
                 <ShieldCheck />

@@ -1457,11 +1457,16 @@ export async function toggleCommentLike(
   }
 }
 
-export async function listNotifications(): Promise<NotificationRecord[]> {
+export async function listNotifications(
+  page = 1,
+  perPage = 8,
+): Promise<{ items: NotificationRecord[]; totalItems: number; totalPages: number }> {
+  const userId = pb.authStore.record?.id
+  const filter = userId ? `user = "${userId}"` : ''
   return pb
     .collection<NotificationRecord>('notifications')
-    .getList(1, 8, { sort: '-created' })
-    .then((r) => r.items)
+    .getList(page, perPage, { sort: '-created', filter, requestKey: null })
+    .then((r) => ({ items: r.items, totalItems: r.totalItems, totalPages: r.totalPages }))
 }
 
 export async function markNotificationRead(id: string) {
