@@ -3623,7 +3623,7 @@ export function MagicAuthorModal({
         onClose={() => setMagicVideoModalOpen(false)}
         moduleTitle={activeModule.title}
         moduleDescription={activeModule.description}
-        courseSlug="domine-informatica"
+        courseSlug={currentCourseSlug}
         moduleId={activeModuleId}
         onSaveBlock={(data) => {
           insertBlock({
@@ -3714,7 +3714,7 @@ export function MagicAuthorModal({
         courseSlug={currentCourseSlug}
         onSave={async () => {
           try {
-            const config = await getCourseEnabledBlocks(currentCourseSlug || 'domine-informatica')
+            const config = await getCourseEnabledBlocks(currentCourseSlug)
             if (config) {
               setCourseBlocksConfig(config)
             }
