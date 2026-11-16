@@ -75,6 +75,8 @@ import { MagicAuthorToolbar } from '@/components/classroom/MagicAuthorToolbar'
 import { MagicAuthorAiStudio } from '@/components/classroom/MagicAuthorAiStudio'
 import { MagicAuthorEducationalModels } from '@/components/classroom/MagicAuthorEducationalModels'
 import { MagicAuthorImport } from '@/components/classroom/MagicAuthorImport'
+import { MagicAuthorDriveImport } from '@/components/classroom/MagicAuthorDriveImport'
+import { logMagicAuthorUsage } from '@/services/magicAuthorUsage'
 import type { ExtractedLessonContent } from '@/lib/documentTextExtractor'
 import type { ModuleTemplateRecord } from '@/services/templatesService'
 import {
@@ -411,6 +413,8 @@ export function MagicAuthorModal({
       // Recarrega a lista de quizzes da aba Avaliações
       const refreshed = await listQuizzes(true)
       setAvailableQuizzes(refreshed)
+      // Telemetria fire-and-forget (nunca bloqueia a ação do usuário)
+      void logMagicAuthorUsage('quiz_gerado', `${moduleTitle} — ${questions.length} pergunta(s)`)
       toast.success(`Quiz gerado com ${questions.length} perguntas e salvo na aba Avaliações!`)
     } catch (err) {
       console.error('Erro ao gerar quiz a partir dos blocos:', err)
@@ -434,6 +438,11 @@ export function MagicAuthorModal({
         blocks: currentBlocks,
       })
       if (ok) {
+        // Telemetria fire-and-forget (nunca bloqueia a ação do usuário)
+        void logMagicAuthorUsage(
+          'pdf_exportado',
+          `${activeModule.title || 'Módulo sem título'} — ${currentBlocks.length} bloco(s)`,
+        )
         toast.success('Janela de impressão aberta — escolha "Salvar como PDF".')
       } else {
         toast.error('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
@@ -1501,6 +1510,11 @@ export function MagicAuthorModal({
 
       setAiPrompt('')
       setAiPopoverOpen(false)
+      // Telemetria fire-and-forget (nunca bloqueia a ação do usuário)
+      void logMagicAuthorUsage(
+        'modulo_gerado_turbo',
+        `${activeModule.title || 'Módulo'} — ${mode === 'topics' ? 'tópicos' : 'texto'}: ${promptText.slice(0, 120)}`,
+      )
     } catch (err: any) {
       console.error('Falha na geração de conteúdo por IA:', err)
       const msg = err?.message || 'Falha na comunicação com o motor de IA. Verifique sua conexão.'
@@ -2128,10 +2142,16 @@ export function MagicAuthorModal({
             </div>
           )}
 
-          {/* ABA: IMPORTAR ARQUIVO (12 FORMATOS CTLABS) */}
+          {/* ABA: IMPORTAR ARQUIVO (12 FORMATOS CTLABS + GOOGLE DRIVE) */}
           {activeCtLabsTab === 'importar' && (
-            <div className="flex-1 overflow-y-auto py-6">
+            <div className="flex-1 overflow-y-auto py-6 space-y-4">
               <MagicAuthorImport onInsertBlocks={(blocks) => insertMultipleBlocks(blocks)} />
+              <div className="max-w-3xl mx-auto px-4">
+                <MagicAuthorDriveImport
+                  moduleTitle={activeModule.title}
+                  onInsertBlocks={(blocks) => insertMultipleBlocks(blocks)}
+                />
+              </div>
             </div>
           )}
 
