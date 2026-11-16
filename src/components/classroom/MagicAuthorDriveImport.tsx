@@ -68,7 +68,12 @@ export function htmlToMagicBlocks(html: string): Omit<MagicAuthorBlock, 'id'>[] 
         if (/^h[1-6]$/.test(tag)) {
           const title = clean(el.textContent || '')
           if (title) {
-            blocks.push({ type: 'heading', level: Number(tag[1]), title })
+            // Nível de heading restrito a 1..6 (tipo MagicAuthorBlock['level'])
+            blocks.push({
+              type: 'heading',
+              level: Math.min(6, Math.max(1, Number(tag[1]))) as 1 | 2 | 3 | 4 | 5 | 6,
+              title,
+            })
           }
         } else if (tag === 'ul' || tag === 'ol') {
           const items = Array.from(el.querySelectorAll('li'))
@@ -135,7 +140,8 @@ export function htmlToMagicBlocks(html: string): Omit<MagicAuthorBlock, 'id'>[] 
       const listItemMatch = line.match(/^[•\-*]|\d+[.)]\s+/)
       if (headingMatch) {
         flushList()
-        blocks.push({ type: 'heading', level: headingMatch[1].length, title: headingMatch[2] })
+        const level = Math.min(Math.max(headingMatch[1].length, 1), 6) as 1 | 2 | 3 | 4 | 5 | 6
+        blocks.push({ type: 'heading', level, title: headingMatch[2] })
       } else if (listItemMatch) {
         listBuffer.push(line.replace(/^[•\-*]|\d+[.)]\s+/, '').trim())
       } else {
