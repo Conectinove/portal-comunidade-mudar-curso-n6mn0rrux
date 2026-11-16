@@ -663,7 +663,7 @@ export function EdicaoAvancadaTypingLabModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl max-h-[92vh] flex flex-col p-0 overflow-hidden border-violet-200 dark:border-violet-900 bg-white dark:bg-neutral-900 rounded-[24px] shadow-2xl">
+      <DialogContent className="dialog-fullscreen-mobile max-w-5xl max-h-[92vh] flex flex-col p-0 overflow-hidden border-violet-200 dark:border-violet-900 bg-white dark:bg-neutral-900 rounded-[24px] shadow-2xl">
         <DialogHeader className="p-6 pb-3 border-b border-neutral-100 dark:border-neutral-800 bg-violet-50/50 dark:bg-violet-950/20">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white shadow-xs">

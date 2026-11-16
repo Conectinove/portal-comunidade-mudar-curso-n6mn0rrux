@@ -700,6 +700,54 @@
     max-width: 100%;
   }
 }
+/* 1b. Em CELULARES (<640px), grids e abas definidos sem breakpoint colapsam
+   para 1 coluna (kpis, pódios de 3-4 colunas, TabsList de 3+ abas). Pares de
+   2 colunas e calendários (7) são preservados porque cabem na largura. */
+@media (max-width: 639px) {
+  .community-card [class*='grid-cols-'],
+  [role='dialog'] [class*='grid-cols-'],
+  [role='tablist'][class*='grid-cols-'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .community-card [class*='grid-cols-2'],
+  [role='dialog'] [class*='grid-cols-2'],
+  .community-card [class*='grid-cols-7'],
+  [role='dialog'] [class*='grid-cols-7'],
+  [role='tablist'][class*='grid-cols-2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .community-card [class*='grid-cols-7'],
+  [role='dialog'] [class*='grid-cols-7'] {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  /* Grids 3+ que vivem FORA de cards também colapsam (ex.: pódio inline) */
+  main > * [class*='grid-cols-3'],
+  main > * [class*='grid-cols-4'],
+  main > * [class*='grid-cols-5'],
+  main > * [class*='grid-cols-6'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* TabsList horizontais (role=tablist) SEMPRE rolam, nunca espremem */
+  [role='tablist'] {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+  [role='tablist']::-webkit-scrollbar {
+    display: none;
+  }
+  [role='tablist'] [role='tab'] {
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+  /* TabsList com grid-cols-N no mobile: vira flex rolável em vez de N colunas */
+  [role='tablist'].grid {
+    display: flex;
+  }
+}
 
 /* 2. Modais grandes viram folha de tela cheia (bottom-sheet) abaixo de 640px.
    Vale para qualquer Dialog cuja largura no desktop seja >= 4xl (modais de
@@ -709,7 +757,13 @@
   [data-radix-popper-content-wrapper] {
     max-width: calc(100vw - 1rem) !important;
   }
-  .dialog-fullscreen-mobile {
+  .dialog-fullscreen-mobile,
+  /* Qualquer DialogContent largo (>= 4xl) vira folha deslizante de baixo,
+     incluindo os que não receberam a classe utilitária. */
+  [role="dialog"][class*="max-w-4xl"],
+  [role="dialog"][class*="max-w-5xl"],
+  [role="dialog"][class*="max-w-6xl"],
+  [role="dialog"][class*="max-w-7xl"] {
     position: fixed;
     inset: 0;
     left: 0 !important;
@@ -727,7 +781,11 @@
     animation: sheet-slide-up-mobile 0.28s cubic-bezier(0.32, 0.72, 0, 1) both;
     overflow-y: auto;
   }
-  .dialog-fullscreen-mobile::before {
+  .dialog-fullscreen-mobile::before,
+  [role='dialog'][class*='max-w-4xl']::before,
+  [role='dialog'][class*='max-w-5xl']::before,
+  [role='dialog'][class*='max-w-6xl']::before,
+  [role='dialog'][class*='max-w-7xl']::before {
     /* alça visual de bottom-sheet */
     content: '';
     position: sticky;
@@ -740,6 +798,20 @@
     border-radius: 9999px;
     background: currentColor;
     opacity: 0.25;
+  }
+  /* Exceção: quem quiser manter o diálogo central no mobile usa esta classe */
+  .dialog-center-keep-mobile:not(.dialog-fullscreen-mobile) {
+    position: fixed !important;
+    left: 50% !important;
+    top: 50% !important;
+    inset: auto;
+    transform: translate(-50%, -50%) !important;
+    width: calc(100vw - 1.5rem);
+    max-width: calc(100vw - 1.5rem);
+    height: auto;
+    max-height: 92dvh;
+    border-radius: 1rem;
+    animation: none;
   }
 }
 

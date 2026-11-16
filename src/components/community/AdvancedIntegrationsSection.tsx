@@ -1739,7 +1739,7 @@ export function AdvancedIntegrationsSection() {
 
       {/* MODAL 1: Nova Incorporação / Editar Incorporação */}
       <Dialog open={newEmbedModalOpen} onOpenChange={setNewEmbedModalOpen}>
-        <DialogContent className="max-w-lg rounded-3xl p-6 bg-white dark:bg-card border-violet-100 dark:border-violet-900/40">
+        <DialogContent className="dialog-fullscreen-mobile max-w-lg rounded-3xl p-6 bg-white dark:bg-card border-violet-100 dark:border-violet-900/40">
           <DialogHeader>
             <DialogTitle className="text-base font-black text-slate-900 dark:text-white">
               {editingEmbed ? 'Editar Incorporação' : 'Nova Incorporação'}

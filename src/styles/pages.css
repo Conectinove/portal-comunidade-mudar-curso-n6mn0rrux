@@ -394,6 +394,28 @@
   .badge-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Pódio empilha no mobile (evita colunas espremidas e overflow) */
+  .podium {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    min-height: 0;
+    gap: 14px;
+  }
+  .podium-item {
+    order: initial !important;
+  }
+  .podium-item .podium-base {
+    padding: 12px 8px;
+  }
+  .podium-item strong {
+    font-size: 13px;
+  }
+  /* Linhas de ranking: XP/resumo quebra para a linha de baixo sem estourar */
+  .ranking-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 10px;
+  }
 }
 @media (max-width: 520px) {
   .reward-grid,

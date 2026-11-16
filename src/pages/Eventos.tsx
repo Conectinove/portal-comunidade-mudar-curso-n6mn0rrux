@@ -488,7 +488,7 @@ export default function Eventos() {
 
       {/* Modal de Criação de Evento (Professor / Admin Master) */}
       <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
-        <DialogContent className="max-w-lg rounded-3xl">
+        <DialogContent className="dialog-mobile-sheet max-w-lg rounded-3xl">
           <form onSubmit={handleCreateEvent}>
             <DialogHeader>
               <DialogTitle className="font-black text-lg">
