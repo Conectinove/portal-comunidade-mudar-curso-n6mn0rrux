@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Loader2, Newspaper, Pencil, Plus, Trash2 } from 'lucide-react'
+import { BellRing, Loader2, Newspaper, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -113,6 +113,20 @@ export function GestaoNewsPublisherTab() {
                     >
                       {item.published ? 'Publicada' : 'Rascunho'}
                     </Badge>
+                    {item.published && item.notified && (
+                      <Badge
+                        variant="outline"
+                        className="gap-1 border-violet-500/50 text-violet-600"
+                        title={
+                          typeof item.notified_count === 'number'
+                            ? `Notificações enviadas para ${item.notified_count} usuário(s)`
+                            : 'Notificações enviadas'
+                        }
+                      >
+                        <BellRing className="h-3 w-3" />
+                        Notificado
+                      </Badge>
+                    )}
                   </div>
                   <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-sm text-muted-foreground">
                     {item.content}

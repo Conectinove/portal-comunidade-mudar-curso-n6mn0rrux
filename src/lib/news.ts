@@ -13,6 +13,9 @@ export interface NewsItemRecord extends RecordModel {
   content: string
   published: boolean
   destaque?: boolean
+  notified?: boolean
+  notified_at?: string
+  notified_count?: number
   criado_por: string
   criado_por_nome?: string
   expand?: {
