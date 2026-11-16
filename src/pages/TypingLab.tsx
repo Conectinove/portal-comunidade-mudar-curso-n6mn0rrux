@@ -3701,7 +3701,73 @@ export default function TypingLabPage() {
           currentWpm={currentMetrics.wpm || lastSavedSession?.wpm || bestWpm}
           currentAccuracy={currentMetrics.accuracy || lastSavedSession?.accuracy || 0}
         />
-      )}{' '}
+      )}
+      {/* Modal 7: Galeria de Modelos (destrava o botão "Modelos" do header) */}
+      <Dialog open={showGalleryModal} onOpenChange={setShowGalleryModal}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-black">
+              <Layers className="w-4 h-4 text-violet-600" />
+              Galeria de Modelos de Exercício
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 pb-1">
+            {TEMPLATES_GALLERY.map((tpl, idx) => (
+              <div
+                key={`${tpl.title}-${idx}`}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">
+                    {tpl.title}
+                  </p>
+                  <p className="text-xs text-neutral-500 truncate">
+                    {tpl.category || 'Modelo'} {tpl.context ? `· ${tpl.context}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs font-bold"
+                    onClick={() => handleCreateFromTemplate(tpl)}
+                  >
+                    Abrir no Editor
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white"
+                    onClick={() => handleUseTemplate(tpl)}
+                  >
+                    Usar na prática
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+      {/* Modal 8: Metas de Digitação do Aluno */}
+      {user && (
+        <TypingGoalModal
+          open={showGoalModal}
+          onOpenChange={setShowGoalModal}
+          userId={user.id}
+          currentGoal={userGoal}
+          onSaved={(savedGoal) => {
+            setUserGoal(savedGoal)
+            refreshStats()
+          }}
+        />
+      )}
+      {/* Modal 9: Importação de Desempenho Externo */}
+      <ImportPerformanceModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImportComplete={refreshStats}
+      />
     </div>
   )
 }
