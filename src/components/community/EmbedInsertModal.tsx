@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { EMBED_SIZE_PRESETS, clampEmbedSize } from '@/lib/embedPermissions'
+import { EMBED_SIZE_MIN, EMBED_SIZE_PRESETS, clampEmbedSize } from '@/lib/embedPermissions'
 import { resolveEmbedSource } from '@/lib/embedResolver'
 
 export interface EmbedInsertResult {
@@ -52,8 +52,8 @@ export function EmbedInsertModal({ open, onOpenChange, onInsert }: EmbedInsertMo
       setCaption('')
       setSizeMode('preset')
       setPresetId(EMBED_SIZE_PRESETS[0].id)
-      setWidth(String(EMBED_SIZE_PRESETS[0].width))
-      setHeight(String(EMBED_SIZE_PRESETS[0].height))
+      setWidth(String(EMBED_SIZE_PRESETS[0].size.width))
+      setHeight(String(EMBED_SIZE_PRESETS[0].size.height))
     }
   }, [open])
 
@@ -61,12 +61,21 @@ export function EmbedInsertModal({ open, onOpenChange, onInsert }: EmbedInsertMo
 
   const currentPreset = EMBED_SIZE_PRESETS.find((p) => p.id === presetId) ?? EMBED_SIZE_PRESETS[0]
 
+  const customPreviewSize = useMemo(
+    () =>
+      clampEmbedSize({
+        width: Number(width) || EMBED_SIZE_MIN.width,
+        height: Number(height) || EMBED_SIZE_MIN.height,
+      }),
+    [width, height],
+  )
+
   const applyPreset = (id: string) => {
     setPresetId(id)
     const preset = EMBED_SIZE_PRESETS.find((p) => p.id === id)
     if (preset) {
-      setWidth(String(preset.width))
-      setHeight(String(preset.height))
+      setWidth(String(preset.size.width))
+      setHeight(String(preset.size.height))
     }
   }
 
@@ -84,16 +93,16 @@ export function EmbedInsertModal({ open, onOpenChange, onInsert }: EmbedInsertMo
       return
     }
     const isFull = width.trim() === '100' || width.trim() === '100%'
+    const customSize = clampEmbedSize({
+      width: Number(width) || EMBED_SIZE_MIN.width,
+      height: Number(height) || EMBED_SIZE_MIN.height,
+    })
     onInsert({
       url: resolved.src,
       caption: caption.trim() || undefined,
-      width: sizeMode === 'custom' && !isFull ? clampEmbedSize(width, 120, 1920) : undefined,
+      width: sizeMode === 'custom' && !isFull ? customSize.width : undefined,
       height:
-        sizeMode === 'custom'
-          ? clampEmbedSize(height, 60, 2000)
-          : isFull
-            ? undefined
-            : currentPreset.height,
+        sizeMode === 'custom' ? customSize.height : isFull ? undefined : currentPreset.size.height,
     })
     onOpenChange(false)
   }
@@ -186,7 +195,7 @@ export function EmbedInsertModal({ open, onOpenChange, onInsert }: EmbedInsertMo
                   >
                     <span className="block text-xs font-bold text-foreground">{p.label}</span>
                     <span className="block text-[10px] text-muted-foreground mt-0.5">
-                      {p.width} × {p.height}
+                      {p.size.width} × {p.size.height}
                     </span>
                   </button>
                 ))}
@@ -242,11 +251,9 @@ export function EmbedInsertModal({ open, onOpenChange, onInsert }: EmbedInsertMo
                   key={previewKey}
                   url={resolved.src}
                   caption={caption.trim() || undefined}
-                  width={
-                    sizeMode === 'custom' ? clampEmbedSize(width, 120, 1920) : currentPreset.width
-                  }
+                  width={sizeMode === 'custom' ? customPreviewSize.width : currentPreset.size.width}
                   height={
-                    sizeMode === 'custom' ? clampEmbedSize(height, 60, 2000) : currentPreset.height
+                    sizeMode === 'custom' ? customPreviewSize.height : currentPreset.size.height
                   }
                 />
               </div>

@@ -63,10 +63,13 @@ import { RelatorioDesempenhoTurmaModal } from '@/components/admin/matriculas/Rel
 import { RelatorioDesempenhoCursoModal } from '@/components/admin/matriculas/RelatorioDesempenhoCursoModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { GestaoDesafiosTab } from '@/components/admin/GestaoDesafiosTab'
+import { GestaoRealtimeMetricsTab } from '@/components/admin/GestaoRealtimeMetricsTab'
+import { GestaoNewsPublisherTab } from '@/components/admin/GestaoNewsPublisherTab'
+import type { NewsItemRecord } from '@/lib/news'
 import { GestaoPremiosTab } from '@/components/admin/GestaoPremiosTab'
 import { GestaoTrilhasTab } from '@/components/admin/GestaoTrilhasTab'
 import { GestaoFinanceiroTab } from '@/components/admin/GestaoFinanceiroTab'
-import { Trophy, Route, Gift } from 'lucide-react'
+import { Activity, Trophy, Route, Gift, Newspaper } from 'lucide-react'
 import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
 import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompanhamentoTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
@@ -287,6 +290,8 @@ export default function Gestao() {
         'desafios',
         'premios',
         'trilhas',
+        'realtime',
+        'news-publisher',
       ]
     }
     if (isProfessor) {
@@ -1163,6 +1168,10 @@ export default function Gestao() {
       list.push({ label: 'Popups & Captação de Leads', active: true })
     } else if (activeTab === 'onboarding') {
       list.push({ label: 'Onboarding de Alunos', active: true })
+    } else if (activeTab === 'realtime') {
+      list.push({ label: 'Métricas em Tempo Real', active: true })
+    } else if (activeTab === 'news-publisher') {
+      list.push({ label: 'Publicar Notícias', active: true })
     } else if (activeTab === 'desafios') {
       list.push({ label: 'Desafios & Metas (XP)', active: true })
     } else if (activeTab === 'email-marketing') {
@@ -1599,6 +1608,24 @@ export default function Gestao() {
             >
               <MessageSquare className="h-4 w-4 text-pink-500 data-[state=active]:text-white" />
               Onboarding
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="realtime"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Activity className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              Ao vivo
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="news-publisher"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-red-500 data-[state=active]:text-white shadow-xs"
+            >
+              <Newspaper className="h-4 w-4 text-orange-500 data-[state=active]:text-white" />
+              Notícias
             </TabsTrigger>
           )}
           {isAdminMaster && (
@@ -2847,6 +2874,18 @@ export default function Gestao() {
         {/* ============================================================== */}
         {/* ABA DESAFIOS & XP (ADMIN MASTER) */}
         {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="realtime" className="space-y-6">
+            <GestaoRealtimeMetricsTab />
+          </TabsContent>
+        )}
+
+        {isAdminMaster && (
+          <TabsContent value="news-publisher" className="space-y-6">
+            <GestaoNewsPublisherTab />
+          </TabsContent>
+        )}
+
         {isAdminMaster && (
           <TabsContent value="desafios" className="space-y-6">
             <GestaoDesafiosTab />

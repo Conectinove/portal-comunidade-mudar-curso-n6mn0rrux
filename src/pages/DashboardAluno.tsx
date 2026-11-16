@@ -92,6 +92,7 @@ import {
   ExternalCertificationRecord,
 } from '@/services/externalCertificationsService'
 import { MyCertificationsSection } from '@/components/student/MyCertificationsSection'
+import { StudentXpLiveBlock } from '@/components/student/StudentXpLiveBlock'
 import { ChallengesSection } from '@/components/community/ChallengesSection'
 import {
   listActiveCommunityChallenges,
@@ -742,6 +743,13 @@ export default function DashboardAluno() {
         rankingPosition={studentRank}
         activeEnrollment={activeEnrollment}
       />
+
+      {/* Bloco ao vivo: XP do aluno atualizando em tempo real (FRENTE 1) */}
+      {user?.id && (
+        <div className="mt-2">
+          <StudentXpLiveBlock userId={user.id} />
+        </div>
+      )}
 
       {/* =========================================================================
           2. AÇÃO IMEDIATA: CONTINUAÇÃO DE ESTUDO

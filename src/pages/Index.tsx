@@ -40,6 +40,7 @@ import {
   Zap,
   Pencil,
   LoaderCircle,
+  Newspaper,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -103,6 +104,7 @@ import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBad
 import { NpsSurveyWidget } from '@/components/community/NpsSurveyWidget'
 import { GamificationPanel } from '@/components/classroom/GamificationPanel'
 import { cn } from '@/lib/utils'
+import { NewsLiveSection } from '@/hooks/useNewsPublisher'
 
 type ExploreCategory = 'aprendizado' | 'comunidade' | 'progresso' | 'ferramentas'
 
@@ -1226,6 +1228,18 @@ export default function Index() {
                   <div key="continue_learning" className="stagger-item">
                     <ContinueLearningCard />
                   </div>
+                )
+              }
+
+              if (block.id === 'news_card') {
+                return (
+                  <section key="news_card" className="stagger-item" aria-label="Notícias">
+                    <h2 className="section-title">
+                      <Newspaper className="h-5 w-5 text-orange-500" />
+                      <span>{block.title || 'Notícias'}</span>
+                    </h2>
+                    <NewsLiveSection />
+                  </section>
                 )
               }
 
