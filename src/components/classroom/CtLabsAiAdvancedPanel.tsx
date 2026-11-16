@@ -13,12 +13,14 @@ import {
   RotateCcw,
   ThumbsUp,
   BookOpenCheck,
+  LayoutList,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { toast } from 'sonner'
+import { logMagicAuthorUsage } from '@/services/magicAuthorUsage'
 import type { ClassroomLessonRecord, CourseModuleRecord } from '@/types/community'
 
 /** Resultado da auditoria de completude de uma aula */
@@ -29,8 +31,10 @@ export type CtLabsAuditItem = {
   moduleTitle: string
   chars: number
   hasStructure: boolean
-  /** 'vazia' | 'curta' | 'ok' */
-  status: 'vazia' | 'curta' | 'ok'
+  /** Seções didáticas ausentes (quando status = 'sem-estrutura') */
+  missingSections: string[]
+  /** 'vazia' | 'curta' | 'sem-estrutura' | 'ok' */
+  status: 'vazia' | 'curta' | 'sem-estrutura' | 'ok'
 }
 
 /** Conteúdo gerado pela IA em 4 seções didáticas */
@@ -66,7 +70,61 @@ export function stripHtml(html?: string): string {
     .trim()
 }
 
-/** Audita em tempo real as aulas do curso: vazias (0 caracteres) ou curtas (< 200 caracteres) */
+/** Marcadores das seções didáticas que o gerador de conteúdo usa (títulos de heading) */
+const DIDACTIC_SECTION_PATTERNS: { label: string; re: RegExp }[] = [
+  { label: 'Introdução', re: /<h[1-6][^>]*>[^<]*introdu/i },
+  { label: 'Teoria', re: /<h[1-6][^>]*>[^<]*(teoria|desenvolvimento|explica)/i },
+  { label: 'Prática', re: /<h[1-6][^>]*>[^<]*pr[áa]tica/i },
+  { label: 'Exercícios', re: /<h[1-6][^>]*>[^<]*(exerc[íi]cio|atividade)/i },
+]
+
+/**
+ * Detecta quais seções didáticas a aula possui.
+ * 1º critério: marcadores de heading (como o gerador produz — <h2>Introdução</h2>…).
+ * Fallback por heurística: linhas/títulos de texto no formato "Introdução:", "Prática —" etc.
+ */
+export function detectDidacticSections(html?: string): string[] {
+  if (!html) return []
+  const found: string[] = []
+  for (const s of DIDACTIC_SECTION_PATTERNS) {
+    if (s.re.test(html)) found.push(s.label)
+  }
+  if (found.length === DIDACTIC_SECTION_PATTERNS.length) return found
+  // Fallback: texto corrido com marcadores de seção no início de linha
+  const text = stripHtml(html)
+  if (text) {
+    const lines = text.split(/(?:^|\n)\s*/) // stripHtml já colapsa espaços; trabalha por frase
+    void lines
+    const lineRe =
+      /^((?:introdu[çc][ãa]o)|teoria|(?:desenvolvimento)|pr[áa]tica|(?:exerc[íi]cios?)|(?:atividades?))\s*[:\-–—]/im
+    const matches = text.match(new RegExp(lineRe.source, 'gim')) || []
+    for (const m of matches) {
+      const head = m.trim().toLowerCase()
+      if (head.startsWith('introdu') && !found.includes('Introdução')) found.push('Introdução')
+      else if (
+        (head.startsWith('teoria') || head.startsWith('desenvolvimento')) &&
+        !found.includes('Teoria')
+      )
+        found.push('Teoria')
+      else if (
+        head.startsWith('pr') &&
+        (head.includes('á') || head.includes('a')) &&
+        head.startsWith('pr[á') === false &&
+        /pr[áa]tica/.test(head) &&
+        !found.includes('Prática')
+      )
+        found.push('Prática')
+      else if (
+        (head.startsWith('exerc') || head.startsWith('atividade')) &&
+        !found.includes('Exercícios')
+      )
+        found.push('Exercícios')
+    }
+  }
+  return found
+}
+
+/** Audita as aulas do curso: vazias (0 caracteres), curtas (< 200) ou sem estrutura didática */
 export function auditLessons(
   modules: CourseModuleRecord[],
   lessons: ClassroomLessonRecord[],
@@ -79,11 +137,17 @@ export function auditLessons(
     })
     for (const l of modLessons) {
       const text = stripHtml(l.content)
+      const foundSections = detectDidacticSections(l.content)
+      const missingSections = DIDACTIC_SECTION_PATTERNS.map((s) => s.label).filter(
+        (label) => !foundSections.includes(label),
+      )
       const hasStructure =
         Boolean((l.lesson_structure as any)?.objectives?.length) || Boolean(l.lab_config)
-      const status: CtLabsAuditItem['status'] =
-        text.length === 0 ? 'vazia' : text.length < SHORT_THRESHOLD ? 'curta' : 'ok'
-      if (status !== 'ok' || !hasStructure) {
+      let status: CtLabsAuditItem['status'] = 'ok'
+      if (text.length === 0) status = 'vazia'
+      else if (text.length < SHORT_THRESHOLD) status = 'curta'
+      else if (missingSections.length > 0 || !hasStructure) status = 'sem-estrutura'
+      if (status !== 'ok') {
         result.push({
           lessonId: l.id,
           lessonTitle: l.title || 'Aula sem título',
@@ -91,6 +155,7 @@ export function auditLessons(
           moduleTitle: mod.title || 'Módulo sem título',
           chars: text.length,
           hasStructure,
+          missingSections,
           status,
         })
       }
@@ -171,6 +236,11 @@ export function CtLabsAiAdvancedPanel({
     setSavingLessonId(editor.lessonId)
     try {
       await onApproveLesson(editor.lessonId, buildLessonHtml(editor.sections))
+      // Telemetria fire-and-forget de uso do MagicAuthor
+      void logMagicAuthorUsage(
+        'aula_completada_ia',
+        `${editor.lessonTitle} — módulo: ${editor.moduleTitle}`,
+      )
       setEditor(null)
     } catch (err) {
       console.error('Erro ao salvar conteúdo aprovado:', err)
@@ -246,11 +316,16 @@ export function CtLabsAiAdvancedPanel({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
               {[
                 { label: 'Módulos', value: modules.length, icon: ClipboardList },
                 { label: 'Total Aulas', value: totalLessons, icon: FileText },
                 { label: 'Completas', value: completeCount, icon: CheckCircle2 },
+                {
+                  label: 'Sem Estrutura',
+                  value: auditItems.filter((i) => i.status === 'sem-estrutura').length,
+                  icon: LayoutList,
+                },
                 { label: 'Aulas Incompletas', value: auditItems.length, icon: AlertTriangle },
               ].map((c) => (
                 <div
@@ -275,6 +350,11 @@ export function CtLabsAiAdvancedPanel({
             <Badge variant="outline" className="font-bold">
               {auditItems.length}
             </Badge>
+            <span className="text-xs font-normal text-muted-foreground">
+              {auditItems.filter((i) => i.status === 'vazia').length} vazia(s) ·{' '}
+              {auditItems.filter((i) => i.status === 'curta').length} curta(s) ·{' '}
+              {auditItems.filter((i) => i.status === 'sem-estrutura').length} sem estrutura
+            </span>
           </h4>
 
           {auditItems.length === 0 ? (
@@ -304,7 +384,11 @@ export function CtLabsAiAdvancedPanel({
                         ? `Aula completamente vazia (${item.chars} caracteres)`
                         : item.status === 'curta'
                           ? `Conteúdo muito curto (${item.chars} caracteres)`
-                          : 'Sem estrutura didática (introdução, teoria, prática e exercícios)'}
+                          : item.status === 'sem-estrutura'
+                            ? item.missingSections.length > 0
+                              ? `Sem estrutura didática (faltam seções: ${item.missingSections.join(', ')})`
+                              : 'Sem estrutura didática (faltam objetivos de aprendizagem ou configuração de laboratório)'
+                            : 'Sem estrutura didática (introdução, teoria, prática e exercícios)'}
                     </p>
                   </div>
                   <Button

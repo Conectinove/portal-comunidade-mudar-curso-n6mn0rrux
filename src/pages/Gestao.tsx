@@ -88,6 +88,7 @@ import { AdminCentralIntegracoesTab } from '@/components/admin/AdminCentralInteg
 import { AdminCampanhasDashboardTab } from '@/components/admin/AdminCampanhasDashboardTab'
 import { IntegracoesDashboardTab } from '@/components/admin/IntegracoesDashboardTab'
 import { BuscaMetricsTab } from '@/components/admin/BuscaMetricsTab'
+import { MagicAuthorMetricsTab } from '@/components/admin/MagicAuthorMetricsTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
 import { AdminSubmissoesReportTab } from '@/components/admin/AdminSubmissoesReportTab'
@@ -266,6 +267,7 @@ export default function Gestao() {
         'central-integracoes',
         'integracoes',
         'busca-metricas',
+        'magicauthor-metricas',
         'campanhas',
         'turmas',
         'painel',
@@ -1390,6 +1392,15 @@ export default function Gestao() {
             >
               <FolderSearch className="h-4 w-4 text-indigo-500 data-[state=active]:text-white" />
               Métricas de Busca
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="magicauthor-metricas"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <Sparkles className="h-4 w-4 text-violet-500 data-[state=active]:text-white" />
+              Uso do MagicAuthor
             </TabsTrigger>
           )}
           {(isAdminMaster || isVendedor) && (
@@ -2952,6 +2963,15 @@ export default function Gestao() {
         {isAdminMaster && (
           <TabsContent value="busca-metricas" className="space-y-6">
             <BuscaMetricsTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA USO DO MAGICAUTHOR — TELEMETRIA REAL (magic_author_usage_logs) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="magicauthor-metricas" className="space-y-6">
+            <MagicAuthorMetricsTab />
           </TabsContent>
         )}
 
