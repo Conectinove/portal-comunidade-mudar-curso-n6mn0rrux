@@ -73,6 +73,7 @@ export async function saveAiModelRun(input: AiModelRunInput): Promise<AiModelRun
   try {
     const rec = await pb.collection(COLLECTION).create({
       // `user` é obrigatório pela regra createRule da coleção (@request.body.user = @request.auth.id)
+      requestKey: null,
       user: pb.authStore.model?.id || '',
       course: input.courseTitle,
       course_id: input.courseId,
@@ -98,6 +99,7 @@ export async function listAiModelRuns(courseId?: string, limit = 100): Promise<A
   try {
     const filter = courseId ? pb.filter('course_id = {:courseId}', { courseId }) : ''
     const recs = await pb.collection(COLLECTION).getList(1, limit, {
+      requestKey: null,
       filter,
       sort: '-created',
     })
