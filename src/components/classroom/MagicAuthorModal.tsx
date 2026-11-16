@@ -126,6 +126,8 @@ export interface MagicAuthorProps {
   lessons: ClassroomLessonRecord[]
   initialModuleIndex?: number
   courseSlug?: string
+  /** Título do curso em contexto (usado no contexto de IA e no cabeçalho) — funciona para QUALQUER curso */
+  courseTitle?: string
   onSave?: (savedPayload?: {
     lessonId?: string
     contentHtml?: string
@@ -191,7 +193,8 @@ export function MagicAuthorModal({
   modules = [],
   lessons = [],
   initialModuleIndex = 0,
-  courseSlug = 'domine-informatica',
+  courseSlug,
+  courseTitle,
   onSave,
   enabledBlocksConfig,
   targetLesson = null,
@@ -263,6 +266,13 @@ export function MagicAuthorModal({
       setCurrentCourseSlug(courseSlug)
     }
   }, [courseSlug])
+
+  // Título do curso em contexto (qualquer curso — o painel de IA Avançada CtLabs é genérico)
+  useEffect(() => {
+    if (courseTitle) {
+      setCurrentCourseTitle(courseTitle)
+    }
+  }, [courseTitle])
 
   const [activeModuleIndex, setActiveModuleIndex] = useState(initialModuleIndex)
   const [copied, setCopied] = useState(false)
