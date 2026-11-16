@@ -146,7 +146,7 @@ export const StudentAiPersonalizationPanel: React.FC<StudentAiPersonalizationPan
           visible: true,
           cards: realCards,
           generatedAt: new Date().toISOString(),
-          lastFocusPrompt: `Baseado em métricas reais: ${effectiveStats.frequency}% presença, ${effectiveStats.simulationsAverage} simulados, ${effectiveStats.typingWpm} WPM`,
+          lastFocusPrompt: `Baseado em métricas reais: ${effectiveStats?.frequency ?? 0}% presença, ${effectiveStats?.simulationsAverage ?? 0} simulados, ${effectiveStats?.typingWpm ?? 0} WPM`,
         },
       }
 
@@ -167,17 +167,17 @@ export const StudentAiPersonalizationPanel: React.FC<StudentAiPersonalizationPan
       ...config,
       aiRecommendations: {
         ...config.aiRecommendations,
-        publishedForStudents: !config.aiRecommendations.publishedForStudents,
+        publishedForStudents: !config.aiRecommendations?.publishedForStudents,
       },
     }
     onConfigChange(nextConfig)
     await saveStudentPortalConfig(nextConfig)
 
     toast({
-      title: nextConfig.aiRecommendations.publishedForStudents
+      title: nextConfig.aiRecommendations?.publishedForStudents
         ? 'Recomendações Publicadas!'
         : 'Recomendações Ocultadas do Aluno',
-      description: nextConfig.aiRecommendations.publishedForStudents
+      description: nextConfig.aiRecommendations?.publishedForStudents
         ? 'Os alunos matriculados agora visualizam a seção de Recomendações IA.'
         : 'Apenas administradores master conseguem visualizar a seção.',
     })
@@ -212,13 +212,13 @@ export const StudentAiPersonalizationPanel: React.FC<StudentAiPersonalizationPan
             variant="outline"
             onClick={handleTogglePublishRecs}
             className={`text-xs font-bold h-8 border-violet-300 dark:border-zinc-700 ${
-              config.aiRecommendations.publishedForStudents
+              config.aiRecommendations?.publishedForStudents
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300'
                 : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
             }`}
           >
             <Eye className="w-3.5 h-3.5 mr-1" />
-            {config.aiRecommendations.publishedForStudents
+            {config.aiRecommendations?.publishedForStudents
               ? 'Publicado p/ Aluno'
               : 'Oculto p/ Aluno'}
           </Button>
@@ -384,25 +384,26 @@ export const StudentAiPersonalizationPanel: React.FC<StudentAiPersonalizationPan
             variant="outline"
             className="text-[10px] font-bold border-violet-300 text-violet-700 dark:text-violet-300"
           >
-            Frequência: {Math.round(studentRealStats.frequency)}%
+            Frequência: {Math.round(studentRealStats?.frequency ?? 0)}%
           </Badge>
           <Badge
             variant="outline"
             className="text-[10px] font-bold border-violet-300 text-violet-700 dark:text-violet-300"
           >
-            Simulados: {studentRealStats.simulationsAverage.toFixed(1)}
+            Simulados: {(studentRealStats?.simulationsAverage ?? 0).toFixed(1)}
           </Badge>
           <Badge
             variant="outline"
             className="text-[10px] font-bold border-violet-300 text-violet-700 dark:text-violet-300"
           >
-            Typing: {studentRealStats.typingWpm} WPM ({studentRealStats.typingAccuracy}%)
+            Typing: {studentRealStats?.typingWpm ?? 0} WPM ({studentRealStats?.typingAccuracy ?? 0}
+            %)
           </Badge>
           <Badge
             variant="outline"
             className="text-[10px] font-bold border-violet-300 text-violet-700 dark:text-violet-300"
           >
-            {studentRealStats.xp} XP
+            {studentRealStats?.xp ?? 0} XP
           </Badge>
         </div>
 
