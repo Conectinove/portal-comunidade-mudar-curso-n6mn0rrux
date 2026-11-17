@@ -34,12 +34,21 @@ export const DEFAULT_COMMUNITY_PANEL_BLOCKS: CommunityPanelBlockConfig[] = [
     description: 'Card de ranking mensal com contagem regressiva, XP e pódio de créditos',
   },
   {
+    id: 'typing_ranking',
+    title: 'Ranking de Digitação',
+    column: 'left',
+    icon: 'Keyboard',
+    visible: true,
+    order: 2,
+    description: 'Top 5 digitadores da comunidade por velocidade (WPM) e precisão',
+  },
+  {
     id: 'level_xp',
     title: 'Nível e XP',
     column: 'left',
     icon: 'Award',
     visible: true,
-    order: 2,
+    order: 3,
     description: 'Status do nível atual, troféu e barra de progresso para o próximo nível',
   },
   {
@@ -48,7 +57,7 @@ export const DEFAULT_COMMUNITY_PANEL_BLOCKS: CommunityPanelBlockConfig[] = [
     column: 'left',
     icon: 'Flame',
     visible: true,
-    order: 3,
+    order: 4,
     description: 'Dias seguidos de estudos com estado protegido ou em risco',
   },
   {
@@ -57,7 +66,7 @@ export const DEFAULT_COMMUNITY_PANEL_BLOCKS: CommunityPanelBlockConfig[] = [
     column: 'left',
     icon: 'Target',
     visible: true,
-    order: 4,
+    order: 5,
     description: 'Lista de missões ativas e progresso com resgate de XP',
   },
 

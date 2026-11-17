@@ -209,6 +209,9 @@ export default function Ranking() {
         }
       />
 
+      {/* RANKING DE DIGITAÇÃO DA COMUNIDADE */}
+      <TypingCommunityLeaderboardCard />
+
       {/* SELETORES DE DIMENSÃO E PERÍODO (FRENTE 2) */}
       {subView === 'dimensional' && (
         <Surface className="p-4 sm:p-5 space-y-4 border-violet-100 dark:border-violet-950/40">

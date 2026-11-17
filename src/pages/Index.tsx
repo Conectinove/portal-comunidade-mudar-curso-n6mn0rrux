@@ -41,6 +41,7 @@ import {
   Pencil,
   LoaderCircle,
   Newspaper,
+  Keyboard,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -84,6 +85,7 @@ import type {
   UserOnboardingRecord,
   UserRecord,
 } from '@/types/community'
+import { TypingCommunityLeaderboardCard } from '@/components/typing/TypingCommunityLeaderboardCard'
 import { OnboardingChecklistCard } from '@/components/community/OnboardingChecklistCard'
 import { ContinueLearningCard } from '@/components/classroom/ContinueLearningCard'
 import { moodMeta } from '@/types/community'
@@ -921,6 +923,14 @@ export default function Index() {
                       <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                     </Link>
                   </Surface>
+                )
+              }
+
+              if (block.id === 'typing_ranking') {
+                return (
+                  <div key="typing_ranking" className="stagger-item">
+                    <TypingCommunityLeaderboardCard compact />
+                  </div>
                 )
               }
 
