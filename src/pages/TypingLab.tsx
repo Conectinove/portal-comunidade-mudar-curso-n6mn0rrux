@@ -106,6 +106,11 @@ import { useLabQuickStart } from '@/hooks/useLabQuickStart'
 import { TypingWeeklyGoalCard } from '@/components/typing/TypingWeeklyGoalCard'
 import { TypingSpeedRankingCard } from '@/components/typing/TypingSpeedRankingCard'
 import { TypingAccuracyRankingCard } from '@/components/typing/TypingAccuracyRankingCard'
+import { TypingClassRankingCard } from '@/components/typing/TypingClassRankingCard'
+import { TypingWeeklyChallengeCard } from '@/components/typing/TypingWeeklyChallengeCard'
+import { TypingWpmEvolutionCard } from '@/components/typing/TypingWpmEvolutionCard'
+import { TypingBadgesCard } from '@/components/typing/TypingBadgesCard'
+import { evaluateAndPersistTypingBadges } from '@/services/typingBadgesService'
 import { TypingLevelingTracksView } from '@/components/typing/TypingLevelingTracksView'
 import { SessionAiFeedbackPanel } from '@/components/typing/SessionAiFeedbackPanel'
 
@@ -3650,6 +3655,22 @@ export default function TypingLabPage() {
 
           {/* Ranking de Precisão (média de precisão real de cada aluno nas mesmas typing_sessions) */}
           <TypingAccuracyRankingCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />
+
+          {/* Ranking da Turma do aluno (colegas da mesma turma — FRENTE 1) */}
+          <TypingClassRankingCard
+            currentUserId={user?.id}
+            currentUserName={user?.name}
+            refreshKey={speedRankingRefresh}
+          />
+
+          {/* Desafio Semanal de Precisão (alvo determinístico + placar da semana — FRENTE 2) */}
+          <TypingWeeklyChallengeCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />
+
+          {/* Evolução de WPM (gráfico SVG leve — FRENTE 3) */}
+          <TypingWpmEvolutionCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />
+
+          {/* Conquistas e Medalhas (grid, persistidas em typing_badges — FRENTE 4) */}
+          <TypingBadgesCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />
         </aside>
       </div>
       {/* Modal 1: Gerenciador de Conteúdo do Lab (Trilhas, Módulos e Lições) */}
