@@ -105,7 +105,7 @@ import {
 } from '@/services/challengeService'
 import {
   getUserTypingGoal,
-  saveUserTypingGoal,
+  markGoalReachedIfNeeded,
   computeTypingGoalProgressComparison,
   TypingGoalData,
   TypingGoalProgressComparison,
@@ -686,8 +686,11 @@ export default function DashboardAluno() {
       toast.success('🏆 Parabéns! Você atingiu sua meta de digitação!', {
         description: `Alvo: ${typingGoal.targetWpm} WPM com ${typingGoal.targetAccuracy}% de precisão.`,
       })
-      saveUserTypingGoal(user!.id, { achieved: true })
-        .then((updated) => setTypingGoal(updated))
+      markGoalReachedIfNeeded(user!.id, typingGoal.targetWpm)
+        .then(() => getUserTypingGoal(user!.id))
+        .then((updated) => {
+          if (updated) setTypingGoal(updated)
+        })
         .catch(() => {})
     }
   }, [typingComparison, typingGoal, user])

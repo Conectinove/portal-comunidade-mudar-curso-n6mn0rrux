@@ -117,6 +117,14 @@ export interface TypingGoalProgressComparison {
   isWpmAchieved: boolean
   isAccuracyAchieved: boolean
   isOverallAchieved: boolean
+  /** Melhor WPM real usado na comparação (TypingGoalProgressCard). */
+  currentBestWpm: number
+  /** Média de precisão real usada na comparação (TypingGoalProgressCard). */
+  currentAvgAccuracy: number
+  /** Minutos praticados hoje (TypingGoalProgressCard). */
+  currentDailyMinutes: number
+  /** Sessões concluídas na semana (TypingGoalProgressCard). */
+  currentWeeklySessions: number
 }
 
 export interface TypingGoalPerformanceInput {
@@ -161,6 +169,8 @@ export function computeTypingGoalProgressComparison(
     ? Math.round(parts.reduce((a, b) => a + b, 0) / parts.length)
     : 0
 
+  const currentBestWpm = perf.bestWpm || perf.avgWpm || 0
+
   return {
     goal: goal ?? null,
     wpmProgressPct,
@@ -171,6 +181,10 @@ export function computeTypingGoalProgressComparison(
     isWpmAchieved,
     isAccuracyAchieved,
     isOverallAchieved: isWpmAchieved && isAccuracyAchieved,
+    currentBestWpm,
+    currentAvgAccuracy: perf.avgAccuracy || 0,
+    currentDailyMinutes: perf.minutesToday || 0,
+    currentWeeklySessions: perf.sessionsThisWeek || 0,
   }
 }
 

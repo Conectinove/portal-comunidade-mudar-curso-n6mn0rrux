@@ -85,7 +85,7 @@ export function TypingBadgesHistoryCard({ userId, refreshKey = 0 }: TypingBadges
         </div>
       ) : badges.length === 0 ? (
         <EmptyState
-          icon={Award}
+          icon={<Award className="w-5 h-5" />}
           title="Nenhuma medalha conquistada ainda"
           description="Complete testes de digitação com boa velocidade e precisão para desbloquear sua primeira medalha."
           className="py-4"

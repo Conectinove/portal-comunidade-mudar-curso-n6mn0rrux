@@ -188,7 +188,7 @@ export function TypingGroupChallengeCard({
         </div>
       ) : challenges.length === 0 ? (
         <EmptyState
-          icon={Swords}
+          icon={<Swords className="w-5 h-5" />}
           title="Sem desafios de grupo ativos"
           description={
             turmaId
@@ -290,7 +290,7 @@ export function TypingGroupChallengeCard({
                           {row.userId === userId ? ' (você)' : ''}
                         </span>
                         <span className="shrink-0 inline-flex items-center gap-1">
-                          {row.best}
+                          {row.bestValue}
                           {unit}
                           {row.reached && <Trophy className="w-3 h-3 text-amber-500" />}
                         </span>
