@@ -39,6 +39,7 @@ import {
   X,
   Zap,
   CreditCard,
+  KeyRound,
   Mail,
   Rocket,
   TrendingUp,
@@ -913,6 +914,13 @@ export default function Layout() {
                           <ShieldCheck className="h-4 w-4" />
                           Painel Admin Master
                         </Link>
+                        <Link
+                          className="popover-menu-item text-violet-600 dark:text-violet-400 font-extrabold"
+                          to="/comunidade/autorizacoes"
+                        >
+                          <KeyRound className="h-4 w-4" />
+                          Autorizações
+                        </Link>
                       </>
                     )}
                     <div className="px-2 py-1.5 my-1 border-t border-b border-violet-100 dark:border-violet-900/60">
@@ -1076,6 +1084,13 @@ export default function Layout() {
                       >
                         <ShieldCheck />
                         Painel Admin Master
+                      </Link>
+                      <Link
+                        className="sheet-nav-item min-h-[44px] text-violet-600 font-black dark:text-violet-400"
+                        to="/comunidade/autorizacoes"
+                      >
+                        <KeyRound />
+                        Autorizações
                       </Link>
                     </>
                   )}
@@ -1472,11 +1487,18 @@ export default function Layout() {
                     Central de Comando
                   </Link>
                   <Link
-                    className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                    className="sheet-nav-item min-h-[44px] text-violet-600 font-black dark:text-violet-400"
                     to="/comunidade/admin"
                   >
                     <ShieldCheck />
                     Painel Admin Master
+                  </Link>
+                  <Link
+                    className="sheet-nav-item min-h-[44px] text-violet-600 font-black dark:text-violet-400"
+                    to="/comunidade/autorizacoes"
+                  >
+                    <KeyRound />
+                    Autorizações
                   </Link>
                 </>
               )}

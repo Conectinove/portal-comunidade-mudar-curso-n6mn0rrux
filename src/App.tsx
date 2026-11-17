@@ -213,6 +213,7 @@ const LabCustomPageView = lazy(() => import('@/pages/LabCustomPageView'))
 const LabQuickStartPage = lazy(() => import('@/pages/LabQuickStartPage'))
 const LabCanvasPage = lazy(() => import('@/pages/LabCanvasPage'))
 const LabAdvancedEditorPage = lazy(() => import('@/pages/LabAdvancedEditorPage'))
+const Autorizacoes = lazy(() => import('@/pages/Autorizacoes'))
 const SitemapRedirect = lazy(() => import('@/pages/SitemapRedirect'))
 const RobotsTxtView = lazy(() => import('@/pages/RobotsTxtView'))
 const HomePublica = lazy(() => import('@/pages/HomePublica'))
@@ -387,6 +388,7 @@ export default function App() {
                     path="/notificacoes"
                     element={<Navigate to="/comunidade/notificacoes" replace />}
                   />
+                  <Route path="/comunidade/autorizacoes" element={<Autorizacoes />} />
                   <Route path="/comunidade/admin" element={<Admin />} />
                   <Route path="/admin/marketing-seo" element={<Admin />} />
                 </Route>

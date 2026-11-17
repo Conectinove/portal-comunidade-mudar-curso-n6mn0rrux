@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   Palette,
   FileBarChart,
   Blocks,
+  ChevronRight,
   MessageCircle,
   GraduationCap,
   Wallet,
@@ -14,6 +16,7 @@ import {
   SlidersHorizontal,
   Github,
   Plug,
+  KeyRound,
   Lock,
   Settings2,
 } from 'lucide-react'
@@ -319,6 +322,29 @@ function IntegracoesPanel() {
       </div>
       <AdvancedIntegrationsSection />
       <FerramentasMcpPanel />
+      <AutorizacoesShortcutCard />
     </div>
+  )
+}
+
+/* ============================== Atalho: Autorizações ============================== */
+
+function AutorizacoesShortcutCard() {
+  return (
+    <Link
+      to="/comunidade/autorizacoes"
+      className="flex items-center gap-3 rounded-2xl border border-violet-100 bg-card p-5 transition hover:border-violet-300 hover:shadow-sm dark:border-violet-900/50 dark:hover:border-violet-700"
+    >
+      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 text-white shadow-md">
+        <KeyRound className="h-5 w-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-sm font-black text-foreground">Autorizações — Servidor MCP</h3>
+        <p className="text-xs text-muted-foreground">
+          Tokens para conectar assistentes de IA (Claude, Cursor, VS Code…) ao portal.
+        </p>
+      </div>
+      <ChevronRight className="h-5 w-5 shrink-0 text-violet-400" />
+    </Link>
   )
 }

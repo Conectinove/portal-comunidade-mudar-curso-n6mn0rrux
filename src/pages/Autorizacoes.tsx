@@ -5,11 +5,12 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { KeyRound, Copy, Check, Plus, ShieldAlert, ShieldCheck, RefreshCw } from 'lucide-react'
+import { KeyRound, Copy, Check, Plus, ShieldAlert, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { cn } from '@/lib/utils'
+import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
+import { AccessDenied } from '@/components/common/AccessDenied'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -71,15 +72,9 @@ export default function Autorizacoes() {
   const [created, setCreated] = useState<McpTokenCreated | null>(null)
   const [revokingId, setRevokingId] = useState<string | null>(null)
 
-  const isAdmin = (() => {
-    try {
-      // import dinâmico evita ciclo Layout→page→auth
-      const rec = (window as unknown as { __pbStore?: unknown }).__pbStore
-      return !!rec
-    } catch {
-      return false
-    }
-  })()
+  const { user } = useAuth()
+  const permissions = getUserPermissions(user)
+  const isAdmin = permissions.isAdminMaster
 
   const load = useCallback(async () => {
     try {
@@ -92,8 +87,8 @@ export default function Autorizacoes() {
   }, [])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (isAdmin) load()
+  }, [load, isAdmin])
 
   const handleCreate = async () => {
     if (!newName.trim()) {
@@ -108,8 +103,9 @@ export default function Autorizacoes() {
       load()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Falha ao criar token')
+    } finally {
+      setCreating(false)
     }
-    leia
   }
 
   const handleRevoke = async (id: string) => {
@@ -123,6 +119,20 @@ export default function Autorizacoes() {
     } finally {
       setRevokingId(null)
     }
+  }
+
+  // Não-admin não acessa a página (mesma regra de quem gera tokens).
+  if (!isAdmin) {
+    return (
+      <AccessDenied
+        title="Acesso Restrito — Autorizações"
+        description="Esta página é exclusiva para o Administrador Master do portal. Somente administradores podem gerar, listar e revogar tokens do Servidor MCP."
+        requiredRole="Admin Master"
+        allowedRoles={['admin_master']}
+        backUrl="/comunidade"
+        backLabel="Voltar para a Comunidade"
+      />
+    )
   }
 
   return (
