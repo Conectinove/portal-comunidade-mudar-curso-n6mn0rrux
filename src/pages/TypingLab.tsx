@@ -105,6 +105,7 @@ import { LabQuickStartBlock } from '@/components/typing/LabQuickStartBlock'
 import { useLabQuickStart } from '@/hooks/useLabQuickStart'
 import { TypingWeeklyGoalCard } from '@/components/typing/TypingWeeklyGoalCard'
 import { TypingSpeedRankingCard } from '@/components/typing/TypingSpeedRankingCard'
+import { TypingAccuracyRankingCard } from '@/components/typing/TypingAccuracyRankingCard'
 import { TypingLevelingTracksView } from '@/components/typing/TypingLevelingTracksView'
 import { SessionAiFeedbackPanel } from '@/components/typing/SessionAiFeedbackPanel'
 
@@ -3646,6 +3647,9 @@ export default function TypingLabPage() {
 
           {/* Ranking de Velocidade (melhor WPM real de cada aluno em typing_sessions) */}
           <TypingSpeedRankingCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />
+
+          {/* Ranking de Precisão (média de precisão real de cada aluno nas mesmas typing_sessions) */}
+          <TypingAccuracyRankingCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />
         </aside>
       </div>
       {/* Modal 1: Gerenciador de Conteúdo do Lab (Trilhas, Módulos e Lições) */}
