@@ -1774,7 +1774,7 @@ export default function TypingLabPage() {
                 key={pal.id}
                 type="button"
                 onClick={() => applyLabColor(pal.hex)}
-                className={`w-4 h-4 rounded-full transition-transform hover:scale-125 ${
+                className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] p-1.5 flex items-center justify-center rounded-full transition-transform hover:scale-125 ${
                   activeColor === pal.hex
                     ? `ring-2 ring-offset-1 ${pal.ring} scale-110 shadow-xs`
                     : 'opacity-70 hover:opacity-100'
@@ -2020,7 +2020,7 @@ export default function TypingLabPage() {
                     type="button"
                     size="sm"
                     onClick={() => setShowAiStudioModal(true)}
-                    className="self-start sm:self-center h-10 px-4 rounded-xl text-xs font-black gap-2 bg-gradient-to-r from-violet-600 via-indigo-600 to-pink-500 hover:opacity-95 text-white shadow-md transition shrink-0"
+                    className="self-start sm:self-center min-h-[44px] h-10 px-4 rounded-xl text-xs font-black gap-2 bg-gradient-to-r from-violet-600 via-indigo-600 to-pink-500 hover:opacity-95 text-white shadow-md transition shrink-0"
                   >
                     <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
                     <span>Studio IA Master</span>
@@ -2030,7 +2030,7 @@ export default function TypingLabPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => setShowMasterEditModal(true)}
-                    className="self-start sm:self-center h-10 px-4 rounded-xl text-xs font-black gap-2 border-violet-200 dark:border-violet-900 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 shrink-0"
+                    className="self-start sm:self-center min-h-[44px] h-10 px-4 rounded-xl text-xs font-black gap-2 border-violet-200 dark:border-violet-900 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 shrink-0"
                   >
                     <Sliders className="w-4 h-4 text-violet-600" />
                     <span>Edição Avançada</span>
@@ -2040,7 +2040,7 @@ export default function TypingLabPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => setShowConfigModal(true)}
-                    className="self-start sm:self-center h-10 px-3.5 rounded-xl text-xs font-bold gap-2 border-neutral-300 dark:border-neutral-700 shrink-0"
+                    className="self-start sm:self-center min-h-[44px] h-10 px-3.5 rounded-xl text-xs font-bold gap-2 border-neutral-300 dark:border-neutral-700 shrink-0"
                   >
                     <SlidersHorizontal className="w-4 h-4 text-neutral-500" />
                     <span>Configurações</span>
@@ -2567,39 +2567,68 @@ export default function TypingLabPage() {
                     { name: 'Linha Superior e Inferior', mods: 4, lics: 16 },
                     { name: 'Números e Símbolos ABNT2', mods: 3, lics: 12 },
                     { name: 'Aceleração & Resistência', mods: 5, lics: 20 },
-                  ].map((p, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        setSelectedModule(p.name)
-                        toast.info(`Programa selecionado: ${p.name}`, {
-                          description:
-                            'Nenhuma lição cadastrada ainda — use "Gerenciar Conteúdo" para adicionar textos a este programa.',
-                        })
-                      }}
-                      className="rounded-[20px] p-4 sm:p-5 flex flex-col justify-between border bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_24px_-4px_rgba(139,92,246,0.18)] hover:-translate-y-1 transition-all duration-250 cursor-pointer"
-                    >
-                      <div className="space-y-1.5">
-                        <span className="w-7 h-7 rounded-xl bg-violet-100 text-violet-700 text-xs font-black flex items-center justify-center">
-                          {idx + 1}
-                        </span>
-                        <h4 className="text-sm font-black text-neutral-900 dark:text-white">
-                          {p.name}
-                        </h4>
-                        <p className="text-[11px] text-neutral-500">
-                          {p.mods} módulos · {p.lics} exercícios
-                        </p>
-                      </div>
-                      <div className="pt-3">
-                        <div className="h-1.5 w-full bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-violet-600 to-pink-500 rounded-full transition-all duration-500"
-                            style={{ width: `${(idx + 1) * 20}%` }}
-                          />
+                  ].map((p, idx) => {
+                    const fallbackIsSelected = selectedModule === p.name
+                    return (
+                      <div
+                        key={idx}
+                        onClick={() => {
+                          setSelectedModule(p.name)
+                          toast.info(`Programa selecionado: ${p.name}`, {
+                            description:
+                              'Nenhuma lição cadastrada ainda — use "Gerenciar Conteúdo" para adicionar textos a este programa.',
+                          })
+                        }}
+                        className={`group relative rounded-[20px] p-4 sm:p-5 flex flex-col justify-between cursor-pointer border transition-all duration-250 min-h-[160px] text-left select-none ${
+                          fallbackIsSelected
+                            ? 'bg-gradient-to-br from-violet-500/10 via-white to-pink-500/10 dark:from-violet-950/40 dark:via-neutral-900 dark:to-pink-950/30 border-violet-400 dark:border-violet-600 shadow-[0_4px_20px_-2px_rgba(139,92,246,0.25)] -translate-y-1'
+                            : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_24px_-4px_rgba(139,92,246,0.18)] hover:-translate-y-1 hover:border-violet-300 dark:hover:border-violet-700'
+                        }`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Selecionar programa ${p.name}`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            e.currentTarget.click()
+                          }
+                        }}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="w-7 h-7 rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 text-xs font-black flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            {fallbackIsSelected && (
+                              <Badge className="bg-violet-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 border-0">
+                                Selecionado
+                              </Badge>
+                            )}
+                          </div>
+                          <h4
+                            className={`text-sm font-black text-neutral-900 dark:text-white transition-colors line-clamp-2 ${
+                              fallbackIsSelected
+                                ? ''
+                                : 'group-hover:text-violet-600 dark:group-hover:text-violet-400'
+                            }`}
+                          >
+                            {p.name}
+                          </h4>
+                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                            {p.mods} módulos · {p.lics} exercícios
+                          </p>
+                        </div>
+                        <div className="pt-3">
+                          <div className="h-1.5 w-full bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-violet-600 to-pink-500 rounded-full transition-all duration-500"
+                              style={{ width: `${(idx + 1) * 20}%` }}
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
             </div>
 
             {/* Grid de Lições Práticas (lab_practice_materials) */}
