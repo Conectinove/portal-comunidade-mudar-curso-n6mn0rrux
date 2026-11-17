@@ -104,6 +104,7 @@ import { useLabMechanics } from '@/hooks/useLabMechanics'
 import { LabQuickStartBlock } from '@/components/typing/LabQuickStartBlock'
 import { useLabQuickStart } from '@/hooks/useLabQuickStart'
 import { TypingWeeklyGoalCard } from '@/components/typing/TypingWeeklyGoalCard'
+import { TypingSpeedRankingCard } from '@/components/typing/TypingSpeedRankingCard'
 import { TypingLevelingTracksView } from '@/components/typing/TypingLevelingTracksView'
 import { SessionAiFeedbackPanel } from '@/components/typing/SessionAiFeedbackPanel'
 
@@ -595,6 +596,8 @@ export default function TypingLabPage() {
     userPosition: null,
   })
   const [pastSessions, setPastSessions] = useState<TypingSessionRecord[]>([])
+  // Recarrega o Ranking de Velocidade após salvar/refazer uma sessão
+  const [speedRankingRefresh, setSpeedRankingRefresh] = useState<number>(0)
 
   // Modais
   const [showConfigModal, setShowConfigModal] = useState<boolean>(false)
@@ -658,6 +661,7 @@ export default function TypingLabPage() {
 
   // Carregar Metas Diárias e Ranking
   const refreshStats = useCallback(async () => {
+    setSpeedRankingRefresh((v) => v + 1)
     try {
       const [goals, rankData, sessions, savedGoal] = await Promise.all([
         calculateDailyGoals(user?.id),
@@ -3639,6 +3643,9 @@ export default function TypingLabPage() {
               ))}
             </div>
           </div>
+
+          {/* Ranking de Velocidade (melhor WPM real de cada aluno em typing_sessions) */}
+          <TypingSpeedRankingCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />
         </aside>
       </div>
       {/* Modal 1: Gerenciador de Conteúdo do Lab (Trilhas, Módulos e Lições) */}
