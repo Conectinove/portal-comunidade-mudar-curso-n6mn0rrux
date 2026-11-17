@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Keyboard,
   Timer,
@@ -111,6 +111,11 @@ import { TypingWeeklyChallengeCard } from '@/components/typing/TypingWeeklyChall
 import { TypingWpmEvolutionCard } from '@/components/typing/TypingWpmEvolutionCard'
 import { TypingBadgesCard } from '@/components/typing/TypingBadgesCard'
 import { evaluateAndPersistTypingBadges } from '@/services/typingBadgesService'
+import { upsertGroupChallengeProgressAfterSession } from '@/services/typingGroupChallengesService'
+import { TypingWpmGoalCard } from '@/components/typing/TypingWpmGoalCard'
+import { TypingBadgesHistoryCard } from '@/components/typing/TypingBadgesHistoryCard'
+import { TypingGroupChallengeCard } from '@/components/typing/TypingGroupChallengeCard'
+import { getUserTypingTurmas } from '@/services/typingSpeedRankingService'
 import { TypingLevelingTracksView } from '@/components/typing/TypingLevelingTracksView'
 import { SessionAiFeedbackPanel } from '@/components/typing/SessionAiFeedbackPanel'
 
@@ -614,6 +619,11 @@ export default function TypingLabPage() {
   const [showGoalModal, setShowGoalModal] = useState<boolean>(false)
   const [showImportModal, setShowImportModal] = useState<boolean>(false)
   const [userGoal, setUserGoal] = useState<TypingGoalData | null>(null)
+  // ?lesson=<id> — sessão contextualizada vinda da Sala de Aula (FRENTE 1)
+  const [searchParams] = useSearchParams()
+  const contextLessonId = searchParams.get('lesson') || ''
+  const [userTurmas, setUserTurmas] = useState<string[]>([])
+  const challengeTurma = userTurmas[0] || ''
   const [customizationConfig, setCustomizationConfig] = useState<TypingLabCustomizationConfig>(
     DEFAULT_TYPING_LAB_CUSTOMIZATION,
   )
@@ -698,6 +708,22 @@ export default function TypingLabPage() {
       }
     } catch (err) {
       console.warn('Erro ao atualizar estatísticas do lab:', err)
+    }
+  }, [user?.id])
+
+  // Turma do usuário para os desafios de grupo (typing_sessions.turma com fallback matrículas)
+  useEffect(() => {
+    if (!user?.id) return
+    let cancelled = false
+    getUserTypingTurmas(user.id)
+      .then((turmas) => {
+        if (!cancelled) setUserTurmas(turmas)
+      })
+      .catch(() => {
+        if (!cancelled) setUserTurmas([])
+      })
+    return () => {
+      cancelled = true
     }
   }, [user?.id])
 
@@ -1165,6 +1191,7 @@ export default function TypingLabPage() {
         xpEarned: Math.max(10, Math.round(currentMetrics.progressPct * 0.3)),
         isPersonalBest: currentMetrics.wpm > bestWpm,
         backspacesCount,
+        lessonId: contextLessonId || undefined,
       })
 
       if (res.savedToBackend) {
@@ -1405,7 +1432,18 @@ export default function TypingLabPage() {
         xpEarned,
         isPersonalBest: isPb,
         backspacesCount,
+        lessonId: contextLessonId || undefined,
       })
+
+      // FRENTE 4: atualiza o melhor resultado do aluno nos desafios de grupo ativos da turma
+      if (user?.id && challengeTurma) {
+        upsertGroupChallengeProgressAfterSession({
+          turmaId: challengeTurma,
+          userId: user.id,
+          wpm: finalWpm,
+          accuracy: finalAccuracy,
+        }).catch((gcErr) => console.warn('[TypingLab] Erro ao atualizar desafio de grupo:', gcErr))
+      }
 
       setLastSavedRecord(saveRes.record)
 
@@ -3682,6 +3720,24 @@ export default function TypingLabPage() {
 
           {/* Evolução de WPM (gráfico SVG leve — FRENTE 3) */}
           <TypingWpmEvolutionCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />
+
+          {/* Meta de WPM do aluno (config, progresso e comemoração — user_typing_goals) */}
+          <TypingWpmGoalCard
+            userId={user?.id}
+            refreshKey={speedRankingRefresh}
+            lastSessionWpm={lastSavedSession?.wpm}
+          />
+
+          {/* Histórico de medalhas (typing_badges — avalia e persiste após cada teste) */}
+          <TypingBadgesHistoryCard userId={user?.id} refreshKey={speedRankingRefresh} />
+
+          {/* Desafios de grupo da turma (typing_group_challenges + placar dos participantes) */}
+          <TypingGroupChallengeCard
+            userId={user?.id}
+            turmaId={challengeTurma}
+            canCreate={isAdminMaster || isProfessor}
+            refreshKey={speedRankingRefresh}
+          />
 
           {/* Conquistas e Medalhas (grid, persistidas em typing_badges — FRENTE 4) */}
           <TypingBadgesCard currentUserId={user?.id} refreshKey={speedRankingRefresh} />

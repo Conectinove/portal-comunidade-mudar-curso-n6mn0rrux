@@ -101,6 +101,8 @@ export interface SaveTypingSessionInput {
   xpEarned: number
   isPersonalBest?: boolean
   backspacesCount?: number
+  /** id da aula (lessons) quando a sessão é contextualizada pela Sala de Aula (?lesson=<id>) */
+  lessonId?: string
 }
 
 export interface SaveTypingSessionResult {
@@ -150,6 +152,9 @@ export async function saveTypingSession(
     is_personal_best: Boolean(data.isPersonalBest),
     sent_to_teacher: false,
     teacher_notes: '',
+  }
+  if (data.lessonId) {
+    ;(payload as any).lesson_id = data.lessonId
   }
 
   let savedRecord: TypingSessionRecord | null = null

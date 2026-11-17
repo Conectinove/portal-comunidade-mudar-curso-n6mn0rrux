@@ -106,7 +106,7 @@ import {
 import {
   getUserTypingGoal,
   saveUserTypingGoal,
-  evaluateTypingGoalProgress,
+  computeTypingGoalProgressComparison,
   TypingGoalData,
   TypingGoalProgressComparison,
 } from '@/services/typingGoalsService'
@@ -669,7 +669,7 @@ export default function DashboardAluno() {
             progressList.reduce((acc, p) => acc + Number(p.score || 0), 0) / progressList.length,
           )
         : 0
-    const comparison = evaluateTypingGoalProgress(typingGoal, {
+    const comparison = computeTypingGoalProgressComparison(typingGoal, {
       bestWpm,
       avgWpm: bestWpm,
       avgAccuracy,
@@ -686,7 +686,7 @@ export default function DashboardAluno() {
       toast.success('🏆 Parabéns! Você atingiu sua meta de digitação!', {
         description: `Alvo: ${typingGoal.targetWpm} WPM com ${typingGoal.targetAccuracy}% de precisão.`,
       })
-      saveUserTypingGoal(user!.id, { achieved: true, achievedAt: new Date().toISOString() })
+      saveUserTypingGoal(user!.id, { achieved: true })
         .then((updated) => setTypingGoal(updated))
         .catch(() => {})
     }

@@ -1556,6 +1556,20 @@ export default function SalaDeAula() {
               <span>🎙️</span>
               MagicCast
             </Button>
+            <Button
+              onClick={() => {
+                const lessonId =
+                  lessonToPlay?.id || activeCourseLessons?.[0]?.id || lessons?.[0]?.id || ''
+                navigate(lessonId ? `/typing-lab?lesson=${lessonId}` : '/typing-lab')
+              }}
+              size="sm"
+              variant="outline"
+              className="rounded-full text-xs font-bold border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 gap-1 min-h-[44px]"
+              title="Abrir o Typing Lab vinculado à aula atual"
+            >
+              <Keyboard className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+              Praticar Digitação
+            </Button>
             <span className="soft-badge text-xs">
               <Sparkles className="mr-1 h-3.5 w-3.5 text-violet-600" />
               +20 XP por aula
