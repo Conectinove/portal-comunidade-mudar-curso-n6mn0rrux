@@ -113,6 +113,7 @@ import { TypingBadgesCard } from '@/components/typing/TypingBadgesCard'
 import { evaluateAndPersistTypingBadges } from '@/services/typingBadgesService'
 import { upsertGroupChallengeProgressAfterSession } from '@/services/typingGroupChallengesService'
 import { TypingWpmGoalCard } from '@/components/typing/TypingWpmGoalCard'
+import { TypingAccuracyGoalCard } from '@/components/typing/TypingAccuracyGoalCard'
 import { TypingBadgesHistoryCard } from '@/components/typing/TypingBadgesHistoryCard'
 import { TypingGroupChallengeCard } from '@/components/typing/TypingGroupChallengeCard'
 import { getUserTypingTurmas } from '@/services/typingSpeedRankingService'
@@ -3726,6 +3727,13 @@ export default function TypingLabPage() {
             userId={user?.id}
             refreshKey={speedRankingRefresh}
             lastSessionWpm={lastSavedSession?.wpm}
+          />
+
+          {/* Meta de precisão personalizada do aluno (período/data-alvo — mesma user_typing_goals) */}
+          <TypingAccuracyGoalCard
+            userId={user?.id}
+            refreshKey={speedRankingRefresh}
+            lastSessionAccuracy={lastSavedSession?.accuracy}
           />
 
           {/* Histórico de medalhas (typing_badges — avalia e persiste após cada teste) */}

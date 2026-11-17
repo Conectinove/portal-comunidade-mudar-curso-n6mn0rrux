@@ -19,6 +19,14 @@ export interface UserTypingGoal {
   achievedAt: string
   /** Alias de achievedAt (compatibilidade com consumidores antigos). */
   reachedAt: string
+  /** Meta de precisão personalizada: período de avaliação ('diaria' | 'semanal' | 'mensal' | 'geral'). */
+  accuracyPeriod: TypingAccuracyGoalPeriod
+  /** Data-alvo opcional da meta de precisão (ISO string, '' quando não definida). */
+  accuracyTargetDate: string
+  /** Meta de precisão personalizada atingida. */
+  accuracyAchieved: boolean
+  /** Momento em que a meta de precisão foi atingida ('' quando não atingida). */
+  accuracyAchievedAt: string
   updated: string
 }
 
@@ -28,12 +36,67 @@ export interface SaveTypingGoalInput {
   dailyMinutes?: number
   weeklySessions?: number
   active?: boolean
+  /** Período da meta de precisão personalizada. */
+  accuracyPeriod?: TypingAccuracyGoalPeriod
+  /** Data-alvo opcional (ISO string ou '' para limpar). */
+  accuracyTargetDate?: string
 }
 
 export const WPM_GOAL_PRESETS = [40, 60, 80] as const
+export const ACCURACY_GOAL_PRESETS = [90, 95, 98] as const
+
+/** Períodos suportados pela meta de precisão personalizada. */
+export type TypingAccuracyGoalPeriod = 'diaria' | 'semanal' | 'mensal' | 'geral'
+
+export const ACCURACY_GOAL_PERIOD_OPTIONS: { value: TypingAccuracyGoalPeriod; label: string }[] = [
+  { value: 'diaria', label: 'Diária' },
+  { value: 'semanal', label: 'Semanal' },
+  { value: 'mensal', label: 'Mensal' },
+  { value: 'geral', label: 'Geral' },
+]
 
 /** Alias mantido para os consumidores (TypingLab, DashboardAluno). */
 export type TypingGoalData = UserTypingGoal
+
+export interface TypingAccuracyGoalProgress {
+  targetAccuracy: number
+  currentAccuracy: number
+  progressPct: number
+  reached: boolean
+  period: TypingAccuracyGoalPeriod
+}
+
+/**
+ * Calcula o progresso da meta de precisão a partir de um resultado de teste.
+ * Pura (não grava nada) — gravar é papel de markAccuracyGoalReachedIfNeeded.
+ */
+export function evaluateTypingAccuracyGoalProgress(
+  goal: TypingGoalData | null | undefined,
+  currentAccuracy: number,
+): TypingAccuracyGoalProgress {
+  const targetAccuracy = goal?.targetAccuracy ?? 0
+  const period = goal?.accuracyPeriod ?? 'geral'
+  if (!targetAccuracy || targetAccuracy <= 0) {
+    return {
+      targetAccuracy: 0,
+      currentAccuracy,
+      progressPct: 0,
+      reached: false,
+      period,
+    }
+  }
+  const progressPct = Math.max(
+    0,
+    Math.min(100, Math.round((currentAccuracy / targetAccuracy) * 100)),
+  )
+  return {
+    targetAccuracy,
+    currentAccuracy,
+    progressPct,
+    reached: currentAccuracy >= targetAccuracy || Boolean(goal?.accuracyAchievedAt),
+    period,
+  }
+}
 
 export interface TypingGoalProgress {
   targetWpm: number
@@ -44,6 +107,8 @@ export interface TypingGoalProgress {
 
 /** Comparação completa meta x desempenho real (consumida pelo DashboardAluno). */
 export interface TypingGoalProgressComparison {
+  /** Meta ativa avaliada (null quando o aluno ainda não configurou meta). */
+  goal: TypingGoalData | null
   wpmProgressPct: number
   accuracyProgressPct: number
   minutesProgressPct: number
@@ -97,6 +162,7 @@ export function computeTypingGoalProgressComparison(
     : 0
 
   return {
+    goal: goal ?? null,
     wpmProgressPct,
     accuracyProgressPct,
     minutesProgressPct,
@@ -118,13 +184,21 @@ interface RawTypingGoalRecord {
   active?: boolean
   achieved?: boolean
   achieved_at?: string
+  accuracy_period?: string
+  accuracy_target_date?: string
+  accuracy_achieved?: boolean
+  accuracy_achieved_at?: string
   updated?: string
   [key: string]: unknown
 }
 
+const VALID_ACCURACY_PERIODS: TypingAccuracyGoalPeriod[] = ['diaria', 'semanal', 'mensal', 'geral']
+
 /** Mapeia o registro snake_case do banco para o formato camelCase exposto. */
 function mapGoalRecord(rec: RawTypingGoalRecord): UserTypingGoal {
   const achievedAt = rec.achieved_at || ''
+  const rawPeriod = String(rec.accuracy_period || 'geral') as TypingAccuracyGoalPeriod
+  const period = VALID_ACCURACY_PERIODS.includes(rawPeriod) ? rawPeriod : 'geral'
   return {
     id: rec.id,
     user: rec.user,
@@ -136,6 +210,10 @@ function mapGoalRecord(rec: RawTypingGoalRecord): UserTypingGoal {
     achieved: Boolean(rec.achieved),
     achievedAt,
     reachedAt: achievedAt,
+    accuracyPeriod: period,
+    accuracyTargetDate: rec.accuracy_target_date || '',
+    accuracyAchieved: Boolean(rec.accuracy_achieved),
+    accuracyAchievedAt: rec.accuracy_achieved_at || '',
     updated: rec.updated || '',
   }
 }
@@ -192,6 +270,9 @@ export async function saveUserTypingGoal(
     if (input.weeklySessions !== undefined)
       patchRaw.weekly_sessions = Math.round(input.weeklySessions)
     if (input.active !== undefined) patchRaw.active = Boolean(input.active)
+    if (input.accuracyPeriod !== undefined) patchRaw.accuracy_period = input.accuracyPeriod
+    if (input.accuracyTargetDate !== undefined)
+      patchRaw.accuracy_target_date = input.accuracyTargetDate || ''
   }
 
   const existing = await getUserTypingGoal(userId)
@@ -201,6 +282,17 @@ export async function saveUserTypingGoal(
     if (existing.achievedAt && newWpm > existing.targetWpm) {
       patchRaw.achieved_at = ''
       patchRaw.achieved = false
+    }
+    // Subiu a meta de precisão ou mudou o período: reseta a comemoração da precisão
+    const newAcc = Number(patchRaw.target_accuracy ?? existing.targetAccuracy)
+    const newPeriod = (patchRaw.accuracy_period ??
+      existing.accuracyPeriod) as TypingAccuracyGoalPeriod
+    if (
+      existing.accuracyAchievedAt &&
+      (newAcc > existing.targetAccuracy || newPeriod !== existing.accuracyPeriod)
+    ) {
+      patchRaw.accuracy_achieved_at = ''
+      patchRaw.accuracy_achieved = false
     }
     await pb.collection('user_typing_goals').update(existing.id, patchRaw)
     const updated = await getUserTypingGoal(userId)
@@ -231,8 +323,32 @@ export async function saveUserTypingGoal(
     achieved: false,
     achievedAt: '',
     reachedAt: '',
+    accuracyPeriod: 'geral',
+    accuracyTargetDate: '',
+    accuracyAchieved: false,
+    accuracyAchievedAt: '',
     updated: '',
   }
+}
+
+/**
+ * Marca a meta de precisão personalizada como atingida (uma única vez por meta atual).
+ * Idempotente, mesmo fluxo do markGoalReachedIfNeeded do WPM.
+ */
+export async function markAccuracyGoalReachedIfNeeded(
+  userId: string,
+  accuracy: number,
+): Promise<boolean> {
+  const goal = await getUserTypingGoal(userId)
+  if (!goal || !goal.targetAccuracy) return false
+  if (goal.accuracyAchievedAt) return false
+  if (accuracy < goal.targetAccuracy) return false
+  const nowIso = new Date().toISOString()
+  await pb.collection('user_typing_goals').update(goal.id, {
+    accuracy_achieved_at: nowIso,
+    accuracy_achieved: true,
+  })
+  return true
 }
 
 /** Marca a meta de WPM como atingida (uma única vez por meta atual). Idempotente. */

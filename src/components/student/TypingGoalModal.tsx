@@ -13,7 +13,12 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Target, Zap, CheckCircle2, Clock, Calendar, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
-import { TypingGoalData, saveUserTypingGoal } from '@/services/typingGoalsService'
+import {
+  TypingGoalData,
+  saveUserTypingGoal,
+  ACCURACY_GOAL_PERIOD_OPTIONS,
+  type TypingAccuracyGoalPeriod,
+} from '@/services/typingGoalsService'
 
 interface TypingGoalModalProps {
   open: boolean
@@ -32,6 +37,12 @@ export function TypingGoalModal({
 }: TypingGoalModalProps) {
   const [targetWpm, setTargetWpm] = useState(currentGoal?.targetWpm || 55)
   const [targetAccuracy, setTargetAccuracy] = useState(currentGoal?.targetAccuracy || 95)
+  const [accuracyPeriod, setAccuracyPeriod] = useState<TypingAccuracyGoalPeriod>(
+    currentGoal?.accuracyPeriod || 'geral',
+  )
+  const [accuracyTargetDate, setAccuracyTargetDate] = useState(
+    currentGoal?.accuracyTargetDate || '',
+  )
   const [dailyMinutes, setDailyMinutes] = useState(currentGoal?.dailyMinutes || 15)
   const [weeklySessions, setWeeklySessions] = useState(currentGoal?.weeklySessions || 5)
   const [active, setActive] = useState(currentGoal?.active ?? true)
@@ -42,6 +53,8 @@ export function TypingGoalModal({
     if (isOpen && currentGoal) {
       setTargetWpm(currentGoal.targetWpm || 55)
       setTargetAccuracy(currentGoal.targetAccuracy || 95)
+      setAccuracyPeriod(currentGoal.accuracyPeriod || 'geral')
+      setAccuracyTargetDate(currentGoal.accuracyTargetDate || '')
       setDailyMinutes(currentGoal.dailyMinutes || 15)
       setWeeklySessions(currentGoal.weeklySessions || 5)
       setActive(currentGoal.active ?? true)
@@ -63,6 +76,8 @@ export function TypingGoalModal({
         dailyMinutes,
         weeklySessions,
         active,
+        accuracyPeriod,
+        accuracyTargetDate,
       })
       toast.success('Metas de digitação atualizadas com sucesso!', {
         description: `Alvo: ${targetWpm} WPM com ${targetAccuracy}% de precisão.`,
@@ -96,7 +111,7 @@ export function TypingGoalModal({
           </div>
         </DialogHeader>
 
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 max-h-[60vh] overflow-y-auto">
           {/* Status Ativo/Inativo */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/70 border border-slate-800">
             <div className="space-y-0.5">
@@ -158,6 +173,61 @@ export function TypingGoalModal({
               <span>80%</span>
               <span>95% (Recomendado)</span>
               <span>100% (Perfeito)</span>
+            </div>
+          </div>
+
+          {/* Meta de precisão PERSONALIZADA: período e data-alvo (reusa targetAccuracy — nunca duplica) */}
+          <div className="space-y-3 p-3 rounded-xl bg-emerald-950/30 border border-emerald-900/40">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Meta de Precisão Personalizada
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[11px] text-slate-300">Período de avaliação</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {ACCURACY_GOAL_PERIOD_OPTIONS.map((opt) => {
+                  const selected = accuracyPeriod === opt.value
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setAccuracyPeriod(opt.value)}
+                      className={`min-h-[44px] sm:min-h-[36px] rounded-lg text-xs font-bold border transition ${
+                        selected
+                          ? 'bg-emerald-600 border-emerald-500 text-white'
+                          : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="accuracy-target-date" className="text-[11px] text-slate-300">
+                Data-alvo (opcional)
+              </Label>
+              <Input
+                id="accuracy-target-date"
+                type="date"
+                value={accuracyTargetDate ? accuracyTargetDate.slice(0, 10) : ''}
+                onChange={(e) => setAccuracyTargetDate(e.target.value || '')}
+                className="h-9 text-xs bg-slate-950 border-slate-700 text-white"
+              />
+              {accuracyTargetDate && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setAccuracyTargetDate('')}
+                  className="h-7 min-h-[44px] sm:min-h-[28px] text-[11px] text-slate-400 hover:text-slate-200"
+                >
+                  Remover data-alvo
+                </Button>
+              )}
             </div>
           </div>
 
