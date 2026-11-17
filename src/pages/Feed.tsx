@@ -169,7 +169,8 @@ export default function Feed() {
 
   // Filtros / Visualização Reddit
   const [sortBy, setSortBy] = useState<SortOption>('melhores')
-  const [viewMode, setViewMode] = useState<ViewMode>('card')
+  // Visual slim padrão (estilo Reddit); o usuário pode alternar para cartões
+  const [viewMode, setViewMode] = useState<ViewMode>('compact')
   const [isJoined, setIsJoined] = useState(true)
   const [userPostStates, setUserPostStates] = useState<
     Record<string, { saved: boolean; hidden: boolean; following: boolean }>
@@ -632,7 +633,7 @@ export default function Feed() {
         <Plus className="h-6 w-6" />
       </button>
       {/* Layout com 3 Colunas: Sidebar Esquerda | Feed Central | Sidebar Direita */}
-      <div className="flex gap-6 items-start">
+      <div className="flex gap-6 lg:gap-4 items-start">
         {/* 1. Sidebar Esquerda de Navegação Estilo Reddit (Desktop >= 1024px) */}
         <aside className="hidden lg:block shrink-0 sticky top-20">
           <RedditNavSidebar
@@ -1399,7 +1400,7 @@ export default function Feed() {
                   }
                 />
               ) : (
-                <div className="space-y-3 sm:space-y-4">
+                <div className="space-y-3 lg:space-y-2">
                   {sortedPosts.map((post) => {
                     const userState = userPostStates[post.id]
                     return (

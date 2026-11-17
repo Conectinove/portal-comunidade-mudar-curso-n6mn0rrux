@@ -1243,7 +1243,7 @@ export default function Gestao() {
   const activeCourse = courses.find((c) => c.id === activeClass?.course)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 slim-section-gap">
       {/* Navegação Unificada da Gestão com Categorias, Badges Reais e Busca Global */}
       <GestaoUnifiedNav
         currentTab={activeTab}
@@ -1373,7 +1373,7 @@ export default function Gestao() {
         onValueChange={(val) => {
           handleSelectNavTab(val)
         }}
-        className="space-y-6"
+        className="space-y-6 slim-section-gap"
       >
         <TabsList className="flex w-full overflow-x-auto rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1 scrollbar-none">
           {(isAdminMaster || isVendedor) && (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Award,
   Bell,
@@ -81,6 +81,7 @@ import type {
 } from '@/types/community'
 import { MemberAvatar } from './community/CommunityUI'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
+import { usePwaInstall } from '@/hooks/usePwaInstall'
 import { AccessibilityQuickControl } from '@/components/common/AccessibilityQuickControl'
 import { trackNavigationClick } from '@/services/portalAnalyticsService'
 import { getStoredMenuLayout, type MenuLayoutPreference } from '@/services/portfolio'
@@ -188,6 +189,16 @@ const mobileItems = [
   { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy },
   { label: 'Assistente', path: '/comunidade/assistente', icon: Sparkles },
 ]
+
+/**
+ * Só renderiza o conteúdo quando o navegador oferece instalação do PWA
+ * (beforeinstallprompt disponível) — escondido quando já está instalado/standalone.
+ */
+function PwaInstallGate({ children }: { children: React.ReactNode }) {
+  const { canInstall } = usePwaInstall()
+  if (!canInstall) return null
+  return <>{children}</>
+}
 
 function matchesPath(pathname: string, path: string, exact?: boolean) {
   return exact ? pathname === path : pathname.startsWith(path)
@@ -566,8 +577,10 @@ export default function Layout() {
               </kbd>
             </button>
 
-            {/* Botão PWA no Header */}
-            <PwaInstallButton variant="header" />
+            {/* Botão PWA no Header (só aparece quando o navegador permite instalar; some quando já instalado) */}
+            <PwaInstallGate>
+              <PwaInstallButton variant="header" />
+            </PwaInstallGate>
 
             {/* Controle de Acessibilidade (Cores + Fonte) */}
             <AccessibilityQuickControl />

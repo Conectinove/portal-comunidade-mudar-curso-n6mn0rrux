@@ -941,7 +941,7 @@ export default function StudentPortal() {
 
         {/* CONTEÚDO DAS ABAS INTERNAS (PERMANECE NA MESMA PÁGINA) */}
         {currentTab === 'progresso-geral' ? (
-          <div className="mt-8 space-y-8">
+          <div className="mt-8 slim-section-gap space-y-8">
             <StudentProgressVisualDashboard />
             <StudentCompetencyReportCard studentId={user?.id || ''} studentName={user?.name} />
             <StudentGeneralProgressSection
@@ -976,7 +976,7 @@ export default function StudentPortal() {
           /* =======================================================
              SALA DO ALUNO (VISÃO PADRÃO) COM ORDENAÇÃO DINÂMICA
              ======================================================= */
-          <div className="space-y-8 mt-8">
+          <div className="slim-section-gap space-y-8 mt-8">
             {/* Seção Recomendações IA Publicadas (visível quando configurada e publicada) */}
             {portalConfig?.aiRecommendations && (
               <section className="animate-in fade-in duration-300">

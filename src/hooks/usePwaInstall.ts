@@ -11,27 +11,55 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+function detectIos(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  const isAppleDevice = /iPad|iPhone|iPod/.test(ua)
+  // iPadOS 13+ se identifica como Mac desktop
+  const isIpadOs =
+    navigator.platform === 'MacIntel' &&
+    (navigator as unknown as { maxTouchPoints: number }).maxTouchPoints > 1
+  return isAppleDevice || isIpadOs
+}
+
 export function usePwaInstall() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [isStandalone, setIsStandalone] = useState(false)
+  const [isIos] = useState(() => detectIos())
+  const [showIosGuide, setShowIosGuide] = useState(false)
 
   useEffect(() => {
-    // Não oferece instalação se o app já está rodando instalado (standalone)
-    if (
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true
-    ) {
-      setIsStandalone(true)
-      return
+    const checkStandalone = () => {
+      const standalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true
+      setIsStandalone(standalone)
+      return standalone
     }
 
+    checkStandalone()
+
+    const mediaQuery = window.matchMedia('(display-mode: standalone)')
+    const onDisplayModeChange = () => checkStandalone()
+    mediaQuery.addEventListener?.('change', onDisplayModeChange)
+
+    // Não oferece instalação se o app já está rodando instalado (standalone)
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault()
-      setInstallPrompt(event as BeforeInstallPromptEvent)
+      if (!checkStandalone()) {
+        setInstallPrompt(event as BeforeInstallPromptEvent)
+      }
     }
     window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-    window.addEventListener('appinstalled', () => setInstallPrompt(null))
-    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
+    window.addEventListener('appinstalled', () => {
+      setInstallPrompt(null)
+      setIsStandalone(true)
+    })
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
+      mediaQuery.removeEventListener?.('change', onDisplayModeChange)
+    }
   }, [])
 
   const promptInstall = async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
@@ -42,5 +70,16 @@ export function usePwaInstall() {
     return outcome
   }
 
-  return { canInstall: Boolean(installPrompt), isStandalone, promptInstall }
+  // isInstalled = o app já roda como aplicativo instalado (standalone)
+  const isInstalled = isStandalone
+
+  return {
+    canInstall: Boolean(installPrompt),
+    isInstalled,
+    isStandalone,
+    isIos,
+    showIosGuide,
+    setShowIosGuide,
+    promptInstall,
+  }
 }

@@ -708,7 +708,7 @@ export default function Index() {
   return (
     <>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
-      <div className="space-y-6">
+      <div className="space-y-6 slim-section-gap">
         {/* Barra superior de status/gestão com botão "Editar Painel" exclusivo para admin_master */}
         {isAdminMaster && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-violet-200/80 bg-violet-50/70 dark:bg-violet-950/30 dark:border-violet-900/60 p-3.5 px-4">
