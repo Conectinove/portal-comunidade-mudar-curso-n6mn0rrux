@@ -1,5 +1,5 @@
 {
-  "name": "MudarCurso",
+  "name": "Comunidade MudarCurso",
   "short_name": "MudarCurso",
   "description": "Descubra maneiras criativas de gerar renda. Portal de Cursos e Comunidade MudarCurso.",
   "start_url": "/comunidade",
@@ -12,21 +12,27 @@
   "categories": ["education", "social"],
   "icons": [
     {
-      "src": "/pwa-icon.svg",
-      "sizes": "192x192 512x512 any",
-      "type": "image/svg+xml",
+      "src": "/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-icon.svg",
-      "sizes": "192x192 512x512 any",
-      "type": "image/svg+xml",
+      "src": "/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/logo-mudarcurso-icon.png",
-      "sizes": "192x192 512x512",
-      "type": "image/png",
+      "src": "/pwa-icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {

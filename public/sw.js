@@ -1,156 +1,86 @@
-// Service Worker para Comunidade MudarCurso PWA
-const CACHE_NAME = 'mudarcurso-pwa-v1'
-const STATIC_ASSETS = [
+/*
+ * Service Worker do Portal Comunidade MudarCurso (app shell).
+ * Estratégia:
+ *  - Precache do shell (raiz + ícones + manifest) na instalação;
+ *  - Navegações: network-first com fallback ao cache (abre offline depois de visitado);
+ *  - Estáticos (JS/CSS/imagens/fontes): stale-while-revalidate;
+ *  - API do PocketBase e chamadas externas: SEMPRE rede (nunca cacheadas).
+ */
+const CACHE_NAME = 'mudarcurso-shell-v3'
+const SHELL_ASSETS = [
   '/',
-  '/comunidade',
   '/manifest.webmanifest',
-  '/favicon.ico',
-  '/favicon.svg',
   '/pwa-icon.svg',
+  '/favicon.svg',
+  '/logo-mudarcurso.svg',
 ]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => {
-        // Tentar armazenar o app shell básico silenciosamente
-        return cache.addAll(STATIC_ASSETS).catch((err) => {
-          console.warn('[PWA SW] Falha ao pré-cachear alguns assets estáticos:', err)
-        })
-      })
-      .then(() => self.skipWaiting()),
+      .then((cache) =>
+        cache.addAll(SHELL_ASSETS.map((url) => new Request(url, { cache: 'reload' }))),
+      )
+      .catch(() => {}),
   )
+  self.skipWaiting()
 })
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => {
-        return Promise.all(
-          keys.map((key) => {
-            if (key !== CACHE_NAME) {
-              return caches.delete(key)
-            }
-          }),
-        )
-      })
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+      )
       .then(() => self.clients.claim()),
   )
 })
 
-// Suporte para Web Push Real no Service Worker
-self.addEventListener('push', (event) => {
-  let data = {
-    title: 'Comunidade MudarCurso',
-    body: 'Você tem uma nova notificação!',
-    url: '/comunidade',
-    icon: '/pwa-icon.svg',
-    badge: '/favicon.svg',
-  }
-
-  if (event.data) {
-    try {
-      const parsed = event.data.json()
-      data = { ...data, ...parsed }
-    } catch (_) {
-      data.body = event.data.text()
-    }
-  }
-
-  const options = {
-    body: data.body,
-    icon: data.icon || '/pwa-icon.svg',
-    badge: data.badge || '/favicon.svg',
-    data: { url: data.url || '/comunidade' },
-    vibrate: [100, 50, 100],
-  }
-
-  event.waitUntil(self.registration.showNotification(data.title, options))
-})
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close()
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/comunidade'
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          client.navigate(targetUrl)
-          return client.focus()
-        }
-      }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl)
-      }
-    }),
-  )
-})
-
 self.addEventListener('fetch', (event) => {
-  const req = event.request
-  const url = new URL(req.url)
+  const request = event.request
+  if (request.method !== 'GET') return
 
-  // Ignorar métodos não-GET e extensões de navegador
-  if (req.method !== 'GET' || !url.protocol.startsWith('http')) {
-    return
-  }
+  const url = new URL(request.url)
 
-  // NUNCA cachear chamadas de API do PocketBase ou requisições autenticadas
-  if (
-    url.pathname.startsWith('/api/') ||
-    url.hostname.includes('pocketbase') ||
-    url.pathname.includes('/api/collections/')
-  ) {
-    return
-  }
+  // Nunca interceptar API do backend nem chamadas para outros domínios
+  if (url.origin !== self.location.origin) return
+  if (url.pathname.startsWith('/api/') || url.pathname.includes('/_/')) return
 
-  // Modo de navegação HTML (páginas): Network-first com fallback de cache
-  if (req.mode === 'navigate') {
+  // Navegação (HTML): network-first, cache como fallback offline
+  if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(request)
         .then((response) => {
-          if (response && response.status === 200) {
+          const copy = response.clone()
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put('/', copy))
+            .catch(() => {})
+          return response
+        })
+        .catch(() => caches.match('/').then((cached) => cached || Response.error())),
+    )
+    return
+  }
+
+  // Estáticos: stale-while-revalidate
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const network = fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone()
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy))
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(request, copy))
+              .catch(() => {})
           }
           return response
         })
-        .catch(async () => {
-          const cached = await caches.match(req)
-          if (cached) return cached
-          const fallback = await caches.match('/')
-          if (fallback) return fallback
-          return new Response('Você está offline. Conecte-se à internet para continuar.', {
-            headers: { 'Content-Type': 'text/html; charset=utf-8' },
-          })
-        }),
-    )
-    return
-  }
-
-  // Assets estáticos (JS, CSS, imagens, fontes): Stale-while-revalidate
-  const isStatic =
-    url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|webp|woff2?|ico|json)$/i) ||
-    url.pathname.startsWith('/assets/')
-
-  if (isStatic) {
-    event.respondWith(
-      caches.match(req).then((cachedResponse) => {
-        const fetchPromise = fetch(req)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const copy = networkResponse.clone()
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy))
-            }
-            return networkResponse
-          })
-          .catch(() => cachedResponse)
-
-        return cachedResponse || fetchPromise
-      }),
-    )
-  }
+        .catch(() => cached)
+      return cached || network
+    }),
+  )
 })

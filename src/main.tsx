@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './main.css'
+import './styles/slim-density.css'
 import { registerServiceWorker } from './lib/pwa/registerServiceWorker'
 
 // Registrar Service Worker do PWA para cache offline básico e instalabilidade

@@ -1,0 +1,31 @@
+/*
+ * Camada de densidade "slim" estilo Reddit — desktop apenas.
+ * Mobile preserva alvos de toque >=44px (nenhum alvo é reduzido aqui).
+ * Mantém a identidade violeta: só espaçamento, raios e densidade.
+ * Sem !important: CSS não-colocado em @layer vence as utilities do Tailwind.
+ */
+@media (min-width: 1024px) {
+  /* Espaçamentos verticais entre seções das páginas principais ficam mais densos */
+  .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1rem; /* de 1.5rem para 1rem */
+  }
+  .space-y-8 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1.25rem; /* de 2rem para 1.25rem */
+  }
+
+  /* Cantos grandes ficam mais discretos (agregadores usam raios pequenos) */
+  .rounded-3xl {
+    border-radius: 1rem;
+  }
+  .rounded-2xl {
+    border-radius: 0.75rem;
+  }
+
+  /* Sombra de repouso mais sutil nos cards do feed */
+  article[id^='post-'] {
+    box-shadow: none;
+  }
+  article[id^='post-']:hover {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  }
+}

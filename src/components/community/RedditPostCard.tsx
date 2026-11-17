@@ -783,7 +783,7 @@ function RedditPostCardComponent({
       )}
 
       {/* Coluna Lateral de Votação Estilo Reddit (Desktop / Tablet >= 640px) */}
-      <div className="hidden sm:flex w-11 shrink-0 flex-col items-center bg-violet-50/40 py-3 dark:bg-black/20 border-r border-violet-100/60 dark:border-white/5">
+      <div className="hidden sm:flex w-9 shrink-0 flex-col items-center bg-violet-50/40 py-2.5 dark:bg-black/20 border-r border-violet-100/60 dark:border-white/5">
         <button
           type="button"
           onClick={() => handleVote('up')}
@@ -825,7 +825,7 @@ function RedditPostCardComponent({
       </div>
 
       {/* Conteúdo Principal do Card */}
-      <div className="flex-1 p-3.5 sm:p-4 min-w-0">
+      <div className="flex-1 px-3 py-2.5 sm:px-4 sm:py-3 min-w-0">
         {/* Cabeçalho do Post: Avatar + r/comunidade + Autor + Tempo + Botão "Unir-se" */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -1099,18 +1099,25 @@ function RedditPostCardComponent({
             </h3>
           </Link>
         ) : (
-          <h3 className="mt-2 text-[15px] sm:text-lg font-black leading-snug text-foreground">
+          <h3
+            className={cn(
+              'mt-2 text-[15px] font-black leading-snug text-foreground',
+              compact ? 'text-[15px]' : 'sm:text-lg',
+            )}
+          >
             {displayTitle}
           </h3>
         )}
 
         {/* Corpo de texto se houver (truncável com "ver mais" no mobile; sempre completo no desktop) */}
         {displayBody && (
-          <div className="mt-1.5">
+          <div className="mt-1">
             <p
               className={cn(
                 'whitespace-pre-wrap text-[13px] sm:text-sm text-foreground/80 leading-relaxed font-normal',
-                !bodyExpanded && 'line-clamp-6 sm:line-clamp-none',
+                compact ? 'sm:leading-snug' : 'sm:leading-relaxed',
+                !bodyExpanded &&
+                  (compact ? 'line-clamp-4 sm:line-clamp-3' : 'line-clamp-6 sm:line-clamp-none'),
               )}
             >
               {displayBody}

@@ -3,6 +3,7 @@
 @import './styles/pages.css';
 @import './styles/secondary.css';
 @import './styles/settings.css';
+@import './styles/slim-density.css';
 
 @tailwind base;
 @tailwind components;
