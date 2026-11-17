@@ -1765,7 +1765,7 @@ export default function TypingLabPage() {
           </Badge>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {/* Seletor rápido de tema/paleta do lab no Header */}
           <div className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-xl bg-neutral-100 dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700">
             <Palette className="w-3 h-3 text-neutral-400 mr-1" />
@@ -1792,7 +1792,7 @@ export default function TypingLabPage() {
             variant="outline"
             size="sm"
             onClick={() => setShowGalleryModal(true)}
-            className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200"
+            className="rounded-xl h-9 min-h-[44px] sm:min-h-[36px] text-xs font-bold gap-1.5 border-neutral-200"
           >
             <Layers className="w-3.5 h-3.5 text-neutral-500" />
             <span>Modelos</span>
@@ -1803,7 +1803,7 @@ export default function TypingLabPage() {
             type="button"
             size="sm"
             onClick={() => setShowAdvancedEditorModal(true)}
-            className="rounded-xl h-8 text-xs font-bold gap-1.5 border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300"
+            className="rounded-xl h-9 min-h-[44px] sm:min-h-[36px] text-xs font-bold gap-1.5 border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Salvar como material</span>
@@ -1816,7 +1816,7 @@ export default function TypingLabPage() {
               setSoundEnabled(!soundEnabled)
               toast.info(soundEnabled ? 'Sons desativados' : 'Sons ativados')
             }}
-            className={`p-2 rounded-xl text-xs font-bold border transition ${
+            className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] p-2 rounded-xl text-xs font-bold border transition flex items-center justify-center ${
               soundEnabled
                 ? 'bg-violet-50 text-violet-700 border-violet-200'
                 : 'bg-neutral-100 text-neutral-400 border-neutral-200'
@@ -1830,7 +1830,7 @@ export default function TypingLabPage() {
           <button
             type="button"
             onClick={() => setShowKeyboard(!showKeyboard)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
+            className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
               showKeyboard
                 ? 'bg-violet-50 text-violet-700 border-violet-200'
                 : 'bg-neutral-100 text-neutral-400 border-neutral-200'
@@ -1844,7 +1844,7 @@ export default function TypingLabPage() {
           <button
             type="button"
             onClick={toggleNativeFullscreen}
-            className="p-2 rounded-xl border border-neutral-200 dark:border-neutral-800 text-neutral-600 hover:text-neutral-900 text-xs transition hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] p-2 rounded-xl border border-neutral-200 dark:border-neutral-800 text-neutral-600 hover:text-neutral-900 text-xs transition hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center justify-center"
             title={isFullscreen ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}
           >
             {isFullscreen ? (
@@ -1860,7 +1860,7 @@ export default function TypingLabPage() {
             variant="outline"
             size="sm"
             onClick={() => navigate('/comunidade/certificados')}
-            className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200"
+            className="rounded-xl h-9 min-h-[44px] sm:min-h-[36px] text-xs font-bold gap-1.5 border-neutral-200"
             title="Ver e emitir certificados"
           >
             <Award className="w-3.5 h-3.5 text-amber-500" />
@@ -1878,7 +1878,7 @@ export default function TypingLabPage() {
                 toast.success('Link do Lab de Digitação copiado!')
               }
             }}
-            className="rounded-xl h-8 text-xs font-bold gap-1.5 border-neutral-200"
+            className="rounded-xl h-9 min-h-[44px] sm:min-h-[36px] text-xs font-bold gap-1.5 border-neutral-200"
             title="Compartilhar link do Lab"
           >
             <Share2 className="w-3.5 h-3.5 text-neutral-500" />
@@ -1890,7 +1890,7 @@ export default function TypingLabPage() {
             type="button"
             size="sm"
             onClick={() => setShowAdvancedEditorModal(true)}
-            className="rounded-xl h-8 text-xs font-extrabold gap-1.5 bg-gradient-to-r from-violet-600 to-pink-500 hover:from-violet-700 hover:to-pink-600 text-white shadow-xs"
+            className="rounded-xl h-9 min-h-[44px] sm:min-h-[36px] text-xs font-extrabold gap-1.5 bg-gradient-to-r from-violet-600 to-pink-500 hover:from-violet-700 hover:to-pink-600 text-white shadow-xs"
             title="Gerar planos e materiais com IA no Editor Avançado"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -1900,7 +1900,7 @@ export default function TypingLabPage() {
           {/* Link Portal */}
           <Link
             to="/comunidade/sala-de-aula"
-            className="text-xs font-bold text-violet-600 hover:text-violet-700 px-3 py-1.5 rounded-xl border border-violet-200 hover:bg-violet-50 transition"
+            className="min-h-[44px] sm:min-h-[36px] flex items-center text-xs font-bold text-violet-600 hover:text-violet-700 px-3 py-1.5 rounded-xl border border-violet-200 hover:bg-violet-50 transition"
           >
             Portal
           </Link>
@@ -2504,6 +2504,12 @@ export default function TypingLabPage() {
                         role="button"
                         tabIndex={0}
                         aria-label={`Selecionar programa ${prog.name}`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            e.currentTarget.click()
+                          }
+                        }}
                       >
                         <div className="space-y-2">
                           <div className="flex items-start justify-between gap-2">
@@ -2564,7 +2570,13 @@ export default function TypingLabPage() {
                   ].map((p, idx) => (
                     <div
                       key={idx}
-                      onClick={() => setSelectedModule(p.name)}
+                      onClick={() => {
+                        setSelectedModule(p.name)
+                        toast.info(`Programa selecionado: ${p.name}`, {
+                          description:
+                            'Nenhuma lição cadastrada ainda — use "Gerenciar Conteúdo" para adicionar textos a este programa.',
+                        })
+                      }}
                       className="rounded-[20px] p-4 sm:p-5 flex flex-col justify-between border bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_24px_-4px_rgba(139,92,246,0.18)] hover:-translate-y-1 transition-all duration-250 cursor-pointer"
                     >
                       <div className="space-y-1.5">
@@ -2626,6 +2638,15 @@ export default function TypingLabPage() {
                       role="button"
                       tabIndex={0}
                       aria-label={`Carregar lição ${mat.title}`}
+                      onKeyDown={(e) => {
+                        if (
+                          (e.key === 'Enter' || e.key === ' ') &&
+                          !(e.target as HTMLElement).closest('button')
+                        ) {
+                          e.preventDefault()
+                          e.currentTarget.click()
+                        }
+                      }}
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
