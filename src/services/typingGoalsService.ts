@@ -15,6 +15,37 @@ export interface UserTypingGoal {
 
 export const WPM_GOAL_PRESETS = [40, 60, 80] as const
 
+/** Alias mantido para os consumidores (TypingLab, DashboardAluno). */
+export type TypingGoalData = UserTypingGoal
+
+export interface TypingGoalProgress {
+  targetWpm: number
+  currentWpm: number
+  progressPct: number
+  reached: boolean
+}
+
+/**
+ * Calcula o progresso de uma meta de WPM a partir de um resultado de teste.
+ * Idempotente e pura: não grava nada (gravar é papel de markGoalReachedIfNeeded).
+ */
+export function evaluateTypingGoalProgress(
+  goal: TypingGoalData | null | undefined,
+  currentWpm: number,
+): TypingGoalProgress {
+  const targetWpm = goal?.targetWpm ?? 0
+  if (!targetWpm || targetWpm <= 0) {
+    return { targetWpm: 0, currentWpm, progressPct: 0, reached: false }
+  }
+  const progressPct = Math.max(0, Math.min(100, Math.round((currentWpm / targetWpm) * 100)))
+  return {
+    targetWpm,
+    currentWpm,
+    progressPct,
+    reached: currentWpm >= targetWpm || Boolean(goal?.reachedAt),
+  }
+}
+
 export async function getUserTypingGoal(userId: string): Promise<UserTypingGoal | null> {
   if (!userId) return null
   try {
