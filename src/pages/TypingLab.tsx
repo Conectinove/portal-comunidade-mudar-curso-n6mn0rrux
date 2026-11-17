@@ -1517,6 +1517,20 @@ export default function TypingLabPage() {
         }
       }
 
+      // FRENTE 4: Avalia e persiste as medalhas do lab em typing_badges (idempotente).
+      // Critério de sessão confiável é recalculado pelo próprio serviço a partir das
+      // sessões reais (>=5s e correct_chars > 0).
+      if (user?.id) {
+        try {
+          const badgeResult = await evaluateAndPersistTypingBadges(user.id)
+          badgeResult.newlyEarned.forEach((b) => {
+            toast.success(`🥇 Medalha conquistada: ${b.title}! ${b.description}`)
+          })
+        } catch (tbErr) {
+          console.warn('[TypingLab] Erro ao avaliar medalhas pós-sessão:', tbErr)
+        }
+      }
+
       // Atualiza metas e ranking
       refreshStats()
     } catch (saveErr: any) {
