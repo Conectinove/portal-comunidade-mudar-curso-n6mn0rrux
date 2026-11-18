@@ -1209,9 +1209,10 @@ export async function saveStudentPlaybook(
     last_autosaved_at: new Date().toISOString(),
   }
 
-  // Registro em modo local (getStudentPlaybook não localizou/criou no servidor):
-  // tenta reencontrar o registro real do usuário antes de criar um novo,
-  // evitando PATCH em id inexistente (erro 404).
+  // Registro em modo local (id sentinela 'local-temp', fallback silencioso do
+  // getStudentPlaybook): resolve o registro real do usuário — reencontra por
+  // `user` e atualiza, ou cria — em vez de dar PATCH em id inexistente (erro
+  // "resource wasn't found" / 404 ao salvar o Playbook em /aluno/playbook).
   if (id === 'local-temp') {
     const userId = data.user || pb.authStore.model?.id
     if (!userId) {
