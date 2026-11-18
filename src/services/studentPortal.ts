@@ -1197,10 +1197,40 @@ export async function saveStudentPlaybook(
   id: string,
   data: Partial<StudentPlaybook>,
 ): Promise<StudentPlaybook> {
-  const payload = {
-    ...data,
+  // Remove campos readonly/sistema que o PocketBase rejeita (a página salva o objeto completo)
+  const {
+    id: _ignoredId,
+    created: _ignoredCreated,
+    updated: _ignoredUpdated,
+    ...rest
+  } = data as Record<string, unknown>
+  const payload: Record<string, unknown> = {
+    ...rest,
     last_autosaved_at: new Date().toISOString(),
   }
+
+  // Registro em modo local (getStudentPlaybook não localizou/criou no servidor):
+  // tenta reencontrar o registro real do usuário antes de criar um novo,
+  // evitando PATCH em id inexistente (erro 404).
+  if (id === 'local-temp') {
+    const userId = data.user || pb.authStore.model?.id
+    if (!userId) {
+      throw new Error('Usuário não autenticado: não foi possível salvar o Playbook.')
+    }
+    try {
+      const existing = await pb
+        .collection('student_playbooks')
+        .getFirstListItem<StudentPlaybook>(`user="${userId}"`)
+      return await pb.collection('student_playbooks').update<StudentPlaybook>(existing.id, payload)
+    } catch {
+      /* registro ainda não existe: segue para criar */
+    }
+    return await pb.collection('student_playbooks').create<StudentPlaybook>({
+      ...payload,
+      user: userId,
+    })
+  }
+
   const updated = await pb.collection('student_playbooks').update<StudentPlaybook>(id, payload)
   return updated
 }
