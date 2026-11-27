@@ -1792,7 +1792,12 @@ ${playbook.nota_importa}
                       }`}
                     >
                       Atrasados / Pendentes (
-                      {playbook.anotacoes_modulos.filter((m) => m.status === 'pendente').length})
+                      {
+                        playbook.anotacoes_modulos.filter(
+                          (m) => m.status === 'pendente' || m.status === 'em_andamento',
+                        ).length
+                      }
+                      )
                     </button>
 
                     {/* Filtro por prioridade (Baixa / Média / Alta) */}
@@ -1829,7 +1834,11 @@ ${playbook.nota_importa}
                   {playbook.anotacoes_modulos.filter((mod) => {
                     if (moduleFilterTab === 'favoritos') return Boolean(mod.is_favorito)
                     if (moduleFilterTab === 'em_andamento') return mod.status === 'em_andamento'
-                    if (moduleFilterTab === 'atrasados') return mod.status === 'pendente'
+                    if (moduleFilterTab === 'atrasados')
+                      return mod.status === 'pendente' || mod.status === 'em_andamento'
+                    if (modulePrioridadeFilter !== 'todas') {
+                      return mod.prioridade === modulePrioridadeFilter
+                    }
                     return true
                   }).length === 0 && (
                     <EmptyState
@@ -1856,7 +1865,8 @@ ${playbook.nota_importa}
                     .filter((mod) => {
                       if (moduleFilterTab === 'favoritos') return Boolean(mod.is_favorito)
                       if (moduleFilterTab === 'em_andamento') return mod.status === 'em_andamento'
-                      if (moduleFilterTab === 'atrasados') return mod.status === 'pendente'
+                      if (moduleFilterTab === 'atrasados')
+                        return mod.status === 'pendente' || mod.status === 'em_andamento'
                       if (modulePrioridadeFilter !== 'todas') {
                         return mod.prioridade === modulePrioridadeFilter
                       }

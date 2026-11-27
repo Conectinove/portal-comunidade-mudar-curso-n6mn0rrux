@@ -28,6 +28,7 @@ import {
   CampaignConversionMetric,
   ConversionFunnelReport,
 } from '@/services/centralIntegracoesService'
+import pb from '@/lib/pocketbase/client'
 import PlaceholderValueBadge from '@/components/admin/PlaceholderValueBadge'
 import {
   Globe,
@@ -41,6 +42,8 @@ import {
   Save,
   Link as LinkIcon,
   RefreshCw,
+  Copy,
+  Check,
   ShieldCheck,
   Flame,
   Users,
@@ -130,6 +133,28 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
 
   // 10. Exportação de Engajamento (CSV)
   const [exportingEngagement, setExportingEngagement] = useState(false)
+
+  // 11. URL de recebimento do Webhook Suri (endpoint público deste backend)
+  const backendBaseUrl = pb.baseUrl || (typeof window !== 'undefined' ? window.location.origin : '')
+  const suriReceiptWebhookUrl = `${backendBaseUrl}/backend/v1/suri/webhook`
+  const [copiedSuriReceipt, setCopiedSuriReceipt] = useState(false)
+  const handleCopySuriReceipt = async () => {
+    try {
+      await navigator.clipboard.writeText(suriReceiptWebhookUrl)
+      setCopiedSuriReceipt(true)
+      toast({
+        title: 'URL copiada',
+        description: 'Cole este endpoint no portal da Suri (configurações do canal/webhook).',
+      })
+      setTimeout(() => setCopiedSuriReceipt(false), 2000)
+    } catch {
+      toast({
+        title: 'Não foi possível copiar',
+        description: 'Copie manualmente: ' + suriReceiptWebhookUrl,
+        variant: 'destructive',
+      })
+    }
+  }
 
   // 9. Filtro e busca de leads para visualização e exportação
   const [leadSearchTerm, setLeadSearchTerm] = useState('')
@@ -894,6 +919,45 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   portal da Suri AI e cole a URL completa aqui. Os disparos utilizam exclusivamente
                   o path <span className="font-mono text-xs font-semibold">/flow/hook</span>.
                 </p>
+              </div>
+
+              {/* URL de recebimento: cadastre este endpoint no portal da Suri para entregar as mensagens recebidas */}
+              <div className="p-3 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50/60 dark:bg-violet-950/30 space-y-2">
+                <p className="text-xs font-semibold text-violet-900 dark:text-violet-200 flex items-center gap-1.5">
+                  <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                  URL de recebimento de mensagens (cadastre no portal da Suri)
+                </p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Copie o endpoint público deste backend e cadastre-o no portal da Suri
+                  (configurações do canal/webhook) para que as mensagens recebidas cheguem ao
+                  Assistente MudarCurso.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Input
+                    readOnly
+                    value={suriReceiptWebhookUrl}
+                    aria-label="URL de recebimento do webhook da Suri"
+                    className="font-mono text-xs bg-background rounded-lg h-9 select-all"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopySuriReceipt}
+                    className="gap-1.5 shrink-0 h-9 px-3 font-bold text-xs"
+                    aria-label="Copiar URL de recebimento do webhook da Suri"
+                  >
+                    {copiedSuriReceipt ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" /> Copiado!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" /> Copiar
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
 
               {suriTestResult && (
