@@ -81,6 +81,7 @@ import {
 import { EdicaoAvancadaPlaybookModal } from '@/components/classroom/EdicaoAvancadaPlaybookModal'
 import { SlidersHorizontal, Edit2, GripVertical, ArrowUp, ArrowDown } from 'lucide-react'
 import { convertCommonLinkToNativeEmbed } from '@/lib/embedTransforms'
+import { EmptyState } from '@/components/design/PortalPrimitives'
 
 export default function StudentPlaybookPage() {
   const { user } = useAuth()
@@ -173,10 +174,15 @@ export default function StudentPlaybookPage() {
   const [shareCustomNote, setShareCustomNote] = useState('')
   const [sharingToCommunity, setSharingToCommunity] = useState(false)
 
-  // Filtro de Módulos (Todos / Favoritos / Atrasados)
-  const [moduleFilterTab, setModuleFilterTab] = useState<'todos' | 'favoritos' | 'atrasados'>(
-    'todos',
-  )
+  // Filtro de Módulos (Todos / Favoritos / Em andamento / Atrasados)
+  const [moduleFilterTab, setModuleFilterTab] = useState<
+    'todos' | 'favoritos' | 'em_andamento' | 'atrasados'
+  >('todos')
+
+  // Filtro por prioridade dos módulos (Baixa / Media / Alta)
+  const [modulePrioridadeFilter, setModulePrioridadeFilter] = useState<
+    'todas' | 'Alta' | 'Media' | 'Baixa'
+  >('todas')
 
   // Estados de Drag-and-Drop nativo HTML5
   const [draggedModuleIndex, setDraggedModuleIndex] = useState<number | null>(null)
@@ -1765,6 +1771,19 @@ ${playbook.nota_importa}
                     </button>
                     <button
                       type="button"
+                      onClick={() => setModuleFilterTab('em_andamento')}
+                      className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                        moduleFilterTab === 'em_andamento'
+                          ? 'bg-white text-violet-700 shadow-2xs dark:bg-zinc-900 dark:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400'
+                      }`}
+                    >
+                      Em andamento (
+                      {playbook.anotacoes_modulos.filter((m) => m.status === 'em_andamento').length}
+                      )
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setModuleFilterTab('atrasados')}
                       className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
                         moduleFilterTab === 'atrasados'
@@ -1775,6 +1794,21 @@ ${playbook.nota_importa}
                       Atrasados / Pendentes (
                       {playbook.anotacoes_modulos.filter((m) => m.status === 'pendente').length})
                     </button>
+
+                    {/* Filtro por prioridade (Baixa / Média / Alta) */}
+                    <select
+                      aria-label="Filtrar módulos por prioridade"
+                      value={modulePrioridadeFilter}
+                      onChange={(e) =>
+                        setModulePrioridadeFilter(e.target.value as typeof modulePrioridadeFilter)
+                      }
+                      className="h-7 px-2 rounded-lg border border-violet-200 text-[11px] font-bold bg-white dark:border-zinc-700 dark:bg-zinc-900 ml-1"
+                    >
+                      <option value="todas">Todas as prioridades</option>
+                      <option value="Alta">Prioridade: Alta</option>
+                      <option value="Media">Prioridade: Média</option>
+                      <option value="Baixa">Prioridade: Baixa</option>
+                    </select>
                   </div>
 
                   {isEditMode && (
@@ -1792,10 +1826,40 @@ ${playbook.nota_importa}
 
                 {/* Lista de Módulos */}
                 <div className="space-y-6">
+                  {playbook.anotacoes_modulos.filter((mod) => {
+                    if (moduleFilterTab === 'favoritos') return Boolean(mod.is_favorito)
+                    if (moduleFilterTab === 'em_andamento') return mod.status === 'em_andamento'
+                    if (moduleFilterTab === 'atrasados') return mod.status === 'pendente'
+                    return true
+                  }).length === 0 && (
+                    <EmptyState
+                      icon={<Star className="h-5 w-5 text-violet-500" />}
+                      title="Nenhum módulo encontrado neste filtro"
+                      description="Ajuste a aba de filtro (Todos, Favoritos, Em andamento, Atrasados) ou a prioridade selecionada para ver suas anotações."
+                      action={
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setModuleFilterTab('todos')
+                            setModulePrioridadeFilter('todas')
+                          }}
+                          className="border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 font-bold h-8 text-xs"
+                        >
+                          Limpar filtros
+                        </Button>
+                      }
+                    />
+                  )}
                   {playbook.anotacoes_modulos
                     .filter((mod) => {
                       if (moduleFilterTab === 'favoritos') return Boolean(mod.is_favorito)
+                      if (moduleFilterTab === 'em_andamento') return mod.status === 'em_andamento'
                       if (moduleFilterTab === 'atrasados') return mod.status === 'pendente'
+                      if (modulePrioridadeFilter !== 'todas') {
+                        return mod.prioridade === modulePrioridadeFilter
+                      }
                       return true
                     })
                     .map((mod) => {
