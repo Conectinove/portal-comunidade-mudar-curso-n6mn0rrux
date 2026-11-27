@@ -26,6 +26,56 @@ export interface CentralCustomizationConfig {
   accentColor?: string
   heroStyle?: 'padrao' | 'gradiente' | 'minimalista'
   updated_at?: string
+  pages?: Record<string, PageCustomizationEntry>
+}
+
+/* ------------------------------------------------------------------ */
+/* Personalização por página do portal (banner, cor e seções ocultas)  */
+/* ------------------------------------------------------------------ */
+
+export interface PageCustomizationEntry {
+  bannerTitle?: string
+  bannerSubtitle?: string
+  gradient?: 'padrao' | 'gradiente' | 'minimalista'
+  accentColor?: string
+  hiddenSections?: string[]
+}
+
+export const PORTAL_CUSTOMIZABLE_PAGES: { id: string; label: string }[] = [
+  { id: 'central', label: 'Painel da Central (/central)' },
+  { id: 'dashboard', label: 'Dashboard do Aluno (/dashboard)' },
+]
+
+export function getPageCustomization(
+  config: CentralCustomizationConfig | null | undefined,
+  pageId: string,
+): PageCustomizationEntry | null {
+  const entry = config?.pages?.[pageId]
+  if (!entry) return null
+  return {
+    ...entry,
+    gradient: entry.gradient || 'padrao',
+  }
+}
+
+export function getAllPageCustomizations(
+  config: CentralCustomizationConfig | null | undefined,
+): Record<string, PageCustomizationEntry> {
+  return config?.pages ?? {}
+}
+
+export async function savePageCustomization(
+  pageId: string,
+  entry: PageCustomizationEntry,
+): Promise<CentralCustomizationConfig> {
+  const current = await getCentralCustomizationConfig()
+  const merged: CentralCustomizationConfig = {
+    ...current,
+    pages: { ...(current.pages || {}), [pageId]: entry },
+    updated_at: new Date().toISOString(),
+  }
+  await saveCentralCustomizationConfig(merged)
+  return merged
 }
 
 export const DEFAULT_CENTRAL_TABS: CentralNavTabItem[] = [
