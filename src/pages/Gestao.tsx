@@ -95,6 +95,7 @@ import { MagicAuthorMetricsTab } from '@/components/admin/MagicAuthorMetricsTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
 import { AdminSubmissoesReportTab } from '@/components/admin/AdminSubmissoesReportTab'
+import { AdminRelatoriosAlunoTab } from '@/components/admin/AdminRelatoriosAlunoTab'
 import { MagicAuthorModal } from '@/components/classroom/MagicAuthorModal'
 import HubComunicacaoPanel from '@/components/admin/HubComunicacaoPanel'
 import AdminReguasAtendimentoTab from '@/components/admin/AdminReguasAtendimentoTab'
@@ -1536,6 +1537,15 @@ export default function Gestao() {
             >
               <Sparkles className="h-4 w-4 text-pink-400 data-[state=active]:text-white" />
               MagicAuthor
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isProfessor) && (
+            <TabsTrigger
+              value="desempenho-alunos"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <BarChart3 className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              Desempenho
             </TabsTrigger>
           )}
           {isAdminMaster && (
@@ -3038,6 +3048,15 @@ export default function Gestao() {
         {(isAdmin || isProfessor) && (
           <TabsContent value="relatorio-submissoes" className="space-y-6">
             <AdminSubmissoesReportTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA DESEMPENHO DOS ALUNOS (RELATÓRIO DE ENGAJAMENTO REAL) */}
+        {/* ============================================================== */}
+        {(isAdminMaster || isProfessor) && (
+          <TabsContent value="desempenho-alunos" className="space-y-6">
+            <AdminRelatoriosAlunoTab />
           </TabsContent>
         )}
 

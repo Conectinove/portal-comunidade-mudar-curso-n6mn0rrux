@@ -82,6 +82,7 @@ import { EdicaoAvancadaPlaybookModal } from '@/components/classroom/EdicaoAvanca
 import { SlidersHorizontal, Edit2, GripVertical, ArrowUp, ArrowDown } from 'lucide-react'
 import { convertCommonLinkToNativeEmbed } from '@/lib/embedTransforms'
 import { EmptyState } from '@/components/design/PortalPrimitives'
+import { DonnaExplicaWidget } from '@/components/classroom/DonnaExplicaWidget'
 
 export default function StudentPlaybookPage() {
   const { user } = useAuth()
@@ -2972,6 +2973,62 @@ ${playbook.nota_importa}
           </div>
         </div>
       </div>
+
+      {/* DONNA EXPLICA — Tutora IA com contexto do playbook (rota /backend/v1/donna-explica/chat) */}
+      <DonnaExplicaWidget
+        context={{
+          courseTitle: `Playbook · ${playbook.dados_iniciais?.nome_curso || 'Método MUDAR'}`,
+          moduleTitle:
+            playbook.anotacoes_modulos.find((m) => m.status === 'em_andamento')?.modulo_titulo ||
+            playbook.anotacoes_modulos[0]?.modulo_titulo,
+          lessonTitle: undefined,
+          lessonContent: [
+            playbook.dados_iniciais?.minha_meta
+              ? `Meta do aluno: ${playbook.dados_iniciais.minha_meta}`
+              : '',
+            playbook.dados_iniciais?.objetivo_principal
+              ? `Objetivo principal: ${playbook.dados_iniciais.objetivo_principal}`
+              : '',
+            playbook.dados_iniciais?.por_que_escolhi
+              ? `Por que escolhi o curso: ${playbook.dados_iniciais.por_que_escolhi}`
+              : '',
+            playbook.dados_iniciais?.area
+              ? `Área profissional: ${playbook.dados_iniciais.area}`
+              : '',
+            playbook.dados_iniciais?.carga_horaria
+              ? `Carga horária: ${playbook.dados_iniciais.carga_horaria}`
+              : '',
+            `Etapa atual do Método MUDAR: ${playbook.current_step || '1'} de 5`,
+            `Progresso do playbook: ${
+              playbook.anotacoes_modulos.filter((m) => m.status === 'concluido').length
+            } de ${playbook.anotacoes_modulos.length} módulos concluídos`,
+            playbook.nota_importa ? `Nota que importa: ${playbook.nota_importa}` : '',
+            playbook.reflexao_final ? `Reflexão final: ${playbook.reflexao_final}` : '',
+            playbook.plano_acao_60_dias?.length
+              ? `Plano de ação (60 dias): ${playbook.plano_acao_60_dias
+                  .map((a) => `[${a.concluido ? 'x' : ' '}] ${a.fase}: ${a.descricao}`)
+                  .join(' | ')}`
+              : '',
+            playbook.micro_habitos?.length
+              ? `Micro-hábitos: ${playbook.micro_habitos
+                  .map((h) => `${h.habito} (${h.duracao_minutos} min, ${h.frequencia})`)
+                  .join(' | ')}`
+              : '',
+            `Módulos anotados: ${playbook.anotacoes_modulos
+              .map(
+                (m) =>
+                  `${m.modulo_titulo} (status: ${m.status || 'pendente'}, prioridade: ${
+                    m.prioridade || 'Media'
+                  }${m.acao_imediata ? `, ação imediata: ${m.acao_imediata}` : ''}${
+                    m.insights_praticos ? `, insights: ${m.insights_praticos}` : ''
+                  })`,
+              )
+              .join(' | ')}`,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        }}
+      />
 
       {/* MODAL: IMPORTAR JSON */}
       {importModalOpen && (

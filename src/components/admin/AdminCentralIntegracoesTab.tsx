@@ -111,7 +111,14 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
   const [leadsEmail, setLeadsEmail] = useState('')
   const [leadsEmailLoading, setLeadsEmailLoading] = useState(false)
 
-  // 6. Painel de Leads Reais (crm_webhook_leads)
+  // 6b. Última mensagem recebida do webhook Suri (whatsapp_messages direction=inbound)
+  const [suriLastInbound, setSuriLastInbound] = useState<{
+    text: string
+    eventType: string
+    created: string
+  } | null>(null)
+
+  // 7. Painel de Leads Reais (crm_webhook_leads)
   const [leadsList, setLeadsList] = useState<CrmLeadItem[]>([])
   const [leadsTotal, setLeadsTotal] = useState<number>(0)
   const [leadsLoading, setLeadsLoading] = useState<boolean>(false)
@@ -179,6 +186,29 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
       setAdsConfig(ads)
       setAdminEmail(email || '')
       setLeadsEmail(crmEmail || '')
+
+      // Frente 4: última mensagem recebida do webhook Suri (dados reais, direction=inbound)
+      try {
+        const lastInbound = await pb.collection('whatsapp_messages').getList(1, 1, {
+          filter: "provider='suri' && direction='inbound'",
+          sort: '-created',
+        })
+        const m = lastInbound.items[0]
+        if (m) {
+          setSuriLastInbound({
+            text: String(m.text || ''),
+            eventType: String(m.event_type || ''),
+            created: String(m.created || ''),
+          })
+        } else {
+          setSuriLastInbound(null)
+        }
+      } catch (inboundErr) {
+        console.warn(
+          '[AdminCentralIntegracoesTab] Erro ao consultar última inbound Suri:',
+          inboundErr,
+        )
+      }
     } catch (err) {
       console.error('[AdminCentralIntegracoesTab] Erro ao carregar configurações:', err)
       toast({
@@ -857,45 +887,58 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
             </CardHeader>
 
             <CardContent className="space-y-4 pt-1">
-              {/* STATUS REAL do webhook (regra do backend suri_integration.js) */}
+              {/* STATUS REAL do webhook (regra do backend suri_integration.js) + ÚLTIMA MENSAGEM RECEBIDA */}
               <div
                 className={`p-3 rounded-lg text-xs flex items-start gap-2 border ${
                   suriStatus === 'configurado'
                     ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                    : 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                    : 'bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800'
                 }`}
               >
                 {suriStatus === 'configurado' ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
                 )}
-                <div className="flex-1">
+                <div className="flex-1 space-y-1.5">
+                  <span className="font-semibold block mb-0.5">
+                    {suriStatus === 'configurado'
+                      ? 'Webhook Suri: VERDE — disparo pelo path /flow/hook ativo'
+                      : 'Webhook Suri: VERMELHO — aguardando Webhook Customizado no portal da Suri'}
+                  </span>
                   {suriStatus === 'configurado' ? (
-                    <>
-                      <span className="font-semibold block mb-0.5">
-                        Webhook ativo: disparo pelo path /flow/hook
-                      </span>
-                      <span>
-                        A URL salva contém o path de fluxo. Os disparos de WhatsApp usam
-                        exclusivamente esta URL do Webhook Customizado.
-                      </span>
-                    </>
+                    <span className="block">
+                      A URL salva contém o path de fluxo. Os disparos de WhatsApp usam
+                      exclusivamente esta URL do Webhook Customizado.
+                    </span>
                   ) : (
-                    <>
-                      <span className="font-semibold block mb-0.5">
-                        Status: aguardando webhook — disparos bloqueados
+                    <span className="block">
+                      A URL salva não contém path de fluxo.{' '}
+                      <span className="font-semibold">
+                        Crie o Webhook Customizado no portal da Suri (Fluxos→Webhooks) e cole a URL
+                        do fluxo
+                      </span>{' '}
+                      no campo abaixo. Enquanto isso, o backend registra todo disparo como{' '}
+                      <span className="font-mono">aguardando_webhook</span>.
+                    </span>
+                  )}
+                  {!suriLastInbound && suriStatus === 'configurado' && (
+                    <span className="block opacity-70 text-[10px] mt-1">
+                      Nenhuma mensagem recebida ainda — cadastre a URL de recebimento
+                      (/backend/v1/suri/webhook) no portal da Suri para começar a receber eventos.
+                    </span>
+                  )}
+                  {suriLastInbound && (
+                    <div className="mt-2 p-2 rounded-md bg-background/70 border border-inherit space-y-0.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider opacity-70 block">
+                        Última mensagem recebida
                       </span>
-                      <span>
-                        A URL salva não contém path de fluxo.{' '}
-                        <span className="font-semibold">
-                          Crie o Webhook Customizado no portal da Suri (Fluxos→Webhooks) e cole a
-                          URL do fluxo
-                        </span>{' '}
-                        no campo abaixo. Enquanto isso, o backend registra todo disparo como{' '}
-                        <span className="font-mono">aguardando_webhook</span>.
+                      <span className="block break-words">{suriLastInbound.text}</span>
+                      <span className="block opacity-70 text-[10px]">
+                        Evento: {suriLastInbound.eventType} ·{' '}
+                        {new Date(suriLastInbound.created).toLocaleString('pt-BR')}
                       </span>
-                    </>
+                    </div>
                   )}
                 </div>
               </div>
