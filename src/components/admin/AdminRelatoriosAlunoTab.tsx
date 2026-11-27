@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { DONNA_WHATSAPP_NUMBER, DONNA_WHATSAPP_DISPLAY } from '@/constants/donna'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import {
   getStudentsEngagementReports,
   exportEngagementReportsToCsv,
@@ -294,14 +295,34 @@ export function AdminRelatoriosAlunoTab() {
       {/* Tabela de Alunos */}
       <div className="rounded-3xl border border-violet-100/90 bg-white shadow-xs dark:border-violet-900/40 dark:bg-card overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-xs text-muted-foreground space-y-2">
-            <RefreshCw className="h-6 w-6 mx-auto animate-spin text-violet-600" />
-            <p>Calculando scores de engajamento pedagógico...</p>
+          <div className="p-6">
+            <SkeletonCardRows rows={8} />
           </div>
         ) : filteredReports.length === 0 ? (
-          <div className="p-12 text-center text-xs text-muted-foreground">
-            Nenhum aluno encontrado para os filtros selecionados.
-          </div>
+          <EmptyState
+            icon={Search}
+            title="Nenhum aluno encontrado"
+            description={
+              reports.length === 0
+                ? 'Ainda não há dados de engajamento para exibir. Volte quando houver atividade registrada.'
+                : 'Nenhum aluno corresponde aos filtros aplicados. Ajuste a busca ou o nível de risco.'
+            }
+            action={
+              reports.length > 0 ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl text-xs font-bold"
+                  onClick={() => {
+                    setSearch('')
+                    setRiskFilter('todos')
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -321,11 +342,7 @@ export function AdminRelatoriosAlunoTab() {
                 {filteredReports.map((r) => (
                   <tr
                     key={r.userId}
-                    onClick={() => {
-                      setSelectedStudent(r)
-                      setModalOpen(true)
-                    }}
-                    className="hover:bg-violet-50/40 dark:hover:bg-violet-950/30 transition-colors cursor-pointer group"
+                    className="hover:bg-violet-50/40 dark:hover:bg-violet-950/30 transition-colors group"
                   >
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -407,6 +424,11 @@ export function AdminRelatoriosAlunoTab() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        aria-label={`Ver detalhes de ${r.name}`}
+                        onClick={() => {
+                          setSelectedStudent(r)
+                          setModalOpen(true)
+                        }}
                         className="h-8 rounded-xl text-xs font-bold text-violet-600 hover:text-violet-700 hover:bg-violet-100/60 dark:hover:bg-violet-950"
                       >
                         Ver Detalhes <ChevronRight className="h-3 w-3 ml-0.5" />

@@ -108,41 +108,53 @@ export function computeEngagementScore(params: {
  */
 export async function getStudentsEngagementReports(): Promise<StudentEngagementSummary[]> {
   return fetchWithCache(
-    'admin:students:engagement_reports:v1',
+    'admin:students:engagement_reports:v2',
     async () => {
       // Consultas paralelas em lote com Promise.allSettled
-      const [usersRes, progressRes, postsRes, commentsRes, quizzesRes, coursesRes, enrollmentsRes] =
-        await Promise.allSettled([
-          pb.collection('users').getFullList({
-            filter: 'disabled = false',
-            sort: '-created',
-            requestKey: null,
-          }),
-          pb.collection('lesson_progress').getFullList({
-            sort: '-updated',
-            requestKey: null,
-          }),
-          pb.collection('community_posts').getFullList({
-            fields: 'id,author,created',
-            requestKey: null,
-          }),
-          pb.collection('community_comments').getFullList({
-            fields: 'id,author,created',
-            requestKey: null,
-          }),
-          pb.collection('quiz_attempts').getFullList({
-            fields: 'id,user,score,created',
-            requestKey: null,
-          }),
-          pb.collection('courses').getFullList({
-            fields: 'id,title',
-            requestKey: null,
-          }),
-          pb.collection('enrollments').getFullList({
-            fields: 'id,user,course,status,progress,created',
-            requestKey: null,
-          }),
-        ])
+      const [
+        usersRes,
+        progressRes,
+        postsRes,
+        commentsRes,
+        quizzesRes,
+        coursesRes,
+        enrollmentsRes,
+        lessonsRes,
+      ] = await Promise.allSettled([
+        pb.collection('users').getFullList({
+          filter: 'disabled = false',
+          sort: '-created',
+          requestKey: null,
+        }),
+        pb.collection('lesson_progress').getFullList({
+          sort: '-updated',
+          requestKey: null,
+        }),
+        pb.collection('posts').getFullList({
+          fields: 'id,author,created',
+          requestKey: null,
+        }),
+        pb.collection('comments').getFullList({
+          fields: 'id,author,created',
+          requestKey: null,
+        }),
+        pb.collection('quiz_attempts').getFullList({
+          fields: 'id,user,score,created',
+          requestKey: null,
+        }),
+        pb.collection('courses').getFullList({
+          fields: 'id,title',
+          requestKey: null,
+        }),
+        pb.collection('enrollments').getFullList({
+          fields: 'id,student,course,created,updated',
+          requestKey: null,
+        }),
+        pb.collection('classroom_lessons').getFullList({
+          fields: 'id,course_id,title',
+          requestKey: null,
+        }),
+      ])
 
       const users = usersRes.status === 'fulfilled' ? usersRes.value : []
       const lessonProgress = progressRes.status === 'fulfilled' ? progressRes.value : []
@@ -151,13 +163,30 @@ export async function getStudentsEngagementReports(): Promise<StudentEngagementS
       const quizzes = quizzesRes.status === 'fulfilled' ? quizzesRes.value : []
       const courses = coursesRes.status === 'fulfilled' ? coursesRes.value : []
       const enrollments = enrollmentsRes.status === 'fulfilled' ? enrollmentsRes.value : []
+      const lessons = lessonsRes.status === 'fulfilled' ? lessonsRes.value : []
 
       // Mapa de cursos
       const courseMap = new Map<string, string>()
-      courses.forEach((c) => courseMap.set(c.id, c.title))
+      courses.forEach((c) => courseMap.set(c.id, c.title || c.name || 'Curso'))
+
+      // Mapas de aulas: metadados por id e lista de aulas por curso (course_id é texto na classroom_lessons)
+      const lessonMeta = new Map<string, { courseId?: string; title?: string }>()
+      const lessonsByCourse = new Map<string, Array<{ id: string; title?: string }>>()
+      lessons.forEach((l) => {
+        lessonMeta.set(l.id, { courseId: l.course_id, title: l.title })
+        if (l.course_id) {
+          const list = lessonsByCourse.get(l.course_id) || []
+          list.push({ id: l.id, title: l.title })
+          lessonsByCourse.set(l.course_id, list)
+        }
+      })
 
       const now = Date.now()
       const fourteenDaysAgo = now - 14 * 24 * 60 * 60 * 1000
+
+      // Data de conclusão preferencial: completed_at > updated > created
+      const completionMs = (p: any): number =>
+        new Date(p.completed_at || p.updated || p.created || 0).getTime()
 
       // Mapas de agregação por usuário
       const progressByUser = new Map<string, any[]>()
@@ -188,10 +217,10 @@ export async function getStudentsEngagementReports(): Promise<StudentEngagementS
 
       const enrollmentsByUser = new Map<string, any[]>()
       enrollments.forEach((e) => {
-        if (!e.user) return
-        const list = enrollmentsByUser.get(e.user) || []
+        if (!e.student) return
+        const list = enrollmentsByUser.get(e.student) || []
         list.push(e)
-        enrollmentsByUser.set(e.user, list)
+        enrollmentsByUser.set(e.student, list)
       })
 
       const reports: StudentEngagementSummary[] = []
@@ -212,7 +241,10 @@ export async function getStudentsEngagementReports(): Promise<StudentEngagementS
           latestActivityMs = Math.max(latestActivityMs, new Date(u.last_seen_at).getTime())
         }
         uProg.forEach((p) => {
-          const t = new Date(p.updated || p.created || 0).getTime()
+          const t = Math.max(
+            new Date(p.updated || p.created || 0).getTime(),
+            p.completed_at ? new Date(p.completed_at).getTime() : 0,
+          )
           if (t > latestActivityMs) latestActivityMs = t
         })
 
@@ -226,10 +258,9 @@ export async function getStudentsEngagementReports(): Promise<StudentEngagementS
         const lessonsCompletedTotal = completedLessons.length
 
         // Aulas assistidas nos últimos 14 dias
-        const lessonsCompletedLast14d = completedLessons.filter((p) => {
-          const t = new Date(p.updated || p.created || 0).getTime()
-          return t >= fourteenDaysAgo
-        }).length
+        const lessonsCompletedLast14d = completedLessons.filter(
+          (p) => completionMs(p) >= fourteenDaysAgo,
+        ).length
 
         // Tempo total assistido (estimado em minutos: ~15min por aula concluída + segundos assistidos se houver)
         const totalWatchTimeMinutes = uProg.reduce((acc, p) => {
@@ -250,14 +281,28 @@ export async function getStudentsEngagementReports(): Promise<StudentEngagementS
           daysInactive,
         })
 
-        // Cursos em andamento
+        // Cursos em andamento: progresso real = aulas concluídas / aulas do curso (via course_id)
+        const completedIds = new Set(completedLessons.map((p) => p.lesson))
         const coursesInProgress = uEnrollments.map((enr) => {
           const cTitle = courseMap.get(enr.course) || 'Curso'
+          const courseLessons = lessonsByCourse.get(enr.course) || []
+          const done = courseLessons.filter((l) => completedIds.has(l.id)).length
+          const progressPct =
+            courseLessons.length > 0 ? Math.round((done / courseLessons.length) * 100) : 0
+
+          const lastCompleted = completedLessons
+            .filter((p) => lessonMeta.get(p.lesson)?.courseId === enr.course)
+            .sort((a, b) => completionMs(b) - completionMs(a))[0]
+
           return {
             courseId: enr.course,
             courseTitle: cTitle,
-            progressPct: Number(enr.progress || 0),
-            lastWatchedAt: enr.updated || enr.created,
+            progressPct,
+            lastLessonTitle: lastCompleted
+              ? lessonMeta.get(lastCompleted.lesson)?.title
+              : undefined,
+            lastWatchedAt:
+              lastCompleted?.completed_at || lastCompleted?.updated || enr.updated || enr.created,
           }
         })
 
@@ -275,7 +320,7 @@ export async function getStudentsEngagementReports(): Promise<StudentEngagementS
           const label = `Sem ${8 - w} (${dStart.getDate()}/${dStart.getMonth() + 1})`
 
           const count = completedLessons.filter((p) => {
-            const t = new Date(p.updated || p.created || 0).getTime()
+            const t = completionMs(p)
             return t >= weekStart && t < weekEnd
           }).length
 
