@@ -300,7 +300,7 @@ export function AdminRelatoriosAlunoTab() {
           </div>
         ) : filteredReports.length === 0 ? (
           <EmptyState
-            icon={Search}
+            icon={<Search className="h-6 w-6" />}
             title="Nenhum aluno encontrado"
             description={
               reports.length === 0

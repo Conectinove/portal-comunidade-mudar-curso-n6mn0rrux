@@ -648,9 +648,10 @@ export interface PostSearchFilters {
   period?: '24h' | '7d' | '30d' | 'all'
   sort?: 'recent' | 'relevant' | 'top_voted' | 'top_viewed'
   mediaOnly?: boolean
+  hasInteractions?: boolean
   aiFilter?: PostAiFilterType
   aiTopic?: string
-  typeChip?: 'all' | 'courses' | 'polls' | 'images' | 'pinned' | 'unanswered'
+  typeChip?: 'all' | 'courses' | 'polls' | 'images' | 'pinned' | 'unanswered' | 'interactions'
 }
 
 export type AchievementRecord = RecordModel & {

@@ -652,6 +652,10 @@ export async function searchPosts(
     filterParts.push(`(image != "" || cover_image != "")`)
   }
 
+  if (filters.hasInteractions) {
+    filterParts.push(`(likes_count > 0 || comments_count > 0)`)
+  }
+
   // Chips de tipo de conteúdo: cursos/ofertas, enquetes, posts com imagem,
   // fixados e sem resposta (nenhum comentário)
   if (filters.typeChip && filters.typeChip !== 'all') {
@@ -667,6 +671,8 @@ export async function searchPosts(
       filterParts.push(`pin_to_top = true`)
     } else if (filters.typeChip === 'unanswered') {
       filterParts.push(`(comments_count = 0 || comments_count = null)`)
+    } else if (filters.typeChip === 'interactions') {
+      filterParts.push(`(likes_count > 0 || comments_count > 0)`)
     }
   }
 

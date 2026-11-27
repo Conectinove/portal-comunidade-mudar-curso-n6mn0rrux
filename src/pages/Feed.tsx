@@ -4,6 +4,7 @@ import {
   Bookmark,
   Flame,
   GraduationCap,
+  Heart,
   Image as ImageIcon,
   LayoutGrid,
   List,
@@ -340,6 +341,7 @@ export default function Feed() {
     searchFilters.authorId ||
     (searchFilters.sort && searchFilters.sort !== 'recent') ||
     searchFilters.mediaOnly ||
+    searchFilters.hasInteractions ||
     (searchFilters.typeChip && searchFilters.typeChip !== 'all') ||
     (searchFilters.aiFilter && searchFilters.aiFilter !== 'all') ||
     Boolean(searchFilters.aiTopic && searchFilters.aiTopic.trim()),
@@ -1114,6 +1116,7 @@ export default function Feed() {
                     { key: 'images', label: '🖼️ Com imagem' },
                     { key: 'pinned', label: '📌 Fixados' },
                     { key: 'unanswered', label: '💬 Sem resposta' },
+                    { key: 'interactions', label: '❤️ Com interações' },
                   ] as const
                 ).map((chip) => {
                   const isActive =
@@ -1135,6 +1138,35 @@ export default function Feed() {
                     </button>
                   )
                 })}
+              </div>
+
+              {/* Contagem de resultados + Limpar filtros — reflete os filtros ativos em tempo real */}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-muted-foreground" role="status">
+                  {loading ? 'Carregando...' : `${sortedPosts.length} posts`}
+                </span>
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearchFilters({
+                        query: '',
+                        period: 'all',
+                        sort: 'recent',
+                        mediaOnly: false,
+                        typeChip: 'all',
+                      })
+                      setSearchQuery('')
+                      setSortBy('melhores')
+                    }}
+                    className="h-9 min-h-[44px] rounded-full text-xs font-black text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:text-violet-400 dark:hover:bg-white/5 gap-1.5"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Limpar filtros
+                  </Button>
+                )}
               </div>
 
               {/* Barra de Filtros Estilo Reddit: Ordenação ("Melhores / Mais novos / Mais votados") + Ícone de Visualização */}
@@ -1328,6 +1360,8 @@ export default function Feed() {
                       <ImageIcon className="h-6 w-6" />
                     ) : activeTypeChip === 'pinned' ? (
                       <Pin className="h-6 w-6" />
+                    ) : activeTypeChip === 'interactions' ? (
+                      <Heart className="h-6 w-6" />
                     ) : activeTypeChip === 'unanswered' ? (
                       <MessageCircleDashed className="h-6 w-6" />
                     ) : (
@@ -1343,11 +1377,13 @@ export default function Feed() {
                           ? 'Nenhuma publicação com imagem'
                           : activeTypeChip === 'pinned'
                             ? 'Nenhum post fixado no momento'
-                            : activeTypeChip === 'unanswered'
-                              ? 'Nenhuma publicação sem resposta'
-                              : hasActiveFilters
-                                ? 'Nenhum resultado encontrado para esta busca'
-                                : 'Ainda não há publicações no feed'
+                            : activeTypeChip === 'interactions'
+                              ? 'Nenhuma publicação com interações'
+                              : activeTypeChip === 'unanswered'
+                                ? 'Nenhuma publicação sem resposta'
+                                : hasActiveFilters
+                                  ? 'Nenhum resultado encontrado para esta busca'
+                                  : 'Ainda não há publicações no feed'
                   }
                   description={
                     activeTypeChip === 'courses'
@@ -1358,13 +1394,15 @@ export default function Feed() {
                           ? 'Publicações com imagem ou capa aparecem neste filtro.'
                           : activeTypeChip === 'pinned'
                             ? 'Os avisos fixados no topo do feed aparecem neste filtro.'
-                            : activeTypeChip === 'unanswered'
-                              ? 'Aqui aparecem as publicações que ainda não receberam nenhum comentário — ajude respondendo.'
-                              : hasActiveFilters
-                                ? 'Tente ajustar os termos pesquisados, limpar filtros de período ou selecionar outra categoria temática.'
-                                : isAdmin
-                                  ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
-                                  : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'
+                            : activeTypeChip === 'interactions'
+                              ? 'As publicações que receberam curtidas ou comentários aparecem neste filtro.'
+                              : activeTypeChip === 'unanswered'
+                                ? 'Aqui aparecem as publicações que ainda não receberam nenhum comentário — ajude respondendo.'
+                                : hasActiveFilters
+                                  ? 'Tente ajustar os termos pesquisados, limpar filtros de período ou selecionar outra categoria temática.'
+                                  : isAdmin
+                                    ? 'Como Admin Master, você pode criar o primeiro post usando o compositor acima ou o botão "Novo Post".'
+                                    : 'Aguarde os administradores e professores publicarem novidades ou participe dos canais de estudos.'
                   }
                   action={
                     hasActiveFilters ? (
