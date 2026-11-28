@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { KeyRound, Copy, Check, Plus, ShieldAlert, RefreshCw } from 'lucide-react'
+import { KeyRound, Copy, Check, Plus, ShieldAlert, RefreshCw, Bot } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { useAuth } from '@/contexts/AuthContext'
@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { mcpTokensService, MCP_SERVER_URL, MCP_TOOLS } from '@/lib/mcpTokensService'
 import type { McpTokenCreated, McpTokenItem } from '@/lib/mcpTokensService'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
 
 /* ============================== helpers ============================== */
 
@@ -157,6 +158,28 @@ export default function Autorizacoes() {
             {MCP_SERVER_URL}
           </code>
           <CopyButton text={MCP_SERVER_URL} label="Copiar" />
+        </div>
+      </section>
+
+      {/* Conectar conta própria — ChatGPT (OpenAI), mesmo mecanismo dos demais conectores */}
+      <section className="rounded-2xl border border-emerald-100 bg-card p-5 dark:border-emerald-900/50">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md">
+              <Bot className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-black text-foreground">ChatGPT</h2>
+              <p className="text-xs text-muted-foreground">
+                Conecte a sua própria conta OpenAI (ChatGPT) para usar os recursos do portal com IA.
+                A conexão é pessoal: cada usuário conecta a própria conta, como nos demais
+                conectores.
+              </p>
+            </div>
+          </div>
+          <div className="min-h-[44px] shrink-0">
+            <ConnectorButton toolkit="openai" name="ChatGPT" />
+          </div>
         </div>
       </section>
 

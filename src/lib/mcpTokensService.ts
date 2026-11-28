@@ -27,29 +27,28 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const token = pocketbase.authStore.token
   if (!token) throw new Error('Faça login como administrador para gerenciar tokens MCP.')
 
-  const res = await fetch(path, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: token,
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
-
-  if (!res.ok) {
-    let msg = `Erro ${res.status}`
-    try {
-      const data = await res.json()
-      msg = data.message || data.error || msg
-    } catch {
-      // sem corpo JSON — mantém o erro de status
-    }
-    if (res.status === 401) throw new Error('Sessão expirada. Faça login novamente.')
-    if (res.status === 403) throw new Error('Apenas administradores podem gerenciar tokens MCP.')
-    throw new Error(msg)
+  if (method === 'GET') {
+    return pocketbase.send<T>(path, { headers: { Authorization: token } })
   }
 
-  return res.json()
+  try {
+    // pb.send POSTa por padrão contra o baseUrl do PocketBase (backend correto).
+    return await pocketbase.send<T>(path, {
+      headers: { Authorization: token },
+      body: (body ?? {}) as Record<string, unknown>,
+    })
+  } catch (err) {
+    throw normalizePbError(err)
+  }
+}
+
+function normalizePbError(err: unknown): Error {
+  const anyErr = err as { status?: number; message?: string; response?: { message?: string } }
+  const status = anyErr?.status
+  const msg = anyErr?.response?.message || anyErr?.message
+  if (status === 401) return new Error('Sessão expirada. Faça login novamente.')
+  if (status === 403) return new Error('Apenas administradores podem gerenciar tokens MCP.')
+  return new Error(msg || `Erro ${status ?? 'desconhecido'}`)
 }
 
 export const mcpTokensService = {
