@@ -98,6 +98,8 @@ import {
 import { ChatAttachmentBadge } from './ChatAttachmentBadge'
 import { ChatMessageBubble } from './ChatMessageBubble'
 import { DocumentVersionsModal } from './DocumentVersionsModal'
+import { saveTypingText } from '@/services/typingTextsService'
+import { Type as TypeIcon } from 'lucide-react'
 import { uploadEditorDocumentToDrive } from '@/services/editorDriveUploadService'
 import pb from '@/lib/pocketbase/client'
 import {
@@ -812,6 +814,39 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     }
   }
 
+  // Cria um texto de digitação em typing_texts a partir do documento atual,
+  // disponível na prática do lab (mesmo serviço da Gestão de Textos da LabSidebar).
+  const usarComoPratica = async () => {
+    const el = canvasRef.current
+    if (!el) return
+    const content = htmlToText(el.innerHTML).trim()
+    if (!content) {
+      toast.warning('O documento está vazio.', {
+        description: 'Escreva algo antes de enviar para a prática de digitação.',
+      })
+      return
+    }
+    try {
+      await saveTypingText({
+        title: docTitle.trim() || 'Texto do Editor Avançado',
+        content,
+        difficulty: 'intermediario',
+        language: 'pt-BR',
+        topic: 'Textos Inspirados',
+        active: true,
+        order: 1,
+      })
+      toast.success('Documento enviado para a prática! ⌨️', {
+        description: `"${docTitle.trim() || 'Texto do Editor Avançado'}" já está disponível na prática de digitação do laboratório.`,
+      })
+    } catch (err) {
+      console.warn('[AdvancedEditorPage] Erro ao salvar texto de prática:', err)
+      toast.error('Não foi possível salvar o texto de prática.', {
+        description: 'Verifique sua conexão e tente novamente.',
+      })
+    }
+  }
+
   const exportDocument = (format: 'pdf' | 'html') => {
     const el = canvasRef.current
     if (!el) return
@@ -1380,6 +1415,11 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 label: 'Histórico',
                 icon: <History className="w-4 h-4" />,
                 run: () => setShowHistoryPanel((v) => !v),
+              },
+              {
+                label: 'Usar como prática',
+                icon: <TypeIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
+                run: () => void usarComoPratica(),
               },
               {
                 label: 'Exportar',
@@ -2423,7 +2463,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
         onImportPresentation={(slides, title) => {
           setPresentationSlides(slides)
           if (title) setDocTitle(title)
-          setActiveSpace('presentation')
+          setActiveSpace('powerpoint')
           void persistDoc()
         }}
         onAttachFile={(file) => {
