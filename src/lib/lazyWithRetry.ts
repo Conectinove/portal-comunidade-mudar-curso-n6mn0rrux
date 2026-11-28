@@ -14,12 +14,23 @@ export function lazyWithRetry<T extends ComponentType<any>>(
 ): LazyExoticComponent<T> {
   return lazy(async () => {
     try {
-      return await factory()
+      const mod = await factory()
+      // Carregamento OK: limpa a marca de reload para que uma falha futura
+      // (ex.: próximo deploy) possa recuperar novamente nesta mesma URL.
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem(RELOAD_STORAGE_KEY)
+      }
+      return mod
     } catch (error: any) {
+      const msg = typeof error?.message === 'string' ? error.message : ''
       const isDynamicImportError =
-        error?.message?.includes?.('Failed to fetch dynamically imported module') ||
-        error?.message?.includes?.('Importing a module script failed') ||
-        error?.message?.includes?.('error loading dynamically imported module') ||
+        msg.includes('Failed to fetch dynamically imported module') ||
+        msg.includes('Importing a module script failed') ||
+        msg.includes('error loading dynamically imported module') ||
+        msg.includes('dynamically imported module') ||
+        msg.includes('Failed to fetch') ||
+        msg.includes('Loading CSS chunk') ||
+        msg.includes('Loading chunk') ||
         error?.name === 'TypeError'
 
       if (typeof window !== 'undefined' && isDynamicImportError) {
