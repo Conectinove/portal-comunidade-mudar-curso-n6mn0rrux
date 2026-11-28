@@ -45,6 +45,7 @@ import { RedditModerationQueueModal } from '@/components/community/RedditModerat
 import { RedditNavSidebar } from '@/components/community/RedditNavSidebar'
 import { RedditTrendingTopics } from '@/components/community/RedditTrendingTopics'
 import { FeedNewsSection } from '@/components/community/FeedNewsSection'
+import { FeedCentralSection } from '@/components/feed/FeedCentralSection'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
 import { RedditRecentPostsSidebar } from '@/components/community/RedditRecentPostsSidebar'
 import { RedditSearchDropdown } from '@/components/community/RedditSearchDropdown'
@@ -875,6 +876,9 @@ export default function Feed() {
               </div>
             </div>
           )}
+
+          {/* Seção "Da Central & Séries" — abas Séries Geradas / Posts da Central / E-mails da Central (aba padrão e aba de notícias) */}
+          {!isSavedTab && <FeedCentralSection />}
 
           {/* Seção no topo: Temas Populares e Destaques Em Alta / Notícias */}
           {!isSavedTab && (

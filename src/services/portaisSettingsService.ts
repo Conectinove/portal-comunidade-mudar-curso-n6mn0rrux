@@ -3,6 +3,7 @@ import {
   getAdminSection,
   saveAdminSection,
   type AdminSectionState,
+  type AdminSettingsKey,
 } from '@/lib/adminSettingsClient'
 
 /**
