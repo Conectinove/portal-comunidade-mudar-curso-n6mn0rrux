@@ -240,6 +240,117 @@ export async function saveDefaultGoal(metaReceita: number, metaMatriculas = 100)
 }
 
 // ---------------------------------------------------------------
+// COUPONS
+// ---------------------------------------------------------------
+export interface CrmCoupon {
+  id: string
+  code: string
+  description?: string
+  discount_type?: 'percentage' | 'fixed'
+  discount_value?: number
+  max_uses?: number
+  used_count?: number
+  active?: boolean
+  expires_at?: string
+  course_slug?: string
+  created?: string
+  updated?: string
+}
+
+export async function listCoupons(): Promise<CrmCoupon[]> {
+  try {
+    return await pb.collection('coupons').getFullList<CrmCoupon>({
+      sort: '-created',
+    })
+  } catch (error) {
+    console.error('Erro ao listar cupons:', error)
+    return []
+  }
+}
+
+export async function createCoupon(data: Partial<CrmCoupon>): Promise<CrmCoupon> {
+  return await pb.collection('coupons').create<CrmCoupon>({
+    ...data,
+    code: (data.code || '').toUpperCase(),
+    active: data.active ?? true,
+    used_count: 0,
+  })
+}
+
+// ---------------------------------------------------------------
+// REFERRALS
+// ---------------------------------------------------------------
+export interface CrmReferral {
+  id: string
+  referrer?: string
+  referred?: string
+  referral_code?: string
+  status?: string
+  xp_referrer?: number
+  xp_referred?: number
+  created?: string
+  updated?: string
+}
+
+export async function listReferrals(): Promise<CrmReferral[]> {
+  try {
+    return await pb.collection('referrals').getFullList<CrmReferral>({
+      sort: '-created',
+    })
+  } catch (error) {
+    console.error('Erro ao listar indicações:', error)
+    return []
+  }
+}
+
+// ---------------------------------------------------------------
+// NPS
+// ---------------------------------------------------------------
+export interface CrmNpsSurvey {
+  id: string
+  title?: string
+  question?: string
+  description?: string
+  category?: string
+  active?: boolean
+  responses_count?: number
+  avg_score?: number
+  target_slug?: string
+}
+
+export interface CrmNpsResponse {
+  id: string
+  survey?: string
+  user?: string
+  score: number
+  feedback?: string
+  visitor_identifier?: string
+  created?: string
+}
+
+export async function listNpsSurveys(): Promise<CrmNpsSurvey[]> {
+  try {
+    return await pb.collection('nps_surveys').getFullList<CrmNpsSurvey>({
+      sort: '-created',
+    })
+  } catch (error) {
+    console.error('Erro ao listar pesquisas NPS:', error)
+    return []
+  }
+}
+
+export async function listNpsResponses(): Promise<CrmNpsResponse[]> {
+  try {
+    return await pb.collection('nps_responses').getFullList<CrmNpsResponse>({
+      sort: '-created',
+    })
+  } catch (error) {
+    console.error('Erro ao listar respostas NPS:', error)
+    return []
+  }
+}
+
+// ---------------------------------------------------------------
 // APP SETTINGS: HERO TITLE / SUBTITLE
 // ---------------------------------------------------------------
 export interface VendasHeroSettings {
