@@ -27,6 +27,11 @@ export interface MagicAuthorBrainExperienceProps {
   modules?: CourseModuleRecord[]
   onOpenLegacyEditor?: () => void
   onSaveLessonToCourse?: (title: string, htmlContent: string) => void
+  /** Gate do MagicAuthor: só quem pode criar conteúdo conversa/salva aulas pelo agente */
+  canCreateContent?: boolean
+  /** Contexto do curso/trilha repassado ao prompt do agente */
+  courseTitle?: string
+  courseSlug?: string
 }
 
 export function MagicAuthorBrainExperience({
@@ -36,6 +41,9 @@ export function MagicAuthorBrainExperience({
   modules: _modules = [],
   onOpenLegacyEditor,
   onSaveLessonToCourse,
+  canCreateContent = true,
+  courseTitle,
+  courseSlug,
 }: MagicAuthorBrainExperienceProps) {
   // Visão ativa: 'home' (Segundo Cérebro) ou 'editor' (Chat + Preview ao vivo)
   const [currentScreen, setCurrentScreen] = useState<'home' | 'editor'>('home')
@@ -395,6 +403,9 @@ export function MagicAuthorBrainExperience({
               initialItem={activeItem}
               initialPrompt={initialPrompt}
               initialIntensity={initialIntensity}
+              canCreateContent={canCreateContent}
+              courseTitle={courseTitle}
+              courseSlug={courseSlug}
               onBackToHome={() => setCurrentScreen('home')}
               onSaveLesson={handleSaveLesson}
               onOpenAdvancedBlocksEditor={() => {

@@ -75,7 +75,7 @@ export function convertAgentTextToBlocks(rawText: string): MagicAuthorBlock[] {
     blocks.push({
       id: generateBlockId(),
       type: 'list',
-      listType: listOrdered ? 'ordered' : 'unordered',
+      listType: listOrdered ? 'ordered' : 'bullet',
       listItems: [...listBuf],
     })
     listBuf = []
@@ -98,7 +98,7 @@ export function convertAgentTextToBlocks(rawText: string): MagicAuthorBlock[] {
         blocks.push({
           id: generateBlockId(),
           type: 'heading',
-          level: Math.min(level + 1, 3),
+          level: Math.min(level + 1, 3) as 1 | 2 | 3,
           title: title || 'Seção',
         })
       }
@@ -134,7 +134,11 @@ export function convertAgentTextToBlocks(rawText: string): MagicAuthorBlock[] {
       continue
     }
 
-    listBuf.length > 0 ? listBuf.push(line.trim()) : paragraphBuf.push(line.trim())
+    if (listBuf.length > 0) {
+      listBuf.push(line.trim())
+    } else {
+      paragraphBuf.push(line.trim())
+    }
   }
   flushParagraph()
   flushList()

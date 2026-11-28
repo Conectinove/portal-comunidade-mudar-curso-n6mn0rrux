@@ -39,6 +39,7 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu'
 import { MagicAuthorConnectorsBar } from './MagicAuthorConnectorsBar'
+import { EmptyState } from '@/components/design/PortalPrimitives'
 import type {
   MagicAuthorContextAttachment,
   ModelIntensity,
@@ -54,6 +55,7 @@ import {
 } from '@/services/magicAuthorAgentChat'
 import { convertAgentTextToBlocks, generateBlockId } from '@/lib/magicAuthorAgentBlocks'
 import { toast } from 'sonner'
+import { Lock } from 'lucide-react'
 
 export interface MagicAuthorChatPreviewProps {
   initialItem?: MagicAuthorBrainItem | null
@@ -80,6 +82,91 @@ function mapHistoryToChatMessages(history: MagicAuthorAgentMessage[]): ChatMessa
       ? new Date(m.created).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
       : '',
   }))
+}
+
+/**
+ * HTML do canvas da aula a partir do texto do agente.
+ * Durante o stream (isPartial=true) o texto chega cru; ao final os blocos
+ * convertidos do Markdown (headings, listas, quiz) ganham render estruturado.
+ */
+function buildAgentCanvasHtml(
+  agentText: string,
+  title: string,
+  intensity: ModelIntensity,
+  isPartial: boolean,
+): string {
+  const safeTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  let bodyHtml: string
+
+  if (isPartial) {
+    // Durante o stream: texto progressivo cru (escapado), sem parse de Markdown incompleto
+    const escaped = agentText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    bodyHtml = `<div class="p-6 rounded-2xl bg-white/5 border border-white/10 space-y-4 backdrop-blur-md">
+    <div class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">${escaped}<span class="inline-block w-2 h-4 ml-0.5 align-middle bg-violet-400 animate-pulse rounded-sm" aria-hidden="true"></span></div>
+  </div>`
+  } else {
+    // Ao final: converte a resposta em blocos e renderiza estrutura didática
+    const blocks = convertAgentTextToBlocks(agentText)
+    const parts = blocks.map((b) => {
+      switch (b.type) {
+        case 'heading':
+          return `<h2 class="text-xl sm:text-2xl font-black text-white tracking-tight mt-6 mb-2">${esc(b.title || '')}${
+            b.subtitle
+              ? `<span class="block text-sm font-semibold text-violet-300 mt-1">${esc(b.subtitle)}</span>`
+              : ''
+          }</h2>`
+        case 'list':
+          return `<${b.listType === 'ordered' ? 'ol' : 'ul'} class="${
+            b.listType === 'ordered' ? 'list-decimal' : 'list-disc'
+          } pl-5 space-y-1.5 text-slate-200 text-sm">${(b.listItems || [])
+            .map((li: string) => `<li>${esc(li)}</li>`)
+            .join('')}</${b.listType === 'ordered' ? 'ol' : 'ul'}>`
+        case 'quote':
+          return `<blockquote class="border-l-4 border-violet-400/60 pl-4 py-2 text-slate-300 italic text-sm">${
+            b.content ? esc(b.content) : ''
+          }${b.quoteAuthor ? `<footer class="text-xs text-slate-400 mt-1 not-italic">— ${esc(b.quoteAuthor)}</footer>` : ''}</blockquote>`
+        case 'quiz':
+          return `<div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 space-y-2">
+            <p class="text-sm font-bold text-emerald-300">❓ Questão de fixação: ${esc(b.quizTitle || '')}</p>
+            <ul class="list-none space-y-1 text-xs text-slate-300">
+              ${(b.quizQuestions?.[0]?.options || [])
+                .map(
+                  (o: { id: string; text: string }) =>
+                    `<li><strong class="text-emerald-400">${esc(o.id)})</strong> ${esc(o.text)}</li>`,
+                )
+                .join('')}
+            </ul>
+            ${b.quizQuestions?.[0]?.explanation ? `<p class="text-xs text-slate-400">💡 ${esc(b.quizQuestions[0].explanation)}</p>` : ''}
+          </div>`
+        default:
+          return `<p class="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">${esc(b.content || '')}</p>`
+      }
+    })
+    bodyHtml = parts.join('\n')
+  }
+
+  return `<div class="max-w-4xl mx-auto p-8 rounded-3xl bg-gradient-to-br from-[#12082b] via-[#1a0f3d] to-[#0d041e] text-white shadow-2xl border border-violet-500/20 font-sans space-y-4">
+  <div class="text-center space-y-3 mb-8">
+    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold tracking-wider uppercase border border-violet-400/30">
+      ★ MudarCurso MagicAuthor · Modo ${intensity}${isPartial ? ' · Gerando…' : ''}
+    </span>
+    <h1 class="text-3xl md:text-5xl font-black tracking-tight bg-gradient-to-r from-white via-violet-100 to-emerald-300 bg-clip-text text-transparent">
+      ${safeTitle}
+    </h1>
+    <p class="text-slate-300 text-sm max-w-xl mx-auto">
+      Conteúdo estruturado com base nas diretrizes pedagógicas e nos materiais de contexto anexados.
+    </p>
+  </div>
+
+  <div class="p-6 rounded-2xl bg-white/5 border border-white/10 space-y-4 backdrop-blur-md">
+    ${bodyHtml}
+  </div>
+</div>`
+}
+
+/** Escape mínimo para interpolar texto do agente dentro do HTML do canvas */
+function esc(value: string): string {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 export function MagicAuthorChatPreview({
@@ -154,16 +241,25 @@ export function MagicAuthorChatPreview({
   // Anexos de contexto ativos para o chat
   const [contextAttachments, setContextAttachments] = useState<MagicAuthorContextAttachment[]>([])
 
+  // Streaming progressivo no canvas: resposta parcial do agente (throttled)
+  const [streamingCanvasHtml, setStreamingCanvasHtml] = useState<string | null>(null)
+  const lastStreamUpdateRef = useRef(0)
+  // Estado reativo da última resposta (substitui lastAgentResponseRef, que não re-renderizava)
+  const [lastAgentResponse, setLastAgentResponse] = useState('')
+  const lastAgentResponseRef = useRef('')
+  const [hasAgentResponse, setHasAgentResponse] = useState(false)
+  const [isStreamingCanvas, setIsStreamingCanvas] = useState(false)
+
   // Layout responsivo
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const chatBottomRef = useRef<HTMLDivElement>(null)
-  const lastAgentResponseRef = useRef<string>('')
 
   // Id da conversa com o agente (memória persistida entre reaberturas do painel)
   const conversationIdRef = useRef<string>('')
 
   // Restaurar histórico da conversa com o agente (persistido no Segundo Cérebro)
   useEffect(() => {
+    if (!canCreateContent) return
     let cancelled = false
     conversationIdRef.current = loadPersistedConversationId()
     if (!conversationIdRef.current) return
@@ -335,34 +431,25 @@ export function MagicAuthorChatPreview({
           setMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, content: full } : m)),
           )
+          // Canvas cresce progressivamente durante o stream (throttle ~250ms)
+          setIsStreamingCanvas(true)
+          const now = Date.now()
+          if (now - lastStreamUpdateRef.current >= 250) {
+            lastStreamUpdateRef.current = now
+            setStreamingCanvasHtml(buildAgentCanvasHtml(full, lessonTitle, modelIntensity, true))
+          }
         },
       })
 
-      // Atualiza o canvas com o HTML estilizado da resposta completa
+      // Versão final do canvas com o texto completo (blocos convertidos do Markdown)
       if (fullText) {
-        const escaped = fullText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        const newHtml = `<div class="max-w-4xl mx-auto p-8 rounded-3xl bg-gradient-to-br from-[#12082b] via-[#1a0f3d] to-[#0d041e] text-white shadow-2xl border border-violet-500/20 font-sans space-y-8">
-  <div class="text-center space-y-3 mb-8">
-    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold tracking-wider uppercase border border-violet-400/30">
-      ★ MudarCurso MagicAuthor · Modo ${modelIntensity}
-    </span>
-    <h1 class="text-3xl md:text-5xl font-black tracking-tight bg-gradient-to-r from-white via-violet-100 to-emerald-300 bg-clip-text text-transparent">
-      ${lessonTitle.replace(/</g, '&lt;')}
-    </h1>
-    <p class="text-slate-300 text-sm max-w-xl mx-auto">
-      Conteúdo estruturado com base nas diretrizes pedagógicas e nos materiais de contexto anexados.
-    </p>
-  </div>
-
-  <div class="p-6 rounded-2xl bg-white/5 border border-white/10 space-y-4 backdrop-blur-md">
-    <div class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">
-      ${escaped}
-    </div>
-  </div>
-</div>`
-        setCanvasHtml(newHtml)
+        setCanvasHtml(buildAgentCanvasHtml(fullText, lessonTitle, modelIntensity, false))
         lastAgentResponseRef.current = fullText
+        setLastAgentResponse(fullText)
+        setHasAgentResponse(true)
       }
+      setStreamingCanvasHtml(null)
+      setIsStreamingCanvas(false)
 
       setMessages((prev) =>
         prev.map((m) =>
@@ -388,7 +475,11 @@ export function MagicAuthorChatPreview({
 
   // "Aplicar ao editor": converte a última resposta do agente em MagicAuthorBlock[]
   const handleApplyToEditor = () => {
-    const response = lastAgentResponseRef.current
+    if (!canCreateContent) {
+      toast.error('Seu perfil não tem permissão para aplicar conteúdo gerado pelo agente.')
+      return
+    }
+    const response = lastAgentResponse
     if (!response || !response.trim()) {
       toast.info('Gere uma aula pelo chat antes de aplicar ao editor.')
       return
@@ -423,6 +514,10 @@ export function MagicAuthorChatPreview({
 
   // Salvar aula no sistema
   const handleSave = () => {
+    if (!canCreateContent) {
+      toast.error('Seu perfil não tem permissão para salvar aulas criadas pelo agente.')
+      return
+    }
     onSaveLesson(lessonTitle, canvasHtml)
     toast.success('Aula salva com sucesso!')
   }
@@ -513,7 +608,7 @@ export function MagicAuthorChatPreview({
             <span className="hidden md:inline">Download</span>
           </Button>
 
-          {lastAgentResponseRef.current && (
+          {hasAgentResponse && (
             <Button
               type="button"
               variant="outline"
@@ -536,6 +631,13 @@ export function MagicAuthorChatPreview({
           >
             Salvar Aula
           </Button>
+
+          {!canCreateContent && (
+            <div className="hidden xl:flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+              <Lock className="w-3 h-3" />
+              <span>Somente leitura</span>
+            </div>
+          )}
         </div>
       </header>
 
@@ -564,7 +666,15 @@ export function MagicAuthorChatPreview({
 
           {/* Área de Mensagens / Contexto Inicial */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.length === 0 ? (
+            {!canCreateContent ? (
+              <div className="pt-6">
+                <EmptyState
+                  icon={<Lock className="h-5 w-5" />}
+                  title="Criação por IA restrita"
+                  description="A criação de aulas pelo Assistente Pedagógico do MagicAuthor (Segundo Cérebro) é exclusiva para quem pode criar conteúdo. Fale com um administrador para liberar seu acesso."
+                />
+              </div>
+            ) : messages.length === 0 ? (
               /* Estado Inicial Exato da Segunda Captura */
               <div className="space-y-5 animate-in fade-in duration-300">
                 <div className="space-y-1 pt-2">
@@ -740,119 +850,128 @@ export function MagicAuthorChatPreview({
             </div>
 
             {/* Input e botões estilo segunda captura */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void handleSendMessage()
-              }}
-              className="space-y-2"
-            >
-              <div className="relative rounded-2xl border border-border bg-background focus-within:border-violet-500 p-2 transition-colors">
-                <textarea
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault()
-                      void handleSendMessage()
-                    }
-                  }}
-                  placeholder="Descreva o que você quer criar..."
-                  rows={2}
-                  className="w-full text-xs bg-transparent border-0 focus:outline-hidden focus:ring-0 resize-none text-foreground placeholder:text-muted-foreground"
-                />
-
-                <div className="flex items-center justify-between pt-1 border-t border-border/50">
-                  <div className="flex items-center gap-1.5">
-                    {/* Botão de Anexo "+" */}
-                    <button
-                      type="button"
-                      onClick={() => handleQuickContextClick('arquivo')}
-                      className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
-                      title="Anexar arquivo"
-                    >
-                      <Paperclip className="w-3.5 h-3.5" />
-                    </button>
-
-                    {/* Seletor "Ultra ˅" */}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          className="flex items-center gap-1 px-2 py-0.5 rounded-lg border border-border text-[11px] font-bold text-foreground hover:bg-muted"
-                        >
-                          <Sparkles className="w-3 h-3 text-violet-600" />
-                          <span>{modelIntensity}</span>
-                          <ChevronDown className="w-2.5 h-2.5 text-muted-foreground" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-40 text-xs">
-                        <DropdownMenuItem onClick={() => setModelIntensity('Padrão')}>
-                          Padrão
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setModelIntensity('Rápido')}>
-                          Rápido
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setModelIntensity('Pro')}>
-                          Pro
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setModelIntensity('Ultra')}>
-                          <span className="font-bold text-violet-600">Ultra (Recomendado)</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-
-                    {/* Seletor de Sistema Pedagógico */}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-foreground max-w-[130px] truncate"
-                        >
-                          <Layers className="w-3 h-3 text-muted-foreground" />
-                          <span className="truncate">Sistema pedagógico</span>
-                          <ChevronDown className="w-2.5 h-2.5" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-64 text-xs">
-                        <DropdownMenuItem
-                          onClick={() =>
-                            setPedagogicalSystem('Padrão MudarCurso (Método dos 5 Passos)')
-                          }
-                        >
-                          Método dos 5 Passos (Oficial)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() =>
-                            setPedagogicalSystem('Microlearning & Pílulas de Conhecimento')
-                          }
-                        >
-                          Microlearning (Aulas Curtas)
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => setPedagogicalSystem('Flipped Classroom / Sala Invertida')}
-                        >
-                          Sala Invertida (Debates)
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={!chatInput.trim() || isGenerating || !canCreateContent}
-                    className="h-7 w-7 p-0 rounded-lg bg-violet-600 hover:bg-violet-700 text-white shrink-0"
-                  >
-                    {isGenerating ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Send className="w-3.5 h-3.5" />
-                    )}
-                  </Button>
-                </div>
+            {!canCreateContent ? (
+              <div className="text-center text-[11px] text-muted-foreground border-t border-border pt-3 flex items-center justify-center gap-1.5">
+                <Lock className="w-3 h-3" />
+                <span>Somente leitura — seu perfil não pode criar conteúdo por IA.</span>
               </div>
-            </form>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void handleSendMessage()
+                }}
+                className="space-y-2"
+              >
+                <div className="relative rounded-2xl border border-border bg-background focus-within:border-violet-500 p-2 transition-colors">
+                  <textarea
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault()
+                        void handleSendMessage()
+                      }
+                    }}
+                    placeholder="Descreva o que você quer criar..."
+                    rows={2}
+                    className="w-full text-xs bg-transparent border-0 focus:outline-hidden focus:ring-0 resize-none text-foreground placeholder:text-muted-foreground"
+                  />
+
+                  <div className="flex items-center justify-between pt-1 border-t border-border/50">
+                    <div className="flex items-center gap-1.5">
+                      {/* Botão de Anexo "+" */}
+                      <button
+                        type="button"
+                        onClick={() => handleQuickContextClick('arquivo')}
+                        className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+                        title="Anexar arquivo"
+                      >
+                        <Paperclip className="w-3.5 h-3.5" />
+                      </button>
+
+                      {/* Seletor "Ultra ˅" */}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            className="flex items-center gap-1 px-2 py-0.5 rounded-lg border border-border text-[11px] font-bold text-foreground hover:bg-muted"
+                          >
+                            <Sparkles className="w-3 h-3 text-violet-600" />
+                            <span>{modelIntensity}</span>
+                            <ChevronDown className="w-2.5 h-2.5 text-muted-foreground" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-40 text-xs">
+                          <DropdownMenuItem onClick={() => setModelIntensity('Padrão')}>
+                            Padrão
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setModelIntensity('Rápido')}>
+                            Rápido
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setModelIntensity('Pro')}>
+                            Pro
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setModelIntensity('Ultra')}>
+                            <span className="font-bold text-violet-600">Ultra (Recomendado)</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+
+                      {/* Seletor de Sistema Pedagógico */}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-foreground max-w-[130px] truncate"
+                          >
+                            <Layers className="w-3 h-3 text-muted-foreground" />
+                            <span className="truncate">Sistema pedagógico</span>
+                            <ChevronDown className="w-2.5 h-2.5" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-64 text-xs">
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setPedagogicalSystem('Padrão MudarCurso (Método dos 5 Passos)')
+                            }
+                          >
+                            Método dos 5 Passos (Oficial)
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setPedagogicalSystem('Microlearning & Pílulas de Conhecimento')
+                            }
+                          >
+                            Microlearning (Aulas Curtas)
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setPedagogicalSystem('Flipped Classroom / Sala Invertida')
+                            }
+                          >
+                            Sala Invertida (Debates)
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={!chatInput.trim() || isGenerating || !canCreateContent}
+                      className="h-7 w-7 p-0 rounded-lg bg-violet-600 hover:bg-violet-700 text-white shrink-0"
+                    >
+                      {isGenerating ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            )}
           </div>
         </div>
 
@@ -942,13 +1061,19 @@ export function MagicAuthorChatPreview({
           <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex items-start justify-center bg-radial from-[#1e133d] to-[#0a0518]">
             {activeTab === 'preview' && (
               <div className="w-full max-w-4xl animate-in zoom-in-95 duration-200">
-                <div
-                  className="lesson-live-canvas"
-                  dangerouslySetInnerHTML={{ __html: canvasHtml }}
-                />
+                {isStreamingCanvas && streamingCanvasHtml ? (
+                  <div
+                    className="lesson-live-canvas"
+                    dangerouslySetInnerHTML={{ __html: streamingCanvasHtml }}
+                  />
+                ) : (
+                  <div
+                    className="lesson-live-canvas"
+                    dangerouslySetInnerHTML={{ __html: canvasHtml }}
+                  />
+                )}
               </div>
             )}
-
             {activeTab === 'html' && (
               <div className="w-full max-w-4xl p-4 rounded-2xl bg-black/80 border border-white/10 font-mono text-xs text-emerald-400 overflow-x-auto">
                 <pre>{canvasHtml}</pre>
