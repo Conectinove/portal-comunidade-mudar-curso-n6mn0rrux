@@ -88,6 +88,111 @@ export interface PortalPrintedMaterialData {
   workloadHours?: number
 }
 
+export type PortalModuleId =
+  | 'ctlabs'
+  | 'quizzes'
+  | 'certificados'
+  | 'gamificacao'
+  | 'video_studio'
+  | 'comunidade'
+  | 'forum'
+  | 'crm'
+  | 'afiliados'
+  | 'relatorios'
+
+export interface PortalModulesConfig {
+  ctlabs: boolean
+  quizzes: boolean
+  certificados: boolean
+  gamificacao: boolean
+  video_studio: boolean
+  comunidade: boolean
+  forum: boolean
+  crm: boolean
+  afiliados: boolean
+  relatorios: boolean
+}
+
+// Padrão seguro: tudo ativado — portal nunca quebra para usuários novos/sem portal_config
+export const DEFAULT_PORTAL_MODULES: PortalModulesConfig = {
+  ctlabs: true,
+  quizzes: true,
+  certificados: true,
+  gamificacao: true,
+  video_studio: true,
+  comunidade: true,
+  forum: true,
+  crm: true,
+  afiliados: true,
+  relatorios: true,
+}
+
+export const PORTAL_MODULES_META: Array<{
+  id: PortalModuleId
+  label: string
+  description: string
+}> = [
+  {
+    id: 'ctlabs',
+    label: 'Laboratório Pedagógico (CtLabs)',
+    description: 'Treinos de digitação e simulador prático',
+  },
+  {
+    id: 'quizzes',
+    label: 'Quizzes & Avaliações',
+    description: 'Questionários de fixação interativos',
+  },
+  {
+    id: 'certificados',
+    label: 'Emissão de Certificados',
+    description: 'Geração e validação de diplomas',
+  },
+  {
+    id: 'gamificacao',
+    label: 'Gamificação & Ranking',
+    description: 'XP, ofensiva diária e pontuação',
+  },
+  {
+    id: 'video_studio',
+    label: 'Estúdio de Vídeo',
+    description: 'Produção multimídia e gravação',
+  },
+  {
+    id: 'comunidade',
+    label: 'Comunidade & Grupos',
+    description: 'Feed social e interação entre alunos',
+  },
+  {
+    id: 'forum',
+    label: 'Fórum de Dúvidas',
+    description: 'Espaço para perguntas em lições',
+  },
+  {
+    id: 'crm',
+    label: 'CRM Educacional',
+    description: 'Gestão de matrículas e funil de vendas',
+  },
+  {
+    id: 'afiliados',
+    label: 'Programa de Afiliados',
+    description: 'Comissionamento e parceiros',
+  },
+  {
+    id: 'relatorios',
+    label: 'Relatórios Avançados',
+    description: 'Telemetria e exportações completas',
+  },
+]
+
+// Fallback seguro: config ausente/campo ausente ⇒ módulo ativado
+export function isPortalModuleEnabled(
+  config: PortalGlobalConfig | null | undefined,
+  moduleId: PortalModuleId,
+): boolean {
+  const modules = (config?.modules || {}) as Partial<PortalModulesConfig>
+  return modules[moduleId] !== false
+}
+
 export interface PortalGlobalConfig {
   appearance: {
     accentColor: string // Ex: #6B03ED
@@ -112,6 +217,7 @@ export interface PortalGlobalConfig {
   logoStudio: PortalLogoStudioConfig
   printed_materials?: PortalPrintedMaterialData
   external_lms_webhook?: string
+  modules?: PortalModulesConfig
   updated_at?: string
 }
 
@@ -351,6 +457,7 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
   },
   navigation: DEFAULT_PORTAL_NAV_ITEMS,
   sections: DEFAULT_PORTAL_SECTIONS,
+  modules: { ...DEFAULT_PORTAL_MODULES },
   logoStudio: {
     text: 'MUDARCURSO',
     subtitle: 'Comunidade Oficial',
@@ -535,6 +642,10 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
         printed_materials: {
           ...DEFAULT_PORTAL_PRINTED_MATERIALS,
           ...(parsed.printed_materials || {}),
+        },
+        modules: {
+          ...DEFAULT_PORTAL_MODULES,
+          ...(parsed.modules || {}),
         },
         external_lms_webhook:
           typeof parsed.external_lms_webhook === 'string'
