@@ -48,6 +48,7 @@ import {
   type StudentEngagementSummary,
   type EngagementRiskLevel,
 } from '@/services/studentEngagementReportService'
+import { StudentIndividualReportModal } from '@/components/student/StudentIndividualReportModal'
 
 export function AdminRelatoriosAlunoTab() {
   const [reports, setReports] = useState<StudentEngagementSummary[]>([])
@@ -59,6 +60,8 @@ export function AdminRelatoriosAlunoTab() {
   // Modal Individual
   const [selectedStudent, setSelectedStudent] = useState<StudentEngagementSummary | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  // Modal legado desativado: a ficha individual (StudentIndividualReportModal) é a fonte única.
+  const legacyStudentModalEnabled: boolean = false
 
   const loadData = async (silent = false) => {
     if (!silent) setLoading(true)
@@ -442,203 +445,215 @@ export function AdminRelatoriosAlunoTab() {
         )}
       </div>
 
-      {/* Modal Individual do Aluno */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-2xl rounded-3xl p-6 max-h-[90vh] flex flex-col">
-          {selectedStudent && (
-            <>
-              <DialogHeader className="shrink-0">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black grid place-items-center text-sm shadow-xs">
-                      {selectedStudent.name.slice(0, 2).toUpperCase()}
+      {/* Ficha Individual do Aluno: mesma fonte de dados real usada no dashboard do aluno */}
+      {selectedStudent && (
+        <StudentIndividualReportModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          studentId={selectedStudent.userId}
+          studentName={selectedStudent.name}
+          studentEmail={selectedStudent.email}
+        />
+      )}
+      {/* Modal legado (substituído pela ficha individual acima); mantido desativado */}
+      {legacyStudentModalEnabled && (
+        <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+          <DialogContent className="max-w-2xl rounded-3xl p-6 max-h-[90vh] flex flex-col">
+            {selectedStudent && (
+              <>
+                <DialogHeader className="shrink-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black grid place-items-center text-sm shadow-xs">
+                        {selectedStudent.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <DialogTitle className="text-base font-black text-foreground">
+                          {selectedStudent.name}
+                        </DialogTitle>
+                        <p className="text-xs text-muted-foreground">{selectedStudent.email}</p>
+                      </div>
                     </div>
-                    <div>
-                      <DialogTitle className="text-base font-black text-foreground">
-                        {selectedStudent.name}
-                      </DialogTitle>
-                      <p className="text-xs text-muted-foreground">{selectedStudent.email}</p>
+
+                    <div className="flex items-center gap-2">
+                      {getRiskChip(selectedStudent.riskLevel, selectedStudent.riskLabel)}
+                      <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300">
+                        Score: {selectedStudent.engagementScore}/100
+                      </span>
+                    </div>
+                  </div>
+                </DialogHeader>
+
+                <div className="overflow-y-auto space-y-5 pt-3 pr-1 flex-1">
+                  {/* Métricas Chave do Aluno */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3 dark:border-violet-900/40 dark:bg-card">
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                        <GraduationCap className="h-3 w-3 text-violet-600" /> Aulas Concluídas
+                      </span>
+                      <div className="text-base font-black text-foreground mt-0.5">
+                        {selectedStudent.lessonsCompletedTotal} aulas
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        {selectedStudent.lessonsCompletedLast14d} nos últimos 14d
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3 dark:border-violet-900/40 dark:bg-card">
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                        <Clock className="h-3 w-3 text-indigo-600" /> Tempo Assistido
+                      </span>
+                      <div className="text-base font-black text-foreground mt-0.5">
+                        {Math.round(selectedStudent.totalWatchTimeMinutes / 60)}h{' '}
+                        {selectedStudent.totalWatchTimeMinutes % 60}m
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">Estimado em aula</span>
+                    </div>
+
+                    <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3 dark:border-violet-900/40 dark:bg-card">
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                        <Flame className="h-3 w-3 text-orange-500" /> Ofensiva
+                      </span>
+                      <div className="text-base font-black text-orange-600 dark:text-orange-400 mt-0.5">
+                        {selectedStudent.streak} dias seguidos
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        Recorde: {selectedStudent.streakRecord} dias
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3 dark:border-violet-900/40 dark:bg-card">
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                        <MessageSquare className="h-3 w-3 text-pink-500" /> Comunidade
+                      </span>
+                      <div className="text-base font-black text-foreground mt-0.5">
+                        {selectedStudent.postsCount}p / {selectedStudent.commentsCount}c
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        {selectedStudent.quizzesCount} simulados feitos
+                      </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {getRiskChip(selectedStudent.riskLevel, selectedStudent.riskLabel)}
-                    <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300">
-                      Score: {selectedStudent.engagementScore}/100
-                    </span>
-                  </div>
-                </div>
-              </DialogHeader>
-
-              <div className="overflow-y-auto space-y-5 pt-3 pr-1 flex-1">
-                {/* Métricas Chave do Aluno */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3 dark:border-violet-900/40 dark:bg-card">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
-                      <GraduationCap className="h-3 w-3 text-violet-600" /> Aulas Concluídas
-                    </span>
-                    <div className="text-base font-black text-foreground mt-0.5">
-                      {selectedStudent.lessonsCompletedTotal} aulas
+                  {/* Gráfico de Atividade Semanal (Últimas 8 semanas) */}
+                  <div className="rounded-2xl border border-violet-100 p-4 bg-white dark:border-violet-900/40 dark:bg-card space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-black text-foreground flex items-center gap-1.5">
+                        <TrendingUp className="h-4 w-4 text-violet-600" />
+                        Atividade nas Últimas 8 Semanas (Aulas assistidas por semana)
+                      </h4>
+                      <span className="text-[10px] text-muted-foreground">
+                        Consistência de estudo
+                      </span>
                     </div>
-                    <span className="text-[10px] text-muted-foreground">
-                      {selectedStudent.lessonsCompletedLast14d} nos últimos 14d
-                    </span>
-                  </div>
 
-                  <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3 dark:border-violet-900/40 dark:bg-card">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-indigo-600" /> Tempo Assistido
-                    </span>
-                    <div className="text-base font-black text-foreground mt-0.5">
-                      {Math.round(selectedStudent.totalWatchTimeMinutes / 60)}h{' '}
-                      {selectedStudent.totalWatchTimeMinutes % 60}m
-                    </div>
-                    <span className="text-[10px] text-muted-foreground">Estimado em aula</span>
-                  </div>
+                    <div className="grid grid-cols-8 gap-1.5 items-end h-28 pt-4 px-2 border-b border-violet-100 dark:border-violet-900/40">
+                      {selectedStudent.weeklyActivity.map((w, idx) => {
+                        const maxWatched = Math.max(
+                          1,
+                          ...selectedStudent.weeklyActivity.map((item) => item.lessonsWatched),
+                        )
+                        const barHeight = Math.max(
+                          10,
+                          Math.round((w.lessonsWatched / maxWatched) * 100),
+                        )
 
-                  <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3 dark:border-violet-900/40 dark:bg-card">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
-                      <Flame className="h-3 w-3 text-orange-500" /> Ofensiva
-                    </span>
-                    <div className="text-base font-black text-orange-600 dark:text-orange-400 mt-0.5">
-                      {selectedStudent.streak} dias seguidos
-                    </div>
-                    <span className="text-[10px] text-muted-foreground">
-                      Recorde: {selectedStudent.streakRecord} dias
-                    </span>
-                  </div>
-
-                  <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3 dark:border-violet-900/40 dark:bg-card">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
-                      <MessageSquare className="h-3 w-3 text-pink-500" /> Comunidade
-                    </span>
-                    <div className="text-base font-black text-foreground mt-0.5">
-                      {selectedStudent.postsCount}p / {selectedStudent.commentsCount}c
-                    </div>
-                    <span className="text-[10px] text-muted-foreground">
-                      {selectedStudent.quizzesCount} simulados feitos
-                    </span>
-                  </div>
-                </div>
-
-                {/* Gráfico de Atividade Semanal (Últimas 8 semanas) */}
-                <div className="rounded-2xl border border-violet-100 p-4 bg-white dark:border-violet-900/40 dark:bg-card space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-black text-foreground flex items-center gap-1.5">
-                      <TrendingUp className="h-4 w-4 text-violet-600" />
-                      Atividade nas Últimas 8 Semanas (Aulas assistidas por semana)
-                    </h4>
-                    <span className="text-[10px] text-muted-foreground">
-                      Consistência de estudo
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-8 gap-1.5 items-end h-28 pt-4 px-2 border-b border-violet-100 dark:border-violet-900/40">
-                    {selectedStudent.weeklyActivity.map((w, idx) => {
-                      const maxWatched = Math.max(
-                        1,
-                        ...selectedStudent.weeklyActivity.map((item) => item.lessonsWatched),
-                      )
-                      const barHeight = Math.max(
-                        10,
-                        Math.round((w.lessonsWatched / maxWatched) * 100),
-                      )
-
-                      return (
-                        <div
-                          key={idx}
-                          className="flex flex-col items-center gap-1 h-full justify-end"
-                        >
-                          <span className="text-[9px] font-bold text-muted-foreground">
-                            {w.lessonsWatched}
-                          </span>
+                        return (
                           <div
-                            style={{ height: `${barHeight}%` }}
-                            className={cn(
-                              'w-full max-w-[28px] rounded-t-md transition-all',
-                              w.lessonsWatched > 0
-                                ? 'bg-gradient-to-t from-violet-600 to-indigo-500 shadow-2xs'
-                                : 'bg-muted/60',
-                            )}
-                          />
-                          <span className="text-[8px] text-muted-foreground truncate w-full text-center">
-                            S{w.weekIndex}
-                          </span>
-                        </div>
-                      )
-                    })}
+                            key={idx}
+                            className="flex flex-col items-center gap-1 h-full justify-end"
+                          >
+                            <span className="text-[9px] font-bold text-muted-foreground">
+                              {w.lessonsWatched}
+                            </span>
+                            <div
+                              style={{ height: `${barHeight}%` }}
+                              className={cn(
+                                'w-full max-w-[28px] rounded-t-md transition-all',
+                                w.lessonsWatched > 0
+                                  ? 'bg-gradient-to-t from-violet-600 to-indigo-500 shadow-2xs'
+                                  : 'bg-muted/60',
+                              )}
+                            />
+                            <span className="text-[8px] text-muted-foreground truncate w-full text-center">
+                              S{w.weekIndex}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Cursos em Andamento */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-black text-foreground flex items-center gap-1.5">
+                      <BookOpen className="h-4 w-4 text-violet-600" />
+                      Cursos Matriculados & Progresso
+                    </h4>
+
+                    {selectedStudent.coursesInProgress.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-violet-100 p-4 text-center text-xs text-muted-foreground">
+                        Nenhuma matrícula ativa registrada.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {selectedStudent.coursesInProgress.map((c) => (
+                          <div
+                            key={c.courseId}
+                            className="flex items-center justify-between gap-3 p-3 rounded-xl border border-violet-100/80 bg-violet-50/20 dark:border-violet-900/30 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <strong className="block truncate font-black text-foreground">
+                                {c.courseTitle}
+                              </strong>
+                              <span className="text-[10px] text-muted-foreground">
+                                Última atividade:{' '}
+                                {c.lastWatchedAt
+                                  ? new Date(c.lastWatchedAt).toLocaleDateString('pt-BR')
+                                  : 'Sem registro'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <div className="w-20">
+                                <Progress value={c.progressPct} className="h-1.5" />
+                              </div>
+                              <span className="font-bold text-violet-700 dark:text-violet-300 w-10 text-right">
+                                {c.progressPct}%
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Cursos em Andamento */}
-                <div className="space-y-2">
-                  <h4 className="text-xs font-black text-foreground flex items-center gap-1.5">
-                    <BookOpen className="h-4 w-4 text-violet-600" />
-                    Cursos Matriculados & Progresso
-                  </h4>
+                <DialogFooter className="pt-4 border-t shrink-0 flex sm:items-center sm:justify-between gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => handleOpenWhatsApp(selectedStudent)}
+                    className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs flex items-center gap-1.5"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    Chamar no WhatsApp ({DONNA_WHATSAPP_DISPLAY})
+                  </Button>
 
-                  {selectedStudent.coursesInProgress.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-violet-100 p-4 text-center text-xs text-muted-foreground">
-                      Nenhuma matrícula ativa registrada.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {selectedStudent.coursesInProgress.map((c) => (
-                        <div
-                          key={c.courseId}
-                          className="flex items-center justify-between gap-3 p-3 rounded-xl border border-violet-100/80 bg-violet-50/20 dark:border-violet-900/30 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <strong className="block truncate font-black text-foreground">
-                              {c.courseTitle}
-                            </strong>
-                            <span className="text-[10px] text-muted-foreground">
-                              Última atividade:{' '}
-                              {c.lastWatchedAt
-                                ? new Date(c.lastWatchedAt).toLocaleDateString('pt-BR')
-                                : 'Sem registro'}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            <div className="w-20">
-                              <Progress value={c.progressPct} className="h-1.5" />
-                            </div>
-                            <span className="font-bold text-violet-700 dark:text-violet-300 w-10 text-right">
-                              {c.progressPct}%
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <DialogFooter className="pt-4 border-t shrink-0 flex sm:items-center sm:justify-between gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => handleOpenWhatsApp(selectedStudent)}
-                  className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs flex items-center gap-1.5"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                  Chamar no WhatsApp ({DONNA_WHATSAPP_DISPLAY})
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-xl text-xs font-bold"
-                >
-                  Fechar Relatório
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setModalOpen(false)}
+                    className="rounded-xl text-xs font-bold"
+                  >
+                    Fechar Relatório
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

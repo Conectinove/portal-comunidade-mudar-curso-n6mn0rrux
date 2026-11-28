@@ -102,6 +102,17 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
     ga_measurement_id: 'G-99MUDARCURSO',
   })
   const [adsLoading, setAdsLoading] = useState(false)
+  // Quantidade de IDs de anúncios preenchidos: define o status pendente/conectado do card
+  const adsFilledCount = [
+    adsConfig.meta_pixel_id,
+    adsConfig.ga_measurement_id,
+    adsConfig.tiktok_pixel_id,
+    adsConfig.microsoft_clarity_id,
+    adsConfig.google_ads_conversion_id,
+    adsConfig.linkedin_insight_tag,
+    adsConfig.pinterest_tag_id,
+    adsConfig.taboola_pixel_id,
+  ].filter((v) => Boolean(v && v.trim())).length
 
   // 4. Admin Master Email Estado
   const [adminEmail, setAdminEmail] = useState('')
@@ -1078,8 +1089,8 @@ export const AdminCentralIntegracoesTab: React.FC = () => {
                   </div>
                 </div>
 
-                <Badge variant="outline" className="text-xs font-mono">
-                  Pixels Ativos
+                <Badge variant="outline" className="text-xs font-mono" aria-live="polite">
+                  {adsFilledCount > 0 ? `Conectado · ${adsFilledCount} ID(s)` : 'Pendente'}
                 </Badge>
               </div>
               <div className="mt-2">
