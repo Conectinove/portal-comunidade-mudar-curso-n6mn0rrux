@@ -23,6 +23,8 @@ import {
   type LabProgramRecord,
 } from '@/services/labConfig'
 import { listTypingTexts, type TypingTextRecord } from '@/services/typingTextsService'
+import { LabAdminDashboard } from './LabAdminDashboard'
+import { LabTutorChat } from './LabTutorChat'
 import { Download, Keyboard, Printer } from 'lucide-react'
 
 interface SessionRow {
@@ -34,6 +36,7 @@ interface SessionRow {
   licao: string
   modulo: string
   programa: string
+  material_id: string
   wpm: number
   wpm_peak: number
   accuracy: number
@@ -195,7 +198,7 @@ export function LabModuleLiveContent({ slug }: { slug: string }) {
         jobs.push(
           pb
             .collection('typing_sessions')
-            .getList<SessionRow>(1, 300, { sort: '-created', requestKey: null })
+            .getList<SessionRow>(1, 500, { sort: '-created', requestKey: null })
             .then((r) => {
               if (!cancelled) setSessions(r.items)
             })
@@ -398,49 +401,7 @@ export function LabModuleLiveContent({ slug }: { slug: string }) {
   }
 
   if (slug === 'tutor-ia') {
-    const authRecord = (pb.authStore as unknown as { record?: { id?: string } }).record
-    const mine = (sessions || []).filter((s) => s.user && s.user === authRecord?.id)
-    const myReliable = mine.filter(isReliable)
-    if (myReliable.length === 0) {
-      return (
-        <EmptyState
-          title="Ainda não há sessões suas para diagnosticar"
-          description="O Tutor IA analisa suas sessões reais de digitação (WPM, precisão e erros por lição). Pratique alguns minutos e volte aqui para o diagnóstico."
-          action={<BackToLabAction />}
-        />
-      )
-    }
-    const avgWpm = avg(
-      myReliable.reduce((a, s) => a + s.wpm, 0),
-      myReliable.length,
-    )
-    const avgAcc = avg(
-      myReliable.reduce((a, s) => a + s.accuracy, 0),
-      myReliable.length,
-    )
-    const worst = [...myReliable].sort((a, b) => b.errors - a.errors)[0]
-    const focus = avgAcc < 90 ? 'precisão' : 'velocidade'
-    return (
-      <div className="space-y-3">
-        <SectionHeading
-          title="Diagnóstico do Tutor IA"
-          description={`Baseado em ${myReliable.length} sessão(ões) reais suas. Foco recomendado agora: ${focus}.`}
-        />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="WPM médio" value={avgWpm} />
-          <Stat label="Precisão média" value={`${avgAcc}%`} />
-          <Stat label="Sessões válidas" value={myReliable.length} />
-          <Stat label="Melhor WPM" value={Math.max(...myReliable.map((s) => s.wpm))} />
-        </div>
-        <PortalCard className="p-4 text-xs">
-          <p className="font-bold text-foreground">Lição com mais erros: {worst.licao || '—'}</p>
-          <p className="mt-1 text-muted-foreground">
-            {worst.errors} erro(s) registrados em {fmtDate(worst.created)}. Recomendação: repita
-            esta lição em /typing-lab priorizando precisão acima de 95% antes de acelerar.
-          </p>
-        </PortalCard>
-      </div>
-    )
+    return <LabTutorChat sessions={sessions} />
   }
 
   if (slug === 'avaliacoes-provas') {
@@ -652,30 +613,7 @@ export function LabModuleLiveContent({ slug }: { slug: string }) {
   }
 
   if (slug === 'dashboard-admin') {
-    const totalSessions = (sessions || []).length
-    const valid = (sessions || []).filter(isReliable)
-    return (
-      <div className="space-y-4">
-        <SectionHeading
-          title="Visão executiva do Laboratório CtLabs"
-          description="Números reais das coleções do banco."
-        />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Stat label="Sessões registradas" value={totalSessions} />
-          <Stat label="Alunos distintos" value={byStudent.length} />
-          <Stat
-            label="WPM médio (válidas)"
-            value={avg(
-              valid.reduce((a, s) => a + s.wpm, 0),
-              valid.length,
-            )}
-          />
-          <Stat label="Textos cadastrados" value={realTexts.length} />
-          <Stat label="Materiais de prática" value={materials.length} />
-          <Stat label="Programas ativos" value={programs.filter((p) => p.active).length} />
-        </div>
-      </div>
-    )
+    return <LabAdminDashboard sessions={sessions} loadingSessions={loading} />
   }
 
   if (slug === 'textos-oficiais') {

@@ -103,3 +103,57 @@ export async function deleteTypingText(id: string): Promise<void> {
   if (id.startsWith('fallback-')) return
   await pb.collection('typing_texts').delete(id)
 }
+
+/** Duplica um texto (copia com sufixo no título, inativo até ativar). */
+export async function duplicateTypingText(id: string): Promise<TypingTextRecord> {
+  const all = await listTypingTexts(false)
+  const original = all.find((t) => t.id === id)
+  if (!original || original.id.startsWith('fallback-')) {
+    throw new Error('Texto original não encontrado no banco de dados')
+  }
+  const copies = all.filter((t) => t.title.startsWith(original.title)).length
+  return await pb.collection('typing_texts').create<TypingTextRecord>({
+    title: `${original.title} (cópia${copies > 0 ? ` ${copies + 1}` : ''})`,
+    content: original.content,
+    difficulty: original.difficulty,
+    language: original.language,
+    topic: original.topic,
+    active: false,
+    order: (original.order || 1) + 1,
+  })
+}
+
+/** Estatística de uso real de cada texto via typing_sessions confiáveis. */
+export interface TypingTextUsage {
+  [textId: string]: { sessions: number; avgWpm: number; avgAccuracy: number }
+}
+
+export async function computeTypingTextUsage(
+  sessions: {
+    material_id?: string
+    duration_seconds: number
+    correct_chars: number
+    wpm: number
+    accuracy: number
+  }[],
+): Promise<TypingTextUsage> {
+  const map = new Map<string, { n: number; wpmSum: number; accSum: number }>()
+  for (const s of sessions) {
+    if (!s.material_id) continue
+    if (s.duration_seconds < 5 || s.correct_chars <= 0) continue // critério confiável
+    const cur = map.get(s.material_id) || { n: 0, wpmSum: 0, accSum: 0 }
+    cur.n++
+    cur.wpmSum += s.wpm
+    cur.accSum += s.accuracy
+    map.set(s.material_id, cur)
+  }
+  const out: TypingTextUsage = {}
+  for (const [id, d] of map.entries()) {
+    out[id] = {
+      sessions: d.n,
+      avgWpm: Math.round((d.wpmSum / d.n) * 10) / 10,
+      avgAccuracy: Math.round(d.accSum / d.n),
+    }
+  }
+  return out
+}
