@@ -4,9 +4,21 @@
 
 import pb from '@/lib/pocketbase/client'
 
+export type CanvasElementType =
+  | 'text'
+  | 'image'
+  | 'rect'
+  | 'circle'
+  | 'triangle'
+  | 'star'
+  | 'polygon'
+  | 'line'
+  | 'frame'
+
 export interface CanvasElement {
   id: string
-  type: 'text' | 'image' | 'rect'
+  type: CanvasElementType
+  name?: string
   x: number
   y: number
   w: number
@@ -14,13 +26,27 @@ export interface CanvasElement {
   text?: string
   src?: string
   fill?: string
+  stroke?: string
+  strokeWidth?: number
+  radius?: number
+  opacity?: number
+  rotation?: number
   fontSize?: number
-  groupId?: string | null
+  fontWeight?: number
+  fontFamily?: string
+  align?: 'left' | 'center' | 'right'
+  fit?: 'cover' | 'contain'
+  points?: number
 }
 
 export interface CanvasState {
   elements: CanvasElement[]
   background: string
+  background_image?: string
+  width: number
+  height: number
+  name: string
+  snap_to_grid?: boolean
 }
 
 export interface LabCanvasStateRecord {
@@ -37,19 +63,34 @@ export interface LabCanvasStateRecord {
 export const LAB_CANVAS_COURSE_ID = 'typing-lab-ctlabs-studio'
 const LOCAL_KEY = 'mudarcurso_lab_canvas_states'
 
-export const EMPTY_CANVAS_STATE: CanvasState = { elements: [], background: '#ffffff' }
+export const EMPTY_CANVAS_STATE: CanvasState = {
+  elements: [],
+  background: '#F8FAFC',
+  width: 800,
+  height: 500,
+  name: 'Novo design',
+  snap_to_grid: false,
+}
 
 function parseState(raw: CanvasState | string | null | undefined): CanvasState {
   if (!raw) return { ...EMPTY_CANVAS_STATE }
+  let parsed: Partial<CanvasState> = {}
   if (typeof raw === 'string') {
     try {
-      const parsed = JSON.parse(raw) as CanvasState
-      return { ...EMPTY_CANVAS_STATE, ...parsed }
+      parsed = JSON.parse(raw) as Partial<CanvasState>
     } catch {
       return { ...EMPTY_CANVAS_STATE }
     }
+  } else {
+    parsed = raw
   }
-  return { ...EMPTY_CANVAS_STATE, ...raw }
+  return {
+    ...EMPTY_CANVAS_STATE,
+    ...parsed,
+    elements: Array.isArray(parsed.elements) ? parsed.elements : [],
+    width: Number(parsed.width) || EMPTY_CANVAS_STATE.width,
+    height: Number(parsed.height) || EMPTY_CANVAS_STATE.height,
+  }
 }
 
 function readLocal(courseId: string): LabCanvasStateRecord | null {
@@ -112,7 +153,7 @@ export async function saveCanvasState(
   const payload = {
     user: uid,
     course_id: courseId,
-    name: 'Canvas CtLabs Studio',
+    name: state.name || 'Canvas CtLabs Studio',
     state_json: state,
   }
 
@@ -154,5 +195,42 @@ export async function saveCanvasState(
   return {
     savedToBackend: false,
     error: 'Usuário não autenticado — canvas mantido apenas neste dispositivo.',
+  }
+}
+
+export interface CanvasAiRequest {
+  mode: 'full' | 'update'
+  prompt: string
+  width: number
+  height: number
+  element?: CanvasElement | null
+}
+
+export interface CanvasAiResult {
+  mode: 'full' | 'update'
+  background?: string | null
+  elements: CanvasElement[]
+}
+
+/** Chama o agente de IA do canvas (hook lab_canvas_ai.js no backend). */
+export async function generateCanvasAi(req: CanvasAiRequest): Promise<CanvasAiResult> {
+  const res = await pb.send('/backend/v1/typing-lab/canvas/generate', {
+    method: 'POST',
+    body: JSON.stringify({
+      mode: req.mode,
+      prompt: req.prompt,
+      width: req.width,
+      height: req.height,
+      element: req.element || null,
+    }),
+  })
+  const data = (res as { data?: CanvasAiResult })?.data
+  if (!data || !Array.isArray(data.elements)) {
+    throw new Error('Resposta inesperada da IA do canvas.')
+  }
+  return {
+    mode: data.mode || req.mode,
+    background: data.background ?? null,
+    elements: data.elements,
   }
 }
