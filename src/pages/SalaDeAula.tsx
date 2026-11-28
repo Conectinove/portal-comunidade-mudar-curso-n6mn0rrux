@@ -129,8 +129,11 @@ export default function SalaDeAula() {
   const { user, refreshUser } = useAuth()
   const perms = getUserPermissions(user)
   // Permissão de edição do catálogo/aulas: admin_master e professor
-  const canManageCourse = perms.canCreateContent || perms.isAdminMaster || perms.isProfessor
-  const isAdmin = canManageCourse
+  // GATE CANÔNICO: configurar CURSOS é exclusivo do Admin Master.
+  // Professor (canCreateContent) e aluno não veem nenhum controle de configuração.
+  const isAdminMaster = perms.isAdminMaster
+  const canManageCourse = isAdminMaster
+  const isAdmin = isAdminMaster
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -790,7 +793,7 @@ export default function SalaDeAula() {
             modules={courseModules}
             lessons={activeCourseLessons}
             progressMap={progressMap}
-            isAdmin={Boolean(canManageCourse || perms.isAdminMaster)}
+            isAdmin={perms.isAdminMaster}
           />
         </Suspense>
       )}
@@ -1239,7 +1242,7 @@ export default function SalaDeAula() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap w-full md:w-auto md:justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto md:justify-end">
             <Button
               type="button"
               variant="outline"
@@ -1487,13 +1490,13 @@ export default function SalaDeAula() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none sm:flex-wrap">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end md:flex-1 pb-1 sm:pb-0">
             {canManageCourse && (
               <>
                 <Button
                   onClick={() => setLabPracticalConfigOpen(true)}
                   size="sm"
-                  className="rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs border border-violet-500/30"
+                  className="h-11 min-h-[44px] rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs border border-violet-500/30 whitespace-nowrap"
                   title="Configuração do Laboratório de Digitação CtOnline (Labs Prático)"
                 >
                   <span className="mr-1.5">⚙️</span>
@@ -1502,7 +1505,7 @@ export default function SalaDeAula() {
                 <Button
                   onClick={() => setCourseSettingsModalOpen(true)}
                   size="sm"
-                  className="rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs"
+                  className="h-11 min-h-[44px] rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs whitespace-nowrap"
                   title="Configurações do Curso"
                 >
                   <span className="mr-1.5">⚙️</span>
@@ -1511,7 +1514,7 @@ export default function SalaDeAula() {
                 <Button
                   onClick={() => setStandardizeCatalogOpen(true)}
                   size="sm"
-                  className="rounded-full bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-black shadow-xs"
+                  className="h-11 min-h-[44px] rounded-full bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-black shadow-xs whitespace-nowrap"
                   title="Padronizar Catálogo de Cursos"
                 >
                   <span className="mr-1.5">🎨</span>
@@ -1520,7 +1523,7 @@ export default function SalaDeAula() {
                 <Button
                   onClick={() => setMagicAuthorOpen(true)}
                   size="sm"
-                  className="rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-black shadow-sm"
+                  className="h-11 min-h-[44px] rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-black shadow-sm whitespace-nowrap"
                   title="Abrir MagicAuthor — Segundo Cérebro (Genspark)"
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5 text-yellow-300" />
@@ -1530,7 +1533,7 @@ export default function SalaDeAula() {
                   onClick={() => setTurboModalOpen(true)}
                   size="sm"
                   variant="outline"
-                  className="rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                  className="h-11 min-h-[44px] rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 whitespace-nowrap"
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
                   Gerador Turbo IA
@@ -1539,7 +1542,7 @@ export default function SalaDeAula() {
                   onClick={openCreateModal}
                   size="sm"
                   variant="outline"
-                  className="rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                  className="h-11 min-h-[44px] rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 whitespace-nowrap"
                 >
                   <Plus className="mr-1.5 h-4 w-4" />
                   Nova Aula

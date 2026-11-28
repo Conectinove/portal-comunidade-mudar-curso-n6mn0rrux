@@ -161,7 +161,6 @@ export function ModernCourseExperience({
   lessons,
   progressMap,
   headerSettings,
-  isAdmin,
   courseSlug = 'windows-11',
   currentCourseRecord,
   onToggleLessonComplete,
@@ -215,13 +214,17 @@ export function ModernCourseExperience({
   // Bônus do curso carregados
   const [courseBonuses, setCourseBonuses] = useState<CourseBonusItem[]>([])
 
+  const courseBonusKey = currentCourseRecord?.id || currentCourseRecord?.slug || courseSlug
+
   useEffect(() => {
     void loadBonuses()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courseBonusKey])
 
   const loadBonuses = async () => {
     try {
-      const b = await getCourseBonuses('domine-informatica')
+      if (!courseBonusKey) return
+      const b = await getCourseBonuses(courseBonusKey)
       setCourseBonuses(b)
     } catch {
       /* ok */
@@ -252,7 +255,11 @@ export function ModernCourseExperience({
     useState<ClassroomLessonRecord | null>(null)
 
   const { user } = useAuth()
+  // GATE CANÔNICO: somente Admin Master configura o curso (editar cabeçalho, bônus,
+  // configurações, criar/editar/excluir módulos e aulas, ações em lote etc.).
+  // Professor (canCreateContent) e aluno NÃO veem nenhum desses controles.
   const isAdminMaster = user?.role === 'admin_master'
+  const isAdmin = isAdminMaster
 
   const [addLessonModalOpen, setAddLessonModalOpen] = useState(false)
   const [lessonTemplateGalleryOpen, setLessonTemplateGalleryOpen] = useState(false)
@@ -3337,7 +3344,7 @@ export function ModernCourseExperience({
           ======================================================== */}
       <OnboardingExperienceCard
         scopeType="course"
-        scopeId="domine-informatica"
+        scopeId={(currentCourseRecord?.id || currentCourseRecord?.slug || courseSlug) as string}
         scopeTitle={headerSettings.title || 'Domine a Informática do Zero ao Avançado'}
         fallbackTitle="Guia de Primeiros Passos no Curso"
       />
