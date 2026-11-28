@@ -166,13 +166,7 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
       icon: FileText,
       href: '/typing-lab/textos-exercicios',
     },
-    {
-      id: 'editor-avancado',
-      label: 'Editor Avançado v2.0',
-      icon: PenLine,
-      href: '/typing-lab/editor-avancado',
-      badge: 'v2.0',
-    },
+
     {
       id: 'modo-corrida-60s',
       label: 'Modo Corrida (60s)',
@@ -215,6 +209,15 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
     icon: Type,
     tabKey: 'gestao_textos',
     href: '/typing-lab',
+  }
+
+  // Editor Avançado (rota própria) — mesmo gate de Gestão de Textos: Prof/Admin Master
+  const editorAvancadoItem: SidebarItem = {
+    id: 'editor-avancado',
+    label: 'Editor Avançado',
+    icon: PenLine,
+    href: '/typing-lab/editor-avancado',
+    badge: 'v2.0',
   }
 
   // Grupo 2 — PEDAGÓGICO:
@@ -346,7 +349,7 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
   // Item "Gestão de Textos" (aba interna da /typing-lab) só para quem pode gerenciar conteúdo
   const grupo1ItemsFinal: SidebarItem[] = [
     ...grupo1Items,
-    ...(isProfessor || isAdminMaster ? [gestaoTextosItem] : []),
+    ...(isProfessor || isAdminMaster ? [gestaoTextosItem, editorAvancadoItem] : []),
   ]
 
   const renderItem = (item: SidebarItem) => {
