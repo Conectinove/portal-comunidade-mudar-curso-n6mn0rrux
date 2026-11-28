@@ -681,23 +681,36 @@ export async function updateStudentShortcuts(
   data: Partial<StudentShortcutsConfig>,
 ): Promise<StudentShortcutsConfig> {
   if (id === 'local-temp') {
-    // Tenta persistir se o usuário estiver autenticado
-    const authId = pb.authStore.model?.id
-    if (authId) {
+    // Registro em modo local (id sentinela do fallback silencioso): resolve o
+    // registro real do usuário — reencontra por `user` e atualiza, ou cria —
+    // em vez de criar direto (que viola o índice único de `user` quando o
+    // registro já existe, gerando "Failed to create record"/404 no /aluno).
+    const userId = (data.user as string) || pb.authStore.model?.id
+    if (userId) {
+      const payload = {
+        user: userId,
+        shortcuts: data.shortcuts || DEFAULT_SHORTCUTS,
+        widget_visibility: data.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
+      }
       try {
-        const created = await pb.collection('student_shortcuts').create<StudentShortcutsConfig>({
-          user: authId,
-          shortcuts: data.shortcuts || DEFAULT_SHORTCUTS,
-          widget_visibility: data.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
-        })
-        return created
+        const existing = await pb
+          .collection('student_shortcuts')
+          .getFirstListItem<StudentShortcutsConfig>(`user="${userId}"`)
+        return await pb
+          .collection('student_shortcuts')
+          .update<StudentShortcutsConfig>(existing.id, payload)
       } catch {
-        /* intentionally ignored */
+        /* registro ainda não existe: segue para criar */
+      }
+      try {
+        return await pb.collection('student_shortcuts').create<StudentShortcutsConfig>(payload)
+      } catch {
+        /* sem permissão de create: mantém estado local honesto */
       }
     }
     return {
       id: 'local-temp',
-      user: authId || '',
+      user: userId || '',
       shortcuts: data.shortcuts || DEFAULT_SHORTCUTS,
       widget_visibility: data.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
     }

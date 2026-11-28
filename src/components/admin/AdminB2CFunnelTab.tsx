@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { useToast } from '@/hooks/use-toast'
+import { EmptyState } from '@/components/design/PortalPrimitives'
 import { fetchB2CFunnelData, type B2CFunnelData } from '@/services/b2cFunnelService'
 import {
   getGoogleAdsFunnelData,
@@ -213,181 +214,200 @@ export const AdminB2CFunnelTab: React.FC = () => {
         </div>
       </div>
 
+      {/* Estado vazio honesto: sem dados reais em nenhuma etapa */}
+      {data &&
+        data.kpis.totalVisitantes === 0 &&
+        data.kpis.totalLeads === 0 &&
+        data.kpis.totalMatriculas === 0 && (
+          <EmptyState
+            icon={<TrendingUp className="h-6 w-6" aria-hidden="true" />}
+            title="Funil B2C sem dados reais ainda"
+            description="Nenhuma visita, lead ou matrícula foi registrada nas coleções do portal (central_post_events, creative_leads, checkout_leads, enrollments) neste período. Nenhum número é simulado: os KPIs aparecem assim que os primeiros dados reais chegarem."
+          />
+        )}
+
       {/* 4 KPIs Principais */}
-      {data && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border-violet-100 dark:border-violet-900 bg-gradient-to-br from-violet-50/40 to-card">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
-                <span>Total de Matrículas</span>
-                <GraduationCap className="w-4 h-4 text-violet-600" />
-              </CardDescription>
-              <CardTitle className="text-2xl sm:text-3xl font-black text-foreground">
-                {data.kpis.totalMatriculas}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-[11px] text-muted-foreground pt-0">
-              Taxa de conversão final:{' '}
-              <strong className="text-violet-600 font-bold">
-                {data.kpis.taxaConversaoGlobal}%
-              </strong>
-            </CardContent>
-          </Card>
+      {data &&
+        (data.kpis.totalVisitantes > 0 ||
+          data.kpis.totalLeads > 0 ||
+          data.kpis.totalMatriculas > 0) && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="border-violet-100 dark:border-violet-900 bg-gradient-to-br from-violet-50/40 to-card">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
+                  <span>Total de Matrículas</span>
+                  <GraduationCap className="w-4 h-4 text-violet-600" />
+                </CardDescription>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-foreground">
+                  {data.kpis.totalMatriculas}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-[11px] text-muted-foreground pt-0">
+                Taxa de conversão final:{' '}
+                <strong className="text-violet-600 font-bold">
+                  {data.kpis.taxaConversaoGlobal}%
+                </strong>
+              </CardContent>
+            </Card>
 
-          <Card className="border-pink-100 dark:border-pink-900 bg-gradient-to-br from-pink-50/40 to-card">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
-                <span>Receita Gerada</span>
-                <DollarSign className="w-4 h-4 text-pink-600" />
-              </CardDescription>
-              <CardTitle className="text-2xl sm:text-3xl font-black text-pink-600 dark:text-pink-400">
-                R$ {data.kpis.receitaTotal.toLocaleString('pt-BR')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-[11px] text-muted-foreground pt-0">
-              {data.kpis.asaasConfigured ? (
-                <span className="text-emerald-600 font-bold flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Asaas Produção Ativo
-                </span>
-              ) : (
-                <span className="text-amber-600 font-bold flex items-center gap-1">
-                  <AlertCircle className="w-3 h-3" /> Aguardando configuração Asaas
-                </span>
-              )}
-            </CardContent>
-          </Card>
+            <Card className="border-pink-100 dark:border-pink-900 bg-gradient-to-br from-pink-50/40 to-card">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
+                  <span>Receita Gerada</span>
+                  <DollarSign className="w-4 h-4 text-pink-600" />
+                </CardDescription>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-pink-600 dark:text-pink-400">
+                  R$ {data.kpis.receitaTotal.toLocaleString('pt-BR')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-[11px] text-muted-foreground pt-0">
+                {data.kpis.asaasConfigured ? (
+                  <span className="text-emerald-600 font-bold flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3" /> Asaas Produção Ativo
+                  </span>
+                ) : (
+                  <span className="text-amber-600 font-bold flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> Aguardando configuração Asaas
+                  </span>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card className="border-emerald-100 dark:border-emerald-900 bg-gradient-to-br from-emerald-50/40 to-card">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
-                <span>Ticket Médio B2C</span>
-                <DollarSign className="w-4 h-4 text-emerald-600" />
-              </CardDescription>
-              <CardTitle className="text-2xl sm:text-3xl font-black text-foreground">
-                R$ {data.kpis.ticketMedio}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-[11px] text-muted-foreground pt-0">
-              Preço oficial por curso MudarCurso (R$ 497)
-            </CardContent>
-          </Card>
+            <Card className="border-emerald-100 dark:border-emerald-900 bg-gradient-to-br from-emerald-50/40 to-card">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
+                  <span>Ticket Médio B2C</span>
+                  <DollarSign className="w-4 h-4 text-emerald-600" />
+                </CardDescription>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-foreground">
+                  R$ {data.kpis.ticketMedio}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-[11px] text-muted-foreground pt-0">
+                Preço oficial por curso MudarCurso (R$ 497)
+              </CardContent>
+            </Card>
 
-          <Card className="border-indigo-100 dark:border-indigo-900 bg-gradient-to-br from-indigo-50/40 to-card">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
-                <span>Visitantes no Topo</span>
-                <Eye className="w-4 h-4 text-indigo-600" />
-              </CardDescription>
-              <CardTitle className="text-2xl sm:text-3xl font-black text-foreground">
-                {data.kpis.totalVisitantes.toLocaleString('pt-BR')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-[11px] text-muted-foreground pt-0">
-              {data.kpis.totalLeads} leads captados (
-              {Math.round((data.kpis.totalLeads / data.kpis.totalVisitantes) * 100)}%)
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            <Card className="border-indigo-100 dark:border-indigo-900 bg-gradient-to-br from-indigo-50/40 to-card">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-bold text-muted-foreground uppercase flex items-center justify-between">
+                  <span>Visitantes no Topo</span>
+                  <Eye className="w-4 h-4 text-indigo-600" />
+                </CardDescription>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-foreground">
+                  {data.kpis.totalVisitantes.toLocaleString('pt-BR')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-[11px] text-muted-foreground pt-0">
+                {data.kpis.totalLeads} leads captados
+                {data.kpis.totalVisitantes > 0 &&
+                  ` (${Math.round((data.kpis.totalLeads / data.kpis.totalVisitantes) * 100)}%)`}
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
       {/* Visualização Vertical do Funil B2C */}
-      {data && (
-        <Card className="border-violet-200 dark:border-violet-900 shadow-sm">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-black">
-                  Etapas da Jornada de Vendas B2C
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Conversão percentual entre etapas e análise de abandono por degrau
-                </CardDescription>
+      {data &&
+        (data.kpis.totalVisitantes > 0 ||
+          data.kpis.totalLeads > 0 ||
+          data.kpis.totalMatriculas > 0) && (
+          <Card className="border-violet-200 dark:border-violet-900 shadow-sm">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base font-black">
+                    Etapas da Jornada de Vendas B2C
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Conversão percentual entre etapas e análise de abandono por degrau
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="text-xs font-mono">
+                  {periodDays} dias analisados
+                </Badge>
               </div>
-              <Badge variant="outline" className="text-xs font-mono">
-                {periodDays} dias analisados
-              </Badge>
-            </div>
-          </CardHeader>
+            </CardHeader>
 
-          <CardContent className="space-y-4 pt-2">
-            <div className="space-y-3">
-              {data.steps.map((step, idx) => {
-                const isLast = idx === data.steps.length - 1
-                return (
-                  <div key={step.id} className="relative">
-                    <div className="p-4 rounded-2xl border border-border bg-card hover:bg-muted/30 transition-all">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`w-10 h-10 rounded-xl bg-gradient-to-r ${step.color} text-white flex items-center justify-center font-black text-sm shadow-xs`}
-                          >
-                            {idx + 1}
+            <CardContent className="space-y-4 pt-2">
+              <div className="space-y-3">
+                {data.steps.map((step, idx) => {
+                  const isLast = idx === data.steps.length - 1
+                  return (
+                    <div key={step.id} className="relative">
+                      <div className="p-4 rounded-2xl border border-border bg-card hover:bg-muted/30 transition-all">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`w-10 h-10 rounded-xl bg-gradient-to-r ${step.color} text-white flex items-center justify-center font-black text-sm shadow-xs`}
+                            >
+                              {idx + 1}
+                            </div>
+                            <div>
+                              <strong className="text-sm font-black text-foreground block">
+                                {step.label}
+                              </strong>
+                              <span className="text-xs text-muted-foreground">
+                                {step.count.toLocaleString('pt-BR')} pessoas
+                              </span>
+                            </div>
                           </div>
-                          <div>
-                            <strong className="text-sm font-black text-foreground block">
-                              {step.label}
-                            </strong>
-                            <span className="text-xs text-muted-foreground">
-                              {step.count.toLocaleString('pt-BR')} pessoas
-                            </span>
-                          </div>
-                        </div>
 
-                        <div className="flex items-center gap-6">
-                          {idx > 0 && (
+                          <div className="flex items-center gap-6">
+                            {idx > 0 && (
+                              <div className="text-right">
+                                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                                  Conversão da Etapa
+                                </span>
+                                <strong className="text-sm font-black text-violet-600 dark:text-violet-400">
+                                  {step.conversionFromPrev}%
+                                </strong>
+                              </div>
+                            )}
+
                             <div className="text-right">
                               <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                                Conversão da Etapa
+                                Do Topo
                               </span>
-                              <strong className="text-sm font-black text-violet-600 dark:text-violet-400">
-                                {step.conversionFromPrev}%
+                              <strong className="text-sm font-black text-foreground">
+                                {step.conversionFromFirst}%
                               </strong>
                             </div>
-                          )}
 
-                          <div className="text-right">
-                            <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                              Do Topo
-                            </span>
-                            <strong className="text-sm font-black text-foreground">
-                              {step.conversionFromFirst}%
-                            </strong>
+                            {idx > 0 && (
+                              <div className="text-right">
+                                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                                  Abandono
+                                </span>
+                                <span className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                                  -{step.dropRate}%
+                                </span>
+                              </div>
+                            )}
                           </div>
+                        </div>
 
-                          {idx > 0 && (
-                            <div className="text-right">
-                              <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                                Abandono
-                              </span>
-                              <span className="text-xs font-bold text-rose-600 dark:text-rose-400">
-                                -{step.dropRate}%
-                              </span>
-                            </div>
-                          )}
+                        {/* Barra de progresso visual */}
+                        <div className="mt-3">
+                          <Progress
+                            value={step.conversionFromFirst}
+                            className="h-2 bg-muted [&>div]:bg-gradient-to-r [&>div]:from-violet-600 [&>div]:to-pink-600"
+                          />
                         </div>
                       </div>
 
-                      {/* Barra de progresso visual */}
-                      <div className="mt-3">
-                        <Progress
-                          value={step.conversionFromFirst}
-                          className="h-2 bg-muted [&>div]:bg-gradient-to-r [&>div]:from-violet-600 [&>div]:to-pink-600"
-                        />
-                      </div>
+                      {!isLast && (
+                        <div className="flex justify-center my-1">
+                          <div className="w-0.5 h-3 bg-violet-300 dark:bg-violet-800" />
+                        </div>
+                      )}
                     </div>
-
-                    {!isLast && (
-                      <div className="flex justify-center my-1">
-                        <div className="w-0.5 h-3 bg-violet-300 dark:bg-violet-800" />
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
       {/* SEÇÃO CONVERSÕES DO GOOGLE ADS COM ATRIBUIÇÃO POR CAMPANHA */}
       <GoogleAdsFunnelSection data={googleAdsData} loading={loading} titleSuffix="— Funil B2C" />
@@ -406,18 +426,28 @@ export const AdminB2CFunnelTab: React.FC = () => {
                 Distribuição percentual dos leads e matrículas por ponto de contato
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3 pt-0">
-              {data.origens.map((origem) => (
-                <div key={origem.channel} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-foreground">{origem.channel}</span>
-                    <span className="font-mono text-violet-600 dark:text-violet-400">
-                      {origem.count} ({origem.percentage}%)
-                    </span>
-                  </div>
-                  <Progress value={origem.percentage} className="h-2" />
+            <CardContent className="pt-0">
+              {data.origens.length === 0 ? (
+                <EmptyState
+                  icon={<Share2 className="h-5 w-5" aria-hidden="true" />}
+                  title="Nenhum lead captado no período"
+                  description="Quando os primeiros leads chegarem (formulários, checkout ou WhatsApp), a origem por canal aparece aqui automaticamente."
+                />
+              ) : (
+                <div className="space-y-3">
+                  {data.origens.map((origem) => (
+                    <div key={origem.channel} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-foreground">{origem.channel}</span>
+                        <span className="font-mono text-violet-600 dark:text-violet-400">
+                          {origem.count} ({origem.percentage}%)
+                        </span>
+                      </div>
+                      <Progress value={origem.percentage} className="h-2" />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </CardContent>
           </Card>
 
@@ -433,31 +463,43 @@ export const AdminB2CFunnelTab: React.FC = () => {
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-0">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground pb-2 border-b">
-                  <span>Data</span>
-                  <span className="text-center w-20">Visitantes</span>
-                  <span className="text-center w-20">Leads</span>
-                  <span className="text-right w-24">Matrículas</span>
+              {data.trend.every(
+                (pt) => pt.visitantes === 0 && pt.leads === 0 && pt.matriculas === 0,
+              ) ? (
+                <EmptyState
+                  icon={<Calendar className="h-5 w-5" aria-hidden="true" />}
+                  title="Sem atividade registrada no período"
+                  description="A tendência diária aparece assim que houver visitas, leads ou matrículas reais registradas nas coleções do portal."
+                />
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground pb-2 border-b">
+                    <span>Data</span>
+                    <span className="text-center w-20">Visitantes</span>
+                    <span className="text-center w-20">Leads</span>
+                    <span className="text-right w-24">Matrículas</span>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                    {data.trend.map((pt, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between text-xs p-2 rounded-lg bg-muted/20 hover:bg-muted/40 transition-colors font-mono"
+                      >
+                        <span className="font-sans font-bold text-foreground">{pt.date}</span>
+                        <span className="text-center w-20 text-muted-foreground">
+                          {pt.visitantes}
+                        </span>
+                        <span className="text-center w-20 text-violet-600 font-bold">
+                          {pt.leads}
+                        </span>
+                        <span className="text-right w-24 text-emerald-600 font-black">
+                          +{pt.matriculas}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-                  {data.trend.map((pt, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between text-xs p-2 rounded-lg bg-muted/20 hover:bg-muted/40 transition-colors font-mono"
-                    >
-                      <span className="font-sans font-bold text-foreground">{pt.date}</span>
-                      <span className="text-center w-20 text-muted-foreground">
-                        {pt.visitantes}
-                      </span>
-                      <span className="text-center w-20 text-violet-600 font-bold">{pt.leads}</span>
-                      <span className="text-right w-24 text-emerald-600 font-black">
-                        +{pt.matriculas} (R$ {(pt.matriculas * 497).toLocaleString('pt-BR')})
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              )}
             </CardContent>
           </Card>
         </div>

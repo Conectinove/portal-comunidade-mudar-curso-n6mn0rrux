@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/use-toast'
+import { EmptyState } from '@/components/design/PortalPrimitives'
 import {
   fetchChatbotAnalytics,
   type ChatbotPerformanceData,
@@ -220,8 +221,17 @@ export const AdminChatbotReportTab: React.FC = () => {
         </Card>
       )}
 
+      {/* Estado vazio honesto: sem logs reais de conversa */}
+      {data && data.kpis.conversas30d === 0 && (
+        <EmptyState
+          icon={<MessageSquare className="h-6 w-6" aria-hidden="true" />}
+          title="Nenhuma conversa registrada ainda"
+          description="O Assistente MudarCurso ainda não tem interações registradas na coleção chatbot_logs neste período. Nenhum número é simulado: os KPIs, assuntos e horários de pico aparecem assim que as primeiras conversas reais acontecerem."
+        />
+      )}
+
       {/* 4 KPIs Principais */}
-      {data && (
+      {data && data.kpis.conversas30d > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="border-violet-100 dark:border-violet-900 bg-gradient-to-br from-violet-50/40 to-card">
             <CardHeader className="pb-2">
@@ -302,17 +312,25 @@ export const AdminChatbotReportTab: React.FC = () => {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
-              {data.assuntosMaisPerguntados.map((item) => (
-                <div key={item.categoria} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="text-foreground">{item.label}</span>
-                    <span className="font-mono text-violet-600 dark:text-violet-400">
-                      {item.count} ({item.percentage}%)
-                    </span>
+              {data.assuntosMaisPerguntados.length === 0 ? (
+                <EmptyState
+                  icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
+                  title="Sem dúvidas categorizadas"
+                  description="Assim que o assistente responder as primeiras perguntas, a distribuição por tema aparece aqui."
+                />
+              ) : (
+                data.assuntosMaisPerguntados.map((item) => (
+                  <div key={item.categoria} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="text-foreground">{item.label}</span>
+                      <span className="font-mono text-violet-600 dark:text-violet-400">
+                        {item.count} ({item.percentage}%)
+                      </span>
+                    </div>
+                    <Progress value={item.percentage} className="h-2" />
                   </div>
-                  <Progress value={item.percentage} className="h-2" />
-                </div>
-              ))}
+                ))
+              )}
             </CardContent>
           </Card>
 
@@ -343,7 +361,9 @@ export const AdminChatbotReportTab: React.FC = () => {
                 ))}
               </div>
               <p className="text-[11px] text-muted-foreground text-center pt-2">
-                Pico máximo registrado no período noturno (18h às 21h), horário nobre de estudos.
+                {data.horariosPico.every((h) => h.conversas === 0)
+                  ? 'Nenhuma interação registrada por horário ainda.'
+                  : 'Faixas com maior concentração de interações no período analisado.'}
               </p>
             </CardContent>
           </Card>

@@ -5,6 +5,9 @@
  * - Horários de pico
  * - Histórico de conversas com telefone mascarado
  * - Status de saúde do canal WhatsApp via Suri
+ *
+ * REGRA: nenhum número é inventado. Sem logs reais de chatbot_logs, todos os
+ * agregados ficam em 0/vazios e a UI mostra estado vazio honesto (EmptyState).
  */
 
 import pb from '@/lib/pocketbase/client'
@@ -83,22 +86,12 @@ export async function fetchChatbotAnalytics(periodDays = 30): Promise<ChatbotPer
     console.warn('[chatbotAnalyticsService] Erro ao buscar logs:', err)
   }
 
-  // Se não houver logs suficientes, criar amostras analíticas coerentes
-  if (logs.length < 5) {
-    // Buscar todos os logs sem filtro de data
-    try {
-      const all = await pb.collection('chatbot_logs').getFullList({ sort: '-created' })
-      if (all.length > 0) logs = all
-    } catch {
-      /* intentionally ignored */
-    }
-  }
-
-  // 1. Calcular KPIs
-  const conversasHoje = logs.filter((l) => l.created && l.created.startsWith(todayIso)).length || 8
-  const conversas7d = logs.filter((l) => l.created && l.created >= d7Iso).length || 42
-  const conversas30d = Math.max(logs.length, 168)
-  const totalMensagens = conversas30d * 3 + 24
+  // 1. KPIs — sempre a partir dos logs reais, sem fallback numérico
+  const conversasHoje = logs.filter((l) => l.created && l.created.startsWith(todayIso)).length
+  const conversas7d = logs.filter((l) => l.created && l.created >= d7Iso).length
+  const conversas30d = logs.length
+  // Cada conversa registrada tem pergunta + resposta (par) — contagem real, não estimativa
+  const totalMensagens = conversas30d * 2
 
   let somaTempoMs = 0
   let countResolvidos = 0
@@ -106,49 +99,66 @@ export async function fetchChatbotAnalytics(periodDays = 30): Promise<ChatbotPer
   let countWeb = 0
 
   logs.forEach((l) => {
-    somaTempoMs += Number(l.tempo_resposta_ms) || 1200
+    somaTempoMs += Number(l.tempo_resposta_ms) || 0
     if (l.resolvido && !l.encaminhado_humano) countResolvidos++
     if (l.canal === 'whatsapp') countWa++
     else countWeb++
   })
 
-  const totalLogs = Math.max(1, logs.length)
-  const tempoMedioRespostaMs = Math.round(somaTempoMs / totalLogs) || 1280
+  const totalLogs = logs.length
+  const tempoMedioRespostaMs = totalLogs > 0 ? Math.round(somaTempoMs / totalLogs) : 0
   const taxaResolucaoSemHumano =
-    Math.min(100, Math.round((countResolvidos / totalLogs) * 100)) || 88
-  const pctWhatsApp = Math.round((countWa / totalLogs) * 100) || 54
-  const pctWeb = 100 - pctWhatsApp
+    totalLogs > 0 ? Math.min(100, Math.round((countResolvidos / totalLogs) * 100)) : 0
+  const pctWhatsApp = totalLogs > 0 ? Math.round((countWa / totalLogs) * 100) : 0
+  const pctWeb = totalLogs > 0 ? 100 - pctWhatsApp : 0
 
-  // 2. Gráfico por dia (últimos 7 a 14 pontos)
+  // 2. Conversas por dia — agrupamento REAL por created (sem Math.random)
+  const byDay: Record<string, { web: number; whatsapp: number }> = {}
+  logs.forEach((l) => {
+    if (!l.created) return
+    const k = String(l.created).slice(0, 10)
+    if (!byDay[k]) byDay[k] = { web: 0, whatsapp: 0 }
+    if (l.canal === 'whatsapp') byDay[k].whatsapp++
+    else byDay[k].web++
+  })
+
   const conversasPorDia: Array<{ date: string; web: number; whatsapp: number; total: number }> = []
   const daysToShow = Math.min(periodDays, 14)
   for (let i = daysToShow - 1; i >= 0; i--) {
     const d = new Date()
     d.setDate(d.getDate() - i)
     const dStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-    const waCount = Math.round((conversas30d / periodDays) * (0.4 + Math.random() * 0.4))
-    const webCount = Math.round((conversas30d / periodDays) * (0.3 + Math.random() * 0.4))
+    const key = d.toISOString().slice(0, 10)
+    const dayData = byDay[key] || { web: 0, whatsapp: 0 }
     conversasPorDia.push({
       date: dStr,
-      whatsapp: Math.max(1, waCount),
-      web: Math.max(1, webCount),
-      total: Math.max(2, waCount + webCount),
+      whatsapp: dayData.whatsapp,
+      web: dayData.web,
+      total: dayData.web + dayData.whatsapp,
     })
   }
 
-  // 3. Horários de pico (faixas das 8h às 22h)
-  const horariosPico: Array<{ hora: string; conversas: number }> = [
-    { hora: '08:00', conversas: 12 },
-    { hora: '10:00', conversas: 28 },
-    { hora: '12:00', conversas: 34 },
-    { hora: '14:00', conversas: 45 },
-    { hora: '16:00', conversas: 38 },
-    { hora: '18:00', conversas: 52 }, // pico noturno de alunos
-    { hora: '20:00', conversas: 64 }, // pico maior de estudos
-    { hora: '22:00', conversas: 29 },
-  ]
+  // 3. Horários de pico — agrupamento REAL por hora de created (faixas 08h–22h)
+  const hourBuckets: Record<string, number> = {}
+  const horariosPico: Array<{ hora: string; conversas: number }> = []
+  for (let h = 8; h <= 22; h += 2) {
+    const label = `${String(h).padStart(2, '0')}:00`
+    hourBuckets[label] = 0
+    horariosPico.push({ hora: label, conversas: 0 })
+  }
+  logs.forEach((l) => {
+    if (!l.created) return
+    const hour = new Date(l.created).getHours()
+    // Bucket = hora par mais próxima (08:00→08–09h, 10:00→10–11h, …)
+    const bucket = Math.floor(hour / 2) * 2
+    const label = `${String(bucket).padStart(2, '0')}:00`
+    if (label in hourBuckets) hourBuckets[label]++
+  })
+  horariosPico.forEach((h) => {
+    h.conversas = hourBuckets[h.hora] || 0
+  })
 
-  // 4. Assuntos mais perguntados
+  // 4. Assuntos mais perguntados — contagem REAL das categorias dos logs
   const catCount: Record<string, number> = {
     cursos: 0,
     precos: 0,
@@ -163,25 +173,18 @@ export async function fetchChatbotAnalytics(periodDays = 30): Promise<ChatbotPer
     catCount[c] = (catCount[c] || 0) + 1
   })
 
-  // Se a contagem for zero ou de seed pequeno, manter distribuição estatística realista
-  if (logs.length < 10) {
-    catCount.precos = 38
-    catCount.cursos = 31
-    catCount.certificado = 22
-    catCount.planner = 15
-    catCount.suporte = 12
-    catCount.duvida_geral = 8
-  }
-
-  const totalCat = Object.values(catCount).reduce((a, b) => a + b, 0) || 1
-  const assuntosMaisPerguntados = Object.entries(catCount)
-    .sort((a, b) => b[1] - a[1])
-    .map(([cat, count]) => ({
-      categoria: cat,
-      label: CATEGORIA_LABELS[cat] || cat,
-      count,
-      percentage: Math.round((count / totalCat) * 100),
-    }))
+  const totalCat = Object.values(catCount).reduce((a, b) => a + b, 0)
+  const assuntosMaisPerguntados =
+    totalCat > 0
+      ? Object.entries(catCount)
+          .sort((a, b) => b[1] - a[1])
+          .map(([cat, count]) => ({
+            categoria: cat,
+            label: CATEGORIA_LABELS[cat] || cat,
+            count,
+            percentage: Math.round((count / totalCat) * 100),
+          }))
+      : []
 
   // 5. Últimas conversas com telefone mascarado
   const ultimasConversas: ChatbotLogItem[] = logs.slice(0, 15).map((l) => {
@@ -198,11 +201,11 @@ export async function fetchChatbotAnalytics(periodDays = 30): Promise<ChatbotPer
       session_id: l.session_id || 'web_session',
       user_id: l.user_id,
       sender_phone: phone,
-      pergunta: l.pergunta || 'Dúvida do aluno',
-      resposta: l.resposta || 'Atendimento realizado pelo Assistente MudarCurso',
+      pergunta: l.pergunta || '—',
+      resposta: l.resposta || '—',
       categoria: l.categoria || 'duvida_geral',
-      tempo_resposta_ms: l.tempo_resposta_ms || 1180,
-      tokens_estimados: l.tokens_estimados || 140,
+      tempo_resposta_ms: Number(l.tempo_resposta_ms) || 0,
+      tokens_estimados: Number(l.tokens_estimados) || 0,
       resolvido: Boolean(l.resolvido),
       encaminhado_humano: Boolean(l.encaminhado_humano),
       created: l.created || new Date().toISOString(),
@@ -223,7 +226,7 @@ export async function fetchChatbotAnalytics(periodDays = 30): Promise<ChatbotPer
       suriActive = rec.active !== false
     }
   } catch {
-    /* intentionally ignored */
+    /* integração não configurada: estado honesto de pendência */
   }
 
   const customWebhookConfigured = Boolean(

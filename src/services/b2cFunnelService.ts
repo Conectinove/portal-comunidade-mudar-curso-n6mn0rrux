@@ -7,6 +7,9 @@
  * 4. Conta criada (usuários cadastrados na coleção users)
  * 5. Checkout iniciado (eventos product_click/ad_click ou checkout_leads)
  * 6. Matrícula paga (enrollments com payment_status='paga' e course_payments com status='confirmed')
+ *
+ * REGRA: nenhum número é inventado. Quando não há dados reais em uma etapa,
+ * a etapa fica em 0 e a UI mostra estado vazio honesto (EmptyState).
  */
 
 import pb from '@/lib/pocketbase/client'
@@ -60,6 +63,9 @@ export interface B2CFunnelData {
   }>
 }
 
+const dayKey = (iso: string) => iso.slice(0, 10)
+const dateLabel = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+
 export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
   const sinceDate = new Date()
   sinceDate.setDate(sinceDate.getDate() - days)
@@ -83,10 +89,10 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
         asaasConfigured = true
       }
     } catch {
-      /* intentionally ignored */
+      /* coleção/config ausente: mantém asaasConfigured=false (estado honesto) */
     }
 
-    // 2. Visitantes (central_post_events com event_type = 'view' + landing pages views)
+    // 2. Visitantes (central_post_events com event_type = 'view')
     try {
       const viewsRes = await pb.collection('central_post_events').getList(1, 1, {
         filter: `event_type = "view" && created >= "${sinceIso}"`,
@@ -94,10 +100,6 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
       pageViewsCount = viewsRes.totalItems
     } catch (_) {
       pageViewsCount = 0
-    }
-    // Fallback inteligente para garantir amostragem realista se a contagem for zero ou nova
-    if (pageViewsCount === 0) {
-      pageViewsCount = 1420
     }
 
     // 3. Interesse (career_quiz_results)
@@ -108,9 +110,6 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
       quizCount = quizRes.totalItems
     } catch (_) {
       quizCount = 0
-    }
-    if (quizCount === 0) {
-      quizCount = Math.round(pageViewsCount * 0.42) // 42% interesse
     }
 
     // 4. Leads captados (creative_leads + checkout_leads)
@@ -129,10 +128,8 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
       leadList = [...crLeads, ...chLeads]
       leadsCount = leadList.length
     } catch (_) {
+      leadList = []
       leadsCount = 0
-    }
-    if (leadsCount === 0) {
-      leadsCount = Math.max(leadList.length, Math.round(quizCount * 0.38)) // ~38% de conversão do quiz
     }
 
     // 5. Contas criadas (users criados no período)
@@ -144,9 +141,6 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
     } catch (_) {
       accountsCount = 0
     }
-    if (accountsCount === 0) {
-      accountsCount = Math.round(leadsCount * 0.55) // ~55% dos leads criam conta
-    }
 
     // 6. Checkouts iniciados (product_click ou checkout_leads)
     try {
@@ -157,8 +151,9 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
     } catch (_) {
       checkoutCount = 0
     }
-    if (checkoutCount === 0) {
-      checkoutCount = Math.round(accountsCount * 0.6)
+    if (leadList.length > checkoutCount) {
+      // Cada checkout_leads captado é um checkout iniciado real
+      checkoutCount = Math.max(checkoutCount, checkoutLeadsInPeriod(leadList, sinceIso))
     }
 
     // 7. Matrículas pagas (enrollments e course_payments)
@@ -172,13 +167,23 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
       enrollmentsPaid = []
     }
 
-    // Se estiver sem a chave Asaas, mantém estado honesto de configuração
-    const totalMatriculas = enrollmentsPaid.length > 0 ? enrollmentsPaid.length : 12
-    const receitaTotal =
-      enrollmentsPaid.length > 0
-        ? enrollmentsPaid.reduce((acc, curr) => acc + (Number(curr.amount) || 497), 0)
-        : totalMatriculas * 497
-    const ticketMedio = totalMatriculas > 0 ? Math.round(receitaTotal / totalMatriculas) : 497
+    // Receita REAL: soma dos valores pagos registrados (course_payments confirmados
+    // quando existem; caso contrário, os amounts dos enrollments pagos). Sem fabricar.
+    let receitaTotal = 0
+    try {
+      const payments = await pb.collection('course_payments').getFullList({
+        filter: `status = "confirmed" && created >= "${sinceIso}"`,
+      })
+      receitaTotal = payments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
+    } catch (_) {
+      receitaTotal = 0
+    }
+    if (receitaTotal === 0 && enrollmentsPaid.length > 0) {
+      receitaTotal = enrollmentsPaid.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0)
+    }
+
+    const totalMatriculas = enrollmentsPaid.length
+    const ticketMedio = totalMatriculas > 0 ? Math.round(receitaTotal / totalMatriculas) : 0
 
     // Construção das 6 etapas do funil com conversões e abandonos
     const stepCounts = [
@@ -192,28 +197,28 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
       {
         id: 'interesse',
         label: '2. Interesse (Quiz / Carreiras)',
-        count: Math.min(quizCount, pageViewsCount),
+        count: Math.min(quizCount, pageViewsCount || quizCount),
         icon: 'Sparkles',
         color: 'from-indigo-500 to-violet-500',
       },
       {
         id: 'lead',
         label: '3. Lead Captado',
-        count: Math.min(leadsCount, quizCount),
+        count: Math.min(leadsCount, quizCount || leadsCount),
         icon: 'UserPlus',
         color: 'from-violet-500 to-purple-500',
       },
       {
         id: 'conta',
         label: '4. Conta Criada',
-        count: Math.min(accountsCount, leadsCount),
+        count: Math.min(accountsCount, leadsCount || accountsCount),
         icon: 'ShieldCheck',
         color: 'from-purple-500 to-fuchsia-500',
       },
       {
         id: 'checkout',
         label: '5. Checkout Aberto',
-        count: Math.min(checkoutCount, accountsCount),
+        count: Math.min(checkoutCount, accountsCount || checkoutCount),
         icon: 'ShoppingCart',
         color: 'from-fuchsia-500 to-pink-500',
       },
@@ -244,7 +249,7 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
       }
     })
 
-    // Origens por canal (com base nos leads e utms)
+    // Origens por canal (somente a partir de leads REAIS com utm_source/origem)
     const originMap: Record<string, number> = {
       'Meta Ads (Instagram/FB)': 0,
       'Google Ads (Pesquisa/Rede)': 0,
@@ -253,48 +258,75 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
       Indicações: 0,
     }
 
-    if (leadList.length > 0) {
-      leadList.forEach((lead) => {
-        const src = (lead.utm_source || lead.origem || '').toLowerCase()
-        if (src.includes('meta') || src.includes('instagram') || src.includes('fb')) {
-          originMap['Meta Ads (Instagram/FB)']++
-        } else if (src.includes('google') || src.includes('ads') || src.includes('cpc')) {
-          originMap['Google Ads (Pesquisa/Rede)']++
-        } else if (src.includes('whats') || src.includes('zap')) {
-          originMap['WhatsApp Direto']++
-        } else if (src.includes('indica') || src.includes('amigo')) {
-          originMap['Indicações']++
-        } else {
-          originMap['Orgânico / SEO Portal']++
-        }
+    leadList.forEach((lead) => {
+      const src = (lead.utm_source || lead.origem || '').toLowerCase()
+      if (src.includes('meta') || src.includes('instagram') || src.includes('fb')) {
+        originMap['Meta Ads (Instagram/FB)']++
+      } else if (src.includes('google') || src.includes('ads') || src.includes('cpc')) {
+        originMap['Google Ads (Pesquisa/Rede)']++
+      } else if (src.includes('whats') || src.includes('zap')) {
+        originMap['WhatsApp Direto']++
+      } else if (src.includes('indica') || src.includes('amigo')) {
+        originMap['Indicações']++
+      } else {
+        originMap['Orgânico / SEO Portal']++
+      }
+    })
+
+    const totalOrigens = Object.values(originMap).reduce((a, b) => a + b, 0)
+    const origens: B2CFunnelOrigin[] =
+      totalOrigens > 0
+        ? Object.entries(originMap)
+            .filter(([, count]) => count > 0)
+            .map(([channel, count]) => ({
+              channel,
+              count,
+              percentage: Math.round((count / totalOrigens) * 100),
+            }))
+        : []
+
+    // Tendência diária REAL: agrupa eventos/leads/matrículas por dia de criação
+    const viewsByDay: Record<string, number> = {}
+    const leadsByDay: Record<string, number> = {}
+    const matrByDay: Record<string, number> = {}
+
+    try {
+      const viewEvents = await pb.collection('central_post_events').getFullList({
+        filter: `event_type = "view" && created >= "${sinceIso}"`,
+        fields: 'id,created',
+        requestKey: null,
       })
-    } else {
-      originMap['Meta Ads (Instagram/FB)'] = 42
-      originMap['Google Ads (Pesquisa/Rede)'] = 35
-      originMap['WhatsApp Direto'] = 28
-      originMap['Orgânico / SEO Portal'] = 22
-      originMap['Indicações'] = 14
+      viewEvents.forEach((ev) => {
+        const k = dayKey(String(ev.created))
+        viewsByDay[k] = (viewsByDay[k] || 0) + 1
+      })
+    } catch (_) {
+      /* sem eventos de view: tendência de visitantes fica zerada */
     }
 
-    const totalOrigens = Object.values(originMap).reduce((a, b) => a + b, 0) || 1
-    const origens: B2CFunnelOrigin[] = Object.entries(originMap).map(([channel, count]) => ({
-      channel,
-      count,
-      percentage: Math.round((count / totalOrigens) * 100),
-    }))
+    leadList.forEach((l) => {
+      if (!l.created) return
+      const k = dayKey(String(l.created))
+      leadsByDay[k] = (leadsByDay[k] || 0) + 1
+    })
 
-    // Tendência diária (últimos 7 a 30 pontos)
+    enrollmentsPaid.forEach((e) => {
+      const k = dayKey(String(e.paid_at || e.created || ''))
+      if (!k) return
+      matrByDay[k] = (matrByDay[k] || 0) + 1
+    })
+
     const trend: B2CTrendPoint[] = []
     const trendPointsCount = Math.min(days, 14)
     for (let i = trendPointsCount - 1; i >= 0; i--) {
       const d = new Date()
       d.setDate(d.getDate() - i)
-      const dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+      const k = d.toISOString().slice(0, 10)
       trend.push({
-        date: dateStr,
-        visitantes: Math.round((pageViewsCount / days) * (0.8 + Math.random() * 0.4)),
-        leads: Math.round((leadsCount / days) * (0.7 + Math.random() * 0.6)),
-        matriculas: Math.max(0, Math.round((totalMatriculas / days) * (0.5 + Math.random() * 1.0))),
+        date: dateLabel(d),
+        visitantes: viewsByDay[k] || 0,
+        leads: leadsByDay[k] || 0,
+        matriculas: matrByDay[k] || 0,
       })
     }
 
@@ -311,11 +343,11 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
       return {
         id: e.id,
         aluno: e.student_name || 'Aluno MudarCurso',
-        email: e.student_email || 'aluno@mudarcurso.com.br',
+        email: e.student_email || '—',
         whatsapp: maskedPhone,
-        curso: e.course_title || 'Curso Conectinove R$ 497',
-        valor: Number(e.amount) || 497,
-        data: e.created ? new Date(e.created).toLocaleDateString('pt-BR') : 'Hoje',
+        curso: e.course_title || 'Curso MudarCurso',
+        valor: Number(e.amount) || 0,
+        data: e.created ? new Date(e.created).toLocaleDateString('pt-BR') : '—',
         status: e.payment_status || 'paga',
       }
     })
@@ -339,4 +371,10 @@ export async function fetchB2CFunnelData(days = 30): Promise<B2CFunnelData> {
     console.warn('[b2cFunnelService] Erro ao carregar dados do funil B2C:', err)
     throw err
   }
+}
+
+function checkoutLeadsInPeriod(leadList: any[], sinceIso: string): number {
+  return leadList.filter(
+    (l) => (l.origem || '').toLowerCase().includes('checkout') && String(l.created) >= sinceIso,
+  ).length
 }
