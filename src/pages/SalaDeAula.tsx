@@ -14,7 +14,8 @@ import {
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
-import { Confetti, LoadingState } from '@/components/community/CommunityUI'
+import { Confetti } from '@/components/community/CommunityUI'
+import { EmptyState, SkeletonBlock, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { useAuth } from '@/contexts/AuthContext'
 import { recordJourneyEvent } from '@/services/studentJourneyService'
 import { usePageMeta } from '@/hooks/usePageMeta'
@@ -555,7 +556,16 @@ export default function SalaDeAula() {
     setPlayerOpen(true)
   }
 
-  if (loading) return <LoadingState label="Preparando sua Sala de Aula Planner 360…" />
+  // Carregamento no padrão do portal: skeletons de cards (PortalPrimitives)
+  if (loading)
+    return (
+      <div className="mx-auto max-w-6xl space-y-6" aria-busy="true">
+        <SkeletonBlock className="h-[76px] w-full rounded-2xl" />
+        <SkeletonBlock className="h-20 w-full rounded-2xl" />
+        <SkeletonBlock className="h-24 w-full rounded-2xl" />
+        <SkeletonCardRows rows={4} />
+      </div>
+    )
 
   // Emissão de Certificado
   const handleIssueCertificate = async (
@@ -1341,7 +1351,7 @@ export default function SalaDeAula() {
                   navigate('/curso/windows-11')
                 }
               }}
-              className="shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-xs hover:shadow-md min-h-[38px] touch-target border bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600"
+              className="shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-xs hover:shadow-md min-h-[44px] touch-target border bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600"
               title="Abrir o Portal Dedicado deste curso com edição completa inline, módulos, capas e blocos MagicAuthor"
             >
               <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
@@ -1396,7 +1406,7 @@ export default function SalaDeAula() {
                             }
                           }}
                           className={cn(
-                            'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                            'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[44px] touch-target border',
                             isActive
                               ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                               : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
@@ -1428,7 +1438,7 @@ export default function SalaDeAula() {
                 <button
                   onClick={() => setViewMode('tracks')}
                   className={cn(
-                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[44px] touch-target border',
                     viewMode === 'tracks'
                       ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                       : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
@@ -1440,7 +1450,7 @@ export default function SalaDeAula() {
                 <button
                   onClick={() => setViewMode('modern')}
                   className={cn(
-                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[44px] touch-target border',
                     viewMode === 'modern'
                       ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                       : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
@@ -1452,7 +1462,7 @@ export default function SalaDeAula() {
                 <button
                   onClick={() => setViewMode('excel')}
                   className={cn(
-                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[44px] touch-target border',
                     viewMode === 'excel'
                       ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                       : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
@@ -1464,7 +1474,7 @@ export default function SalaDeAula() {
                 <button
                   onClick={() => setViewMode('all')}
                   className={cn(
-                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[38px] touch-target border',
+                    'shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-2xs hover:shadow-md min-h-[44px] touch-target border',
                     viewMode === 'all'
                       ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                       : 'bg-card border-violet-100 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5',
@@ -1584,7 +1594,38 @@ export default function SalaDeAula() {
             3. 'excel' (Captura 3 fiel - Cabeçalho do Curso + Lista de Aulas)
             4. 'all' (Catálogo com filtros e todas as disciplinas)
             ========================================================= */}
-        {viewMode === 'tracks' ? (
+        {allCourses.length === 0 ? (
+          <EmptyState
+            icon={<GraduationCap className="h-6 w-6" />}
+            title="Nenhuma trilha ou aula disponível ainda"
+            description={
+              canManageCourse
+                ? 'Crie sua primeira trilha, curso ou aula para começar a montar a Sala de Aula dos seus alunos.'
+                : 'Assim que novos cursos e aulas forem publicados, eles aparecem aqui. Enquanto isso, explore o feed da comunidade!'
+            }
+            action={
+              canManageCourse ? (
+                <Button
+                  type="button"
+                  onClick={() => setCreationModalOpen(true)}
+                  className="h-11 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-4 text-xs font-black text-white gap-1.5 shadow-sm"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  <span>Criar Trilha / Curso / Aula</span>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => navigate('/comunidade')}
+                  className="h-11 rounded-full border-violet-200 px-4 text-xs font-black text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300"
+                >
+                  Explorar a Comunidade
+                </Button>
+              )
+            }
+          />
+        ) : viewMode === 'tracks' ? (
           <LearningTracksView />
         ) : viewMode === 'excel' ? (
           <ExcelCourseLessonListView
