@@ -1615,12 +1615,21 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       </p>
                     </div>
                   </div>
-                  <Badge
-                    variant="outline"
-                    className="text-xs self-start sm:self-auto border-amber-300 text-amber-700 dark:text-amber-400 bg-amber-500/10"
-                  >
-                    Não configurado
-                  </Badge>
+                  {config.external_lms_webhook?.trim() ? (
+                    <Badge
+                      variant="outline"
+                      className="text-xs self-start sm:self-auto border-emerald-300 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10"
+                    >
+                      Configurado
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="text-xs self-start sm:self-auto border-amber-300 text-amber-700 dark:text-amber-400 bg-amber-500/10"
+                    >
+                      Não configurado
+                    </Badge>
+                  )}
                 </div>
 
                 <div className="space-y-3 pt-2 border-t">
@@ -1649,7 +1658,9 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     <span className="text-[11px] text-muted-foreground">
                       Status da conexão:{' '}
                       <strong className="font-semibold text-foreground">
-                        Aguardando preenchimento da URL
+                        {config.external_lms_webhook?.trim()
+                          ? 'URL configurada — pronta para receber eventos de teste'
+                          : 'Aguardando preenchimento da URL'}
                       </strong>
                     </span>
                     <Button
