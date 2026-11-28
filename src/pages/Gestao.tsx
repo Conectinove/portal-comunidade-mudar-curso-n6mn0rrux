@@ -77,6 +77,7 @@ import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
 import { MudarCourseImporterTab } from '@/components/admin/MudarCourseImporterTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
+import { AdminConversionFunnelTab } from '@/components/admin/AdminConversionFunnelTab'
 import { CadastrosPorOrigemPanel } from '@/components/admin/CadastrosPorOrigemPanel'
 import { AdminLeadCapturePanel } from '@/components/admin/AdminLeadCapturePanel'
 import { RoleManagementPanel } from '@/components/admin/RoleManagementPanel'
@@ -1160,6 +1161,8 @@ export default function Gestao() {
     } else if (activeTab === 'presenca') {
       list.push({ label: 'Chamada & Presença', active: true })
     } else if (activeTab === 'funil') {
+      list.push({ label: 'Funil de Matrículas', active: true })
+    } else if (activeTab === 'funil-conversao') {
       list.push({ label: 'Funil de Conversão', active: true })
     } else if (activeTab === 'perfis-usuarios') {
       list.push({ label: 'Gestão de Perfis de Usuários', active: true })
@@ -1590,6 +1593,15 @@ export default function Gestao() {
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
               <TrendingUp className="h-4 w-4 text-purple-600 data-[state=active]:text-white" />
+              Funil de Matrículas
+            </TabsTrigger>
+          )}
+          {(isAdminMaster || isVendedor) && (
+            <TabsTrigger
+              value="funil-conversao"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <TrendingUp className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
               Funil de Conversão
             </TabsTrigger>
           )}
@@ -2839,6 +2851,15 @@ export default function Gestao() {
         {isAdmin && (
           <TabsContent value="funil" className="space-y-6">
             <FunilConversaoTab />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA FUNIL DE CONVERSÃO (DADOS REAIS: CENTRAL + CRM + PAGAMENTOS) */}
+        {/* ============================================================== */}
+        {(isAdmin || isVendedor) && (
+          <TabsContent value="funil-conversao" className="space-y-6">
+            <AdminConversionFunnelTab />
           </TabsContent>
         )}
 

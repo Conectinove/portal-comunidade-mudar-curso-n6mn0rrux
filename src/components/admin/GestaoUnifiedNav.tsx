@@ -244,10 +244,17 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
   },
   {
     id: 'funil',
+    label: 'Funil de Matrículas',
+    category: 'visao-geral',
+    icon: TrendingUp,
+    description: 'Funil de Vendas de 4 estágios, taxas de conversão e ROI por Canal',
+  },
+  {
+    id: 'funil-conversao',
     label: 'Funil de Conversão',
     category: 'visao-geral',
     icon: TrendingUp,
-    description: 'Taxa de conversão de cadastros até o pagamento',
+    description: 'Jornada real do conteúdo ao pagamento: etapas, taxas e metas do mês',
   },
 
   // Crescimento & Marketing (estrutura detalhada: Profissões, Vida boa além da CLT, Marketing & SEO, IA & Automação, IA Centro, API Docs, Admin Interno, Roles (Admin Master), Leads Analytics, Novo Relatório, UX Audit, Gerenciar Menus, Configurações Globais, Developer)
@@ -1089,6 +1096,7 @@ export function GestaoUnifiedNav({
         (item) =>
           [
             'funil',
+            'funil-conversao',
             'origem-cadastros',
             'nova-matricula',
             'matriculas-todas',
@@ -1211,6 +1219,7 @@ export function GestaoUnifiedNav({
     if (item.id === 'painel-professor') return currentTab === 'painel'
     if (item.id === 'chat-turma') return currentTab === 'chat'
     if (item.id === 'funil') return currentTab === 'funil'
+    if (item.id === 'funil-conversao') return currentTab === 'funil-conversao'
     if (item.id === 'onboarding') return currentTab === 'onboarding'
     if (item.id === 'comunidade-desafios') return currentTab === 'desafios'
     if (item.id === 'comunidade-premios') return currentTab === 'premios'
