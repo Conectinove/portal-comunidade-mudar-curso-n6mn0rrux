@@ -128,7 +128,7 @@ export interface TypingTextUsage {
   [textId: string]: { sessions: number; avgWpm: number; avgAccuracy: number }
 }
 
-export async function computeTypingTextUsage(
+export function computeTypingTextUsage(
   sessions: {
     material_id?: string
     duration_seconds: number
@@ -136,7 +136,7 @@ export async function computeTypingTextUsage(
     wpm: number
     accuracy: number
   }[],
-): Promise<TypingTextUsage> {
+): TypingTextUsage {
   const map = new Map<string, { n: number; wpmSum: number; accSum: number }>()
   for (const s of sessions) {
     if (!s.material_id) continue
