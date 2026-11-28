@@ -108,6 +108,7 @@ import {
 } from '@/services/templatesService'
 import { LessonTemplateEditorModal } from './LessonTemplateEditorModal'
 import { useAuth } from '@/contexts/AuthContext'
+import { EmptyState } from '@/components/design/PortalPrimitives'
 import {
   GraduationCap,
   ArrowUpDown,
@@ -3697,7 +3698,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                       <button
                         type="button"
                         onClick={() => setAiErrorState(null)}
-                        className="text-rose-400 hover:text-rose-700 text-base leading-none font-bold"
+                        className="text-rose-400 hover:text-rose-700 text-base leading-none font-bold min-h-[44px] min-w-[44px] flex items-center justify-center"
+                        aria-label="Fechar aviso de erro"
                       >
                         ×
                       </button>
@@ -3788,6 +3790,31 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                     <pre className="text-xs text-neutral-700 whitespace-pre-wrap max-h-64 overflow-y-auto font-sans p-3 bg-neutral-50 rounded-lg border border-neutral-200 leading-relaxed">
                       {aiResultText}
                     </pre>
+                    {/* Aplicar + persistir imediatamente na aula (gerar → aplicar → salvar) */}
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (aiResultText && aiContentType !== 'quiz') {
+                          setContentHtml(aiResultText)
+                          if (!description.trim()) {
+                            const firstParagraph = aiResultText
+                              .split('\n\n')[0]
+                              ?.replace(/^[#*]+\s*/, '')
+                              .slice(0, 200)
+                            if (firstParagraph) setDescription(firstParagraph)
+                          }
+                        }
+                        markDirty()
+                        handleSave(false)
+                      }}
+                      disabled={isSaving}
+                      className="w-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-xl h-11 px-5 shadow-md shadow-violet-200 flex items-center justify-center gap-1.5"
+                    >
+                      <Save className="w-4 h-4" />
+                      {isSaving
+                        ? 'Salvando na aula...'
+                        : 'Aplicar e salvar na aula (persistir agora)'}
+                    </Button>
                   </div>
                 )}
               </div>
@@ -3873,7 +3900,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                           setQuizConfig((prev) => ({ ...prev, questions: updated }))
                           markDirty()
                         }}
-                        className="text-neutral-400 hover:text-red-600 p-1"
+                        className="text-neutral-400 hover:text-red-600 p-1 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                        aria-label="Remover questão"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -4075,7 +4103,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                           setExternalLinks((prev) => prev.filter((x) => x.id !== lnk.id))
                           markDirty()
                         }}
-                        className="text-neutral-400 hover:text-red-600 p-1"
+                        className="text-neutral-400 hover:text-red-600 p-1 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                        aria-label="Remover link externo"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -4188,7 +4217,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                           <button
                             type="button"
                             onClick={() => handleRemoveTag(t)}
-                            className="text-violet-400 hover:text-red-600 font-bold transition ml-1"
+                            className="text-violet-400 hover:text-red-600 font-bold transition ml-1 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                            aria-label="Remover tag"
                             title="Remover tag"
                           >
                             ×
@@ -4328,7 +4358,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                           <button
                             type="button"
                             onClick={() => handleRemoveFootnote(idx)}
-                            className="text-neutral-400 hover:text-red-600 p-1 rounded-lg hover:bg-red-50 transition shrink-0"
+                            className="text-neutral-400 hover:text-red-600 p-1 rounded-lg hover:bg-red-50 transition shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                            aria-label="Remover nota"
                             title="Remover nota"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -4975,13 +5006,12 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                   Carregando biblioteca de modelos de aula...
                 </div>
               ) : lessonTemplatesList.length === 0 ? (
-                <div className="p-10 border border-dashed border-neutral-300 rounded-2xl text-center space-y-2">
-                  <Layers className="w-8 h-8 text-neutral-400 mx-auto" />
-                  <p className="text-xs font-semibold text-neutral-700">Nenhum modelo cadastrado</p>
-                  <p className="text-[11px] text-neutral-500">
-                    Você pode salvar a aula atual como um novo modelo reutilizável.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={<Layers className="h-5 w-5" />}
+                  title="Nenhum modelo cadastrado"
+                  description="Você pode salvar a aula atual como um novo modelo reutilizável."
+                  className="p-10 border border-dashed border-neutral-300 rounded-2xl"
+                />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {lessonTemplatesList
@@ -5209,7 +5239,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               type="button"
               variant="outline"
               onClick={() => setTemplateGalleryOpen(true)}
-              className="border-fuchsia-300 text-fuchsia-700 hover:bg-fuchsia-50 font-bold text-xs rounded-xl h-10 px-4 gap-1.5"
+              className="border-fuchsia-300 text-fuchsia-700 hover:bg-fuchsia-50 font-bold text-xs rounded-xl h-11 px-4 gap-1.5"
               title="Carregar modelo de aula da biblioteca"
             >
               <Sparkles className="w-4 h-4 text-fuchsia-600" />
@@ -5221,7 +5251,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               type="button"
               variant="outline"
               onClick={() => setStudentPreviewOpen(true)}
-              className="border-violet-300 text-violet-700 hover:bg-violet-50 font-bold text-xs rounded-xl h-10 px-4 gap-1.5"
+              className="border-violet-300 text-violet-700 hover:bg-violet-50 font-bold text-xs rounded-xl h-11 px-4 gap-1.5"
               title="Pré-visualizar aula exatamente como o aluno verá"
             >
               <Eye className="w-4 h-4 text-violet-600" />
@@ -5234,7 +5264,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                 type="button"
                 variant="outline"
                 onClick={() => setSaveAsTemplateOpen(true)}
-                className="border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold text-xs rounded-xl h-10 px-4 gap-1.5"
+                className="border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 font-bold text-xs rounded-xl h-11 px-4 gap-1.5"
                 title="Salvar esta aula como modelo reutilizável na galeria"
               >
                 <Sparkles className="w-4 h-4 text-amber-600" />
@@ -5246,7 +5276,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               type="button"
               variant="outline"
               onClick={handleCloseAttempt}
-              className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 font-semibold text-xs rounded-xl h-10 px-5"
+              className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 font-semibold text-xs rounded-xl h-11 px-5"
             >
               Cancelar
             </Button>
@@ -5254,7 +5284,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               type="button"
               onClick={() => handleSave(true)}
               disabled={isSaving}
-              className="bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 hover:opacity-95 text-white font-bold text-xs rounded-xl h-10 px-6 shadow-md shadow-violet-200 flex items-center gap-1.5 transition"
+              className="bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 hover:opacity-95 text-white font-bold text-xs rounded-xl h-11 px-6 shadow-md shadow-violet-200 flex items-center gap-1.5 transition"
             >
               <Save className="w-4 h-4" />
               <span>{isSaving ? 'Salvando...' : 'Salvar e Fechar'}</span>
@@ -5292,16 +5322,12 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
             <div className="p-5 overflow-y-auto flex-1 space-y-3">
               {labHistoryList.length === 0 ? (
-                <div className="text-center py-10 space-y-2">
-                  <Clock className="w-8 h-8 text-neutral-300 mx-auto" />
-                  <p className="text-xs text-neutral-500 font-medium">
-                    Nenhum registro no histórico ainda.
-                  </p>
-                  <p className="text-[11px] text-neutral-400 max-w-sm mx-auto">
-                    Ao clicar em "Gerar Unidade", "Auditoria", "Template" ou "Importar", os
-                    snapshots ficam salvos aqui permanentemente.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={<Clock className="h-5 w-5" />}
+                  title="Nenhum registro no histórico ainda."
+                  description='Ao clicar em "Gerar Unidade", "Auditoria", "Template" ou "Importar", os snapshots ficam salvos aqui permanentemente.'
+                  className="py-10 text-center"
+                />
               ) : (
                 labHistoryList.map((item) => (
                   <div
