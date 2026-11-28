@@ -125,6 +125,7 @@ export interface StudentPerformanceData {
   courseAverageProgressPercent: number | null
   coursesEnrolledCount: number
   coursesCompletedCount: number
+  coursesProgressList: import('./courseProgressService').CourseProgressItem[]
   level?: number | null
   userRole?: string
   typingGoalAchieved: boolean
@@ -226,6 +227,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     courseAverageProgressPercent: null,
     coursesEnrolledCount: 0,
     coursesCompletedCount: 0,
+    coursesProgressList: [],
     typingGoalAchieved: false,
     typingGoalTargetWpm: null,
     typingGoalTargetAccuracy: null,
@@ -598,6 +600,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       result.coursesEnrolledCount = coursesProgressRes.totalEnrolledCourses
       result.coursesCompletedCount = coursesProgressRes.totalCompletedCourses
       result.courseAverageProgressPercent = coursesProgressRes.averageProgressPercent
+      result.coursesProgressList = coursesProgressRes.courses
       if (coursesProgressRes.courses.length > 0) {
         const sumCompleted = coursesProgressRes.courses.reduce(
           (acc, c) => acc + c.completedLessons,

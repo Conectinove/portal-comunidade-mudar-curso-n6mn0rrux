@@ -527,8 +527,29 @@ export async function updateStudentOnboardingProgress(
   id: string,
   data: Partial<StudentOnboardingProgress>,
 ): Promise<StudentOnboardingProgress> {
-  if (id === 'local-temp' && data.user) {
-    return getStudentOnboardingProgress(data.user)
+  // Registro em modo local (id sentinela 'local-temp', fallback silencioso do
+  // getStudentOnboardingProgress): resolve o registro real do usuário — reencontra
+  // por `user` e atualiza APLICANDO os dados do patch (não descarta o save) —,
+  // ou cria o registro com os dados, em vez de descartar a atualização.
+  if (id === 'local-temp') {
+    const userId = data.user || pb.authStore.model?.id
+    if (!userId) {
+      throw new Error('Usuário não autenticado: não foi possível salvar o progresso do onboarding.')
+    }
+    try {
+      const existing = await pb
+        .collection('student_onboarding_progress')
+        .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
+      return await pb
+        .collection('student_onboarding_progress')
+        .update<StudentOnboardingProgress>(existing.id, data)
+    } catch {
+      /* registro ainda não existe: segue para criar */
+    }
+    return await pb.collection('student_onboarding_progress').create<StudentOnboardingProgress>({
+      ...data,
+      user: userId,
+    })
   }
   const updated = await pb
     .collection('student_onboarding_progress')
@@ -694,33 +715,11 @@ export async function listStudentReminders(userId: string): Promise<StudentLesso
         filter: `user="${userId}"`,
         sort: '-created',
       })
-    if (list.length === 0) {
-      // Seed default reminder from screenshot
-      const seed: Partial<StudentLessonReminder> = {
-        user: userId,
-        title: 'Jjhggffrr',
-        scheduled_datetime: '23/10/2026, 17:34',
-        channel: 'push_email',
-        confirmed: true,
-        notes: 'Confirmado para o início da transmissão ao vivo',
-      }
-      const created = await pb
-        .collection('student_lesson_reminders')
-        .create<StudentLessonReminder>(seed)
-      return [created]
-    }
     return list
-  } catch {
-    return [
-      {
-        id: 'default-seed',
-        user: userId,
-        title: 'Jjhggffrr',
-        scheduled_datetime: '23/10/2026, 17:34',
-        channel: 'push_email',
-        confirmed: true,
-      },
-    ]
+  } catch (err) {
+    // Sem lembretes = lista vazia real; nunca inventar lembrete fictício.
+    console.warn('[studentPortal] listStudentReminders erro:', err)
+    return []
   }
 }
 
@@ -743,12 +742,10 @@ export async function createStudentReminder(
 }
 
 export async function toggleReminderConfirmation(id: string, confirmed: boolean): Promise<void> {
-  if (id === 'default-seed') return
   await pb.collection('student_lesson_reminders').update(id, { confirmed })
 }
 
 export async function deleteStudentReminder(id: string): Promise<void> {
-  if (id === 'default-seed') return
   await pb.collection('student_lesson_reminders').delete(id)
 }
 
@@ -759,55 +756,11 @@ export async function listTutorialProjects(userId: string): Promise<TutorialProj
       filter: `user="${userId}"`,
       sort: '-created',
     })
-    if (list.length === 0) {
-      const seed: Partial<TutorialProject> = {
-        user: userId,
-        title: 'Navegando pela Plataforma',
-        scenes_count: 4,
-        duration_seconds: 16,
-        status: 'pronto',
-        scenes_data: [
-          {
-            order: 1,
-            title: 'Introdução e Boas-vindas',
-            script: 'Visão geral do MudarCurso e layout inicial',
-            duration_seconds: 4,
-          },
-          {
-            order: 2,
-            title: 'Barra lateral e Atalhos',
-            script: 'Como acessar Sala de Aula e Playbook',
-            duration_seconds: 4,
-          },
-          {
-            order: 3,
-            title: 'Aulas e Exercícios',
-            script: 'Acompanhando o progresso e materiais',
-            duration_seconds: 4,
-          },
-          {
-            order: 4,
-            title: 'Suporte e Comunidade',
-            script: 'Dúvidas com tutores e Donna IA',
-            duration_seconds: 4,
-          },
-        ],
-      }
-      const created = await pb.collection('tutorial_projects').create<TutorialProject>(seed)
-      return [created]
-    }
     return list
-  } catch {
-    return [
-      {
-        id: 'seed-proj-1',
-        user: userId,
-        title: 'Navegando pela Plataforma',
-        scenes_count: 4,
-        duration_seconds: 16,
-        status: 'pronto',
-      },
-    ]
+  } catch (err) {
+    // Sem projetos = lista vazia real; nunca inventar projeto fictício.
+    console.warn('[studentPortal] listTutorialProjects erro:', err)
+    return []
   }
 }
 
@@ -1286,27 +1239,17 @@ export async function listAvailableCourses(): Promise<
         sort: 'title',
         requestKey: null,
       })
-    if (records.length > 0) {
-      return records.map((c) => ({
-        id: c.id,
-        title: c.title,
-        track: c.title.includes('Redação') ? 'Redação' : 'Tecnologia',
-      }))
-    }
+    return records.map((c) => ({
+      id: c.id,
+      title: c.title,
+      track: c.title.includes('Redação') ? 'Redação' : 'Tecnologia',
+    }))
   } catch (err) {
     console.warn('listAvailableCourses fetch notice:', err)
   }
 
-  return [
-    {
-      id: '18e6ascmpbtb1gf',
-      title: 'SERPRÓ — Tecnologia, Métodos & Carreira Pública',
-      track: 'Tecnologia',
-    },
-    { id: 'rquat03qlyrt9pz', title: 'Windows 11 & Produtividade Digital', track: 'Informática' },
-    { id: 'h2skuc2wpfbdsoh', title: 'Excel Essencial para o Trabalho', track: 'Informática' },
-    { id: '6n4wg8xsbbsgb4j', title: 'Redação 1000 — Oficial', track: 'Redação' },
-  ]
+  // Sem cursos publicados no banco = lista vazia real; nunca inventar cursos.
+  return []
 }
 
 /**

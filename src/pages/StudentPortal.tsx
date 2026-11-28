@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   GraduationCap,
@@ -222,13 +222,16 @@ export default function StudentPortal() {
   const [draggedScIndex, setDraggedScIndex] = useState<number | null>(null)
   const [dragOverScIndex, setDragOverScIndex] = useState<number | null>(null)
 
-  // Dados reais adicionais do PocketBase
-  const [tracksCount, setTracksCount] = useState(3)
-  const [realCertificatesCount, setRealCertificatesCount] = useState(10)
+  // Dados reais adicionais do PocketBase — contadores começam em 0 (nunca número fictício)
+  const [tracksCount, setTracksCount] = useState(0)
+  const [realCertificatesCount, setRealCertificatesCount] = useState(0)
+  const [certificatesLoaded, setCertificatesLoaded] = useState(false)
   const [upcomingLessonsText, setUpcomingLessonsText] = useState(
     'Você está em dia! Explore um novo curso.',
   )
   const [studentPerformance, setStudentPerformance] = useState<StudentPerformanceData | null>(null)
+  // Ref síncrona para o bloco de trilhas ler o progresso real sem depender da ordem de setState
+  const studentPerformanceRef = useRef<StudentPerformanceData | null>(null)
 
   const canEditAdvanced = canAccessAdvancedEdition(user)
   const isAdminMaster = canEditAdvanced
@@ -253,6 +256,7 @@ export default function StudentPortal() {
           setReminders(rem)
           setPortalConfig(pConf)
           if (perf) {
+            studentPerformanceRef.current = perf
             setStudentPerformance(perf)
             if (perf.totalLessonsCount > 0) {
               const pending = Math.max(0, perf.totalLessonsCount - perf.completedLessonsCount)
@@ -274,6 +278,7 @@ export default function StudentPortal() {
           })
           if (isMounted) {
             setRealCertificatesCount(certs.totalItems)
+            setCertificatesLoaded(true)
           }
         } catch {
           // fallback mantido
@@ -286,83 +291,49 @@ export default function StudentPortal() {
           })
           if (trks.totalItems > 0 && isMounted) {
             setTracksCount(trks.totalItems)
-            const mappedTracks: StudentTrackProgress[] = trks.items.map((t: any, idx: number) => {
+            const perfData = studentPerformanceRef.current
+            // Progresso REAL por trilha: casa a trilha com o curso de mesmo título
+            // na lista de progresso consolidado (courseProgressService); sem inventar %.
+            const mappedTracks: StudentTrackProgress[] = trks.items.map((t: any) => {
               const visual = getTrackVisual(t.category || t.title)
+              const courseMatch = perfData?.coursesProgressList?.find(
+                (c) => c.courseTitle === t.title,
+              )
               return {
                 id: t.id,
                 title: t.title || 'Trilha Sem Nome',
                 category: t.category || visual.label,
-                progress: idx === 0 ? 35 : idx === 1 ? 15 : 0,
+                progress: courseMatch ? courseMatch.progressPercent : 0,
                 color: visual.color,
                 fontFamily: visual.fontFamily,
-                active: idx === 0,
+                active: courseMatch ? courseMatch.status === 'em_andamento' : false,
               }
             })
             setStudentTracks(mappedTracks)
+          } else if (isMounted && studentPerformanceRef.current?.coursesProgressList?.length) {
+            // Sem learning_tracks no banco: deriva as trilhas do progresso real de cursos
+            const visualOf = (title: string) => getTrackVisual(title)
+            setStudentTracks(
+              studentPerformanceRef.current.coursesProgressList.map((c) => {
+                const visual = visualOf(c.courseTitle)
+                return {
+                  id: `course-${c.courseId}`,
+                  title: c.courseTitle,
+                  category: visual.label,
+                  progress: c.progressPercent,
+                  color: visual.color,
+                  fontFamily: visual.fontFamily,
+                  active: c.status === 'em_andamento',
+                } as StudentTrackProgress
+              }),
+            )
           } else if (isMounted) {
-            // Fallback com as identidades padrão do sistema
-            setStudentTracks([
-              {
-                id: 'track-redacao',
-                title: 'Redação 1000 Nota Máxima',
-                category: 'Redação',
-                progress: 40,
-                color: '#f59e0b',
-                fontFamily: 'Lato, sans-serif',
-                active: true,
-              },
-              {
-                id: 'track-informatica',
-                title: 'Informática Essencial e Prática',
-                category: 'Informática',
-                progress: 25,
-                color: '#6366f1',
-                fontFamily: 'Inter, sans-serif',
-                active: false,
-              },
-              {
-                id: 'track-marketing',
-                title: 'Marketing Digital e Criação',
-                category: 'Marketing',
-                progress: 10,
-                color: '#ec4899',
-                fontFamily: 'Poppins, sans-serif',
-                active: false,
-              },
-              {
-                id: 'track-concursos',
-                title: 'Carreira Pública SERPRÓ',
-                category: 'Concursos',
-                progress: 5,
-                color: '#0ea5e9',
-                fontFamily: 'Montserrat, sans-serif',
-                active: false,
-              },
-            ])
+            // Sem trilhas e sem matrícula no banco = vazio real; nunca inventar trilha.
+            setStudentTracks([])
           }
         } catch {
-          if (isMounted) {
-            setStudentTracks([
-              {
-                id: 'track-redacao',
-                title: 'Redação 1000 Nota Máxima',
-                category: 'Redação',
-                progress: 40,
-                color: '#f59e0b',
-                fontFamily: 'Lato, sans-serif',
-                active: true,
-              },
-              {
-                id: 'track-informatica',
-                title: 'Informática Essencial',
-                category: 'Informática',
-                progress: 20,
-                color: '#6366f1',
-                fontFamily: 'Inter, sans-serif',
-                active: false,
-              },
-            ])
-          }
+          // Erro na consulta: vazio real, não inventar dados fictícios.
+          if (isMounted) setStudentTracks([])
         }
       } catch (err) {
         console.error('Erro ao carregar dados do aluno:', err)
@@ -1295,6 +1266,11 @@ export default function StudentPortal() {
 
                       {/* Lista dos lembretes */}
                       <div className="space-y-2">
+                        {reminders.length === 0 && (
+                          <p className="rounded-xl border border-dashed border-violet-200 bg-violet-50/50 p-4 text-center text-xs font-semibold text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-zinc-400">
+                            Nenhum lembrete ainda. Crie o primeiro com "Novo lembrete".
+                          </p>
+                        )}
                         {reminders.map((reminder) => (
                           <div
                             key={reminder.id}
@@ -1304,11 +1280,16 @@ export default function StudentPortal() {
                               <button
                                 type="button"
                                 onClick={() => handleToggleConfirm(reminder.id, reminder.confirmed)}
-                                className={`flex h-6 w-6 items-center justify-center rounded-md border transition ${
+                                className={`flex h-11 w-11 sm:h-6 sm:w-6 items-center justify-center rounded-md border transition ${
                                   reminder.confirmed
                                     ? 'bg-violet-600 border-violet-600 text-white'
                                     : 'border-zinc-300 hover:border-violet-500'
                                 }`}
+                                aria-label={
+                                  reminder.confirmed
+                                    ? `Desmarcar confirmação de ${reminder.title}`
+                                    : `Confirmar ${reminder.title}`
+                                }
                               >
                                 {reminder.confirmed && <Check className="h-3.5 w-3.5" />}
                               </button>
@@ -1337,7 +1318,7 @@ export default function StudentPortal() {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteReminder(reminder.id)}
-                                className="text-zinc-400 hover:text-red-500 p-1 transition"
+                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 text-zinc-400 hover:text-red-500 p-3 sm:p-1 transition"
                                 aria-label="Excluir lembrete"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -1473,14 +1454,32 @@ export default function StudentPortal() {
                             />
                           </div>
 
-                          <div className="mt-4">
-                            <EditableInlineText
-                              value={portalConfig?.emptyAulasText || upcomingLessonsText}
-                              onSave={(val) => handleUpdateText('emptyAulasText', val)}
-                              isEditMode={canEditAdvanced && advancedEditMode}
-                              tag="p"
-                              className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 leading-relaxed"
-                            />
+                          <div className="mt-4 space-y-3">
+                            {upcomingLessons.length > 0 ? (
+                              upcomingLessons.slice(0, 4).map((lesson) => (
+                                <div
+                                  key={lesson.id}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-violet-100 bg-violet-50/40 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/60"
+                                >
+                                  <span className="min-w-0 truncate text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                                    {lesson.title}
+                                  </span>
+                                  {lesson.date && (
+                                    <span className="shrink-0 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
+                                      {lesson.date}
+                                    </span>
+                                  )}
+                                </div>
+                              ))
+                            ) : (
+                              <EditableInlineText
+                                value={portalConfig?.emptyAulasText || upcomingLessonsText}
+                                onSave={(val) => handleUpdateText('emptyAulasText', val)}
+                                isEditMode={canEditAdvanced && advancedEditMode}
+                                tag="p"
+                                className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 leading-relaxed"
+                              />
+                            )}
                           </div>
                         </div>
 

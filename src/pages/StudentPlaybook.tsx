@@ -1412,7 +1412,7 @@ ${playbook.nota_importa}
                                 key={c.id}
                                 type="button"
                                 onClick={() => handleSelectCourse(c.title)}
-                                className="text-[10px] text-violet-600 dark:text-violet-400 hover:underline"
+                                className="min-h-[44px] sm:min-h-0 sm:h-auto text-[10px] text-violet-600 dark:text-violet-400 hover:underline"
                               >
                                 {c.title.split('—')[0].trim()}
                               </button>
