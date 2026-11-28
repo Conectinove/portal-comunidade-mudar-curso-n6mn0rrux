@@ -508,7 +508,7 @@ export const DEFAULT_LAB_CONFIG_DATA: LabConfigData = {
   publicacao: {
     slug: 'typing-lab',
     visibility: 'authenticated_only',
-    is_published: false,
+    is_published: true,
     custom_domain: 'https://www.mudarcurso.com.br/typing-lab',
     seo_title: 'Lab Prático de Digitação Profissional — CtOnline',
     seo_description:
@@ -561,7 +561,7 @@ export async function getLabConfig(slug = 'digitacao'): Promise<LabConfigRecord>
         default_class: 'Turma Alpha — Digitação Profissional',
         description:
           'Laboratório prático de digitação com teclado virtual ABNT2 e métricas em tempo real.',
-        is_published: false,
+        is_published: true,
         levels: DEFAULT_LAB_LEVELS,
         config: DEFAULT_LAB_CONFIG_DATA,
       })
@@ -575,7 +575,7 @@ export async function getLabConfig(slug = 'digitacao'): Promise<LabConfigRecord>
         default_class: 'Turma Alpha — Digitação Profissional',
         description:
           'Laboratório prático de digitação com teclado virtual ABNT2 e métricas em tempo real.',
-        is_published: false,
+        is_published: true,
         levels: DEFAULT_LAB_LEVELS,
         config: DEFAULT_LAB_CONFIG_DATA,
       }
@@ -921,7 +921,7 @@ export async function restoreLabDefaults(labSlug = 'digitacao'): Promise<LabConf
     default_class: 'Turma Alpha — Digitação Profissional',
     description:
       'Laboratório prático de digitação com teclado virtual ABNT2, métricas em tempo real (WPM, precisão) e gamificação completa.',
-    is_published: false,
+    is_published: true,
     levels: DEFAULT_LAB_LEVELS,
     config: DEFAULT_LAB_CONFIG_DATA,
   }

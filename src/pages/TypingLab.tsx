@@ -1741,49 +1741,6 @@ export default function TypingLabPage() {
     return <LabSkeleton message="Carregando Lab de Digitação CtLabs..." />
   }
 
-  // Caso o Lab NÃO esteja publicado
-  if (!isLoading && labConfig && !labConfig.is_published) {
-    return (
-      <div className="min-h-screen bg-neutral-900 text-white flex flex-col items-center justify-center p-6 text-center">
-        <div className="max-w-md w-full bg-neutral-800/80 border border-neutral-700 rounded-3xl p-8 space-y-6 shadow-2xl backdrop-blur">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto">
-            <Clock className="w-8 h-8" />
-          </div>
-          <div className="space-y-2">
-            <Badge
-              variant="outline"
-              className="text-amber-400 border-amber-500/40 uppercase tracking-widest text-[10px]"
-            >
-              Em Preparação
-            </Badge>
-            <h1 className="text-2xl font-black tracking-tight">
-              {labConfig.name || 'Laboratório Prático de Digitação'}
-            </h1>
-            <p className="text-sm text-neutral-400 leading-relaxed">
-              Este laboratório está sendo configurado pela equipe pedagógica e estará disponível
-              para os alunos em breve.
-            </p>
-          </div>
-          <div className="pt-2 flex flex-col gap-2.5">
-            <Button
-              asChild
-              className="w-full bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl h-11"
-            >
-              <Link to="/comunidade/sala-de-aula">Ver Cursos e Trilhas</Link>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="w-full border-neutral-700 text-neutral-300 hover:text-white rounded-xl h-11"
-            >
-              <Link to="/comunidade">Voltar à Comunidade</Link>
-            </Button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   // Visibilidade autenticada
   const requireAuth =
     labConfig?.config?.publicacao?.visibility === 'authenticated_only' ||
