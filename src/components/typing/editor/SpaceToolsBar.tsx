@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { listSpaceModelGroups, type SpaceModelPreset } from './lib/spaceModelPresets'
-import { LabCanvasPage } from '@/pages/LabCanvasPage'
+import LabCanvasPage from '@/pages/LabCanvasPage'
 
 interface SpaceToolsBarProps {
   spaceId: string

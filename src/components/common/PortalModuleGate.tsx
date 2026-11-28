@@ -9,6 +9,7 @@ import { isMasterAdmin } from '@/lib/roles'
 import { useToast } from '@/hooks/use-toast'
 import {
   PORTAL_MODULES_META,
+  DEFAULT_PORTAL_MODULES,
   isPortalModuleEnabled,
   savePortalConfig,
   type PortalGlobalConfig,
@@ -77,7 +78,7 @@ export const PortalModuleGate: React.FC<PortalModuleGateProps> = ({ module, chil
     try {
       const updated: PortalGlobalConfig = {
         ...config,
-        modules: { ...(config.modules || {}), [module]: true },
+        modules: { ...DEFAULT_PORTAL_MODULES, ...(config.modules || {}), [module]: true },
       }
       await savePortalConfig(updated)
       setCachedPortalConfig(updated)

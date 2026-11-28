@@ -2,6 +2,7 @@
 // Fabrica de elementos + render do Studio de Artes. Todo elemento é REAL:
 // o render desenha exatamente as propriedades que o inspetor edita.
 
+import type { ReactElement } from 'react'
 import type { CanvasElement, CanvasElementType, CanvasState } from './labCanvasState'
 
 let idSeq = 0
@@ -65,7 +66,7 @@ export function normalizeRotation(el: CanvasElement): number {
 }
 
 /** Renderiza um elemento dentro de um <svg> (usado no canvas e na exportação). */
-export function renderElementSvg(el: CanvasElement, key: string): JSX.Element {
+export function renderElementSvg(el: CanvasElement, key: string): ReactElement {
   const common = {
     opacity: el.opacity ?? 1,
     transform: el.rotation

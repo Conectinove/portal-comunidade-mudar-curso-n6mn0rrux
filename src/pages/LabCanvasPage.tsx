@@ -764,7 +764,7 @@ export default function LabCanvasPage() {
                       <EmptyState
                         icon={<Shapes className="h-8 w-8 text-violet-500" aria-hidden />}
                         title="Canvas vazio"
-                        desc="Escolha um formato, aplique um template, gere com IA ou adicione elementos na barra acima."
+                        description="Escolha um formato, aplique um template, gere com IA ou adicione elementos na barra acima."
                       />
                     </div>
                   )}
