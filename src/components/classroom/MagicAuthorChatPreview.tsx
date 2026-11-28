@@ -28,6 +28,7 @@ import {
   User,
   PanelLeftClose,
   PanelLeft,
+  CheckCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -45,7 +46,12 @@ import type {
   MagicAuthorBrainItem,
 } from '@/types/magicAuthorBrain'
 import type { MagicAuthorBlock } from '@/types/community'
-import { generateTurboLessonContent } from '@/services/community'
+import {
+  listMagicAuthorAgentMessages,
+  streamMagicAuthorAgentChat,
+  type MagicAuthorAgentMessage,
+} from '@/services/magicAuthorAgentChat'
+import { convertAgentTextToBlocks, generateBlockId } from '@/lib/magicAuthorAgentBlocks'
 import { toast } from 'sonner'
 
 export interface MagicAuthorChatPreviewProps {
@@ -56,6 +62,23 @@ export interface MagicAuthorChatPreviewProps {
   onSaveLesson: (title: string, htmlContent: string, blocks?: MagicAuthorBlock[]) => void
   onOpenAdvancedBlocksEditor?: (blocks: MagicAuthorBlock[]) => void
   onPresentLesson?: (title: string, htmlContent: string) => void
+  /** Gate do MagicAuthor: só quem pode criar conteúdo conversa/salva aulas pelo agente */
+  canCreateContent?: boolean
+  /** Contexto do curso/trilha repassado ao prompt do agente */
+  courseTitle?: string
+  courseSlug?: string
+}
+
+/** Converte o histórico persistido do agente no formato de chat do painel */
+function mapHistoryToChatMessages(history: MagicAuthorAgentMessage[]): ChatMessage[] {
+  return history.map((m, i) => ({
+    id: m.id || `hist-${i}`,
+    role: m.role,
+    content: m.content,
+    createdAt: m.created
+      ? new Date(m.created).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      : '',
+  }))
 }
 
 export function MagicAuthorChatPreview({
@@ -66,6 +89,9 @@ export function MagicAuthorChatPreview({
   onSaveLesson,
   onOpenAdvancedBlocksEditor,
   onPresentLesson,
+  canCreateContent = true,
+  courseTitle,
+  courseSlug,
 }: MagicAuthorChatPreviewProps) {
   // Título do documento no topo
   const [lessonTitle, setLessonTitle] = useState(
@@ -130,10 +156,28 @@ export function MagicAuthorChatPreview({
   // Layout responsivo
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const chatBottomRef = useRef<HTMLDivElement>(null)
+  const lastAgentResponseRef = useRef<string>('')
+
+  // Restaurar histórico da conversa com o agente (persistido no Segundo Cérebro)
+  useEffect(() => {
+    let cancelled = false
+    listMagicAuthorAgentMessages()
+      .then((history) => {
+        if (!cancelled && history.length > 0) {
+          setMessages(mapHistoryToChatMessages(history))
+        }
+      })
+      .catch((err) => {
+        console.warn('Não foi possível restaurar o histórico do agente:', err)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Disparar prompt inicial se houver
   useEffect(() => {
-    if (initialPrompt && initialPrompt.trim()) {
+    if (initialPrompt && initialPrompt.trim() && canCreateContent) {
       void handleSendMessage(initialPrompt.trim())
     }
   }, [])
@@ -215,10 +259,17 @@ export function MagicAuthorChatPreview({
     }
   }
 
-  // Enviar mensagem conversacional para a IA
+  // Enviar mensagem conversacional para o agente nativo (streaming SSE + memória persistida)
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || chatInput).trim()
     if (!text || isGenerating) return
+
+    if (!canCreateContent) {
+      toast.error(
+        'Seu perfil não tem permissão para criar aulas pelo Assistente Pedagógico do MagicAuthor.',
+      )
+      return
+    }
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -233,8 +284,20 @@ export function MagicAuthorChatPreview({
     if (!textToSend) setChatInput('')
     setIsGenerating(true)
 
+    // Mensagem de resposta em construção (streaming, blocos aparecendo aos poucos)
+    const assistantId = `assist-${Date.now()}`
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: assistantId,
+        role: 'assistant',
+        content: '',
+        createdAt: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      },
+    ])
+
     try {
-      // Montar contexto pedagógico combinado
+      // Montar contexto pedagógico combinado (sistema + intensidade + materiais + curso/trilha)
       const contextSummary = contextAttachments
         .map(
           (a) =>
@@ -242,30 +305,43 @@ export function MagicAuthorChatPreview({
         )
         .join('\n')
 
-      const combinedPrompt = `
-Objetivo da Aula: ${text}
-Padrão Pedagógico Selecionado: ${pedagogicalSystem}
-Intensidade de Modelagem: ${modelIntensity}
-${contextSummary ? `Materiais de Contexto:\n${contextSummary}` : ''}
-Formato de saída esperado: Gere uma aula rica e interativa dividida em seções visuais e didáticas.
-      `.trim()
+      const combinedContext = [
+        `Objetivo da Aula: ${text}`,
+        `Título da aula em edição: ${lessonTitle}`,
+        `Sistema Pedagógico Selecionado: ${pedagogicalSystem}`,
+        `Intensidade de Modelagem: ${modelIntensity}`,
+        courseTitle ? `Curso/Trilha: ${courseTitle}` : '',
+        courseSlug ? `Identificador do curso: ${courseSlug}` : '',
+        contextSummary ? `Materiais de Contexto:\n${contextSummary}` : '',
+        'Formato de saída esperado: aula rica e didática em Markdown (títulos com #, listas e parágrafos curtos), seguindo o sistema pedagógico selecionado. Quando fizer sentido, inclua ao final uma questão de fixação em bloco JSON no formato {"quiz": [{"statement": "...", "options": [{"id": "a", "text": "..."}], "correct_option": "a", "explanation": "..."}]}.',
+      ]
+        .filter(Boolean)
+        .join('\n')
 
-      const result = await generateTurboLessonContent({
-        lesson_title: lessonTitle,
-        content_type: 'aula_completa',
-        additional_context: combinedPrompt,
+      const fullText = await streamMagicAuthorAgentChat({
+        message: text,
+        context: combinedContext,
+        modelIntensity,
+        pedagogicalSystem,
+        courseTitle,
+        courseSlug,
+        onDelta: (full) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, content: full } : m)),
+          )
+        },
       })
 
-      // Gerar HTML estilizado baseado na estrutura gerada
-      let newHtml = ''
-      if (result.content) {
-        newHtml = `<div class="max-w-4xl mx-auto p-8 rounded-3xl bg-gradient-to-br from-[#12082b] via-[#1a0f3d] to-[#0d041e] text-white shadow-2xl border border-violet-500/20 font-sans space-y-8">
+      // Atualiza o canvas com o HTML estilizado da resposta completa
+      if (fullText) {
+        const escaped = fullText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        const newHtml = `<div class="max-w-4xl mx-auto p-8 rounded-3xl bg-gradient-to-br from-[#12082b] via-[#1a0f3d] to-[#0d041e] text-white shadow-2xl border border-violet-500/20 font-sans space-y-8">
   <div class="text-center space-y-3 mb-8">
     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold tracking-wider uppercase border border-violet-400/30">
       ★ MudarCurso MagicAuthor · Modo ${modelIntensity}
     </span>
     <h1 class="text-3xl md:text-5xl font-black tracking-tight bg-gradient-to-r from-white via-violet-100 to-emerald-300 bg-clip-text text-transparent">
-      ${lessonTitle}
+      ${lessonTitle.replace(/</g, '&lt;')}
     </h1>
     <p class="text-slate-300 text-sm max-w-xl mx-auto">
       Conteúdo estruturado com base nas diretrizes pedagógicas e nos materiais de contexto anexados.
@@ -274,57 +350,57 @@ Formato de saída esperado: Gere uma aula rica e interativa dividida em seções
 
   <div class="p-6 rounded-2xl bg-white/5 border border-white/10 space-y-4 backdrop-blur-md">
     <div class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">
-      ${result.content}
+      ${escaped}
     </div>
   </div>
-
-  ${
-    result.quiz_config?.questions && result.quiz_config.questions.length > 0
-      ? `
-  <div class="p-6 rounded-2xl bg-violet-950/40 border border-violet-500/30 space-y-4">
-    <div class="flex items-center gap-2 text-violet-300 font-bold text-sm">
-      <span>❓ Questão de Fixação Interativa</span>
-    </div>
-    <p class="text-sm text-white font-medium">${result.quiz_config.questions[0].statement}</p>
-    <div class="grid grid-cols-1 gap-2 text-xs">
-      ${result.quiz_config.questions[0].options
-        .map(
-          (opt) => `
-        <div class="p-3 rounded-xl bg-white/5 hover:bg-violet-600/20 border border-white/10 transition-colors flex items-center justify-between">
-          <span>${opt.text}</span>
-          ${opt.id === result.quiz_config!.questions[0].correct_option ? '<span class="text-emerald-400 text-[10px] font-black">GABARITO</span>' : ''}
-        </div>
-      `,
-        )
-        .join('')}
-    </div>
-  </div>`
-      : ''
-  }
 </div>`
-      } else {
-        newHtml = `<div class="p-8 rounded-3xl bg-slate-900 text-white font-sans max-w-3xl mx-auto border border-violet-500/30 space-y-4">
-          <h2 class="text-2xl font-black text-violet-300">${lessonTitle}</h2>
-          <p class="text-sm text-slate-300">Aula atualizada com sucesso.</p>
-        </div>`
+        setCanvasHtml(newHtml)
+        lastAgentResponseRef.current = fullText
       }
 
-      setCanvasHtml(newHtml)
-
-      const assistantMsg: ChatMessage = {
-        id: `assist-${Date.now()}`,
-        role: 'assistant',
-        content: `Aula atualizada com base no pedido: "${text}". Refinei os 3 pilares de conteúdo, adicionei exercícios práticos e alinhei com o padrão "${pedagogicalSystem}". Veja a pré-visualização ao vivo à direita.`,
-        createdAt: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-        generatedHtml: newHtml,
-      }
-      setMessages((prev) => [...prev, assistantMsg])
-      toast.success('Pré-visualização atualizada em tempo real!')
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content:
+                  m.content ||
+                  'Não consegui gerar conteúdo para este pedido. Tente reformular a instrução.',
+              }
+            : m,
+        ),
+      )
+      toast.success('Resposta do Assistente Pedagógico gerada em streaming!')
     } catch (err: any) {
-      toast.error('Erro na geração da IA: ' + (err.message || 'tente novamente.'))
+      // Remove a bolha vazia e avisa o erro real
+      setMessages((prev) => prev.filter((m) => m.id !== assistantId))
+      toast.error('Erro na conversa com o agente: ' + (err?.message || 'tente novamente.'))
     } finally {
       setIsGenerating(false)
     }
+  }
+
+  // "Aplicar ao editor": converte a última resposta do agente em MagicAuthorBlock[]
+  const handleApplyToEditor = () => {
+    const response = lastAgentResponseRef.current
+    if (!response || !response.trim()) {
+      toast.info('Gere uma aula pelo chat antes de aplicar ao editor.')
+      return
+    }
+    if (!canCreateContent) {
+      toast.error('Seu perfil não tem permissão para aplicar conteúdo gerado pelo agente.')
+      return
+    }
+    const blocks = convertAgentTextToBlocks(response)
+    if (blocks.length === 0) {
+      toast.error(
+        'A resposta atual não gerou blocos reconhecíveis. Peça uma reformulação ao agente.',
+      )
+      return
+    }
+    const withIds = blocks.map((b) => ({ ...b, id: b.id || generateBlockId() }))
+    onSaveLesson(lessonTitle, canvasHtml, withIds)
+    toast.success(`${withIds.length} bloco(s) da aula aplicados ao editor MagicAuthor!`)
   }
 
   // Baixar aula como arquivo HTML
@@ -431,10 +507,25 @@ Formato de saída esperado: Gere uma aula rica e interativa dividida em seções
             <span className="hidden md:inline">Download</span>
           </Button>
 
+          {lastAgentResponseRef.current && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleApplyToEditor}
+              disabled={!canCreateContent}
+              className="h-8 px-2.5 text-xs font-bold gap-1.5 rounded-xl border-emerald-500/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            >
+              <CheckCheck className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Aplicar ao editor</span>
+            </Button>
+          )}
+
           <Button
             type="button"
             size="sm"
             onClick={handleSave}
+            disabled={!canCreateContent}
             className="h-8 px-3.5 text-xs font-black bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 text-white shadow-xs rounded-xl"
           >
             Salvar Aula
@@ -744,7 +835,7 @@ Formato de saída esperado: Gere uma aula rica e interativa dividida em seções
                   <Button
                     type="submit"
                     size="sm"
-                    disabled={!chatInput.trim() || isGenerating}
+                    disabled={!chatInput.trim() || isGenerating || !canCreateContent}
                     className="h-7 w-7 p-0 rounded-lg bg-violet-600 hover:bg-violet-700 text-white shrink-0"
                   >
                     {isGenerating ? (
