@@ -33,6 +33,7 @@ import {
   getCentralCustomizationConfig,
   savePageCustomization,
   PORTAL_CUSTOMIZABLE_PAGES,
+  DASHBOARD_METRIC_CARDS,
   type CentralCustomizationConfig,
   type PageCustomizationEntry,
 } from '@/services/centralCustomizationService'
@@ -131,6 +132,12 @@ export function PortalPageCustomizationPanel({
     setDraft({ hiddenSections: next })
   }
 
+  const toggleHiddenMetricCard = (cardId: string, hidden: boolean) => {
+    const current = draft.hiddenMetricCards || []
+    const next = hidden ? [...current, cardId] : current.filter((c) => c !== cardId)
+    setDraft({ hiddenMetricCards: next })
+  }
+
   const handleSave = async () => {
     try {
       setSaving(true)
@@ -140,6 +147,7 @@ export function PortalPageCustomizationPanel({
         gradient: draft.gradient || 'padrao',
         accentColor: draft.accentColor?.trim() || undefined,
         hiddenSections: draft.hiddenSections?.length ? draft.hiddenSections : undefined,
+        hiddenMetricCards: draft.hiddenMetricCards?.length ? draft.hiddenMetricCards : undefined,
       }
       const merged = await savePageCustomization(pageId, entry)
       toast.success('Personalização salva', {
@@ -339,6 +347,40 @@ export function PortalPageCustomizationPanel({
                 })}
               </div>
             </div>
+
+            {/* Cartões de métricas ocultáveis (só no Dashboard do Aluno) */}
+            {pageId === 'dashboard' && (
+              <div className="space-y-2">
+                <Label className="text-xs font-black">Cartões de métricas do aluno</Label>
+                <p className="text-[10px] text-muted-foreground">
+                  Oculte cartões individuais da seção "Minhas Métricas" do Dashboard do Aluno.
+                </p>
+                <div className="space-y-2">
+                  {DASHBOARD_METRIC_CARDS.map((card) => {
+                    const hidden = (draft.hiddenMetricCards || []).includes(card.id)
+                    return (
+                      <div
+                        key={card.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3"
+                      >
+                        <span className="text-xs font-bold text-foreground">{card.label}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold text-muted-foreground">
+                            {hidden ? 'Oculto' : 'Visível'}
+                          </span>
+                          <Switch
+                            checked={!hidden}
+                            onCheckedChange={(checked) => toggleHiddenMetricCard(card.id, !checked)}
+                            aria-label={`Alternar visibilidade do cartão ${card.label}`}
+                            className="data-[state=checked]:bg-violet-600"
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

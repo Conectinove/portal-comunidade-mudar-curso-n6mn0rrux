@@ -39,7 +39,21 @@ export interface PageCustomizationEntry {
   gradient?: 'padrao' | 'gradiente' | 'minimalista'
   accentColor?: string
   hiddenSections?: string[]
+  /** ids dos cartões de métricas ocultos no Dashboard do Aluno (StudentMetricsCards) */
+  hiddenMetricCards?: string[]
 }
+
+/** Cartões de métricas do Dashboard do Aluno ocultáveis no painel (ids do StudentMetricsCards). */
+export const DASHBOARD_METRIC_CARDS: { id: string; label: string }[] = [
+  { id: 'ofensiva', label: 'Ofensiva (streak)' },
+  { id: 'xp', label: 'XP Total' },
+  { id: 'digitacao', label: 'Digitação (WPM)' },
+  { id: 'cursos', label: 'Progresso nos Cursos' },
+  { id: 'comunidade', label: 'Comunidade (posts/curtidas)' },
+  { id: 'medalhas', label: 'Medalhas' },
+  { id: 'metas', label: 'Metas de Digitação' },
+  { id: 'playbook', label: 'Plano de Ação' },
+]
 
 export const PORTAL_CUSTOMIZABLE_PAGES: { id: string; label: string }[] = [
   { id: 'central', label: 'Painel da Central (/central)' },
