@@ -703,7 +703,7 @@ export default function Feed() {
                 <span className="text-xs text-muted-foreground font-semibold">
                   Tema / busca ativa:
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300 border border-violet-200 dark:border-violet-800 text-xs font-bold shadow-2xs">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300 border border-violet-200 dark:border-violet-800 text-xs font-bold shadow-2xs">
                   <span>#{searchFilters.query}</span>
                   <button
                     type="button"
@@ -711,7 +711,7 @@ export default function Feed() {
                       setSearchFilters((prev) => ({ ...prev, query: '' }))
                       toast.info('Filtro de busca limpo')
                     }}
-                    className="p-0.5 rounded-full hover:bg-violet-200 dark:hover:bg-violet-900 transition-colors"
+                    className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-violet-200 dark:hover:bg-violet-900 transition-colors"
                     title="Limpar filtro"
                   >
                     <X className="w-3 h-3" />
@@ -731,7 +731,7 @@ export default function Feed() {
                 setSearchParams(nextParams)
                 setSortBy('melhores')
               }}
-              className={`px-3 py-1.5 rounded-full shrink-0 transition ${
+              className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition ${
                 !isNewsTab && !isSavedTab && sortBy === 'melhores'
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
@@ -747,7 +747,7 @@ export default function Feed() {
                 setSearchParams(nextParams)
                 setSortBy('mais_votados')
               }}
-              className={`px-3 py-1.5 rounded-full shrink-0 transition flex items-center gap-1 ${
+              className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition flex items-center gap-1 ${
                 isPopularTab
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
@@ -765,7 +765,7 @@ export default function Feed() {
                 nextParams.set('tab', 'noticias')
                 setSearchParams(nextParams)
               }}
-              className={`px-3 py-1.5 rounded-full shrink-0 transition flex items-center gap-1 ${
+              className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition flex items-center gap-1 ${
                 isNewsTab
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
@@ -783,7 +783,7 @@ export default function Feed() {
                 nextParams.set('tab', 'salvos')
                 setSearchParams(nextParams)
               }}
-              className={`px-3 py-1.5 rounded-full shrink-0 transition flex items-center gap-1 ${
+              className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition flex items-center gap-1 ${
                 isSavedTab
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
@@ -804,7 +804,7 @@ export default function Feed() {
                 setSearchParams(nextParams)
                 setSortBy('recentes')
               }}
-              className={`px-3 py-1.5 rounded-full shrink-0 transition ${
+              className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition ${
                 !isNewsTab && sortBy === 'recentes'
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
@@ -817,14 +817,14 @@ export default function Feed() {
                 <button
                   type="button"
                   onClick={() => setModerationModalOpen(true)}
-                  className="px-3 py-1.5 rounded-full shrink-0 bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-black"
+                  className="inline-flex min-h-[44px] items-center px-4 py-2 rounded-full shrink-0 bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-black"
                 >
                   Fila de moderação
                 </button>
                 <button
                   type="button"
                   onClick={() => setAdminPostsOpen(true)}
-                  className="px-3 py-1.5 rounded-full shrink-0 bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300 font-black"
+                  className="inline-flex min-h-[44px] items-center px-4 py-2 rounded-full shrink-0 bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300 font-black"
                 >
                   Gerenciar
                 </button>
