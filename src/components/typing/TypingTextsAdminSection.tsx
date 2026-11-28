@@ -180,7 +180,7 @@ export function TypingTextsAdminSection({ onTextsChanged }: TypingTextsAdminSect
 
       {filtered.length === 0 ? (
         <EmptyState
-          icon={Type}
+          icon={<Type className="w-5 h-5" />}
           title={search ? 'Nenhum texto encontrado' : 'Nenhum texto cadastrado ainda'}
           description={
             search

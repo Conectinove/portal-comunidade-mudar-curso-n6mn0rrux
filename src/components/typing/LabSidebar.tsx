@@ -22,6 +22,7 @@ import {
   Menu,
   Clock,
   Compass,
+  Type,
 } from 'lucide-react'
 import { Award } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -208,6 +209,14 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
     },
   ]
 
+  const gestaoTextosItem: SidebarItem = {
+    id: 'gestao-textos',
+    label: 'Gestão de Textos',
+    icon: Type,
+    tabKey: 'gestao_textos',
+    href: '/typing-lab',
+  }
+
   // Grupo 2 — PEDAGÓGICO:
   // Avaliações & Provas · Turmas & Alunos · Ranking Geral · Dashboard Professor · Correções de Erros · Relatórios Escolares · Editor de Aulas.
   const grupo2Items: SidebarItem[] = [
@@ -334,6 +343,11 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
 
   const isPedagogicoVisible = isProfessor || isAdminMaster
   const isAdminMasterVisible = isAdminMaster
+  // Item "Gestão de Textos" (aba interna da /typing-lab) só para quem pode gerenciar conteúdo
+  const grupo1ItemsFinal: SidebarItem[] = [
+    ...grupo1Items,
+    ...(isProfessor || isAdminMaster ? [gestaoTextosItem] : []),
+  ]
 
   const renderItem = (item: SidebarItem) => {
     const Icon = item.icon
@@ -439,7 +453,7 @@ export const LabSidebar: React.FC<LabSidebarProps> = ({
               Praticar Digitação
             </h4>
           )}
-          {grupo1Items.map(renderItem)}
+          {grupo1ItemsFinal.map(renderItem)}
         </div>
 
         {/* GRUPO 2 — PEDAGÓGICO */}

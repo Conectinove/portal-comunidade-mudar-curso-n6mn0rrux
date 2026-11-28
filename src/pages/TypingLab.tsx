@@ -119,6 +119,9 @@ import { TypingGroupChallengeCard } from '@/components/typing/TypingGroupChallen
 import { getUserTypingTurmas } from '@/services/typingSpeedRankingService'
 import { TypingLevelingTracksView } from '@/components/typing/TypingLevelingTracksView'
 import { SessionAiFeedbackPanel } from '@/components/typing/SessionAiFeedbackPanel'
+import { listTypingTexts, type TypingTextRecord } from '@/services/typingTextsService'
+import { TypingTextsAdminSection } from '@/components/typing/TypingTextsAdminSection'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
@@ -410,7 +413,8 @@ const sounds = new SoundPlayer()
 
 export default function TypingLabPage() {
   const { user } = useAuth()
-  const { isAdminMaster, isProfessor } = getUserPermissions(user)
+  const { isAdminMaster, isProfessor, canCreateContent } = getUserPermissions(user)
+  const canManageTypingTexts = isAdminMaster || canCreateContent
   const navigate = useNavigate()
 
   // Estados de Configuração e Materiais
@@ -473,8 +477,14 @@ export default function TypingLabPage() {
     | 'teclado'
     | 'inicio_rapido'
     | 'nivelamento'
+    | 'gestao_textos'
   >('praticar')
   const quickStart = useLabQuickStart()
+
+  // Ajuste fino slim/mobile: alvos de toque >= 44px no mobile, compactos no desktop
+  const touchTarget =
+    'min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 h-9 sm:h-8 px-3 sm:px-2.5 rounded-xl text-xs font-bold gap-1.5'
+  const selectClass = `h-9 sm:h-8 min-h-[44px] sm:min-h-[32px] px-3 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200`
 
   // Gamificação Local e Persistida
   const [userXp, setUserXp] = useState<number>(() => {
@@ -822,16 +832,46 @@ export default function TypingLabPage() {
       ])
 
       setLabConfig(configRec)
-      setMaterials(mats)
       setPrograms(progsList)
+
+      // Fonte preferencial: coleção dedicada typing_texts (fallback: lab_practice_materials)
+      let effectiveMats: LabPracticeMaterialRecord[] = mats
+      try {
+        const typingTexts = await listTypingTexts(true)
+        const dbTexts = typingTexts.filter((t) => !t.id.startsWith('fallback-'))
+        if (dbTexts.length > 0) {
+          effectiveMats = dbTexts.map(
+            (t: TypingTextRecord): LabPracticeMaterialRecord => ({
+              id: t.id,
+              lab_slug: 'digitacao',
+              title: t.title,
+              category: t.topic || 'Textos Inspirados',
+              program_name: t.topic || 'Manifesto & Movimento',
+              level: t.difficulty || 'iniciante',
+              content: t.content,
+              active: t.active !== false,
+              order: Number(t.order) || 1,
+              created: t.created,
+              updated: t.updated,
+            }),
+          )
+        }
+      } catch (txtErr) {
+        console.warn(
+          '[typing-lab] Erro ao carregar typing_texts, usando lab_practice_materials:',
+          txtErr,
+        )
+      }
+      setMaterials(effectiveMats)
+      const finalMats = effectiveMats
 
       // Aplicar preferências do Admin Master
       applyMasterLabConfig(configRec)
 
       // Definir texto inicial (priorizando "Manifesto — Por que existimos" se houver)
-      if (mats && mats.length > 0) {
-        const manifesto = mats.find((m) => m.title.toLowerCase().includes('manifesto'))
-        const targetMat = manifesto || mats[0]
+      if (finalMats && finalMats.length > 0) {
+        const manifesto = finalMats.find((m) => m.title.toLowerCase().includes('manifesto'))
+        const targetMat = manifesto || finalMats[0]
         setSelectedMaterialId(targetMat.id)
         setSelectedCategory(targetMat.category || 'Textos Inspirados')
         setSelectedModule(targetMat.program_name || 'Manifesto & Movimento')
@@ -2053,6 +2093,30 @@ export default function TypingLabPage() {
                   )
                 }}
               />
+            </div>
+          )}
+
+          {/* Aba Gestão de Textos (Admin Master / Professor) */}
+          {activeTab === 'gestao_textos' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTab('praticar')}
+                  className={touchTarget + ' text-violet-600 hover:text-violet-700'}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Voltar à Prática Livre</span>
+                </Button>
+                <Badge className="bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 text-[10px] font-bold">
+                  Gestão de Conteúdo
+                </Badge>
+              </div>
+              {canManageTypingTexts && (
+                <TypingTextsAdminSection onTextsChanged={() => loadData()} />
+              )}
             </div>
           )}
 
