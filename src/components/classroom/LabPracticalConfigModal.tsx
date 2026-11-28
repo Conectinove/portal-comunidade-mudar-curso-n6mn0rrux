@@ -722,26 +722,32 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                     className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors ${
                       isSaving
                         ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/50'
-                        : isDirty
-                          ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50'
-                          : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50'
+                        : saveStatus === 'error'
+                          ? 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/50'
+                          : isDirty
+                            ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50'
                     }`}
                   >
                     <span
                       className={`w-2 h-2 rounded-full ${
                         isSaving
                           ? 'bg-violet-500 animate-ping'
-                          : isDirty
-                            ? 'bg-amber-500 animate-pulse'
-                            : 'bg-emerald-500'
+                          : saveStatus === 'error'
+                            ? 'bg-red-500'
+                            : isDirty
+                              ? 'bg-amber-500 animate-pulse'
+                              : 'bg-emerald-500'
                       }`}
                     />
                     <span>
                       {isSaving
                         ? 'Salvando alterações...'
-                        : isDirty
-                          ? 'Alterações não salvas'
-                          : 'Todas as alterações estão salvas.'}
+                        : saveStatus === 'error'
+                          ? 'Falha ao salvar — verifique o erro e tente novamente.'
+                          : isDirty
+                            ? 'Alterações não salvas'
+                            : 'Todas as alterações estão salvas.'}
                     </span>
                   </div>
                 </div>
@@ -3226,6 +3232,13 @@ export function LabPracticalConfigModal({ open, onClose, onSaved }: LabPractical
                 <span className="font-semibold text-violet-700 dark:text-violet-300">
                   Gravando alterações no banco de dados (lab_configs, lab_rbac_roles,
                   lab_programs)...
+                </span>
+              </>
+            ) : saveStatus === 'error' ? (
+              <>
+                <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                <span className="font-semibold text-red-700 dark:text-red-400">
+                  Falha ao salvar — verifique a mensagem de erro e tente novamente.
                 </span>
               </>
             ) : isDirty ? (

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T06:12:30.479Z",
+  "generatedAt": "2026-11-28T06:42:52.777Z",
   "collections": [
     {
       "name": "users",
@@ -7767,8 +7767,8 @@
       "name": "lab_configs",
       "type": "base",
       "apiRules": {
-        "list": "",
-        "view": "",
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
         "create": "@request.auth.id != ''",
         "update": "@request.auth.id != ''",
         "delete": "@request.auth.id != ''"
@@ -7837,8 +7837,8 @@
       "name": "lab_event_logs",
       "type": "base",
       "apiRules": {
-        "list": "",
-        "view": "",
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
         "create": "@request.auth.id != ''",
         "update": "@request.auth.id != ''",
         "delete": "@request.auth.id != ''"
@@ -8362,8 +8362,8 @@
       "name": "lab_practice_materials",
       "type": "base",
       "apiRules": {
-        "list": "",
-        "view": "",
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
         "create": "@request.auth.id != ''",
         "update": "@request.auth.id != ''",
         "delete": "@request.auth.id != ''"
@@ -10008,8 +10008,8 @@
       "name": "lab_rbac_roles",
       "type": "base",
       "apiRules": {
-        "list": "",
-        "view": "",
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
         "create": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
         "update": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
         "delete": "@request.auth.id != '' && @request.auth.role = 'admin_master'"
@@ -10060,8 +10060,8 @@
       "name": "lab_programs",
       "type": "base",
       "apiRules": {
-        "list": "",
-        "view": "",
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
         "create": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
         "update": "@request.auth.id != '' && @request.auth.role = 'admin_master'",
         "delete": "@request.auth.id != '' && @request.auth.role = 'admin_master'"

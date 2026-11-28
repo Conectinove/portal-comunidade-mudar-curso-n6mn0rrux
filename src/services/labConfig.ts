@@ -546,11 +546,27 @@ export const DEFAULT_LAB_LEVELS: LabLevelItem[] = [
   { id: 'mestre', name: 'Mestre da Velocidade', min_wpm: 85, min_acc: 98, lessons_count: 10 },
 ]
 
+/**
+ * Resolve o registro real de lab_configs pelo slug (ignora ids 'fallback_*').
+ * Usado antes de qualquer save para impedir CREATE duplicado contra o índice
+ * único de lab_slug (fonte do erro "Failed to create record").
+ */
+export async function findLabConfigIdBySlug(slug = 'digitacao'): Promise<string | null> {
+  try {
+    const record = await pb
+      .collection('lab_configs')
+      .getFirstListItem<{ id: string }>(`lab_slug = "${slug}"`, { requestKey: null })
+    return record?.id || null
+  } catch {
+    return null
+  }
+}
+
 export async function getLabConfig(slug = 'digitacao'): Promise<LabConfigRecord> {
   try {
     const record = await pb
       .collection('lab_configs')
-      .getFirstListItem<LabConfigRecord>(`lab_slug = "${slug}"`)
+      .getFirstListItem<LabConfigRecord>(`lab_slug = "${slug}"`, { requestKey: null })
     return record
   } catch (_err) {
     // Se não existir, tenta criar com padrões
@@ -567,7 +583,7 @@ export async function getLabConfig(slug = 'digitacao'): Promise<LabConfigRecord>
       })
       return created
     } catch (_createErr) {
-      // Retorna fallback local
+      // Retorna fallback local (somente leitura; save real resolve o id pelo slug)
       return {
         id: 'fallback_digitacao',
         lab_slug: slug,
@@ -587,12 +603,18 @@ export async function saveLabConfig(
   id: string,
   data: Partial<LabConfigRecord>,
 ): Promise<LabConfigRecord> {
-  if (!id || id.startsWith('fallback_')) {
-    const created = await pb.collection('lab_configs').create<LabConfigRecord>(data)
-    return created
+  // Ids 'fallback_*' são locais: rebusca o registro real pelo slug antes de
+  // decidir entre update e create (nunca criar às cegas — índice único).
+  let targetId = id && !id.startsWith('fallback_') ? id : null
+  if (!targetId) {
+    targetId = await findLabConfigIdBySlug(data.lab_slug || 'digitacao')
   }
-  const updated = await pb.collection('lab_configs').update<LabConfigRecord>(id, data)
-  return updated
+  if (targetId) {
+    const updated = await pb.collection('lab_configs').update<LabConfigRecord>(targetId, data)
+    return updated
+  }
+  const created = await pb.collection('lab_configs').create<LabConfigRecord>(data)
+  return created
 }
 
 export async function listLabEventLogs(
