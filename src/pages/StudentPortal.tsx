@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   GraduationCap,
@@ -75,21 +75,55 @@ import {
   saveStudentPortalConfig,
   type StudentPortalConfig,
 } from '@/services/studentPortalConfigService'
-import StudentJourneyTab from '@/components/student/StudentJourneyTab'
 import { StudentPerformanceDashboard } from '@/components/student/StudentPerformanceDashboard'
-import { StudentGeneralProgressSection } from '@/components/student/StudentGeneralProgressSection'
 import {
   GerenciarAtalhosModal,
   renderShortcutIcon,
 } from '@/components/student/GerenciarAtalhosModal'
-import { StudentPortalEmbeddedSection } from '@/components/student/StudentPortalEmbeddedSection'
 import { EditableInlineText } from '@/components/student/EditableInlineText'
 import { StudentNextStepsBlock } from '@/components/student/StudentNextStepsBlock'
 import { getStudentPerformance, StudentPerformanceData } from '@/services/studentPerformanceService'
-import { StudentAiPersonalizationPanel } from '@/components/student/StudentAiPersonalizationPanel'
 import { StudentAiRecommendationsSection } from '@/components/student/StudentAiRecommendationsSection'
-import { EdicaoAvancadaAlunoModal } from '@/components/student/EdicaoAvancadaAlunoModal'
 import { StudentProgressVisualDashboard } from '@/components/student/StudentProgressVisualDashboard'
+
+// Leveza: componentes de abas secundárias e modais carregados sob demanda
+// (code-splitting) — não pesam o bundle/primeiro paint da Sala do Aluno.
+const StudentJourneyTab = lazy(() => import('@/components/student/StudentJourneyTab'))
+const StudentGeneralProgressSection = lazy(() =>
+  import('@/components/student/StudentGeneralProgressSection').then((m) => ({
+    default: m.StudentGeneralProgressSection,
+  })),
+)
+const StudentPortalEmbeddedSection = lazy(() =>
+  import('@/components/student/StudentPortalEmbeddedSection').then((m) => ({
+    default: m.StudentPortalEmbeddedSection,
+  })),
+)
+const StudentCompetencyReportCard = lazy(() =>
+  import('@/components/student/StudentCompetencyReportCard').then((m) => ({
+    default: m.StudentCompetencyReportCard,
+  })),
+)
+const StudentAiPersonalizationPanel = lazy(() =>
+  import('@/components/student/StudentAiPersonalizationPanel').then((m) => ({
+    default: m.StudentAiPersonalizationPanel,
+  })),
+)
+const EdicaoAvancadaAlunoModal = lazy(() =>
+  import('@/components/student/EdicaoAvancadaAlunoModal').then((m) => ({
+    default: m.EdicaoAvancadaAlunoModal,
+  })),
+)
+
+/** Fallback de carregamento para seções carregadas sob demanda (lazy). */
+function TabSuspenseFallback() {
+  return (
+    <div className="space-y-4 py-4" role="status" aria-label="Carregando seção…">
+      <Skeleton className="h-8 w-56 bg-violet-100 dark:bg-zinc-800" />
+      <SkeletonCardRows rows={3} />
+    </div>
+  )
+}
 import { StudentGoalsManager } from '@/components/student/StudentGoalsManager'
 import { StudentWeeklyGoalCard } from '@/components/student/StudentWeeklyGoalCard'
 import { StudentXpEvolutionChart } from '@/components/student/StudentXpEvolutionChart'
@@ -232,8 +266,6 @@ export default function StudentPortal() {
     'Você está em dia! Explore um novo curso.',
   )
   const [studentPerformance, setStudentPerformance] = useState<StudentPerformanceData | null>(null)
-  // Ref síncrona para o bloco de trilhas ler o progresso real sem depender da ordem de setState
-  const studentPerformanceRef = useRef<StudentPerformanceData | null>(null)
 
   const canEditAdvanced = canAccessAdvancedEdition(user)
   const isAdminMaster = canEditAdvanced
@@ -241,101 +273,91 @@ export default function StudentPortal() {
   const firstName = studentName.split(' ')[0]
   const greeting = useMemo(() => getGreeting(firstName), [firstName])
 
+  const userId = user?.id
+
   useEffect(() => {
-    if (!user) return
+    if (!userId) return
     let isMounted = true
 
     async function loadData() {
       try {
-        const [sc, rem, pConf, perf] = await Promise.all([
-          getStudentShortcuts(user!.id),
-          listStudentReminders(user!.id),
+        // Leveza: TODAS as consultas em paralelo (antes: certificados e trilhas
+        // encadeavam 2 round-trips extras após o Promise.all inicial).
+        const [sc, rem, pConf, perf, certs, trks] = await Promise.all([
+          getStudentShortcuts(userId),
+          listStudentReminders(userId),
           getStudentPortalConfig(),
-          getStudentPerformance(user!.id).catch(() => null),
+          getStudentPerformance(userId).catch(() => null),
+          pb
+            .collection('certificates')
+            .getList(1, 1, { filter: `user="${userId}"` })
+            .catch(() => null),
+          pb
+            .collection('learning_tracks')
+            .getList(1, 10, { sort: 'order' })
+            .catch(() => null),
         ])
-        if (isMounted) {
-          setShortcutsConfig(sc)
-          setReminders(rem)
-          setPortalConfig(pConf)
-          if (perf) {
-            studentPerformanceRef.current = perf
-            setStudentPerformance(perf)
-            if (perf.totalLessonsCount > 0) {
-              const pending = Math.max(0, perf.totalLessonsCount - perf.completedLessonsCount)
-              if (pending > 0) {
-                setUpcomingLessonsText(`Você tem ${pending} aula(s) pendente(s) no seu cronograma.`)
-              } else {
-                setUpcomingLessonsText(
-                  'Parabéns! Todas as aulas do seu cronograma estão concluídas.',
-                )
-              }
+
+        if (!isMounted) return
+        setShortcutsConfig(sc)
+        setReminders(rem)
+        setPortalConfig(pConf)
+
+        if (perf) {
+          setStudentPerformance(perf)
+          if (perf.totalLessonsCount > 0) {
+            const pending = Math.max(0, perf.totalLessonsCount - perf.completedLessonsCount)
+            setUpcomingLessonsText(
+              pending > 0
+                ? `Você tem ${pending} aula(s) pendente(s) no seu cronograma.`
+                : 'Parabéns! Todas as aulas do seu cronograma estão concluídas.',
+            )
+          }
+        }
+
+        if (certs) {
+          setRealCertificatesCount(certs.totalItems)
+          setCertificatesLoaded(true)
+        }
+
+        // Contagem e trilhas com progresso real do aluno
+        if (trks && trks.totalItems > 0) {
+          setTracksCount(trks.totalItems)
+          // Progresso REAL por trilha: casa a trilha com o curso de mesmo título
+          // na lista de progresso consolidado (courseProgressService); sem inventar %.
+          const mappedTracks: StudentTrackProgress[] = trks.items.map((t: any) => {
+            const visual = getTrackVisual(t.category || t.title)
+            const courseMatch = perf?.coursesProgressList?.find((c) => c.courseTitle === t.title)
+            return {
+              id: t.id,
+              title: t.title || 'Trilha Sem Nome',
+              category: t.category || visual.label,
+              progress: courseMatch ? courseMatch.progressPercent : 0,
+              color: visual.color,
+              fontFamily: visual.fontFamily,
+              active: courseMatch ? courseMatch.status === 'em_andamento' : false,
             }
-          }
-        }
-
-        // Buscar contagem real de certificados se houver
-        try {
-          const certs = await pb.collection('certificates').getList(1, 1, {
-            filter: `user="${user!.id}"`,
           })
-          if (isMounted) {
-            setRealCertificatesCount(certs.totalItems)
-            setCertificatesLoaded(true)
-          }
-        } catch {
-          // fallback mantido
-        }
-
-        // Buscar contagem e trilhas com progresso real do aluno
-        try {
-          const trks = await pb.collection('learning_tracks').getList(1, 10, {
-            sort: 'order',
-          })
-          if (trks.totalItems > 0 && isMounted) {
-            setTracksCount(trks.totalItems)
-            const perfData = studentPerformanceRef.current
-            // Progresso REAL por trilha: casa a trilha com o curso de mesmo título
-            // na lista de progresso consolidado (courseProgressService); sem inventar %.
-            const mappedTracks: StudentTrackProgress[] = trks.items.map((t: any) => {
-              const visual = getTrackVisual(t.category || t.title)
-              const courseMatch = perfData?.coursesProgressList?.find(
-                (c) => c.courseTitle === t.title,
-              )
+          setStudentTracks(mappedTracks)
+        } else if (perf?.coursesProgressList?.length) {
+          // Sem learning_tracks no banco: deriva as trilhas do progresso real de cursos
+          setStudentTracks(
+            perf.coursesProgressList.map((c) => {
+              const visual = getTrackVisual(c.courseTitle)
               return {
-                id: t.id,
-                title: t.title || 'Trilha Sem Nome',
-                category: t.category || visual.label,
-                progress: courseMatch ? courseMatch.progressPercent : 0,
+                id: `course-${c.courseId}`,
+                title: c.courseTitle,
+                category: visual.label,
+                progress: c.progressPercent,
                 color: visual.color,
                 fontFamily: visual.fontFamily,
-                active: courseMatch ? courseMatch.status === 'em_andamento' : false,
-              }
-            })
-            setStudentTracks(mappedTracks)
-          } else if (isMounted && studentPerformanceRef.current?.coursesProgressList?.length) {
-            // Sem learning_tracks no banco: deriva as trilhas do progresso real de cursos
-            const visualOf = (title: string) => getTrackVisual(title)
-            setStudentTracks(
-              studentPerformanceRef.current.coursesProgressList.map((c) => {
-                const visual = visualOf(c.courseTitle)
-                return {
-                  id: `course-${c.courseId}`,
-                  title: c.courseTitle,
-                  category: visual.label,
-                  progress: c.progressPercent,
-                  color: visual.color,
-                  fontFamily: visual.fontFamily,
-                  active: c.status === 'em_andamento',
-                } as StudentTrackProgress
-              }),
-            )
-          } else if (isMounted) {
-            // Sem trilhas e sem matrícula no banco = vazio real; nunca inventar trilha.
-            setStudentTracks([])
-          }
-        } catch {
-          // Erro na consulta: vazio real, não inventar dados fictícios.
-          if (isMounted) setStudentTracks([])
+                active: c.status === 'em_andamento',
+              } as StudentTrackProgress
+            }),
+          )
+        } else {
+          // Sem trilhas e sem matrícula no banco = vazio real; nunca inventar trilha.
+          setStudentTracks([])
         }
       } catch (err) {
         console.error('Erro ao carregar dados do aluno:', err)
@@ -349,12 +371,15 @@ export default function StudentPortal() {
     return () => {
       isMounted = false
     }
-  }, [user])
+  }, [userId])
 
   // Navegação INTERNA que não sai da página /aluno (requisito do usuário verbatim)
-  const handleTabChange = (tabId: string) => {
-    setSearchParams({ tab: tabId })
-  }
+  const handleTabChange = useCallback(
+    (tabId: string) => {
+      setSearchParams({ tab: tabId })
+    },
+    [setSearchParams],
+  )
 
   // Atalhos: toggle visibilidade
   const handleToggleShortcut = async (id: string) => {
@@ -563,23 +588,33 @@ export default function StudentPortal() {
     window.print()
   }
 
-  const confirmedCount = reminders.filter((r) => r.confirmed).length
+  // Derivados memoizados — nunca recalculados a cada render
+  const confirmedCount = useMemo(() => reminders.filter((r) => r.confirmed).length, [reminders])
   const totalReminders = reminders.length
-  const confirmedPercent =
-    totalReminders > 0 ? Math.round((confirmedCount / totalReminders) * 100) : 100
+  const confirmedPercent = useMemo(
+    () => (totalReminders > 0 ? Math.round((confirmedCount / totalReminders) * 100) : 100),
+    [confirmedCount, totalReminders],
+  )
 
-  const visibleShortcuts = (shortcutsConfig?.shortcuts || []).filter((sc) => sc.enabled)
-  const widgetVis = shortcutsConfig?.widget_visibility || {
-    trilhas: true,
-    proximas_aulas: true,
-    certificados: true,
-    assinatura: true,
-    lembretes: true,
-    atividade_vazia: true,
-    widgets_order: DEFAULT_WIDGETS_ORDER,
-  }
+  const visibleShortcuts = useMemo(
+    () => (shortcutsConfig?.shortcuts || []).filter((sc) => sc.enabled),
+    [shortcutsConfig],
+  )
+  const widgetVis: StudentWidgetVisibility = useMemo(
+    () =>
+      shortcutsConfig?.widget_visibility || {
+        trilhas: true,
+        proximas_aulas: true,
+        certificados: true,
+        assinatura: true,
+        lembretes: true,
+        atividade_vazia: true,
+        widgets_order: DEFAULT_WIDGETS_ORDER,
+      },
+    [shortcutsConfig],
+  )
 
-  const widgetsOrder = widgetVis.widgets_order || DEFAULT_WIDGETS_ORDER
+  const widgetsOrder = useMemo(() => widgetVis.widgets_order || DEFAULT_WIDGETS_ORDER, [widgetVis])
 
   // Média de progresso das trilhas calculada UMA vez por mudança de dados (não a cada render)
   const trackAverageProgress = useMemo(
@@ -632,7 +667,7 @@ export default function StudentPortal() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf8ff] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 flex">
+    <div className="min-h-dvh bg-[#faf8ff] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 flex">
       <a
         href="#conteudo-aluno"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-violet-600 focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-white"
@@ -640,14 +675,14 @@ export default function StudentPortal() {
         Pular para o conteúdo principal
       </a>
       {/* SIDEBAR ESQUERDA FIXA COM TODOS OS 14 MENUS EXATOS QUE NÃO SAEM DA PÁGINA */}
-      <aside className="w-64 shrink-0 border-r border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 hidden md:flex flex-col justify-between py-5 px-3 sticky top-0 h-screen overflow-y-auto">
+      <aside className="w-64 shrink-0 border-r border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 hidden md:flex flex-col justify-between py-5 px-3 sticky top-0 h-dvh overflow-y-auto">
         <div>
           {/* Top Brand */}
           <div className="flex items-center justify-between px-3 mb-6">
             <button
               type="button"
               onClick={() => handleTabChange('sala-do-aluno')}
-              className="flex items-center gap-2 text-left"
+              className="flex min-h-[44px] items-center gap-2 text-left"
             >
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600 text-white font-black text-sm shadow-xs">
                 🎓
@@ -676,7 +711,7 @@ export default function StudentPortal() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => handleTabChange(item.id)}
-                  className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-bold transition text-left ${
+                  className={`w-full flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-bold transition text-left ${
                     active
                       ? 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300 font-extrabold shadow-xs'
                       : 'text-zinc-600 hover:bg-violet-50/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
@@ -772,7 +807,7 @@ export default function StudentPortal() {
                   variant="outline"
                   size="sm"
                   onClick={() => setAiPanelOpen(true)}
-                 className="h-11 sm:h-9 text-xs font-bold border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                  className="h-11 sm:h-9 text-xs font-bold border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5 text-amber-600 fill-amber-500/20" />
                   IA Master
@@ -784,7 +819,7 @@ export default function StudentPortal() {
               type="button"
               aria-label="Buscar"
               onClick={() => handleTabChange('cursos')}
-             className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
+              className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
             >
               <Search className="h-4 w-4" />
             </button>
@@ -792,7 +827,7 @@ export default function StudentPortal() {
             <Link
               to="/comunidade/notificacoes"
               aria-label="Notificações"
-             className="relative flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
+              className="relative flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
             >
               <Bell className="h-4 w-4" />
               <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-black text-white">
@@ -846,7 +881,7 @@ export default function StudentPortal() {
                 <Button
                   size="sm"
                   onClick={() => setAiPanelOpen(true)}
-                 className="bg-amber-500 text-white hover:bg-amber-600 text-xs font-bold h-11 sm:h-9 shadow-xs"
+                  className="bg-amber-500 text-white hover:bg-amber-600 text-xs font-bold h-11 sm:h-9 shadow-xs"
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
                   Personalização IA
@@ -855,7 +890,7 @@ export default function StudentPortal() {
                   size="sm"
                   variant="outline"
                   onClick={() => setAdvancedModalOpen(true)}
-                 className="border-violet-300 text-violet-700 hover:bg-violet-100 text-xs font-bold h-11 sm:h-9"
+                  className="border-violet-300 text-violet-700 hover:bg-violet-100 text-xs font-bold h-11 sm:h-9"
                 >
                   <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
                   Configurações do Portal
@@ -974,9 +1009,10 @@ export default function StudentPortal() {
           {STUDENT_PORTAL_MENUS.map((tab) => (
             <button
               key={tab.id}
+              aria-current={currentTab === tab.id ? 'page' : undefined}
               type="button"
               onClick={() => handleTabChange(tab.id)}
-             className={`flex min-h-[44px] items-center pb-3 text-xs sm:text-sm font-extrabold transition border-b-2 whitespace-nowrap ${
+              className={`flex min-h-[44px] items-center pb-3 text-xs sm:text-sm font-extrabold transition border-b-2 whitespace-nowrap ${
                 currentTab === tab.id
                   ? 'border-violet-600 text-violet-700 dark:text-violet-400 font-black'
                   : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -991,12 +1027,14 @@ export default function StudentPortal() {
         {currentTab === 'progresso-geral' ? (
           <div className="mt-8 slim-section-gap space-y-8">
             <StudentProgressVisualDashboard />
-            <StudentCompetencyReportCard studentId={user?.id || ''} studentName={user?.name} />
-            <StudentGeneralProgressSection
-              studentId={user?.id}
-              studentName={user?.name}
-              studentEmail={user?.email}
-            />
+            <Suspense fallback={<TabSuspenseFallback />}>
+              <StudentCompetencyReportCard studentId={user?.id || ''} studentName={user?.name} />
+              <StudentGeneralProgressSection
+                studentId={user?.id}
+                studentName={user?.name}
+                studentEmail={user?.email}
+              />
+            </Suspense>
           </div>
         ) : currentTab === 'metas-do-aluno' ? (
           <div className="mt-8">
@@ -1008,17 +1046,21 @@ export default function StudentPortal() {
           </div>
         ) : currentTab === 'jornada' ? (
           <div className="mt-8">
-            <StudentJourneyTab />
+            <Suspense fallback={<TabSuspenseFallback />}>
+              <StudentJourneyTab />
+            </Suspense>
           </div>
         ) : currentTab !== 'sala-do-aluno' ? (
           /* Renderização Embutida dos Menus listados sem sair do /aluno */
           <div className="mt-8">
-            <StudentPortalEmbeddedSection
-              tabId={currentTab}
-              studentId={user?.id}
-              studentName={user?.name}
-              studentEmail={user?.email}
-            />
+            <Suspense fallback={<TabSuspenseFallback />}>
+              <StudentPortalEmbeddedSection
+                tabId={currentTab}
+                studentId={user?.id}
+                studentName={user?.name}
+                studentEmail={user?.email}
+              />
+            </Suspense>
           </div>
         ) : (
           /* =======================================================
@@ -1204,7 +1246,7 @@ export default function StudentPortal() {
                                     href={sc.path}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="flex items-center gap-2.5 flex-1 min-w-0"
+                                    className="flex min-h-[44px] items-center gap-2.5 flex-1 min-w-0"
                                   >
                                     <div
                                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
@@ -1238,7 +1280,7 @@ export default function StudentPortal() {
                                       }
                                       window.location.href = sc.path
                                     }}
-                                    className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
+                                    className="flex min-h-[44px] items-center gap-2.5 flex-1 min-w-0 text-left"
                                   >
                                     <div
                                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
@@ -1328,7 +1370,10 @@ export default function StudentPortal() {
 
                       {/* Checklist de confirmação */}
                       <div className="mt-3 mb-4">
-                        <div className="flex items-center justify-between text-xs font-bold text-zinc-600 dark:text-zinc-300 mb-1.5">
+                        <div
+                          aria-live="polite"
+                          className="flex items-center justify-between text-xs font-bold text-zinc-600 dark:text-zinc-300 mb-1.5"
+                        >
                           <span className="inline-flex items-center gap-1.5">
                             <CheckCircle2 className="h-4 w-4 text-violet-600" />
                             Checklist de confirmação
@@ -1346,9 +1391,12 @@ export default function StudentPortal() {
                       {/* Lista dos lembretes */}
                       <div className="space-y-2">
                         {reminders.length === 0 && (
-                          <p className="rounded-xl border border-dashed border-violet-200 bg-violet-50/50 p-4 text-center text-xs font-semibold text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-zinc-400">
-                            Nenhum lembrete ainda. Crie o primeiro com "Novo lembrete".
-                          </p>
+                          <EmptyState
+                            icon={<Bell className="h-5 w-5 text-violet-600" />}
+                            title="Nenhum lembrete ainda"
+                            description='Crie o primeiro com "Novo lembrete" para receber avisos das próximas aulas.'
+                            className="border-dashed bg-violet-50/50 px-5 py-6 dark:border-zinc-700 dark:bg-zinc-900/50"
+                          />
                         )}
                         {reminders.map((reminder) => (
                           <div
@@ -1488,9 +1536,12 @@ export default function StudentPortal() {
                               </div>
                             ))}
                             {studentTracks.length === 0 && (
-                              <div className="text-zinc-500 text-xs">
-                                Nenhuma trilha ativa encontrada.
-                              </div>
+                              <EmptyState
+                                icon={<Layers className="h-5 w-5 text-violet-600" />}
+                                title="Nenhuma trilha ativa encontrada"
+                                description="Matricule-se em uma trilha para acompanhar seu progresso aqui."
+                                className="border-none bg-transparent px-0 py-3 text-left shadow-none"
+                              />
                             )}
                           </div>
                         </div>
@@ -1877,12 +1928,14 @@ export default function StudentPortal() {
         <DialogContent className="max-w-4xl p-0 overflow-hidden bg-white dark:bg-zinc-900 border-violet-200 dark:border-zinc-800 max-h-[90vh] overflow-y-auto">
           {portalConfig && (
             <div className="p-2">
-              <StudentAiPersonalizationPanel
-                config={portalConfig}
-                onConfigChange={(newConfig) => {
-                  setPortalConfig(newConfig)
-                }}
-              />
+              <Suspense fallback={<SkeletonCardRows rows={2} className="p-4" />}>
+                <StudentAiPersonalizationPanel
+                  config={portalConfig}
+                  onConfigChange={(newConfig) => {
+                    setPortalConfig(newConfig)
+                  }}
+                />
+              </Suspense>
             </div>
           )}
         </DialogContent>
@@ -1890,15 +1943,17 @@ export default function StudentPortal() {
 
       {/* MODAL EDIÇÃO AVANÇADA DO PORTAL DO ALUNO MASTER */}
       {advancedModalOpen && portalConfig && (
-        <EdicaoAvancadaAlunoModal
-          open={advancedModalOpen}
-          onOpenChange={setAdvancedModalOpen}
-          config={portalConfig}
-          onConfigSaved={(newConfig) => {
-            setPortalConfig(newConfig)
-          }}
-          userId={user?.id}
-        />
+        <Suspense fallback={null}>
+          <EdicaoAvancadaAlunoModal
+            open={advancedModalOpen}
+            onOpenChange={setAdvancedModalOpen}
+            config={portalConfig}
+            onConfigSaved={(newConfig) => {
+              setPortalConfig(newConfig)
+            }}
+            userId={user?.id}
+          />
+        </Suspense>
       )}
     </div>
   )
