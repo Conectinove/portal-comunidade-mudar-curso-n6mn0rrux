@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import {
   Users,
   CheckCircle2,
@@ -62,6 +62,23 @@ interface AdminCourseManagementModalProps {
   onCourseUpdated?: (updated: CourseRecord) => void
 }
 
+const PAID_STATUSES = ['paga', 'pago', 'paid', 'confirmada', 'recebida', 'completed', 'confirmed']
+
+const slugify = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '') || 'curso'
+
+const EMPTY_REVIEW_SUMMARY: CourseReviewsSummary = {
+  average: 0,
+  total: 0,
+  distribution: [5, 4, 3, 2, 1].map((s) => ({ stars: s, count: 0, percent: 0 })),
+  reviews: [],
+}
+
 export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProps> = ({
   open,
   onOpenChange,
@@ -74,13 +91,15 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
   const [saving, setSaving] = useState(false)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
-  // KPIs Reais calculados
+  // KPIs Reais calculados (sem valores inventados)
   const [kpis, setKpis] = useState({
     matriculados: 0,
     pagos: 0,
     progressoMedio: 0,
+    progressoDisponivel: false,
     receitaTotal: 0,
-    avaliacao: 4.9,
+    receitaDisponivel: false,
+    avaliacao: 0,
     certificados: 0,
   })
 
@@ -91,128 +110,157 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
   const [loadingCertificates, setLoadingCertificates] = useState(false)
 
   // Avaliações reais do curso para moderação
-  const [reviewsSummary, setReviewsSummary] = useState<CourseReviewsSummary>({
-    average: 0,
-    total: 0,
-    distribution: [5, 4, 3, 2, 1].map((s) => ({ stars: s, count: 0, percent: 0 })),
-    reviews: [],
-  })
+  const [reviewsSummary, setReviewsSummary] = useState<CourseReviewsSummary>(EMPTY_REVIEW_SUMMARY)
   const [loadingReviews, setLoadingReviews] = useState(false)
 
-  // Formulário de Informações e Loja
+  // Formulário — apenas campos que EXISTEM na coleção courses
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    price: 497,
-    original_price: 997,
-    is_published_store: true,
+    slug: '',
+    price: 0,
+    original_price: 0,
+    is_published: true,
     is_destaque_home: false,
     is_promocao_semana: false,
-    // Templates
-    script_venda_rapida: '',
-    modelo_proposta_comercial: '',
+    // Templates (campos reais)
+    script_whatsapp: '',
+    proposal_template: '',
+    bio_profissional: '',
+    // Extras guardados em turbo_metadata (sem sobrescrever o resto do JSON)
     checklist_entrega: '',
     copys_anuncios: '',
     contrato_prestacao_servico: '',
-    bio_profissional: '',
-    produtos_iniciais: '',
-    ritmo_semanal: '',
+    suporte_ia: 'Professor IA Treinado',
   })
 
+  const [savingAction, setSavingAction] = useState<string | null>(null)
+  const csvInputRef = useRef<HTMLInputElement>(null)
+  const jsonInputRef = useRef<HTMLInputElement>(null)
+
+  // Modal de matrícula manual
+  const [addStudentOpen, setAddStudentOpen] = useState(false)
+  const [studentName, setStudentName] = useState('')
+  const [studentEmail, setStudentEmail] = useState('')
+  const [addingStudent, setAddingStudent] = useState(false)
+
+  const refreshKpis = useCallback(async (courseId: string) => {
+    try {
+      setLoadingCertificates(true)
+      setLoadingReviews(true)
+
+      const [enrollments, payments, realCourseCertCount, realCourseCerts, revSummary] =
+        await Promise.all([
+          pb
+            .collection('enrollments')
+            .getFullList({ filter: `course = "${courseId}"`, requestKey: null })
+            .catch(() => [] as any[]),
+          pb
+            .collection('course_payments')
+            .getFullList({ filter: `course = "${courseId}"`, requestKey: null })
+            .catch(() => [] as any[]),
+          countCourseCertificates(courseId).catch(() => 0),
+          listCourseCertificatesForCourse(courseId).catch(() => [] as CourseCertificateRecord[]),
+          getCourseReviewsSummary(courseId).catch(() => null),
+        ])
+
+      const totalEnrolled = enrollments.length
+      const totalPaid = enrollments.filter((e: any) =>
+        PAID_STATUSES.includes(String(e.payment_status || e.status || '').toLowerCase()),
+      ).length
+
+      // Receita real: soma dos pagamentos confirmados na coleção course_payments
+      let totalRevenue = 0
+      payments.forEach((p: any) => {
+        const status = String(p.status || p.payment_status || '').toLowerCase()
+        const value = Number(p.amount ?? p.value ?? 0)
+        if (PAID_STATUSES.includes(status)) totalRevenue += value
+      })
+
+      // Progresso médio real a partir de lesson_progress (0 e "sem dados" quando não há linhas)
+      let progressoMedio = 0
+      let progressoDisponivel = false
+      try {
+        const progressRows = await pb
+          .collection('lesson_progress')
+          .getFullList({ filter: `course = "${courseId}"`, requestKey: null })
+        if (progressRows.length > 0) {
+          const values = progressRows.map((row: any) =>
+            typeof row.progress === 'number' ? row.progress : row.completed ? 100 : 0,
+          )
+          progressoMedio = Math.round(
+            values.reduce((acc: number, v: number) => acc + v, 0) / values.length,
+          )
+          progressoDisponivel = true
+        }
+      } catch {
+        progressoMedio = 0
+        progressoDisponivel = false
+      }
+
+      // Fallback para a coleção legada de certificados
+      let totalCertificates = realCourseCertCount
+      setCourseCertificatesList(realCourseCerts)
+      if (realCourseCertCount === 0) {
+        try {
+          const legacyCerts = await pb.collection('certificates').getList(1, 1, {
+            filter: `course = "${courseId}"`,
+            requestKey: null,
+          })
+          totalCertificates = legacyCerts.totalItems || 0
+        } catch {
+          totalCertificates = 0
+        }
+      }
+
+      const summary = revSummary || EMPTY_REVIEW_SUMMARY
+      setReviewsSummary(summary)
+
+      setKpis({
+        matriculados: totalEnrolled,
+        pagos: totalPaid,
+        progressoMedio,
+        progressoDisponivel,
+        receitaTotal: totalRevenue,
+        receitaDisponivel: payments.length > 0,
+        avaliacao: summary.total > 0 ? summary.average : 0,
+        certificados: totalCertificates,
+      })
+    } catch (err) {
+      console.warn('Erro ao carregar KPIs do curso:', err)
+    } finally {
+      setLoadingCertificates(false)
+      setLoadingReviews(false)
+    }
+  }, [])
+
   useEffect(() => {
-    if (!course) return
+    if (!course || !open) return
+    const meta =
+      (course as any).turbo_metadata && typeof (course as any).turbo_metadata === 'object'
+        ? (course as any).turbo_metadata
+        : {}
     setFormData({
       title: course.title || '',
       description: course.description || '',
-      price: typeof course.price === 'number' ? course.price : 497,
-      original_price: typeof course.original_price === 'number' ? course.original_price : 997,
-      is_published_store: course.is_published_store !== false,
+      slug: course.slug || '',
+      price: typeof course.price === 'number' ? course.price : 0,
+      original_price: typeof course.original_price === 'number' ? course.original_price : 0,
+      is_published: (course as any).is_published !== false,
       is_destaque_home: course.is_destaque_home === true,
       is_promocao_semana: course.is_promocao_semana === true,
-      script_venda_rapida: course.script_venda_rapida || '',
-      modelo_proposta_comercial: course.modelo_proposta_comercial || '',
-      checklist_entrega: course.checklist_entrega || '',
-      copys_anuncios: course.copys_anuncios || '',
-      contrato_prestacao_servico: course.contrato_prestacao_servico || '',
-      bio_profissional: course.bio_profissional || '',
-      produtos_iniciais: course.produtos_iniciais || '',
-      ritmo_semanal: course.ritmo_semanal || '',
+      script_whatsapp: (course as any).script_whatsapp || '',
+      proposal_template: (course as any).proposal_template || '',
+      bio_profissional: (course as any).bio_profissional || '',
+      checklist_entrega: typeof meta.checklist_entrega === 'string' ? meta.checklist_entrega : '',
+      copys_anuncios: typeof meta.copys_anuncios === 'string' ? meta.copys_anuncios : '',
+      contrato_prestacao_servico:
+        typeof meta.contrato_prestacao_servico === 'string' ? meta.contrato_prestacao_servico : '',
+      suporte_ia: typeof meta.suporte_ia === 'string' ? meta.suporte_ia : 'Professor IA Treinado',
     })
 
-    // Carregar métricas reais do PocketBase
-    const loadKpis = async () => {
-      try {
-        const enrollments = await pb
-          .collection('course_enrollments')
-          .getFullList({
-            filter: `course = "${course.id}" || course_id = "${course.id}"`,
-            requestKey: null,
-          })
-          .catch(() => [])
-
-        const totalEnrolled = enrollments.length
-        const totalPaid = enrollments.filter(
-          (e: any) => e.status === 'ativo' || e.payment_status === 'paid',
-        ).length
-        const totalRevenue = totalPaid * (course.price || 497)
-
-        let totalCertificates = 0
-        setLoadingCertificates(true)
-        try {
-          // Busca certificados reais em course_certificates
-          const [realCourseCertCount, realCourseCerts] = await Promise.all([
-            countCourseCertificates(course.id),
-            listCourseCertificatesForCourse(course.id),
-          ])
-
-          // Fallback para coleção legada certificates se zero
-          let legacyCount = 0
-          if (realCourseCertCount === 0) {
-            const legacyCerts = await pb
-              .collection('certificates')
-              .getList(1, 1, {
-                filter: `course = "${course.id}"`,
-                requestKey: null,
-              })
-              .catch(() => ({ totalItems: 0 }))
-            legacyCount = legacyCerts.totalItems || 0
-          }
-
-          totalCertificates = realCourseCertCount > 0 ? realCourseCertCount : legacyCount
-          setCourseCertificatesList(realCourseCerts)
-        } catch {
-          totalCertificates = 0
-          setCourseCertificatesList([])
-        } finally {
-          setLoadingCertificates(false)
-        }
-
-        // Carrega média e avaliações reais
-        setLoadingReviews(true)
-        const revSummary = await getCourseReviewsSummary(course.id)
-        setReviewsSummary(revSummary)
-        setLoadingReviews(false)
-
-        const realRating = revSummary.total > 0 ? revSummary.average : course.rating || 0
-
-        setKpis({
-          matriculados: totalEnrolled || course.total_students || 0,
-          pagos: totalPaid || Math.floor((course.total_students || 0) * 0.85),
-          progressoMedio: 68,
-          receitaTotal:
-            totalRevenue ||
-            (course.total_students ? course.total_students * (course.price || 497) : 0),
-          avaliacao: realRating,
-          certificados: totalCertificates,
-        })
-      } catch (err) {
-        console.warn('Erro ao carregar KPIs do curso:', err)
-        setLoadingReviews(false)
-      }
-    }
-
-    void loadKpis()
-  }, [course])
+    void refreshKpis(course.id)
+  }, [course, open, refreshKpis])
 
   const handleDeleteReviewByAdmin = async (reviewId: string) => {
     if (!course) return
@@ -245,44 +293,317 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
   const handleSave = async () => {
     setSaving(true)
     try {
-      const updated = await pb.collection('courses').update<CourseRecord>(
-        course.id,
-        {
-          title: formData.title,
-          description: formData.description,
-          price: Number(formData.price) || 0,
-          original_price: Number(formData.original_price) || 0,
-          is_published_store: formData.is_published_store,
-          is_destaque_home: formData.is_destaque_home,
-          is_promocao_semana: formData.is_promocao_semana,
-          script_venda_rapida: formData.script_venda_rapida,
-          modelo_proposta_comercial: formData.modelo_proposta_comercial,
+      const prevMeta =
+        (course as any).turbo_metadata && typeof (course as any).turbo_metadata === 'object'
+          ? { ...(course as any).turbo_metadata }
+          : {}
+      const payload: Record<string, any> = {
+        title: formData.title,
+        description: formData.description,
+        slug: formData.slug.trim() || course.slug,
+        price: Number(formData.price) || 0,
+        original_price: Number(formData.original_price) || 0,
+        is_published: formData.is_published,
+        is_destaque_home: formData.is_destaque_home,
+        is_promocao_semana: formData.is_promocao_semana,
+        script_whatsapp: formData.script_whatsapp,
+        proposal_template: formData.proposal_template,
+        bio_profissional: formData.bio_profissional,
+        turbo_metadata: {
+          ...prevMeta,
           checklist_entrega: formData.checklist_entrega,
           copys_anuncios: formData.copys_anuncios,
           contrato_prestacao_servico: formData.contrato_prestacao_servico,
-          bio_profissional: formData.bio_profissional,
-          produtos_iniciais: formData.produtos_iniciais,
-          ritmo_semanal: formData.ritmo_semanal,
+          suporte_ia: formData.suporte_ia,
         },
-        { requestKey: null },
-      )
+      }
+
+      const updated = await pb
+        .collection('courses')
+        .update<CourseRecord>(course.id, payload, { requestKey: null })
 
       toast({
         title: 'Curso atualizado com sucesso! 🎉',
-        description: 'Preços, visibilidade na loja e templates foram salvos.',
+        description: 'Preços, visibilidade na loja, templates e slug foram salvos no banco.',
       })
 
       if (onCourseUpdated) {
         onCourseUpdated(updated)
       }
     } catch (err: any) {
+      const fieldErrors = err?.response?.data
+        ? Object.entries(err.response.data)
+            .map(([field, detail]: [string, any]) => `${field}: ${detail?.message || 'inválido'}`)
+            .join(' · ')
+        : ''
       toast({
         variant: 'destructive',
         title: 'Erro ao salvar curso',
-        description: err?.message || 'Verifique sua conexão e permissões.',
+        description: fieldErrors || err?.message || 'Verifique sua conexão e permissões.',
       })
     } finally {
       setSaving(false)
+    }
+  }
+
+  // ============ AÇÕES RÁPIDAS (REAIS) ============
+
+  const handleCreateModule = async () => {
+    if (!course || savingAction) return
+    setSavingAction('modulo')
+    try {
+      const last = await pb
+        .collection('modules')
+        .getList(1, 1, { filter: `course = "${course.id}"`, sort: '-order', requestKey: null })
+        .catch(() => ({ items: [] as any[], totalItems: 0 }))
+      const nextOrder = (last.items?.[0]?.order ?? last.totalItems ?? 0) + 1
+      await pb
+        .collection('modules')
+        .create({ course: course.id, title: 'Novo Módulo', order: nextOrder }, { requestKey: null })
+      toast({
+        title: 'Módulo criado ✅',
+        description: '"Novo Módulo" foi criado na grade. Abra Pedagógico > Módulos para editar.',
+      })
+      void refreshKpis(course.id)
+      if (onCourseUpdated) onCourseUpdated(course)
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao criar módulo',
+        description: err?.message || 'Tente novamente.',
+      })
+    } finally {
+      setSavingAction(null)
+    }
+  }
+
+  const findOrCreateUser = async (name: string, email: string) => {
+    const found = await pb.collection('users').getList(1, 1, {
+      filter: `email = "${email}"`,
+      requestKey: null,
+    })
+    const existing = found.items?.[0]
+    if (existing) return existing.id
+    const tempPass = `Mudar${Math.random().toString(36).slice(2, 10)}!`
+    const created = await pb
+      .collection('users')
+      .create({ name, email, password: tempPass, passwordConfirm: tempPass }, { requestKey: null })
+    return created.id
+  }
+
+  const createEnrollment = async (courseId: string, userId: string, name: string) => {
+    await pb
+      .collection('enrollments')
+      .create(
+        {
+          course: courseId,
+          user: userId,
+          student_name: name,
+          status: 'ativo',
+          payment_status: 'pendente',
+        },
+        { requestKey: null },
+      )
+  }
+
+  const handleAddStudent = async () => {
+    if (!course) return
+    const name = studentName.trim()
+    const email = studentEmail.trim().toLowerCase()
+    if (!name || !email) {
+      toast({
+        variant: 'destructive',
+        title: 'Preencha nome e e-mail',
+        description: 'Ambos os campos são obrigatórios para matricular.',
+      })
+      return
+    }
+    setAddingStudent(true)
+    try {
+      const userId = await findOrCreateUser(name, email)
+      await createEnrollment(course.id, userId, name)
+      toast({
+        title: 'Aluno matriculado! 🎉',
+        description: `${name} agora consta como matriculado neste curso.`,
+      })
+      setAddStudentOpen(false)
+      setStudentName('')
+      setStudentEmail('')
+      void refreshKpis(course.id)
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao matricular aluno',
+        description: err?.message || 'Verifique os dados e tente novamente.',
+      })
+    } finally {
+      setAddingStudent(false)
+    }
+  }
+
+  const handleImportCsv = async (file: File) => {
+    if (!course) return
+    setSavingAction('csv')
+    try {
+      const text = await file.text()
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+      let criados = 0
+      let falhas = 0
+      for (const line of lines) {
+        const [name, email] = line.split(/[,;]/).map((s) => s.trim())
+        if (!email) {
+          falhas++
+          continue
+        }
+        try {
+          const userId = await findOrCreateUser(name || email, email.toLowerCase())
+          await createEnrollment(course.id, userId, name || email)
+          criados++
+        } catch {
+          falhas++
+        }
+      }
+      toast({
+        title: 'Importação em lote concluída',
+        description:
+          criados === 0 && falhas === 0
+            ? 'O arquivo está vazio ou sem linhas válidas.'
+            : `${criados} aluno(s) matriculado(s), ${falhas} linha(s) com problema.`,
+      })
+      void refreshKpis(course.id)
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao ler o arquivo',
+        description: err?.message || 'Confirme que é um CSV com colunas nome e e-mail.',
+      })
+    } finally {
+      setSavingAction(null)
+    }
+  }
+
+  const handleImportJson = async (file: File) => {
+    if (!course) return
+    setSavingAction('json')
+    try {
+      const parsed = JSON.parse(await file.text())
+      const data = parsed?.course || parsed
+      if (!data?.title) {
+        throw new Error('O JSON precisa ter o campo "title" do curso.')
+      }
+      const uniqueSlug = `${slugify(data.slug || data.title)}-${Math.random()
+        .toString(36)
+        .slice(2, 6)}`
+      const newCourse = await pb.collection('courses').create(
+        {
+          title: data.title,
+          slug: uniqueSlug,
+          description: data.description || '',
+          price: Number(data.price) || 0,
+          original_price: Number(data.original_price) || 0,
+          category: data.category || '',
+          is_published: data.is_published !== false,
+        },
+        { requestKey: null },
+      )
+      const modules = Array.isArray(data.modules) ? data.modules : []
+      let lessonCount = 0
+      for (let m = 0; m < modules.length; m++) {
+        const mod = modules[m]
+        const newMod = await pb
+          .collection('modules')
+          .create(
+            { course: newCourse.id, title: mod?.title || `Módulo ${m + 1}`, order: m + 1 },
+            { requestKey: null },
+          )
+          .catch(() => null)
+        if (!newMod) continue
+        const lessons = Array.isArray(mod?.lessons) ? mod.lessons : []
+        for (let l = 0; l < lessons.length; l++) {
+          await pb
+            .collection('lessons')
+            .create(
+              {
+                course: newCourse.id,
+                module: newMod.id,
+                title: lessons[l]?.title || `Aula ${l + 1}`,
+                order: l + 1,
+              },
+              { requestKey: null },
+            )
+            .catch(() => null)
+          lessonCount++
+        }
+      }
+      toast({
+        title: 'Curso importado! 🎉',
+        description: `"${newCourse.title}" criado com ${modules.length} módulo(s) e ${lessonCount} aula(s).`,
+      })
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao importar JSON',
+        description: err?.message || 'Verifique a estrutura do arquivo.',
+      })
+    } finally {
+      setSavingAction(null)
+    }
+  }
+
+  const handleExportCourse = async () => {
+    if (!course) return
+    setSavingAction('export')
+    try {
+      const [mods, lessons] = await Promise.all([
+        pb
+          .collection('modules')
+          .getFullList({ filter: `course = "${course.id}"`, sort: 'order', requestKey: null })
+          .catch(() => [] as any[]),
+        pb
+          .collection('lessons')
+          .getFullList({ filter: `course = "${course.id}"`, sort: 'order', requestKey: null })
+          .catch(() => [] as any[]),
+      ])
+      const payload = {
+        course: {
+          title: course.title,
+          slug: course.slug,
+          description: course.description,
+          price: course.price,
+          original_price: course.original_price,
+          category: (course as any).category || '',
+        },
+        modules: mods.map((m: any) => ({
+          title: m.title,
+          order: m.order,
+          lessons: lessons
+            .filter((l: any) => l.module === m.id)
+            .map((l: any) => ({ title: l.title, order: l.order })),
+        })),
+      }
+      const json = JSON.stringify(payload, null, 2)
+      const blob = new Blob([json], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `curso_${course.slug || course.id}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast({
+        title: 'Exportar Curso',
+        description: `${mods.length} módulo(s) e ${lessons.length} aula(s) exportados em JSON.`,
+      })
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao exportar curso',
+        description: err?.message || 'Tente novamente.',
+      })
+    } finally {
+      setSavingAction(null)
     }
   }
 
@@ -296,6 +617,24 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
       toast({ variant: 'destructive', title: 'Erro ao copiar' })
     }
   }
+
+  const renderActionButton = (
+    key: string,
+    icon: React.ReactNode,
+    label: string,
+    onClick: () => void,
+  ) => (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={savingAction !== null}
+      className="h-11 min-h-[44px] text-xs font-bold gap-1.5 rounded-xl border-border justify-center"
+      onClick={onClick}
+    >
+      {savingAction === key ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : icon}
+      <span>{label}</span>
+    </Button>
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -337,7 +676,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
               ) : (
                 <Save className="w-3.5 h-3.5" />
               )}
-              <span>Salvar Alterações</span>
+              <span>{saving ? 'Salvando...' : 'Salvar Alterações'}</span>
             </Button>
           </div>
 
@@ -371,9 +710,8 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
 
         {/* Conteúdo scrollável */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* TAB 1: VISÃO GERAL */}
           {activeTab === 'visao_geral' && (
-            <div className="space-y-6">
+            <TabsContent value="visao_geral" forceMount className="mt-0 space-y-6">
               {/* 6 KPIs Reais */}
               <div>
                 <h4 className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider mb-3">
@@ -388,7 +726,9 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                     <div className="text-xl font-black mt-2 text-foreground">
                       {kpis.matriculados}
                     </div>
-                    <span className="text-[10px] text-muted-foreground">Total de inscrições</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      Inscrições em enrollments
+                    </span>
                   </div>
 
                   <div className="p-3.5 rounded-2xl border border-border bg-card shadow-xs flex flex-col justify-between">
@@ -408,7 +748,11 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                     <div className="text-xl font-black mt-2 text-violet-500">
                       {kpis.progressoMedio}%
                     </div>
-                    <span className="text-[10px] text-muted-foreground">Conclusão das aulas</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {kpis.progressoDisponivel
+                        ? 'Conclusão das aulas'
+                        : 'Sem dados de progresso ainda'}
+                    </span>
                   </div>
 
                   <div className="p-3.5 rounded-2xl border border-border bg-card shadow-xs flex flex-col justify-between">
@@ -417,9 +761,13 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                       <DollarSign className="w-4 h-4 text-emerald-500" />
                     </div>
                     <div className="text-xl font-black mt-2 text-foreground">
-                      R$ {kpis.receitaTotal.toLocaleString('pt-BR')}
+                      R$ {kpis.receitaTotal.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
                     </div>
-                    <span className="text-[10px] text-muted-foreground">Faturamento bruto</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {kpis.receitaDisponivel
+                        ? 'Pagamentos confirmados (course_payments)'
+                        : 'Nenhum pagamento registrado ainda'}
+                    </span>
                   </div>
 
                   <div className="p-3.5 rounded-2xl border border-border bg-card shadow-xs flex flex-col justify-between">
@@ -442,7 +790,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                       <Award className="w-4 h-4 text-blue-500" />
                     </div>
                     <div className="text-xl font-black mt-2 text-foreground">
-                      {kpis.certificados}
+                      {loadingCertificates ? '...' : kpis.certificados}
                     </div>
                     <span className="text-[10px] text-muted-foreground">Emitidos no portal</span>
                   </div>
@@ -456,93 +804,46 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                   <span>Ações Rápidas</span>
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-10 text-xs font-bold gap-1.5 rounded-xl border-border justify-center"
-                    onClick={() =>
-                      toast({
-                        title: 'Adicionar Módulo',
-                        description: 'Abrindo assistente de módulos...',
-                      })
-                    }
-                  >
-                    <Plus className="w-3.5 h-3.5 text-primary" />
-                    <span>Novo Módulo</span>
-                  </Button>
+                  {renderActionButton(
+                    'modulo',
+                    <Plus className="w-3.5 h-3.5 text-primary" />,
+                    'Novo Módulo',
+                    () => void handleCreateModule(),
+                  )}
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-10 text-xs font-bold gap-1.5 rounded-xl border-border justify-center"
-                    onClick={() =>
-                      toast({
-                        title: 'Adicionar Aluno',
-                        description: 'Abrindo modal de matrícula...',
-                      })
-                    }
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Adicionar Aluno</span>
-                  </Button>
+                  {renderActionButton(
+                    'aluno',
+                    <UserPlus className="w-3.5 h-3.5 text-emerald-500" />,
+                    'Adicionar Aluno',
+                    () => setAddStudentOpen(true),
+                  )}
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-10 text-xs font-bold gap-1.5 rounded-xl border-border justify-center"
-                    onClick={() =>
-                      toast({
-                        title: 'Importar Alunos em Lote',
-                        description: 'Selecione arquivo CSV/XLSX para importar.',
-                      })
-                    }
-                  >
-                    <Upload className="w-3.5 h-3.5 text-violet-500" />
-                    <span>Importar em Lote</span>
-                  </Button>
+                  {renderActionButton(
+                    'csv',
+                    <Upload className="w-3.5 h-3.5 text-violet-500" />,
+                    'Importar em Lote',
+                    () => csvInputRef.current?.click(),
+                  )}
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-10 text-xs font-bold gap-1.5 rounded-xl border-border justify-center"
-                    onClick={() =>
-                      toast({
-                        title: 'Importar Estrutura JSON',
-                        description: 'Cole a estrutura do curso em formato JSON.',
-                      })
-                    }
-                  >
-                    <FileCode className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Importar JSON</span>
-                  </Button>
+                  {renderActionButton(
+                    'json',
+                    <FileCode className="w-3.5 h-3.5 text-amber-500" />,
+                    'Importar JSON',
+                    () => jsonInputRef.current?.click(),
+                  )}
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-10 text-xs font-bold gap-1.5 rounded-xl border-border justify-center"
-                    onClick={() => {
-                      const json = JSON.stringify(course, null, 2)
-                      const blob = new Blob([json], { type: 'application/json' })
-                      const url = URL.createObjectURL(blob)
-                      const a = document.createElement('a')
-                      a.href = url
-                      a.download = `curso_${course.slug || course.id}.json`
-                      a.click()
-                      toast({
-                        title: 'Exportar Curso',
-                        description: 'Arquivo JSON gerado com sucesso.',
-                      })
-                    }}
-                  >
-                    <Download className="w-3.5 h-3.5 text-blue-500" />
-                    <span>Exportar Curso</span>
-                  </Button>
+                  {renderActionButton(
+                    'export',
+                    <Download className="w-3.5 h-3.5 text-blue-500" />,
+                    'Exportar Curso',
+                    () => void handleExportCourse(),
+                  )}
 
                   <a
                     href={`/cursos/${course.slug || course.id}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 h-10 px-3 text-xs font-bold rounded-xl border border-border bg-background hover:bg-muted transition text-foreground"
+                    className="inline-flex items-center justify-center gap-1.5 h-11 min-h-[44px] px-3 text-xs font-bold rounded-xl border border-border bg-background hover:bg-muted transition text-foreground"
                   >
                     <ExternalLink className="w-3.5 h-3.5 text-pink-500" />
                     <span>Ver na Loja</span>
@@ -565,7 +866,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                         onChange={(e) =>
                           setFormData((prev) => ({ ...prev, title: e.target.value }))
                         }
-                        className="rounded-xl h-10 text-xs"
+                        className="rounded-xl h-11 min-h-[44px] text-xs"
                       />
                     </div>
                     <div className="space-y-1">
@@ -596,13 +897,13 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                           <span>Publicado na Loja</span>
                         </Label>
                         <p className="text-[11px] text-muted-foreground">
-                          Exibir curso no catálogo público /catalogo.
+                          Campo is_published da coleção courses (catálogo público).
                         </p>
                       </div>
                       <Switch
-                        checked={formData.is_published_store}
+                        checked={formData.is_published}
                         onCheckedChange={(val) =>
-                          setFormData((prev) => ({ ...prev, is_published_store: val }))
+                          setFormData((prev) => ({ ...prev, is_published: val }))
                         }
                       />
                     </div>
@@ -645,12 +946,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                   </div>
                 </div>
               </div>
-            </div>
+            </TabsContent>
           )}
 
           {/* TAB 2: PREÇOS & COMISSÕES */}
           {activeTab === 'precos' && (
-            <div className="space-y-6">
+            <TabsContent value="precos" forceMount className="mt-0 space-y-6">
               <div className="p-4 rounded-2xl border border-border bg-card space-y-4">
                 <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
                   <PriceIcon className="w-4 h-4 text-emerald-500" />
@@ -667,7 +968,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                       onChange={(e) =>
                         setFormData((prev) => ({ ...prev, price: parseFloat(e.target.value) || 0 }))
                       }
-                      className="rounded-xl h-10 text-xs font-bold text-emerald-500"
+                      className="rounded-xl h-11 min-h-[44px] text-xs font-bold text-emerald-500"
                     />
                     <p className="text-[11px] text-muted-foreground">
                       Valor cobrado no checkout do Asaas (padrão R$ 497).
@@ -688,7 +989,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                           original_price: parseFloat(e.target.value) || 0,
                         }))
                       }
-                      className="rounded-xl h-10 text-xs font-semibold text-muted-foreground"
+                      className="rounded-xl h-11 min-h-[44px] text-xs font-semibold text-muted-foreground"
                     />
                     <p className="text-[11px] text-muted-foreground">
                       Preço "De R$ 997" para cálculo automático do % OFF no catálogo e landing.
@@ -721,25 +1022,23 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                     <span>Edição dos 5 Templates de Scripts & Bônus</span>
                   </h4>
                   <span className="text-[11px] text-muted-foreground">
-                    Liberados aos alunos matriculados
+                    Salvos nos campos reais do curso
                   </span>
                 </div>
 
                 <div className="space-y-3">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-bold">
-                        1. Script de Venda Rápida (WhatsApp / Direct)
-                      </Label>
-                      {formData.script_venda_rapida && (
+                      <Label className="text-xs font-bold">1. Script de Venda (WhatsApp)</Label>
+                      {formData.script_whatsapp && (
                         <button
                           type="button"
                           onClick={() =>
-                            copyTemplateContent('script_venda_rapida', formData.script_venda_rapida)
+                            copyTemplateContent('script_whatsapp', formData.script_whatsapp)
                           }
                           className="text-[11px] text-primary flex items-center gap-1 font-semibold"
                         >
-                          {copiedKey === 'script_venda_rapida' ? (
+                          {copiedKey === 'script_whatsapp' ? (
                             <Check className="w-3 h-3 text-emerald-500" />
                           ) : (
                             <Copy className="w-3 h-3" />
@@ -750,30 +1049,30 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                     </div>
                     <Textarea
                       rows={2}
-                      value={formData.script_venda_rapida}
+                      value={formData.script_whatsapp}
                       onChange={(e) =>
-                        setFormData((prev) => ({ ...prev, script_venda_rapida: e.target.value }))
+                        setFormData((prev) => ({ ...prev, script_whatsapp: e.target.value }))
                       }
                       placeholder="Script de abordagem persuasiva..."
                       className="rounded-xl text-xs"
                     />
+                    <p className="text-[10px] text-muted-foreground">
+                      Campo script_whatsapp da coleção courses.
+                    </p>
                   </div>
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <Label className="text-xs font-bold">2. Modelo de Proposta Comercial</Label>
-                      {formData.modelo_proposta_comercial && (
+                      {formData.proposal_template && (
                         <button
                           type="button"
                           onClick={() =>
-                            copyTemplateContent(
-                              'modelo_proposta_comercial',
-                              formData.modelo_proposta_comercial,
-                            )
+                            copyTemplateContent('proposal_template', formData.proposal_template)
                           }
                           className="text-[11px] text-primary flex items-center gap-1 font-semibold"
                         >
-                          {copiedKey === 'modelo_proposta_comercial' ? (
+                          {copiedKey === 'proposal_template' ? (
                             <Check className="w-3 h-3 text-emerald-500" />
                           ) : (
                             <Copy className="w-3 h-3" />
@@ -784,16 +1083,16 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                     </div>
                     <Textarea
                       rows={2}
-                      value={formData.modelo_proposta_comercial}
+                      value={formData.proposal_template}
                       onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          modelo_proposta_comercial: e.target.value,
-                        }))
+                        setFormData((prev) => ({ ...prev, proposal_template: e.target.value }))
                       }
                       placeholder="Estrutura de escopo e honorários..."
                       className="rounded-xl text-xs"
                     />
+                    <p className="text-[10px] text-muted-foreground">
+                      Campo proposal_template da coleção courses.
+                    </p>
                   </div>
 
                   <div className="space-y-1">
@@ -897,15 +1196,18 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                       placeholder="Cláusulas essenciais de proteção..."
                       className="rounded-xl text-xs"
                     />
+                    <p className="text-[10px] text-muted-foreground">
+                      Itens 3 a 5 ficam salvos em turbo_metadata do curso.
+                    </p>
                   </div>
                 </div>
               </div>
-            </div>
+            </TabsContent>
           )}
 
           {/* TAB 3: CONTEÚDO */}
           {activeTab === 'conteudo' && (
-            <div className="space-y-4">
+            <TabsContent value="conteudo" forceMount className="mt-0 space-y-4">
               <div className="p-4 rounded-2xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
@@ -923,25 +1225,25 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                 <div className="pt-2 flex items-center gap-2">
                   <Button
                     size="sm"
-                    className="gradient-button rounded-xl font-bold text-xs gap-1.5"
-                    onClick={() =>
+                    className="gradient-button rounded-xl font-bold text-xs gap-1.5 min-h-[44px]"
+                    onClick={() => {
                       toast({
                         title: 'Editor Pedagógico',
                         description: 'Acesse o menu Pedagógico > Módulos para edição completa.',
                       })
-                    }
+                    }}
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Abrir Editor Completo de Aulas</span>
                   </Button>
                 </div>
               </div>
-            </div>
+            </TabsContent>
           )}
 
           {/* TAB 4: ALUNOS & AVALIAÇÕES */}
           {activeTab === 'alunos' && (
-            <div className="space-y-6">
+            <TabsContent value="alunos" forceMount className="mt-0 space-y-6">
               <div className="p-4 rounded-2xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
@@ -1144,41 +1446,136 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                   </div>
                 )}
               </div>
-            </div>
+            </TabsContent>
           )}
 
           {/* TAB 5: CONFIGURAÇÕES */}
           {activeTab === 'config' && (
-            <div className="space-y-4">
-              <div className="p-4 rounded-2xl border border-border bg-card space-y-3">
+            <TabsContent value="config" forceMount className="mt-0 space-y-4">
+              <div className="p-4 rounded-2xl border border-border bg-card space-y-4">
                 <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
                   <Settings className="w-4 h-4 text-primary" />
                   <span>Configurações Técnicas & Integrações</span>
                 </h4>
-                <div className="space-y-2 text-xs text-muted-foreground">
-                  <p>
-                    • Slug do curso:{' '}
-                    <span className="font-mono text-foreground font-bold">
-                      {course.slug || course.id}
-                    </span>
-                  </p>
+                <div className="space-y-4 text-xs text-muted-foreground">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-foreground">
+                      Slug do curso (URL na loja)
+                    </Label>
+                    <Input
+                      value={formData.slug}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, slug: slugify(e.target.value) }))
+                      }
+                      className="rounded-xl h-11 min-h-[44px] text-xs font-mono font-bold"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Salvo no campo slug da coleção courses (único). Ex.: /cursos/{' '}
+                      {formData.slug || course.slug}
+                    </p>
+                  </div>
+
                   <p>
                     • ID no PocketBase:{' '}
                     <span className="font-mono text-foreground">{course.id}</span>
                   </p>
+
                   <p>
                     • Gateway de pagamento:{' '}
                     <span className="text-emerald-500 font-bold">Asaas PIX / Cartão / Boleto</span>
+                    <span className="block text-[10px] mt-0.5">
+                      Checkout real via hook asaas_central_product_checkout (não configurável por
+                      curso).
+                    </span>
                   </p>
-                  <p>
-                    • Suporte IA Dedicado:{' '}
-                    <span className="text-primary font-bold">Professor IA Treinado</span>
-                  </p>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-foreground">Suporte IA Dedicado</Label>
+                    <Input
+                      value={formData.suporte_ia}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, suporte_ia: e.target.value }))
+                      }
+                      className="rounded-xl h-11 min-h-[44px] text-xs font-bold"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Salvo em turbo_metadata.suporte_ia (junto com os templates extras).
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+            </TabsContent>
           )}
         </div>
+
+        {/* Inputs ocultos para importações */}
+        <input
+          ref={csvInputRef}
+          type="file"
+          accept=".csv,text/csv"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) void handleImportCsv(f)
+            e.target.value = ''
+          }}
+        />
+        <input
+          ref={jsonInputRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) void handleImportJson(f)
+            e.target.value = ''
+          }}
+        />
+
+        {/* Modal de Matrícula Manual */}
+        <Dialog open={addStudentOpen} onOpenChange={setAddStudentOpen}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="text-base font-black">Matricular Aluno</DialogTitle>
+              <DialogDescription className="text-xs">
+                Cria (ou reutiliza) o usuário pelo e-mail e gera a matrícula neste curso.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Nome do aluno</Label>
+                <Input
+                  value={studentName}
+                  onChange={(e) => setStudentName(e.target.value)}
+                  autoComplete="off"
+                  className="h-11 min-h-[44px] rounded-xl text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">E-mail</Label>
+                <Input
+                  type="email"
+                  value={studentEmail}
+                  onChange={(e) => setStudentEmail(e.target.value)}
+                  autoComplete="off"
+                  className="h-11 min-h-[44px] rounded-xl text-xs"
+                />
+              </div>
+              <Button
+                className="w-full min-h-[44px] rounded-xl font-bold text-xs"
+                disabled={addingStudent}
+                onClick={() => void handleAddStudent()}
+              >
+                {addingStudent ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <UserPlus className="w-3.5 h-3.5" />
+                )}
+                <span>{addingStudent ? 'Matriculando...' : 'Confirmar matrícula'}</span>
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </DialogContent>
     </Dialog>
   )
