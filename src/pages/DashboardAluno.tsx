@@ -60,6 +60,7 @@ import {
 } from '@/services/dashboardAiService'
 import { DashboardAiSection } from '@/components/dashboard/DashboardAiSection'
 import { usePageMeta } from '@/hooks/usePageMeta'
+import { usePageCustomization } from '@/hooks/usePageCustomization'
 import {
   getPushPermission,
   isPushEnabledByUser,
@@ -203,6 +204,13 @@ export default function DashboardAluno() {
   const [isRefreshingRecs, setIsRefreshingRecs] = useState(false)
 
   const isAdminMaster = isMasterAdmin(user)
+
+  // Personalização por página configurada no painel da /central (banner + seções ocultas)
+  const pageCust = usePageCustomization('dashboard')
+  const hiddenPageSections = pageCust?.hiddenSections ?? []
+  const showPageBanner = Boolean(pageCust?.bannerTitle || pageCust?.bannerSubtitle)
+  const bannerHeroStyle = pageCust?.gradient || 'padrao'
+  const bannerAccent = pageCust?.accentColor
 
   // Carregar configuração persistida de IA do dashboard
   useEffect(() => {
@@ -752,6 +760,41 @@ export default function DashboardAluno() {
         activeEnrollment={activeEnrollment}
       />
 
+      {/* Banner personalizado da página (painel PortalPageCustomizationPanel em /central).
+         Só aparece quando título/subtítulo foram configurados; sem configuração a página
+         mantém o cabeçalho padrão do perfil. */}
+      {showPageBanner && (
+        <div
+          className={cn(
+            'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl transition-all',
+            bannerHeroStyle === 'gradiente'
+              ? 'bg-gradient-to-r from-violet-500/10 via-pink-500/10 to-transparent border border-violet-200/50 dark:border-violet-900/30'
+              : bannerHeroStyle === 'minimalista'
+                ? 'p-0'
+                : 'bg-card/40 border border-border/50',
+          )}
+          style={
+            bannerAccent && bannerHeroStyle === 'gradiente'
+              ? {
+                  background: `linear-gradient(90deg, ${bannerAccent}1f, transparent 70%)`,
+                  borderColor: `${bannerAccent}55`,
+                }
+              : undefined
+          }
+        >
+          <div className="space-y-0.5">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2">
+              <span>{pageCust?.bannerTitle}</span>
+            </h1>
+            {pageCust?.bannerSubtitle && (
+              <p className="text-xs sm:text-sm text-muted-foreground font-medium">
+                {pageCust.bannerSubtitle}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Bloco ao vivo: XP do aluno atualizando em tempo real (FRENTE 1) */}
       {user?.id && (
         <div className="mt-2">
@@ -764,80 +807,82 @@ export default function DashboardAluno() {
           Mostra a aula ou curso em andamento com botão de ação direta ("Continuar"),
           ou estado vazio convidativo em português caso seja o primeiro acesso.
           ========================================================================= */}
-      <section id="resumo" aria-label="Ação Imediata">
-        {nextLessonToContinue ? (
-          <div className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 p-5 text-white shadow-lg sm:p-6">
-            <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3.5 sm:items-center">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20 backdrop-blur-md text-white shadow-inner">
-                  <PlayCircle className="h-6 w-6 fill-white/20" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider backdrop-blur-md">
-                      CONTINUAR ESTUDOS
-                    </span>
-                    <span className="text-[11px] font-bold text-white/80">
-                      Trilha: {nextLessonToContinue.track}
-                    </span>
+      {!hiddenPageSections.includes('resumo') && (
+        <section id="resumo" aria-label="Ação Imediata">
+          {nextLessonToContinue ? (
+            <div className="relative overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 p-5 text-white shadow-lg sm:p-6">
+              <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3.5 sm:items-center">
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20 backdrop-blur-md text-white shadow-inner">
+                    <PlayCircle className="h-6 w-6 fill-white/20" />
                   </div>
-                  <h2 className="mt-1 truncate text-base font-black sm:text-lg text-white">
-                    {nextLessonToContinue.title}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-white/80 line-clamp-1">
-                    Módulo: {nextLessonToContinue.module || 'Fundamentos'} · Duração:{' '}
-                    {nextLessonToContinue.duration_minutes || 15} min
-                  </p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider backdrop-blur-md">
+                        CONTINUAR ESTUDOS
+                      </span>
+                      <span className="text-[11px] font-bold text-white/80">
+                        Trilha: {nextLessonToContinue.track}
+                      </span>
+                    </div>
+                    <h2 className="mt-1 truncate text-base font-black sm:text-lg text-white">
+                      {nextLessonToContinue.title}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-white/80 line-clamp-1">
+                      Módulo: {nextLessonToContinue.module || 'Fundamentos'} · Duração:{' '}
+                      {nextLessonToContinue.duration_minutes || 15} min
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <Button
-                asChild
-                className="shrink-0 rounded-2xl bg-white px-6 py-3 text-sm font-black text-violet-900 shadow-md transition hover:bg-white/90 hover:scale-[1.02]"
-              >
-                <Link to={`/comunidade/sala-de-aula?aula=${nextLessonToContinue.id}`}>
-                  Continuar Aula <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="relative overflow-hidden rounded-3xl border border-violet-200 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 sm:p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3.5 sm:items-center">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-md">
-                  <Sparkles className="h-6 w-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-black tracking-widest text-violet-600 uppercase dark:text-violet-400">
-                    COMECE AGORA
-                  </span>
-                  <h2 className="mt-0.5 text-base font-bold text-foreground sm:text-lg">
-                    Você ainda não começou um curso — explore a Sala de Aula
-                  </h2>
-                  <p className="text-xs text-muted-foreground sm:text-sm">
-                    Escolha uma das trilhas disponíveis para dar o próximo passo na sua jornada.
-                  </p>
-                </div>
+                <Button
+                  asChild
+                  className="shrink-0 rounded-2xl bg-white px-6 py-3 text-sm font-black text-violet-900 shadow-md transition hover:bg-white/90 hover:scale-[1.02]"
+                >
+                  <Link to={`/comunidade/sala-de-aula?aula=${nextLessonToContinue.id}`}>
+                    Continuar Aula <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
               </div>
-              <Button
-                asChild
-                className="shrink-0 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-2.5 text-sm font-black text-white shadow-md transition hover:opacity-95"
-              >
-                <Link to="/comunidade/sala-de-aula">
-                  Explorar Sala de Aula <ArrowRight className="ml-1.5 h-4 w-4" />
-                </Link>
-              </Button>
             </div>
-          </div>
-        )}
-      </section>
+          ) : (
+            <div className="relative overflow-hidden rounded-3xl border border-violet-200 bg-white/90 p-5 shadow-sm dark:border-violet-900/40 dark:bg-card/90 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3.5 sm:items-center">
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-md">
+                    <Sparkles className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-black tracking-widest text-violet-600 uppercase dark:text-violet-400">
+                      COMECE AGORA
+                    </span>
+                    <h2 className="mt-0.5 text-base font-bold text-foreground sm:text-lg">
+                      Você ainda não começou um curso — explore a Sala de Aula
+                    </h2>
+                    <p className="text-xs text-muted-foreground sm:text-sm">
+                      Escolha uma das trilhas disponíveis para dar o próximo passo na sua jornada.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  asChild
+                  className="shrink-0 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-2.5 text-sm font-black text-white shadow-md transition hover:opacity-95"
+                >
+                  <Link to="/comunidade/sala-de-aula">
+                    Explorar Sala de Aula <ArrowRight className="ml-1.5 h-4 w-4" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* =========================================================================
-          2.5. PAINEL DE ANALÍTICOS DO FEED (EXCLUSIVO ADMIN MASTER)
-          Exibido apenas para administradores master com dados agregados em tempo real.
-          ========================================================================= */}
-      {isAdminMaster && (
+         2.5. PAINEL DE ANALÍTICOS DO FEED (EXCLUSIVO ADMIN MASTER)
+         Exibido apenas para administradores master com dados agregados em tempo real.
+         ========================================================================= */}
+      {isAdminMaster && !hiddenPageSections.includes('anuncios-admin') && (
         <div id="anuncios-admin" className="scroll-mt-24">
           <FeedAnalyticsDashboard />
         </div>
