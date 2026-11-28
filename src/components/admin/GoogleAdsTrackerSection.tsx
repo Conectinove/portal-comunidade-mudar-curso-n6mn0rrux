@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw, Lock } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
+import { getPortalConfig } from '@/services/portalConfigService'
 import { EmptyState } from '@/components/design/PortalPrimitives'
 import { getUserPermissions, type UserRecord } from '@/lib/roles'
 import { useToast } from '@/hooks/use-toast'
@@ -63,15 +64,11 @@ export function GoogleAdsTrackerSection({ user }: { user: UserRecord | null }) {
     setLoading(true)
     setError(null)
     try {
-      // 1) Config real do portal (mesma fonte do AnalyticsScriptInjector)
+      // 1) Config real do portal (mesma fonte do googleAdsService/AnalyticsScriptInjector)
       let adsConfig: AdsPortalConfig | null = null
       try {
-        const res = await pb.send<AdsPortalConfig | { google_ads?: AdsPortalConfig }>(
-          '/api/v1/portais/config-analytics',
-          { method: 'GET' },
-        )
-        const payload = res as { google_ads?: AdsPortalConfig } & Partial<AdsPortalConfig>
-        adsConfig = (payload.google_ads ?? payload) as AdsPortalConfig
+        const portal = await getPortalConfig()
+        adsConfig = ((portal as any).google_ads as AdsPortalConfig | undefined) ?? null
       } catch {
         adsConfig = null
       }
@@ -139,7 +136,7 @@ export function GoogleAdsTrackerSection({ user }: { user: UserRecord | null }) {
         <EmptyState
           icon={<Lock className="h-8 w-8 text-amber-500" />}
           title="Acesso restrito"
-          desc="O painel de Google Ads do tracker está disponível apenas para Admin Master e Vendedor."
+          description="O painel de Google Ads do tracker está disponível apenas para Admin Master e Vendedor."
         />
       </div>
     )
@@ -189,13 +186,13 @@ export function GoogleAdsTrackerSection({ user }: { user: UserRecord | null }) {
         <EmptyState
           icon={<Lock className="h-8 w-8 text-rose-500" />}
           title="Não foi possível carregar"
-          desc={error}
+          description={error}
         />
       ) : !isConfigured ? (
         <EmptyState
           icon={<Lock className="h-8 w-8 text-muted-foreground" />}
           title="Google Ads não configurado"
-          desc="Defina o ID de Conversão (AW-XXXXX) e os rótulos nas Configurações do Portal para ativar o rastreamento real."
+          description="Defina o ID de Conversão (AW-XXXXX) e os rótulos nas Configurações do Portal para ativar o rastreamento real."
         />
       ) : (
         <div className="space-y-5">
@@ -240,7 +237,7 @@ export function GoogleAdsTrackerSection({ user }: { user: UserRecord | null }) {
               <EmptyState
                 icon={<Lock className="h-6 w-6 text-muted-foreground" />}
                 title="Nenhum rótulo de conversão"
-                desc="Configure os rótulos de conversão (purchase, sign_up, etc.) no painel de Google Ads."
+                description="Configure os rótulos de conversão (purchase, sign_up, etc.) no painel de Google Ads."
               />
             ) : (
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -268,7 +265,7 @@ export function GoogleAdsTrackerSection({ user }: { user: UserRecord | null }) {
               <EmptyState
                 icon={<Lock className="h-6 w-6 text-muted-foreground" />}
                 title="Sem conversões registradas ainda"
-                desc="Quando eventos de conversão do Google Ads forem registrados, aparecem aqui."
+                description="Quando eventos de conversão do Google Ads forem registrados, aparecem aqui."
               />
             ) : (
               <ul className="space-y-1.5">

@@ -156,7 +156,7 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
         <EmptyState
           icon={<Lock className="h-8 w-8 text-amber-500" />}
           title="Acesso restrito"
-          desc="O dashboard financeiro é restrito a Admin Master e Vendedor."
+          description="O dashboard financeiro é restrito a Admin Master e Vendedor."
         />
       </div>
     )
@@ -266,19 +266,19 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
         <EmptyState
           icon={<Lock className="h-8 w-8 text-rose-500" />}
           title="Não foi possível carregar"
-          desc={error}
+          description={error}
         />
       ) : hasLoadedEmpty ? (
         <EmptyState
           icon={<Receipt className="h-8 w-8 text-emerald-400" />}
           title="Nenhum pagamento confirmado"
-          desc="Não há pagamentos com status 'confirmed' em course_payments ainda. Vendas via checkout Asaas aparecerão aqui automaticamente."
+          description="Não há pagamentos com status 'confirmed' em course_payments ainda. Vendas via checkout Asaas aparecerão aqui automaticamente."
         />
       ) : hasFilteredEmpty ? (
         <EmptyState
           icon={<Receipt className="h-8 w-8 text-muted-foreground" />}
           title="Nenhum resultado no período/curso selecionado"
-          desc="Ajuste as datas ou selecione 'Todos os cursos' para ver outros resultados."
+          description="Ajuste as datas ou selecione 'Todos os cursos' para ver outros resultados."
         />
       ) : (
         <div className="space-y-5">

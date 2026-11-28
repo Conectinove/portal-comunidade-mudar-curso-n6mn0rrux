@@ -298,6 +298,8 @@ export default function Gestao() {
         'trilhas',
         'realtime',
         'news-publisher',
+        'google-ads-tracker',
+        'relatorios-acesso',
       ]
     }
     if (isProfessor) {

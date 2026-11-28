@@ -256,6 +256,22 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     icon: TrendingUp,
     description: 'Jornada real do conteúdo ao pagamento: etapas, taxas e metas do mês',
   },
+  {
+    id: 'google-ads-tracker',
+    label: 'Google Ads — Tracker',
+    category: 'crescimento',
+    icon: Target,
+    badgeColor: 'violet',
+    description: 'Campanhas, custo, cliques, impressões e conversões do Google Ads (Admin Master)',
+  },
+  {
+    id: 'relatorios-acesso',
+    label: 'Acesso aos Relatórios',
+    category: 'configuracoes',
+    icon: ShieldCheck,
+    badgeColor: 'violet',
+    description: 'Define quais perfis acessam cada relatório da Gestão, por curso',
+  },
 
   // Crescimento & Marketing (estrutura detalhada: Profissões, Vida boa além da CLT, Marketing & SEO, IA & Automação, IA Centro, API Docs, Admin Interno, Roles (Admin Master), Leads Analytics, Novo Relatório, UX Audit, Gerenciar Menus, Configurações Globais, Developer)
   {

@@ -152,7 +152,7 @@ export function SalesFunnelRefinedSection({ user }: { user: UserRecord | null })
         <EmptyState
           icon={<Lock className="h-8 w-8 text-rose-500" />}
           title="Acesso restrito"
-          desc="O funil de vendas é restrito a Admin Master e Vendedor."
+          description="O funil de vendas é restrito a Admin Master e Vendedor."
         />
       </div>
     )
@@ -202,13 +202,13 @@ export function SalesFunnelRefinedSection({ user }: { user: UserRecord | null })
         <EmptyState
           icon={<Lock className="h-8 w-8 text-rose-500" />}
           title="Não foi possível carregar os leads"
-          desc={error}
+          description={error}
         />
       ) : stats.total === 0 ? (
         <EmptyState
           icon={<Users className="h-8 w-8 text-indigo-400" />}
           title="Nenhum lead no funil"
-          desc="Não há leads registrados em crm_leads ainda. Leads capturados pelo site, popups ou integrações aparecerão aqui automaticamente."
+          description="Não há leads registrados em crm_leads ainda. Leads capturados pelo site, popups ou integrações aparecerão aqui automaticamente."
         />
       ) : (
         <div className="space-y-6">
