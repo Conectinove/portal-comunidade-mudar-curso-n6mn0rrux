@@ -853,6 +853,41 @@ export function GestaoUnifiedNav({
   const [searchResults, setSearchResults] = useState<GestaoGlobalSearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const categoryBarRef = useRef<HTMLDivElement>(null)
+  const mobileMenuRef = useRef<HTMLDivElement>(null)
+
+  // Fecha o painel de categoria com clique/toque fora ou Escape (mobile + acessibilidade)
+  useEffect(() => {
+    if (!expandedCategory) return
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      const node = e.target as Node
+      if (categoryBarRef.current && !categoryBarRef.current.contains(node)) {
+        setExpandedCategory(null)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpandedCategory(null)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('touchstart', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('touchstart', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [expandedCategory])
+
+  // Drawer mobile: foco inicial no container + Escape fecha
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    mobileMenuRef.current?.focus()
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [mobileMenuOpen])
 
   // Badges com dados reais do PocketBase
   const [badges, setBadges] = useState<GestaoBadges>({
@@ -1319,7 +1354,7 @@ export function GestaoUnifiedNav({
                 <button
                   type="button"
                   onClick={() => onSelectTab('matriculas', 'dashboard')}
-                  className="hover:text-violet-600 transition"
+                  className="hover:text-violet-600 transition inline-flex items-center min-h-[44px] py-2.5 -my-2.5 px-0.5"
                 >
                   Gestão
                 </button>
@@ -1333,7 +1368,7 @@ export function GestaoUnifiedNav({
                           type="button"
                           onClick={bc.onClick}
                           className={cn(
-                            'transition hover:text-violet-600',
+                            'transition hover:text-violet-600 inline-flex items-center min-h-[44px] py-2.5 -my-2.5 px-0.5',
                             bc.active
                               ? 'text-foreground font-black'
                               : 'text-muted-foreground font-semibold',
@@ -1371,7 +1406,7 @@ export function GestaoUnifiedNav({
                 setGlobalSearchOpen(true)
                 setTimeout(() => searchInputRef.current?.focus(), 80)
               }}
-              className="h-10 rounded-2xl border-violet-200 bg-white/80 dark:bg-card px-3.5 text-xs font-bold text-muted-foreground hover:text-foreground hover:border-violet-400 gap-2 shadow-2xs"
+              className="h-11 rounded-2xl border-violet-200 bg-white/80 dark:bg-card px-3.5 text-xs font-bold text-muted-foreground hover:text-foreground hover:border-violet-400 gap-2 shadow-2xs"
             >
               <Search className="h-4 w-4 text-violet-600 dark:text-violet-400" />
               <span className="hidden sm:inline">
@@ -1390,7 +1425,7 @@ export function GestaoUnifiedNav({
                 if (onQuickAction) onQuickAction('nova-matricula')
                 else onSelectTab('matriculas', 'nova-matricula')
               }}
-              className="h-10 rounded-2xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white hover:opacity-95 font-black text-xs gap-1.5 shadow-xs px-4"
+              className="h-11 rounded-2xl bg-gradient-to-r from-[#b332dc] via-[#9436ea] to-[#d63384] text-white hover:opacity-95 font-black text-xs gap-1.5 shadow-xs px-4"
             >
               <UserPlus className="h-4 w-4" />
               <span>Nova Matrícula</span>
@@ -1402,7 +1437,7 @@ export function GestaoUnifiedNav({
                 type="button"
                 variant="outline"
                 onClick={onOpenEdicaoAvancada}
-                className="h-10 rounded-2xl border-violet-200 bg-white/80 dark:bg-card px-3.5 text-xs font-black text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:border-violet-400 gap-1.5 shadow-2xs"
+                className="h-11 rounded-2xl border-violet-200 bg-white/80 dark:bg-card px-3.5 text-xs font-black text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:border-violet-400 gap-1.5 shadow-2xs"
                 title="Abrir Edição Avançada do Portal (aparência, identidade, navegação, seções e integrações)"
               >
                 <Palette className="h-4 w-4 text-violet-600 dark:text-violet-400" />
@@ -1416,7 +1451,9 @@ export function GestaoUnifiedNav({
               variant="outline"
               size="icon"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="h-10 w-10 rounded-2xl border-violet-200 lg:hidden text-violet-700"
+              aria-label={mobileMenuOpen ? 'Fechar menu da Gestão' : 'Abrir menu da Gestão'}
+              aria-expanded={mobileMenuOpen}
+              className="h-11 w-11 rounded-2xl border-violet-200 lg:hidden text-violet-700"
               title="Abrir menu da Gestão"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -1426,9 +1463,14 @@ export function GestaoUnifiedNav({
 
         {/* ============================================================== */}
         {/* BARRA DE CATEGORIAS EM ABAS / PÍLULAS                          */}
+        {/* Rolável horizontalmente com snap a partir de 640px; abaixo    */}
+        {/* disso some — o menu hambúrguer cobre toda a navegação.       */}
         {/* ============================================================== */}
-        <div className="mt-4 pt-3 border-t border-violet-100/70 dark:border-violet-900/40 flex items-center justify-between gap-2 overflow-x-auto">
-          <div className="flex items-center gap-1.5 shrink-0">
+        <div
+          ref={categoryBarRef}
+          className="mt-4 pt-3 border-t border-violet-100/70 dark:border-violet-900/40 hidden sm:flex items-center gap-2 overflow-x-auto pb-1 snap-x snap-proximity motion-reduce:snap-none"
+        >
+          <div className="flex items-center gap-1.5 shrink-0 pr-1">
             {groupedNav.map((cat) => {
               const Icon = cat.icon
               // Identificar se a aba ativa pertence a esta categoria
@@ -1436,9 +1478,11 @@ export function GestaoUnifiedNav({
               const expanded = expandedCategory === cat.id
 
               return (
-                <div key={cat.id} className="relative shrink-0">
+                <div key={cat.id} className="relative shrink-0 snap-start">
                   <button
                     type="button"
+                    aria-expanded={expanded}
+                    aria-haspopup="true"
                     onClick={() => {
                       if (hasActiveChild || expanded) {
                         // Colapsa (ou alterna) o painel da própria categoria
@@ -1544,34 +1588,37 @@ export function GestaoUnifiedNav({
           {/* Badges de Alerta Operacional no Topo */}
           <div className="hidden xl:flex items-center gap-2 shrink-0">
             {badges.matriculasPendentes > 0 && (
-              <span
+              <button
+                type="button"
                 onClick={() => onSelectTab('matriculas', 'matriculas-pendentes')}
                 className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition duration-150 ease-out dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
                 title="Matrículas aguardando pagamento ou documentação"
               >
                 <Clock className="h-3 w-3" />
                 {badges.matriculasPendentes} pendentes
-              </span>
+              </button>
             )}
             {badges.contratosPendentes > 0 && (
-              <span
+              <button
+                type="button"
                 onClick={() => onSelectTab('matriculas', 'contratos')}
                 className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition duration-150 ease-out dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
                 title="Contratos aguardando assinatura"
               >
                 <FileCheck className="h-3 w-3" />
                 {badges.contratosPendentes} contratos
-              </span>
+              </button>
             )}
             {badges.inadimplentes > 0 && (
-              <span
+              <button
+                type="button"
                 onClick={() => onSelectTab('financeiro')}
                 className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition duration-150 ease-out dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
                 title="Parcelas com vencimento ultrapassado"
               >
                 <AlertTriangle className="h-3 w-3" />
                 {badges.inadimplentes} vencidas
-              </span>
+              </button>
             )}
           </div>
         </div>
@@ -1719,7 +1766,14 @@ export function GestaoUnifiedNav({
       {/* DRAWER / MENU MOBILE COMPLETO                                   */}
       {/* ============================================================== */}
       {mobileMenuOpen && (
-        <div className="lg:hidden rounded-3xl border border-violet-100 bg-white p-4 shadow-lg dark:border-violet-900 dark:bg-card space-y-4">
+        <div
+          ref={mobileMenuRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu de navegação da Gestão"
+          tabIndex={-1}
+          className="lg:hidden rounded-3xl border border-violet-100 bg-white p-4 shadow-lg outline-none dark:border-violet-900 dark:bg-card space-y-4 animate-in fade-in slide-in-from-top-2 duration-150"
+        >
           <div className="flex items-center justify-between pb-2 border-b border-border">
             <span className="text-xs font-black uppercase text-foreground">Menu da Gestão</span>
             <Button
@@ -1727,6 +1781,7 @@ export function GestaoUnifiedNav({
               variant="ghost"
               size="sm"
               onClick={() => setMobileMenuOpen(false)}
+              className="min-h-[44px] min-w-[44px] px-3"
             >
               Fechar
             </Button>
@@ -1767,6 +1822,7 @@ export function GestaoUnifiedNav({
                           <button
                             key={item.id}
                             type="button"
+                            aria-current={active ? 'page' : undefined}
                             onClick={() => handleItemClick(item)}
                             className={cn(
                               'flex w-full items-center justify-between p-2.5 rounded-2xl text-xs font-bold transition duration-150 ease-out text-left min-h-[44px]',
