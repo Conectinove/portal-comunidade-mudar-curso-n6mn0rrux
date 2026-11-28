@@ -87,6 +87,7 @@ import { GoogleCalendarPanelModal } from './GoogleCalendarPanelModal'
 import { CodeTemplateSelectorModal } from './CodeTemplateSelectorModal'
 import { WordModelSelectorModal } from './WordModelSelectorModal'
 import { CODE_TEMPLATES, type CodeTemplate } from './lib/codeTemplates'
+import { getSpaceModelPreset } from './lib/spaceModelPresets'
 import {
   EditorCollabManager,
   type CollabUserPresence,
@@ -1471,6 +1472,23 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 onClick={() => {
                   setActiveSpace(sp.id)
                   setFontFamily(sp.fontFamily)
+
+                  // Preset de conteúdo do espaço (chips sem workspace dedicado —
+                  // Word/Excel/Code/PowerPoint têm estado próprio e recebem null aqui).
+                  // Guarda obrigatória: só injeta quando o canvas está VAZIO
+                  // (o teste é innerText, não flag de estado, porque o documento
+                  // inicial nunca é vazio — carrega RESUME_MODEL_HTML ou estado salvo).
+                  const el = canvasRef.current
+                  if (el && el.innerText.trim() === '') {
+                    const preset = getSpaceModelPreset(sp.id, sp.label)
+                    if (preset) {
+                      el.innerHTML = preset.html
+                      el.dispatchEvent(new Event('input', { bubbles: true }))
+                      recalcStats()
+                      void persistDoc()
+                    }
+                  }
+
                   if (collabManager && pb.authStore.isValid) {
                     void collabManager.logAction('space_switch', `mudou para o espaço ${sp.label}`)
                   }

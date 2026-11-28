@@ -30,6 +30,7 @@ import {
   Send,
   Users,
   AlertTriangle,
+  Save,
 } from 'lucide-react'
 import {
   Dialog,
@@ -57,6 +58,7 @@ import {
   type HesitationPatternItem,
   type TrainingPlanPhase,
 } from '@/services/typingAiService'
+import { saveTypingText } from '@/services/typingTextsService'
 
 export interface TypingLabAiStudioModalProps {
   open: boolean
@@ -190,6 +192,8 @@ export function TypingLabAiStudioModal({
   const [generatedExercise, setGeneratedExercise] = useState<GeneratedExercise | null>(null)
   const [editableTitle, setEditableTitle] = useState('')
   const [editableContent, setEditableContent] = useState('')
+  const [isSavingText, setIsSavingText] = useState(false)
+  const [savedTextId, setSavedTextId] = useState<string | null>(null)
   const [exerciseFeedbackSent, setExerciseFeedbackSent] = useState<'useful' | 'not_useful' | null>(
     null,
   )
@@ -228,6 +232,7 @@ export function TypingLabAiStudioModal({
       setGeneratedExercise(result)
       setEditableTitle(result.title)
       setEditableContent(result.text)
+      setSavedTextId(null)
       toast.success('Exercício gerado pela IA com sucesso!')
     } catch {
       toast.error('Erro ao gerar exercício com IA.')
@@ -334,6 +339,35 @@ export function TypingLabAiStudioModal({
       toast.error('Erro ao gerar sugestões de conteúdo.')
     } finally {
       setIsLoadingContent(false)
+    }
+  }
+
+  // Salva o exercício gerado na Gestão de Textos (coleção typing_texts)
+  const handleSaveToTextLibrary = async () => {
+    if (!editableContent.trim() || !editableTitle.trim()) {
+      toast.error('Preencha o título e o conteúdo antes de salvar na Gestão de Textos.')
+      return
+    }
+    setIsSavingText(true)
+    try {
+      const saved = await saveTypingText({
+        title: editableTitle.trim(),
+        content: editableContent.trim(),
+        difficulty,
+        topic: theme.trim() || `Exercício IA — ${generatedExercise?.category || 'texto'}`,
+        language: 'pt-BR',
+        active: true,
+        order: 1,
+      })
+      setSavedTextId(saved?.id || 'salvo')
+      toast.success('Exercício salvo na Gestão de Textos!', {
+        description: 'Ele já está disponível na aba de textos do Typing Lab.',
+      })
+    } catch (err: any) {
+      console.error('[TypingLabAiStudio] Erro ao salvar na Gestão de Textos:', err)
+      toast.error(err?.message || 'Falha ao salvar o exercício na Gestão de Textos.')
+    } finally {
+      setIsSavingText(false)
     }
   }
 
@@ -734,6 +768,33 @@ export function TypingLabAiStudioModal({
                     >
                       <Copy className="w-3.5 h-3.5" />
                       <span>Copiar Texto</span>
+                    </Button>
+
+                    {/* Salvar na Gestão de Textos (coleção typing_texts) */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleSaveToTextLibrary}
+                      disabled={isSavingText || savedTextId !== null}
+                      className="rounded-xl text-xs gap-1.5"
+                    >
+                      {isSavingText ? (
+                        <>
+                          <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+                          <span>Salvando…</span>
+                        </>
+                      ) : savedTextId ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Salvo</span>
+                        </>
+                      ) : (
+                        <>
+                          <Save className="w-3.5 h-3.5" />
+                          <span>Salvar na Gestão de Textos</span>
+                        </>
+                      )}
                     </Button>
 
                     <Button
