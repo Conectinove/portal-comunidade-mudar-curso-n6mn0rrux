@@ -41,6 +41,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import type { MagicAuthorBlock } from '@/types/community'
+import { getBlockStylesClass, getBlockStylesProps } from '@/lib/magicAuthorBlockStyles'
 import { regenerateMagicAuthorBlock } from '@/services/community'
 import { toast } from 'sonner'
 
@@ -620,13 +621,29 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
       <div className="space-y-3">
         {/* 1. PARÁGRAFO */}
         {block.type === 'paragraph' && (
-          <Textarea
-            value={block.content || ''}
-            onChange={(e) => onChange({ content: e.target.value })}
-            placeholder="Clique para digitar o texto deste parágrafo..."
-            rows={3}
-            className="w-full bg-white border-violet-100 text-slate-800 text-sm leading-relaxed rounded-xl focus:border-violet-500 focus:ring-1 focus:ring-violet-500/50 resize-y dark:bg-slate-950/60 dark:border-slate-800 dark:text-slate-200"
-          />
+          <div className="space-y-1.5">
+            <Textarea
+              value={block.content || ''}
+              onChange={(e) => onChange({ content: e.target.value })}
+              placeholder="Clique para digitar o texto deste parágrafo..."
+              rows={3}
+              className={cn(
+                'w-full bg-white border-violet-100 text-slate-800 text-sm leading-relaxed rounded-xl focus:border-violet-500 focus:ring-1 focus:ring-violet-500/50 resize-y dark:bg-slate-950/60 dark:border-slate-800 dark:text-slate-200',
+                getBlockStylesClass(block.blockStyles),
+              )}
+              style={getBlockStylesProps(block.blockStyles).style}
+            />
+            {(block.blockStyles?.bold ||
+              block.blockStyles?.italic ||
+              block.blockStyles?.underline ||
+              block.blockStyles?.strike ||
+              block.blockStyles?.align ||
+              block.blockStyles?.font) && (
+              <p className="text-[10px] font-semibold text-violet-500 dark:text-violet-400">
+                Formatação ativa neste bloco (aplicada também no player do aluno).
+              </p>
+            )}
+          </div>
         )}
 
         {/* 2. TÍTULO / SUBTÍTULO */}

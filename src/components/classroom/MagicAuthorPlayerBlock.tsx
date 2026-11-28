@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import type { MagicAuthorBlock } from '@/types/community'
+import { getBlockStylesProps } from '@/lib/magicAuthorBlockStyles'
 import {
   getPollVote,
   listPollVotes,
@@ -98,8 +99,15 @@ export function MagicAuthorPlayerBlock({
   // 2. PARAGRAPH
   // ==========================================================================
   if (block.type === 'paragraph') {
+    const stylesProps = getBlockStylesProps(block.blockStyles)
     return (
-      <div className="my-3 text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200 font-normal whitespace-pre-line">
+      <div
+        className={cn(
+          'my-3 text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200 font-normal whitespace-pre-line',
+          stylesProps.className,
+        )}
+        style={stylesProps.style}
+      >
         {block.content || ''}
       </div>
     )

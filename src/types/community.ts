@@ -2703,6 +2703,15 @@ export interface MagicAuthorBlock {
   id: string
   type: MagicAuthorBlockType
   disabled?: boolean
+  /** Formatação aplicada pela toolbar (ênfase, alinhamento e fonte do bloco) */
+  blockStyles?: {
+    bold?: boolean
+    italic?: boolean
+    underline?: boolean
+    strike?: boolean
+    align?: 'left' | 'center' | 'right' | 'justify'
+    font?: 'sans' | 'serif' | 'mono'
+  }
   content?: string
   title?: string
   subtitle?: string

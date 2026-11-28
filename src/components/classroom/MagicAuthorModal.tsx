@@ -124,6 +124,7 @@ import {
   htmlToBlockLines,
   sanitizeModuleBlocks,
 } from '@/lib/magicAuthorBlockSanitize'
+import { applyBlockFormat, getBlockStylesHtml } from '@/lib/magicAuthorBlockStyles'
 
 export interface MagicAuthorProps {
   open: boolean
@@ -868,6 +869,22 @@ export function MagicAuthorModal({
     )
   }
 
+  // Formatação real da toolbar (ênfase/alinhamento/fonte) aplicada ao bloco selecionado
+  const handleApplyFormat = (format: string) => {
+    if (!selectedBlockId) {
+      toast.info('Selecione um bloco primeiro para aplicar a formatação')
+      return
+    }
+    const target = currentBlocks.find((b) => b.id === selectedBlockId)
+    if (!target) return
+    const nextStyles = applyBlockFormat(target.blockStyles, format)
+    if (!nextStyles) return
+    updateCurrentBlocks((prev) =>
+      prev.map((b) => (b.id === selectedBlockId ? { ...b, blockStyles: nextStyles } : b)),
+    )
+    toast.success('Formatação aplicada ao bloco selecionado')
+  }
+
   // Abrir modal de importação de documento direcionado a um bloco específico ou módulo
   const handleOpenDocumentImport = (blockId?: string) => {
     setImportTargetBlockId(blockId || null)
@@ -1148,7 +1165,10 @@ export function MagicAuthorModal({
       .filter((b) => !b.disabled)
       .map((b) => {
         if (b.type === 'heading') return `<h2>${b.title || ''}</h2><p>${b.subtitle || ''}</p>`
-        if (b.type === 'paragraph') return `<p>${b.content || ''}</p>`
+        if (b.type === 'paragraph') {
+          const styleHtml = getBlockStylesHtml(b.blockStyles)
+          return `<p${styleHtml}>${b.content || ''}</p>`
+        }
         if (b.type === 'quote')
           return `<blockquote>${b.content || ''} — ${b.quoteAuthor || ''}</blockquote>`
         if (b.type === 'list') {
@@ -2119,6 +2139,7 @@ export function MagicAuthorModal({
           })
           setActiveCtLabsTab('conteudo')
         }}
+        onApplyFormat={handleApplyFormat}
       />
 
       {/* Painel Google Agenda: eventos reais na agenda do usuário conectado */}
