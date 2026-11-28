@@ -147,7 +147,7 @@ export function RedditAdvancedFilters({
   return (
     <div className={`space-y-2 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none min-w-0">
           {/* Dropdown Geral de Filtros */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -155,7 +155,7 @@ export function RedditAdvancedFilters({
                 type="button"
                 variant={hasActiveFilters ? 'default' : 'outline'}
                 size="sm"
-                className={`h-8 rounded-full text-xs font-black gap-1.5 transition ${
+                className={`h-11 sm:h-8 rounded-full text-xs font-black gap-1.5 transition shrink-0 ${
                   hasActiveFilters
                     ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-xs'
                     : 'border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5'
@@ -263,7 +263,7 @@ export function RedditAdvancedFilters({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className={`h-8 rounded-full text-xs font-bold gap-1 px-2.5 ${
+                className={`h-11 sm:h-8 rounded-full text-xs font-bold gap-1 px-2.5 shrink-0 ${
                   filters.period && filters.period !== 'all'
                     ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'
                     : 'text-muted-foreground hover:bg-muted/60'
@@ -316,7 +316,7 @@ export function RedditAdvancedFilters({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className={`h-8 rounded-full text-xs font-bold gap-1 px-2.5 ${
+                className={`h-11 sm:h-8 rounded-full text-xs font-bold gap-1 px-2.5 shrink-0 ${
                   filters.sort && filters.sort !== 'recent'
                     ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'
                     : 'text-muted-foreground hover:bg-muted/60'
@@ -366,7 +366,7 @@ export function RedditAdvancedFilters({
           <button
             type="button"
             onClick={() => onChange({ ...filters, mediaOnly: !filters.mediaOnly })}
-            className={`inline-flex items-center gap-1 h-8 rounded-full px-2.5 text-xs font-bold transition border ${
+            className={`inline-flex items-center gap-1 h-11 sm:h-8 rounded-full px-2.5 text-xs font-bold transition border shrink-0 ${
               filters.mediaOnly
                 ? 'bg-violet-100 border-violet-300 text-violet-900 dark:bg-violet-950 dark:border-violet-700 dark:text-violet-200'
                 : 'border-border/60 text-muted-foreground hover:bg-muted/60'
@@ -383,7 +383,7 @@ export function RedditAdvancedFilters({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className={`h-8 rounded-full text-xs font-black gap-1.5 px-2.5 transition border ${
+                className={`h-11 sm:h-8 rounded-full text-xs font-black gap-1.5 px-2.5 transition border shrink-0 ${
                   (filters.aiFilter && filters.aiFilter !== 'all') || filters.aiTopic
                     ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white border-transparent shadow-xs'
                     : 'border-violet-300/70 text-violet-700 bg-violet-50/70 hover:bg-violet-100 dark:border-violet-700 dark:text-violet-200 dark:bg-violet-950/40'
@@ -485,7 +485,7 @@ export function RedditAdvancedFilters({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={`h-8 rounded-full text-xs font-bold gap-1 px-2.5 ${
+                  className={`h-11 sm:h-8 rounded-full text-xs font-bold gap-1 px-2.5 shrink-0 ${
                     filters.authorId
                       ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'
                       : 'text-muted-foreground hover:bg-muted/60'
@@ -531,9 +531,9 @@ export function RedditAdvancedFilters({
           <button
             type="button"
             onClick={onReset}
-            className="text-[11px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1 transition"
+            className="inline-flex items-center gap-1 shrink-0 h-11 sm:h-auto px-3 sm:px-0 rounded-full sm:rounded-none text-xs font-bold text-muted-foreground hover:text-foreground transition hover:bg-muted/40 sm:hover:bg-transparent"
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-3.5 w-3.5" />
             Limpar filtros
           </button>
         )}
@@ -549,13 +549,13 @@ export function RedditAdvancedFilters({
             <Badge
               key={chip.key}
               variant="secondary"
-              className="rounded-full bg-violet-100 text-violet-900 hover:bg-violet-200 dark:bg-violet-950 dark:text-violet-200 px-2.5 py-0.5 text-xs font-bold flex items-center gap-1 transition"
+              className="rounded-full bg-violet-100 text-violet-900 hover:bg-violet-200 dark:bg-violet-950 dark:text-violet-200 px-2.5 py-1 min-h-[32px] sm:min-h-0 text-xs font-bold flex items-center gap-1 shrink-0 transition"
             >
               <span>{chip.label}</span>
               <button
                 type="button"
                 onClick={chip.onRemove}
-                className="rounded-full p-0.5 hover:bg-violet-300 dark:hover:bg-violet-800 text-violet-700 dark:text-violet-300"
+                className="-my-2 inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-violet-300 dark:hover:bg-violet-800 text-violet-700 dark:text-violet-300 transition-colors"
                 aria-label={`Remover filtro ${chip.label}`}
               >
                 <X className="h-3 w-3" />

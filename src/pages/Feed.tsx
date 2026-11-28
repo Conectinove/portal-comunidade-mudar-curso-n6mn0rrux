@@ -711,7 +711,7 @@ export default function Feed() {
                       setSearchFilters((prev) => ({ ...prev, query: '' }))
                       toast.info('Filtro de busca limpo')
                     }}
-                    className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-violet-200 dark:hover:bg-violet-900 transition-colors"
+                    className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-full hover:bg-violet-200 dark:hover:bg-violet-900 transition-colors"
                     title="Limpar filtro"
                   >
                     <X className="w-3 h-3" />
@@ -1279,7 +1279,7 @@ export default function Feed() {
                     type="button"
                     onClick={() => setViewMode('card')}
                     aria-label="Visualização em cartões"
-                    className={`p-1.5 rounded-lg transition ${
+                    className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2.5 sm:p-1.5 rounded-lg transition ${
                       viewMode === 'card'
                         ? 'bg-violet-100 text-[#7C3AED] dark:bg-white/10 dark:text-white'
                         : 'text-muted-foreground hover:bg-violet-50 dark:hover:bg-white/5'
@@ -1291,7 +1291,7 @@ export default function Feed() {
                     type="button"
                     onClick={() => setViewMode('compact')}
                     aria-label="Visualização compacta"
-                    className={`p-1.5 rounded-lg transition ${
+                    className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2.5 sm:p-1.5 rounded-lg transition ${
                       viewMode === 'compact'
                         ? 'bg-violet-100 text-[#7C3AED] dark:bg-white/10 dark:text-white'
                         : 'text-muted-foreground hover:bg-violet-50 dark:hover:bg-white/5'
@@ -1324,13 +1324,15 @@ export default function Feed() {
                           ? item.content.slice(0, 57) + '...'
                           : item.content)
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={item.id}
                           onClick={() => {
                             const el = document.getElementById(`post-${item.id}`)
                             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
                           }}
-                          className="cursor-pointer shrink-0 w-64 rounded-xl border border-violet-100 bg-white/80 p-2.5 text-xs shadow-2xs hover:border-[#7C3AED] transition dark:border-white/5 dark:bg-[#1E1B4B]"
+                          aria-label={`Ver publicação em alta: ${title}`}
+                          className="cursor-pointer text-left min-h-[44px] shrink-0 w-64 rounded-xl border border-violet-100 bg-white/80 p-2.5 text-xs shadow-2xs hover:border-[#7C3AED] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7C3AED] dark:border-white/5 dark:bg-[#1E1B4B]"
                         >
                           <strong className="block text-foreground font-black line-clamp-1">
                             {title}
@@ -1339,7 +1341,7 @@ export default function Feed() {
                             <span>{item.likes_count || 0} upvotes</span>
                             <span className="text-[#7C3AED] font-bold">Ver post →</span>
                           </div>
-                        </div>
+                        </button>
                       )
                     })}
                   </div>
