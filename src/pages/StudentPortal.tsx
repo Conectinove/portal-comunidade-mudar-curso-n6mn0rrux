@@ -85,6 +85,16 @@ import { StudentNextStepsBlock } from '@/components/student/StudentNextStepsBloc
 import { getStudentPerformance, StudentPerformanceData } from '@/services/studentPerformanceService'
 import { StudentAiRecommendationsSection } from '@/components/student/StudentAiRecommendationsSection'
 import { StudentProgressVisualDashboard } from '@/components/student/StudentProgressVisualDashboard'
+import {
+  fetchOfficialCourses,
+  fetchUpcomingEvents,
+  type PortalOfficialCourse,
+  type PortalUpcomingEvent,
+} from '@/services/labPortalIntegration'
+import {
+  StudentOfficialCoursesCard,
+  StudentUpcomingEventsCard,
+} from '@/components/student/StudentEventsAndCoursesCards'
 
 // Leveza: componentes de abas secundárias e modais carregados sob demanda
 // (code-splitting) — não pesam o bundle/primeiro paint da Sala do Aluno.
@@ -265,6 +275,9 @@ export default function StudentPortal() {
     'Você está em dia! Explore um novo curso.',
   )
   const [studentPerformance, setStudentPerformance] = useState<StudentPerformanceData | null>(null)
+  // Próximos eventos + cursos oficiais (labPortalIntegration): null = carregando, [] = vazio real
+  const [upcomingEvents, setUpcomingEvents] = useState<PortalUpcomingEvent[] | null>(null)
+  const [officialCourses, setOfficialCourses] = useState<PortalOfficialCourse[] | null>(null)
 
   const canEditAdvanced = canAccessAdvancedEdition(user)
   const isAdminMaster = canEditAdvanced
@@ -282,7 +295,9 @@ export default function StudentPortal() {
       try {
         // Leveza: TODAS as consultas em paralelo (antes: certificados e trilhas
         // encadeavam 2 round-trips extras após o Promise.all inicial).
-        const [sc, rem, pConf, perf, certs, trks] = await Promise.all([
+        // Eventos + cursos oficiais (labPortalIntegration) entram no MESMO Promise.all:
+        // cada consulta tem try/catch interno, falha vira [] sem derrubar o card.
+        const [sc, rem, pConf, perf, certs, trks, evts, ofCourses] = await Promise.all([
           getStudentShortcuts(userId),
           listStudentReminders(userId),
           getStudentPortalConfig(),
@@ -295,6 +310,8 @@ export default function StudentPortal() {
             .collection('learning_tracks')
             .getList(1, 10, { sort: 'order' })
             .catch(() => null),
+          fetchUpcomingEvents(userId, 4).catch(() => ({ events: [], errors: [] })),
+          fetchOfficialCourses(4).catch(() => ({ courses: [], errors: [] })),
         ])
 
         if (!isMounted) return
@@ -357,6 +374,13 @@ export default function StudentPortal() {
         } else {
           // Sem trilhas e sem matrícula no banco = vazio real; nunca inventar trilha.
           setStudentTracks([])
+        }
+
+        // Eventos + cursos oficiais: resultado real do banco (falha já virou [] acima,
+        // então aqui só publica — sem inventar dado e sem derrubar o portal).
+        if (isMounted) {
+          setUpcomingEvents(evts.events)
+          setOfficialCourses(ofCourses.courses)
         }
       } catch (err) {
         console.error('Erro ao carregar dados do aluno:', err)
@@ -1610,6 +1634,19 @@ export default function StudentPortal() {
                           Continuar estudando
                         </Button>
                       </div>
+                    )}
+
+                    {/* Card 2b: Próximos eventos (dados reais de events/community_events) */}
+                    {widgetVis.proximas_aulas && (
+                      <StudentUpcomingEventsCard
+                        events={upcomingEvents}
+                        onOpenAgenda={() => handleTabChange('agenda-google')}
+                      />
+                    )}
+
+                    {/* Card 2c: Cursos oficiais em destaque (dados reais de courses) */}
+                    {widgetVis.proximas_aulas && (
+                      <StudentOfficialCoursesCard courses={officialCourses} />
                     )}
 
                     {/* Card 3: Certificados */}
