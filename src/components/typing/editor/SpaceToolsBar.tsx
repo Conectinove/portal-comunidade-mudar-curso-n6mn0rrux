@@ -2,9 +2,11 @@
 // Barra de ferramentas por ESPAÇO do Editor Avançado v2.
 // — "Modelos do Espaço": galeria de presets reais do espaço ativo
 //   (Designer UIX, Windows 11, Espaços, Word, Imagem, Canva…), incluindo os
-//   MAPAS MENTAIS no espaço "Espaços". Aplique substitui ou acrescenta no canvas.
-// — Recursos exclusivos do ADMIN MASTER: "Criar modelo", "Importar" e
-//   "Importar embed" (URL de vídeo/iframe inserida no documento).
+//   MAPAS MENTAIS no espaço "Espaços" (8 modelos, com busca por título).
+// — "Importar embed": liberado para ADMIN GENÉRICO (professor ou admin_master,
+//   via normalizeUserRole). "Criar modelo" continua exclusivo do ADMIN MASTER.
+// — "Gerar mapa mental com IA": tema (+ nível/curso) → hook lab_canvas_ai.js
+//   (type=mindmap) → preset aplicado SOMENTE em documento vazio.
 // — "Studio de Artes": abre o canvas do /typing-lab/canvas-artes embutido
 //   (REUTILIZA os componentes do Studio — sem cópia de código).
 
@@ -17,6 +19,8 @@ import {
   Palette,
   ChevronDown,
   ShieldCheck,
+  Sparkles,
+  Search,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -29,33 +33,65 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { listSpaceModelGroups, type SpaceModelPreset } from './lib/spaceModelPresets'
+import { Input } from '@/components/ui/input'
+import {
+  listSpaceModelGroups,
+  MIND_MAP_LIBRARY,
+  type SpaceModelPreset,
+} from './lib/spaceModelPresets'
+import { generateMindMapAi } from './lib/mindMapAi'
 import LabCanvasPage from '@/pages/LabCanvasPage'
 
 interface SpaceToolsBarProps {
   spaceId: string
   spaceLabel: string
   isAdminMaster: boolean
+  /** Admin genérico (professor ou admin_master): libera "Importar embed". */
+  isStaffAdmin?: boolean
   canEdit: boolean
+  /** Retorna true se o documento está vazio (a IA só aplica em documento vazio). */
+  isDocumentEmpty?: () => boolean
   onApplyModel: (preset: SpaceModelPreset, mode: 'replace' | 'append') => void
 }
+
+const MIND_MAP_SEARCH_MIN = 4
 
 export function SpaceToolsBar({
   spaceId,
   spaceLabel,
   isAdminMaster,
+  isStaffAdmin = false,
   canEdit,
+  isDocumentEmpty,
   onApplyModel,
 }: SpaceToolsBarProps) {
   const [modelsOpen, setModelsOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [embedOpen, setEmbedOpen] = useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
   const [newModelTitle, setNewModelTitle] = useState('')
   const [newModelHtml, setNewModelHtml] = useState('')
   const [embedUrl, setEmbedUrl] = useState('')
+  const [modelQuery, setModelQuery] = useState('')
+  const [aiTopic, setAiTopic] = useState('')
+  const [aiLevel, setAiLevel] = useState('')
+  const [aiLoading, setAiLoading] = useState(false)
 
   const groups = useMemo(() => listSpaceModelGroups(spaceId, spaceLabel), [spaceId, spaceLabel])
+
+  const query = modelQuery.trim().toLowerCase()
+  const filteredGroups = useMemo(() => {
+    if (!query) return groups
+    return groups
+      .map((g) => ({
+        ...g,
+        presets: g.presets.filter((p) => p.title.toLowerCase().includes(query)),
+      }))
+      .filter((g) => g.presets.length > 0)
+  }, [groups, query])
+
+  const showMindMapSearch = MIND_MAP_LIBRARY.length > MIND_MAP_SEARCH_MIN
 
   /** Extrai o src real de um código iframe colado; aceita URL pura também. */
   const resolveEmbedSrc = (raw: string): string | null => {
@@ -114,6 +150,34 @@ export function SpaceToolsBar({
     setEmbedUrl('')
   }
 
+  const handleAiGenerate = async () => {
+    const topic = aiTopic.trim()
+    if (topic.length < 2) {
+      toast.error('Informe o tema do mapa mental.')
+      return
+    }
+    if (!isDocumentEmpty?.()) {
+      toast.error(
+        'O mapa mental de IA só é aplicado em um documento VAZIO, para não destruir o conteúdo atual.',
+      )
+      return
+    }
+    setAiLoading(true)
+    try {
+      const preset = await generateMindMapAi({ topic, level: aiLevel.trim() || undefined })
+      onApplyModel(preset, 'replace')
+      setAiOpen(false)
+      setAiTopic('')
+      setAiLevel('')
+      toast.success('Mapa mental gerado pela IA e aplicado ao documento! 🧠')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Não foi possível gerar o mapa mental agora.'
+      toast.error(msg)
+    } finally {
+      setAiLoading(false)
+    }
+  }
+
   return (
     <div className="flex items-center gap-0.5">
       {/* ── Modelos do Espaço ── */}
@@ -133,12 +197,30 @@ export function SpaceToolsBar({
 
         {modelsOpen && (
           <div className="absolute left-0 top-full z-50 mt-1.5 max-h-[75vh] w-80 overflow-y-auto rounded-xl border border-violet-200 bg-white p-2 shadow-2xl dark:border-neutral-700 dark:bg-neutral-900">
-            {groups.length === 0 ? (
+            {/* Busca da galeria (aparece com >4 modelos na biblioteca de mapas mentais) */}
+            {showMindMapSearch && (
+              <div className="relative mb-2 px-0.5">
+                <Search
+                  className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400"
+                  aria-hidden
+                />
+                <Input
+                  value={modelQuery}
+                  onChange={(e) => setModelQuery(e.target.value)}
+                  placeholder="Buscar modelo por título…"
+                  aria-label="Buscar modelo por título"
+                  className="h-8 border-neutral-200 pl-8 text-xs dark:border-neutral-700"
+                />
+              </div>
+            )}
+            {filteredGroups.length === 0 ? (
               <p className="px-2 py-3 text-xs text-neutral-500">
-                Este espaço usa a galeria dedicada na barra principal.
+                {query
+                  ? `Nenhum modelo encontrado para "${modelQuery.trim()}".`
+                  : 'Este espaço usa a galeria dedicada na barra principal.'}
               </p>
             ) : (
-              groups.map((group) => (
+              filteredGroups.map((group) => (
                 <div key={group.label} className="mb-2">
                   <p className="mb-1 px-2 text-[10px] font-black uppercase tracking-wider text-neutral-400">
                     {group.label}
@@ -151,7 +233,7 @@ export function SpaceToolsBar({
                       <button
                         type="button"
                         onClick={() => handleApplyModel(preset, 'replace')}
-                        className="flex-1 truncate py-1.5 text-left font-semibold text-neutral-700 dark:text-neutral-200"
+                        className="min-h-9 flex-1 truncate py-1.5 text-left font-semibold text-neutral-700 dark:text-neutral-200"
                         title={`Substituir o documento por "${preset.title}"`}
                       >
                         {preset.title}
@@ -160,7 +242,8 @@ export function SpaceToolsBar({
                         type="button"
                         onClick={() => handleApplyModel(preset, 'append')}
                         title="Inserir preservando o conteúdo atual"
-                        className="rounded p-1 text-neutral-500 opacity-0 transition-opacity hover:text-violet-600 group-hover:opacity-100"
+                        aria-label={`Inserir "${preset.title}" preservando o conteúdo`}
+                        className="min-h-9 min-w-9 rounded p-1 text-neutral-500 opacity-0 transition-opacity hover:text-violet-600 focus-visible:opacity-100 group-hover:opacity-100"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden />
                       </button>
@@ -172,6 +255,21 @@ export function SpaceToolsBar({
           </div>
         )}
       </div>
+
+      {/* ── Gerar mapa mental com IA (staff admin) ── */}
+      {isStaffAdmin && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setAiOpen(true)}
+          title="Gerar mapa mental com IA a partir de um tema"
+          className="h-8 gap-1.5 rounded-md border-fuchsia-200 px-2.5 text-xs font-semibold text-fuchsia-700 shadow-2xs hover:bg-fuchsia-50/70 dark:border-fuchsia-800 dark:bg-fuchsia-950/30 dark:text-fuchsia-300"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-fuchsia-600" aria-hidden />
+          <span className="hidden lg:inline">Mapa com IA</span>
+        </Button>
+      )}
 
       {/* ── Recursos exclusivos do ADMIN MASTER ── */}
       {isAdminMaster && (
@@ -187,19 +285,22 @@ export function SpaceToolsBar({
             <Plus className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
             <span className="hidden lg:inline">Criar modelo</span>
           </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setEmbedOpen(true)}
-            title="Importar embed (URL de vídeo/iframe) — Admin Master"
-            className="h-8 gap-1.5 rounded-md border-sky-200 px-2.5 text-xs font-semibold text-sky-700 shadow-2xs hover:bg-sky-50/70 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300"
-          >
-            <Code2 className="h-3.5 w-3.5 text-sky-600" aria-hidden />
-            <span className="hidden lg:inline">Importar embed</span>
-          </Button>
         </>
+      )}
+
+      {/* ── Importar embed: ADMIN GENÉRICO (professor ou admin_master) ── */}
+      {isStaffAdmin && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setEmbedOpen(true)}
+          title="Importar embed (URL de vídeo/iframe) — professores e administradores"
+          className="h-8 gap-1.5 rounded-md border-sky-200 px-2.5 text-xs font-semibold text-sky-700 shadow-2xs hover:bg-sky-50/70 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300"
+        >
+          <Code2 className="h-3.5 w-3.5 text-sky-600" aria-hidden />
+          <span className="hidden lg:inline">Importar embed</span>
+        </Button>
       )}
 
       {/* ── Studio de Artes (canvas do /typing-lab/canvas-artes embutido) ── */}
@@ -214,6 +315,53 @@ export function SpaceToolsBar({
         <Palette className="h-3.5 w-3.5 text-pink-600" aria-hidden />
         <span className="hidden lg:inline">Studio de Artes</span>
       </Button>
+
+      {/* ══ Modal: Gerar mapa mental com IA ══ */}
+      <Dialog open={aiOpen} onOpenChange={setAiOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Sparkles className="h-4 w-4 text-fuchsia-600" aria-hidden />
+              Gerar mapa mental com IA
+            </DialogTitle>
+            <DialogDescription>
+              Informe o tema (e opcionalmente o nível/curso). A IA gera os ramos e aplica no
+              documento — <strong>somente se ele estiver vazio</strong>, para nunca destruir
+              conteúdo.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="ai-mindmap-topic">Tema do mapa mental</Label>
+              <Input
+                id="ai-mindmap-topic"
+                type="text"
+                value={aiTopic}
+                onChange={(e) => setAiTopic(e.target.value)}
+                placeholder="Ex.: Ciclo de vida do software"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ai-mindmap-level">Nível / curso (opcional)</Label>
+              <Input
+                id="ai-mindmap-level"
+                type="text"
+                value={aiLevel}
+                onChange={(e) => setAiLevel(e.target.value)}
+                placeholder="Ex.: Windows 11 — módulo 2"
+              />
+            </div>
+            <Button
+              type="button"
+              onClick={handleAiGenerate}
+              disabled={aiLoading}
+              className="h-11 w-full bg-fuchsia-600 font-bold text-white hover:bg-fuchsia-700"
+            >
+              {aiLoading ? 'Gerando mapa mental…' : 'Gerar e aplicar no documento'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ══ Modal: Criar modelo (Admin Master) ══ */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -262,7 +410,7 @@ export function SpaceToolsBar({
         </DialogContent>
       </Dialog>
 
-      {/* ══ Modal: Importar embed (Admin Master) ══ */}
+      {/* ══ Modal: Importar embed (admin genérico) ══ */}
       <Dialog open={embedOpen} onOpenChange={setEmbedOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -271,8 +419,8 @@ export function SpaceToolsBar({
               Importar embed
             </DialogTitle>
             <DialogDescription>
-              Recurso do Admin Master. Cole a URL de um vídeo (YouTube, Vimeo…) ou o código completo
-              do iframe para inserir no documento.
+              Disponível para professores e administradores. Cole a URL de um vídeo (YouTube,
+              Vimeo…) ou o código completo do iframe para inserir no documento.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">

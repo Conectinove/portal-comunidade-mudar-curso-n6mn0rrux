@@ -2,13 +2,14 @@
 // Agente de IA do Studio de Artes (/typing-lab/canvas-artes).
 // POST /backend/v1/typing-lab/canvas/generate
 //   { mode: 'full'|'update', prompt, width, height, element? }
-// Usa $ai.chat para gerar elementos de canvas REAIS (JSON validado) a partir de um prompt.
+//   { type: 'mindmap', prompt, level? }  → mapa mental (nós + ramos JSON)
+// Usa $ai.chat para gerar saída JSON VALIDADA a partir de um prompt.
 //
 // IMPORTANTE (JSVM, padrão 0.0.735 / mcp_conectinove.js): constantes e helpers
 // declarados no topo do arquivo NÃO são visíveis dentro dos callbacks de rota.
-// Tudo que o callback usa (limites, tipos permitidos, helpers num/color/clamp)
-// está DUPLICADO inline no corpo do callback abaixo.
+// Tudo que o callback usa está DUPLICADO inline no corpo de cada callback.
 
+// ──────────────────────────────── CANVAS (design) ─────────────────────────────
 routerAdd(
   'POST',
   '/backend/v1/typing-lab/canvas/generate',
@@ -26,6 +27,7 @@ routerAdd(
       var s = (v || '').toString()
       return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : d
     }
+    var staffRoles = ['professor', 'admin_master', 'admin', 'vendedor', 'estudante_premium']
 
     var auth = e.auth
     if (!auth || !auth.id) {
@@ -39,6 +41,122 @@ routerAdd(
       return e.json(400, { error: 'Corpo da requisição inválido.' })
     }
 
+    // ── Roteamento: type=mindmap → geração de mapa mental ──
+    if (body.type === 'mindmap') {
+      var role0 = (auth.role || '').toString()
+      if (staffRoles.indexOf(role0) < 0) {
+        return e.json(403, {
+          error: 'Apenas professores e administradores podem gerar mapas mentais.',
+        })
+      }
+      var mmPrompt = (body.prompt || '').toString().trim()
+      if (mmPrompt.length < 2) {
+        return e.json(400, { error: 'Informe o tema do mapa mental (mínimo 2 caracteres).' })
+      }
+      var mmLevel = (body.level || '').toString().trim().slice(0, 120)
+
+      var mmSys =
+        'Você é o agente de estudos do Typing Lab. Responda SEMPRE apenas com JSON válido, sem markdown e sem texto fora do JSON. ' +
+        'Formato exato: {"type":"mindmap","central":"TÍTULO CENTRAL","nodes":[{"branch":"Nome do ramo","color":"#RRGGBB","children":["item 1","item 2","item 3"]}]} ' +
+        'Regras: 4 a 6 ramos; cada ramo com 2 a 5 children curtos (máx. 70 caracteres cada). ' +
+        'Use cores hex distintas por ramo (violeta #7c3aed, azul #2563eb, verde #059669, âmbar #d97706…). ' +
+        'Tema: ' +
+        mmPrompt +
+        '. ' +
+        (mmLevel ? 'Nível/curso de contexto: ' + mmLevel + '. ' : '') +
+        'Todo o conteúdo deve estar em português do Brasil.'
+
+      var mmRaw = ''
+      try {
+        if (typeof $ai === 'undefined' || !$ai || typeof $ai.chat !== 'function') {
+          return e.json(502, {
+            error: 'IA de mapas mentais indisponível neste momento. Tente novamente em instantes.',
+          })
+        }
+        var mmRes = $ai.chat({
+          model: 'fast',
+          messages: [
+            { role: 'system', content: mmSys },
+            { role: 'user', content: 'Gere o mapa mental do tema: ' + mmPrompt },
+          ],
+        })
+        mmRaw =
+          (mmRes &&
+            mmRes.choices &&
+            mmRes.choices[0] &&
+            mmRes.choices[0].message &&
+            mmRes.choices[0].message.content) ||
+          (mmRes && mmRes.content ? String(mmRes.content) : '')
+      } catch (err) {
+        console.warn('[lab_canvas_ai] $ai.chat (mindmap) falhou:', err)
+        return e.json(502, {
+          error: 'A IA de mapas mentais não conseguiu responder agora. Tente novamente.',
+        })
+      }
+
+      mmRaw = mmRaw.trim()
+      if (mmRaw.startsWith('```')) {
+        mmRaw = mmRaw
+          .replace(/^```(json)?/i, '')
+          .replace(/```$/, '')
+          .trim()
+      }
+
+      var mmParsed = null
+      try {
+        mmParsed = JSON.parse(mmRaw)
+      } catch (err) {
+        var mmM = mmRaw.match(/\{[\s\S]*\}/)
+        if (mmM) {
+          try {
+            mmParsed = JSON.parse(mmM[0])
+          } catch (err2) {
+            mmParsed = null
+          }
+        }
+      }
+      if (!mmParsed || !Array.isArray(mmParsed.nodes) || mmParsed.nodes.length === 0) {
+        return e.json(502, {
+          error: 'A IA não conseguiu gerar um mapa mental válido. Tente reformular o tema.',
+        })
+      }
+
+      var mmNodes = []
+      var seenBranches = {}
+      for (var mi = 0; mi < mmParsed.nodes.length && mi < 8; mi++) {
+        var mn = mmParsed.nodes[mi]
+        if (!mn || typeof mn !== 'object') continue
+        var branch = (mn.branch || '').toString().slice(0, 80)
+        if (!branch || seenBranches[branch]) continue
+        seenBranches[branch] = true
+        var children = []
+        if (Array.isArray(mn.children)) {
+          for (var ci = 0; ci < mn.children.length && ci < 8; ci++) {
+            var ch = (mn.children[ci] || '').toString().slice(0, 200)
+            if (ch) children.push(ch)
+          }
+        }
+        if (children.length === 0) continue
+        mmNodes.push({
+          branch: branch,
+          color: colorOf(mn.color, null) || ['#7c3aed', '#2563eb', '#059669', '#d97706'][mi % 4],
+          children: children,
+        })
+      }
+      if (mmNodes.length === 0) {
+        return e.json(502, {
+          error: 'A IA não conseguiu gerar um mapa mental válido. Tente reformular o tema.',
+        })
+      }
+
+      return e.json(200, {
+        type: 'mindmap',
+        central: (mmParsed.central || mmPrompt).toString().slice(0, 120),
+        nodes: mmNodes,
+      })
+    }
+
+    // ── Fluxo padrão: geração de canvas (Studio de Artes) ──
     var mode = body.mode === 'update' ? 'update' : 'full'
     var prompt = (body.prompt || '').toString().trim()
     var width = clamp(num(body.width, 800), 200, 4000)

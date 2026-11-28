@@ -89,7 +89,7 @@ import { WordModelSelectorModal } from './WordModelSelectorModal'
 import { CODE_TEMPLATES, type CodeTemplate } from './lib/codeTemplates'
 import { getSpaceModelPreset, type SpaceModelPreset } from './lib/spaceModelPresets'
 import { SpaceToolsBar } from './SpaceToolsBar'
-import { isMasterAdmin } from '@/lib/roles'
+import { isMasterAdmin, normalizeUserRole } from '@/lib/roles'
 import {
   EditorCollabManager,
   type CollabUserPresence,
@@ -256,6 +256,12 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     }
   }, [])
   const isAdminMaster = isMasterAdmin(authUser as never)
+  // Gate admin GENÉRICO (Importar embed): professor ou admin_master (roles canônicas).
+  const isStaffAdmin =
+    isAdminMaster ||
+    ['professor', 'admin_master'].includes(
+      normalizeUserRole((authUser as { role?: string } | null)?.role),
+    )
   const importInputRef = useRef<HTMLInputElement>(null)
   const wordModelInputRef = useRef<HTMLInputElement>(null)
   const htmlImportInputRef = useRef<HTMLInputElement>(null)
@@ -1188,6 +1194,15 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
 
   // Aplica um modelo do espaço (galeria "Modelos do Espaço", mapas mentais,
   // modelo criado pelo Admin Master ou embed importado) no documento atual.
+  const isDocumentEmpty = useCallback(() => {
+    const el = canvasRef.current
+    if (!el) return true
+    return (
+      el.textContent?.trim().length === 0 &&
+      el.querySelectorAll('img, iframe, table, hr, video').length === 0
+    )
+  }, [])
+
   const applySpaceModel = useCallback(
     (preset: SpaceModelPreset, mode: 'replace' | 'append') => {
       const el = canvasRef.current
@@ -1948,7 +1963,9 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               spaceId={activeSpace}
               spaceLabel={space.label}
               isAdminMaster={isAdminMaster}
+              isStaffAdmin={isStaffAdmin}
               canEdit={canEditInSession}
+              isDocumentEmpty={isDocumentEmpty}
               onApplyModel={applySpaceModel}
             />
 
