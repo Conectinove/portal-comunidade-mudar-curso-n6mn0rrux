@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Plus, PencilLine, Search, Type, Loader2, Copy, ArrowDownWideNarrow } from 'lucide-react'
+import {
+  Plus,
+  PencilLine,
+  Search,
+  Type,
+  Loader2,
+  Copy,
+  ArrowDownWideNarrow,
+  Sparkles,
+} from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -32,6 +41,11 @@ import {
   type TypingTextRecord,
   type TypingTextUsage,
 } from '@/services/typingTextsService'
+import {
+  TypingTextsAiDialog,
+  type AiCreatedText,
+  type AiMode,
+} from '@/components/typing/TypingTextsAiDialog'
 import { toast } from 'sonner'
 
 interface TypingTextsAdminSectionProps {
@@ -83,6 +97,14 @@ export function TypingTextsAdminSection({ onTextsChanged }: TypingTextsAdminSect
   const [editing, setEditing] = useState<typeof EMPTY_FORM | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [aiMode, setAiMode] = useState<AiMode>('novo')
+  const [aiSource, setAiSource] = useState<{
+    title: string
+    content: string
+    difficulty: string
+    topic: string
+  } | null>(null)
 
   const load = async () => {
     setIsLoading(true)
@@ -148,6 +170,34 @@ export function TypingTextsAdminSection({ onTextsChanged }: TypingTextsAdminSect
   const totalUso = useMemo(() => Object.values(usage).reduce((a, u) => a + u.sessions, 0), [usage])
 
   const openNew = () => setEditing({ ...EMPTY_FORM, order: texts.length + 1 })
+
+  const openAiNovo = () => {
+    setAiMode('novo')
+    setAiSource(null)
+    setAiOpen(true)
+  }
+
+  const openAiVariacao = (t: TypingTextRecord) => {
+    setAiMode('variacao')
+    setAiSource({
+      title: t.title,
+      content: t.content,
+      difficulty: t.difficulty || 'iniciante',
+      topic: t.topic || 'Textos Inspirados',
+    })
+    setAiOpen(true)
+  }
+
+  const handleAiCreated = async (t: AiCreatedText) => {
+    await saveTypingText({
+      ...EMPTY_FORM,
+      ...t,
+      order: texts.length + 1,
+    })
+    toast.success(`Texto "${t.title}" salvo na biblioteca.`)
+    await load()
+    onTextsChanged?.()
+  }
 
   const openEdit = (t: TypingTextRecord) =>
     setEditing({
@@ -239,14 +289,25 @@ export function TypingTextsAdminSection({ onTextsChanged }: TypingTextsAdminSect
             treinou com cada um ({totalUso} sessões registradas).
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={openNew}
-          className="min-h-[44px] px-4 rounded-xl text-xs font-bold gap-2 bg-violet-600 hover:bg-violet-700 text-white"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Novo Texto</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            onClick={openAiNovo}
+            variant="outline"
+            className="min-h-[44px] px-4 rounded-xl text-xs font-bold gap-2 border-violet-200 hover:border-violet-300 text-violet-700 dark:text-violet-300 dark:border-violet-800"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Gerar com IA</span>
+          </Button>
+          <Button
+            type="button"
+            onClick={openNew}
+            className="min-h-[44px] px-4 rounded-xl text-xs font-bold gap-2 bg-violet-600 hover:bg-violet-700 text-white"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Novo Texto</span>
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -394,6 +455,18 @@ export function TypingTextsAdminSection({ onTextsChanged }: TypingTextsAdminSect
                     onCheckedChange={() => handleToggleActive(t)}
                     aria-label={`Ativar ou desativar o texto ${t.title}`}
                   />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] p-0 sm:px-2.5 text-violet-600 hover:text-violet-700 border-violet-200 hover:border-violet-300"
+                    onClick={() => openAiVariacao(t)}
+                    disabled={duplicatingId === t.id}
+                    aria-label={`Gerar variação com IA do texto ${t.title}`}
+                    title="Gerar variação com IA"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
@@ -569,6 +642,14 @@ export function TypingTextsAdminSection({ onTextsChanged }: TypingTextsAdminSect
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <TypingTextsAiDialog
+        open={aiOpen}
+        mode={aiMode}
+        sourceText={aiSource}
+        onClose={() => setAiOpen(false)}
+        onCreated={handleAiCreated}
+      />
     </section>
   )
 }
