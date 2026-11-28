@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T00:42:14.025Z",
+  "generatedAt": "2026-11-28T01:06:58.887Z",
   "collections": [
     {
       "name": "users",
@@ -14585,7 +14585,15 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["view", "share", "ad_click", "product_click", "read_complete"]
+          "selectValues": [
+            "view",
+            "share",
+            "ad_click",
+            "product_click",
+            "read_complete",
+            "checkout_open",
+            "checkout_purchase"
+          ]
         },
         {
           "name": "source",

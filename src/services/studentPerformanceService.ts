@@ -383,10 +383,12 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       .catch(() => [] as any[])
 
     // 10. Sessões de digitação do aluno (typing_sessions)
+    // Critério confiável (verificado em produção): duration_seconds>=5 && correct_chars>0 —
+    // NUNCA o campo completed (todas as linhas reais têm completed=false).
     const typingSessionsPromise = pb
       .collection('typing_sessions')
       .getFullList({
-        filter: `user = "${studentId}"`,
+        filter: `user = "${studentId}" && duration_seconds >= 5 && correct_chars > 0`,
         sort: '-created',
       })
       .catch(async () => {
@@ -416,14 +418,14 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     const feedPostsPromise = pb
       .collection('posts')
       .getList(1, 1, {
-        filter: `user = "${studentId}"`,
+        filter: `author = "${studentId}"`,
       })
       .catch(() => ({ totalItems: 0 }))
 
     const feedCommentsPromise = pb
       .collection('post_comments')
       .getList(1, 1, {
-        filter: `user = "${studentId}"`,
+        filter: `author = "${studentId}"`,
       })
       .catch(() => ({ totalItems: 0 }))
 
@@ -446,7 +448,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     const forumThreadsPromise = pb
       .collection('course_forum_threads')
       .getList(1, 1, {
-        filter: `user = "${studentId}"`,
+        filter: `author = "${studentId}"`,
       })
       .catch(() => ({ totalItems: 0 }))
 
@@ -479,17 +481,14 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     const courseCertificatesPromise = pb
       .collection('course_certificates')
       .getList(1, 1, {
-        filter: `student = "${studentId}" || user = "${studentId}"`,
-      })
-      .catch(() => ({ totalItems: 0 }))
-
-    // 13h. Downloads de materiais de apoio (study_material_downloads)
-    const materialDownloadsPromise = pb
-      .collection('study_material_downloads')
-      .getList(1, 1, {
         filter: `user = "${studentId}"`,
       })
       .catch(() => ({ totalItems: 0 }))
+
+    // 13h. Downloads de materiais de apoio — a coleção study_material_downloads não existe
+    // no schema; o contador é derivado de study_materials.downloads_count via serviço de
+    // materiais, então aqui fica 0 sem consulta inválida (evita 400 silencioso).
+    const materialDownloadsPromise = Promise.resolve({ totalItems: 0 })
 
     // 13i. Avaliações de cursos feitas pelo aluno (course_reviews)
     const courseReviewsPromise = pb
@@ -507,9 +506,9 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
       })
       .catch(() => ({ totalItems: 0 }))
 
-    // 14. Resgates de recompensas (reward_redemptions)
+    // 14. Resgates de recompensas (coleção real: redemptions, não reward_redemptions)
     const rewardsPromise = pb
-      .collection('reward_redemptions')
+      .collection('redemptions')
       .getList(1, 1, {
         filter: `user = "${studentId}"`,
       })
@@ -662,7 +661,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
           date: String(entry.created || '').slice(0, 10),
           amount: amt,
           accumulated: runningTotal,
-          reason: entry.reason || 'Atividade acadêmica',
+          reason: entry.description || 'Atividade acadêmica',
         }
       })
       result.xpEvolution = evolution
@@ -715,7 +714,7 @@ export async function getStudentPerformance(studentId: string): Promise<StudentP
     result.lessonSubmissionsCount = Number(lessonSubmissionsRes?.totalItems || 0)
 
     if (moodsRes && moodsRes.items && moodsRes.items.length > 0) {
-      result.lastMoodEmoji = moodsRes.items[0].emoji || null
+      result.lastMoodEmoji = moodsRes.items[0].mood || null
       result.lastMoodNote = moodsRes.items[0].note || null
     }
 

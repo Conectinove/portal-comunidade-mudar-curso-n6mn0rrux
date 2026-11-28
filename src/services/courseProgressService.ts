@@ -72,7 +72,7 @@ export async function getStudentCourseProgress(
       if (u) {
         studentName = u.name || studentName
         studentEmail = u.email
-        totalXp = Number((u as any).xp || (u as any).points || 0)
+        totalXp = Number((u as any).xp_total || (u as any).xp_month || 0)
       }
     } catch {
       /* fallback */
