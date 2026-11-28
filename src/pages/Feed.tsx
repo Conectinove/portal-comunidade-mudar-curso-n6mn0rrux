@@ -23,6 +23,7 @@ import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { FeedEventsSection } from '@/components/feed/FeedEventsSection'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -877,7 +878,10 @@ export default function Feed() {
             </div>
           )}
 
-          {/* Seção "Da Central & Séries" — abas Séries Geradas / Posts da Central / E-mails da Central (aba padrão e aba de notícias) */}
+          {/* Seção "Eventos da Comunidade" — coleção real `events`, data pt-BR */}
+          {!isSavedTab && <FeedEventsSection />}
+
+          {/* Seção "Da Central & Séries" — abas Séries Geradas / Posts da Central / E-mails da Central / Redes Sociais (aba padrão e aba de notícias) */}
           {!isSavedTab && <FeedCentralSection />}
 
           {/* Seção no topo: Temas Populares e Destaques Em Alta / Notícias */}

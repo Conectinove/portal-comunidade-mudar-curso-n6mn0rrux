@@ -7,7 +7,12 @@ import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions, canUseAdvancedPostEditor } from '@/lib/roles'
 import { EmptyState } from '@/components/design/PortalPrimitives'
 import { Button } from '@/components/ui/button'
-import { Layers, Mail, Newspaper, PenLine, Sparkles, Users } from 'lucide-react'
+import { Globe, Layers, Mail, Newspaper, PenLine, Plus, Sparkles } from 'lucide-react'
+import SeriesAdvancedList from '@/components/feed/SeriesAdvancedList'
+import CentralPostComments from '@/components/feed/CentralPostComments'
+import SocialPostsList from '@/components/feed/SocialPostsList'
+import AddSocialPostModal from '@/components/feed/AddSocialPostModal'
+import { listSocialPosts, type SocialPostItem } from '@/services/feedSections'
 
 /**
  * Seção "Da Central & Séries" do Feed (/comunidade/feed).
@@ -50,7 +55,7 @@ function formatDateBR(value?: string): string {
   return ptShortDate.format(d)
 }
 
-type SectionTab = 'series' | 'posts' | 'emails'
+type SectionTab = 'series' | 'posts' | 'emails' | 'social'
 
 export function FeedCentralSection() {
   const { user } = useAuth()
@@ -62,6 +67,13 @@ export function FeedCentralSection() {
   const [seriesList, setSeriesList] = useState<ThematicSeriesRecord[]>([])
   const [centralPosts, setCentralPosts] = useState<CentralPostItem[]>([])
   const [broadcasts, setBroadcasts] = useState<BroadcastItem[]>([])
+  const [socialPosts, setSocialPosts] = useState<SocialPostItem[]>([])
+  const [socialModalOpen, setSocialModalOpen] = useState(false)
+
+  const reloadSocialPosts = async () => {
+    const list = await listSocialPosts()
+    setSocialPosts(list)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -79,12 +91,14 @@ export function FeedCentralSection() {
           sort: '-created',
           requestKey: null,
         }),
+        listSocialPosts(),
       ])
 
       if (cancelled) return
       if (series.status === 'fulfilled') setSeriesList(series.value)
       if (postsRes.status === 'fulfilled') setCentralPosts(postsRes.value.items)
       if (broadcastsRes.status === 'fulfilled') setBroadcasts(broadcastsRes.value.items)
+      if (socialRes.status === 'fulfilled') setSocialPosts(socialRes.value)
       setLoading(false)
     }
 
@@ -112,6 +126,12 @@ export function FeedCentralSection() {
       label: 'E-mails da Central',
       icon: <Mail className="h-4 w-4" />,
       count: broadcasts.length,
+    },
+    {
+      id: 'social',
+      label: 'Redes Sociais',
+      icon: <Globe className="h-4 w-4" />,
+      count: socialPosts.length,
     },
   ]
 
@@ -195,13 +215,34 @@ export function FeedCentralSection() {
             ))}
           </div>
         ) : tab === 'series' ? (
-          <SeriesList seriesList={seriesList} />
+          <SeriesAdvancedList seriesList={seriesList} />
         ) : tab === 'posts' ? (
           <CentralPostsList
             posts={centralPosts}
             canEdit={canEditAdvanced}
             isStaff={permissions.canAccessManagement}
           />
+        ) : tab === 'social' ? (
+          <div className="space-y-3">
+            {permissions.isAdminMaster && (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  onClick={() => setSocialModalOpen(true)}
+                  className="min-h-[44px] rounded-full px-4 text-xs font-bold"
+                >
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  Adicionar post de rede social
+                </Button>
+              </div>
+            )}
+            <SocialPostsList posts={socialPosts} />
+            <AddSocialPostModal
+              open={socialModalOpen}
+              onOpenChange={setSocialModalOpen}
+              onCreated={reloadSocialPosts}
+            />
+          </div>
         ) : (
           <BroadcastsList broadcasts={broadcasts} />
         )}
@@ -335,6 +376,7 @@ function CentralPostsList({
                 </Button>
               )}
             </div>
+            <CentralPostComments postId={post.id} />
           </div>
         </article>
       ))}
