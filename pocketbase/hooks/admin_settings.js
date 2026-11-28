@@ -7,10 +7,16 @@ routerAdd(
   (e) => {
     const auth = e.auth
     if (!auth) return e.unauthorizedError('Autenticação necessária')
-    if (auth.getString('role') !== 'admin_master' && auth.getString('role') !== 'admin') {
-      return e.forbiddenError('Acesso restrito a administradores')
-    }
     const key = e.request.pathValue('key') || ''
+    const role = auth.getString('role')
+    const isPortaisKey = key.indexOf('portais_') === 0
+    const allowed =
+      role === 'admin_master' ||
+      role === 'admin' ||
+      ((role === 'professor' || role === 'vendedor') && isPortaisKey)
+    if (!allowed) {
+      return e.forbiddenError('Acesso restrito — seu perfil não pode ler esta seção')
+    }
     if (!/^[a-z0-9_-]{1,64}$/.test(key)) {
       return e.badRequestError('Chave inválida')
     }
@@ -30,10 +36,16 @@ routerAdd(
   (e) => {
     const auth = e.auth
     if (!auth) return e.unauthorizedError('Autenticação necessária')
-    if (auth.getString('role') !== 'admin_master' && auth.getString('role') !== 'admin') {
-      return e.forbiddenError('Acesso restrito a administradores')
-    }
     const key = e.request.pathValue('key') || ''
+    const role = auth.getString('role')
+    const isPortaisKey = key.indexOf('portais_') === 0
+    const allowed =
+      role === 'admin_master' ||
+      role === 'admin' ||
+      ((role === 'professor' || role === 'vendedor') && isPortaisKey)
+    if (!allowed) {
+      return e.forbiddenError('Acesso restrito — seu perfil não pode editar esta seção')
+    }
     if (!/^[a-z0-9_-]{1,64}$/.test(key)) {
       return e.badRequestError('Chave inválida')
     }
@@ -43,6 +55,55 @@ routerAdd(
       return e.badRequestError('value deve ser um objeto')
     }
     const jsonText = JSON.stringify(value)
+
+    // Auditoria de Configurações (/portais): registra de → para por campo.
+    if (isPortaisKey && key !== 'portais_auditoria') {
+      try {
+        var oldVal = {}
+        try {
+          var prevRec = $app.findFirstRecordByFilter('app_settings', "key = '" + key + "'")
+          oldVal = JSON.parse(prevRec.getString('value_text') || '{}')
+        } catch (_) {}
+        var changes = []
+        for (var fk in value) {
+          if (fk === 'savedAt') continue
+          var before = oldVal[fk] === undefined || oldVal[fk] === null ? '' : String(oldVal[fk])
+          var after = value[fk] === undefined || value[fk] === null ? '' : String(value[fk])
+          if (before !== after) changes.push({ field: fk, de: before, para: after })
+        }
+        if (changes.length > 0) {
+          var auditItems = []
+          try {
+            var ar = $app.findFirstRecordByFilter('app_settings', "key = 'portais_auditoria'")
+            var parsed = JSON.parse(ar.getString('value_text') || '{}')
+            auditItems = parsed.items || []
+          } catch (_) {}
+          for (var ci = 0; ci < changes.length; ci++) {
+            auditItems.unshift({
+              section: key,
+              field: changes[ci].field,
+              de: changes[ci].de,
+              para: changes[ci].para,
+              user: auth.getString('name') || auth.getString('email') || '',
+              at: new Date().toISOString(),
+            })
+          }
+          if (auditItems.length > 200) auditItems = auditItems.slice(0, 200)
+          var auditJson = JSON.stringify({ items: auditItems })
+          try {
+            var ar2 = $app.findFirstRecordByFilter('app_settings', "key = 'portais_auditoria'")
+            ar2.set('value_text', auditJson)
+            $app.save(ar2)
+          } catch (_) {
+            var col = $app.findCollectionByNameOrId('app_settings')
+            var nr = new Record(col)
+            nr.set('key', 'portais_auditoria')
+            nr.set('value_text', auditJson)
+            $app.save(nr)
+          }
+        }
+      } catch (_) {}
+    }
 
     try {
       const rec = $app.findFirstRecordByFilter('app_settings', "key = '" + key + "'")
