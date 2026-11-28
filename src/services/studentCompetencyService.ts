@@ -68,13 +68,13 @@ export async function getStudentCompetencies(userId: string): Promise<StudentCom
   try {
     // 1. Busca progresso do aluno
     const progressList = await pb.collection('lesson_progress').getFullList({
-      filter: `user = "${userId}" && completed = true`,
-      fields: 'id,lesson,created,updated',
+      filter: `user = "${userId}" && status = "concluida"`,
+      fields: 'id,lesson,created,updated,completed_at',
     })
 
-    // 2. Busca todas as aulas para cruzar módulos e títulos
+    // 2. Busca todas as aulas para cruzar módulos e títulos (campos reais: track/module_id/course_id)
     const lessons = await pb.collection('classroom_lessons').getFullList({
-      fields: 'id,title,module,course,duration',
+      fields: 'id,title,module_id,course_id,track',
     })
 
     const lessonMap = new Map(lessons.map((l) => [l.id, l]))
@@ -146,7 +146,7 @@ export async function getStudentCompetencies(userId: string): Promise<StudentCom
 
     for (const prog of progressList) {
       const lesson = lessonMap.get(prog.lesson)
-      const text = ((lesson?.title || '') + ' ' + (lesson?.module || '')).toLowerCase()
+      const text = ((lesson?.title || '') + ' ' + (lesson?.track || '')).toLowerCase()
 
       let matched = false
       for (const [key, cfg] of Object.entries(categoriesConfig)) {
@@ -310,10 +310,22 @@ export async function getWeeklyComparison(userId: string): Promise<StudentWeekly
 
     const prevIso = previousWeekStart.toISOString().replace('T', ' ')
 
-    const progressRecords = await pb.collection('lesson_progress').getFullList({
-      filter: `user = "${userId}" && completed = true && updated >= "${prevIso}"`,
-      fields: 'id,created,updated,lesson',
-    })
+    // Aulas, minutos (sessões reais de digitação) e XP (histórico real) — sem estimativas
+    const [progressRecords, typingSessions, xpHistory] = await Promise.all([
+      pb.collection('lesson_progress').getFullList({
+        filter: `user = "${userId}" && status = "concluida" && updated >= "${prevIso}"`,
+        fields: 'id,created,updated,lesson,completed_at',
+      }),
+      // Sessões confiáveis: duration_seconds>=5 && correct_chars>0 — NUNCA o campo completed
+      pb.collection('typing_sessions').getFullList({
+        filter: `user = "${userId}" && duration_seconds >= 5 && correct_chars > 0 && created >= "${prevIso}"`,
+        fields: 'id,duration_seconds,created',
+      }),
+      pb.collection('xp_history').getFullList({
+        filter: `user = "${userId}" && created >= "${prevIso}"`,
+        fields: 'id,amount,created',
+      }),
+    ])
 
     let curLessons = 0
     let prevLessons = 0
@@ -329,11 +341,36 @@ export async function getWeeklyComparison(userId: string): Promise<StudentWeekly
       }
     }
 
-    // Média estimada de 25 minutos e 50 XP por aula
-    const curMinutes = curLessons * 25
-    const prevMinutes = prevLessons * 25
-    const curXp = curLessons * 50
-    const prevXp = prevLessons * 50
+    const curStartMs = currentStartMs
+    let curMinutes = 0
+    let prevMinutes = 0
+    for (const s of typingSessions) {
+      const secs = Number(s.duration_seconds) || 0
+      const t = new Date(s.created || '').getTime()
+      if (t >= curStartMs) {
+        curMinutes += secs / 60
+      } else {
+        prevMinutes += secs / 60
+      }
+    }
+
+    let curXp = 0
+    let prevXp = 0
+    for (const h of xpHistory) {
+      const amount = Number(h.amount) || 0
+      const t = new Date(h.created || '').getTime()
+      if (t >= curStartMs) {
+        curXp += amount
+      } else {
+        prevXp += amount
+      }
+    }
+
+    const roundInt = (v: number) => Math.round(v)
+    curMinutes = roundInt(curMinutes)
+    prevMinutes = roundInt(prevMinutes)
+    curXp = roundInt(curXp)
+    prevXp = roundInt(prevXp)
 
     return {
       currentWeek: {
@@ -377,8 +414,8 @@ export async function getThirtyDaysHeatmap(userId: string): Promise<HeatmapDay[]
     const isoFilter = thirtyDaysAgo.toISOString().replace('T', ' ')
 
     const records = await pb.collection('lesson_progress').getFullList({
-      filter: `user = "${userId}" && completed = true && updated >= "${isoFilter}"`,
-      fields: 'id,updated,created',
+      filter: `user = "${userId}" && status = "concluida" && updated >= "${isoFilter}"`,
+      fields: 'id,updated,created,completed_at',
     })
 
     // Agrupa por dia YYYY-MM-DD

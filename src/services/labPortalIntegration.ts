@@ -103,6 +103,129 @@ export async function fetchPortalLabCsvRows(days = 30): Promise<{
   }
 }
 
+export interface PortalUpcomingEvent {
+  id: string
+  title: string
+  date: string // ISO
+  type: string
+  description: string
+  attendeeCount: number
+  isAttending: boolean
+  source: 'events' | 'community_events'
+}
+
+export interface PortalOfficialCourse {
+  id: string
+  title: string
+  slug: string
+  category: string
+  level: string
+  price: number
+  cover: string
+}
+
+/**
+ * Próximos eventos do aluno — coleções reais do portal:
+ * - `events` (campos date/type/attendees)
+ * - `community_events` (campos event_date/status/attendee_ids)
+ * Fallback silencioso: cada fonte é independente; falha não derruba o card.
+ */
+export async function fetchUpcomingEvents(
+  userId?: string,
+  limit = 4,
+): Promise<{ events: PortalUpcomingEvent[]; errors: string[] }> {
+  const errors: string[] = []
+  const nowIso = new Date().toISOString().replace('T', ' ')
+
+  const results = await Promise.all([
+    (async (): Promise<PortalUpcomingEvent[]> => {
+      try {
+        const list = await pb.collection('events').getList(1, limit, {
+          filter: `date >= "${nowIso}"`,
+          sort: 'date',
+        })
+        return list.items.map((e: Record<string, unknown>) => {
+          const attendees = Array.isArray(e.attendees) ? (e.attendees as string[]) : []
+          return {
+            id: String(e.id),
+            title: String(e.title || 'Evento'),
+            date: String(e.date || ''),
+            type: String(e.type || 'Evento'),
+            description: String(e.description || ''),
+            attendeeCount: attendees.length,
+            isAttending: !!userId && attendees.includes(userId),
+            source: 'events' as const,
+          }
+        })
+      } catch (err: unknown) {
+        errors.push(`events: ${err instanceof Error ? err.message : String(err)}`)
+        return []
+      }
+    })(),
+    (async (): Promise<PortalUpcomingEvent[]> => {
+      try {
+        const list = await pb.collection('community_events').getList(1, limit, {
+          filter: `event_date >= "${nowIso}" && status = "upcoming"`,
+          sort: 'event_date',
+        })
+        return list.items.map((e: Record<string, unknown>) => {
+          const attendees = Array.isArray(e.attendee_ids) ? (e.attendee_ids as string[]) : []
+          return {
+            id: String(e.id),
+            title: String(e.title || 'Evento'),
+            date: String(e.event_date || ''),
+            type: 'Comunidade',
+            description: String(e.description || ''),
+            attendeeCount: attendees.length,
+            isAttending: !!userId && attendees.includes(userId),
+            source: 'community_events' as const,
+          }
+        })
+      } catch (err: unknown) {
+        errors.push(`community_events: ${err instanceof Error ? err.message : String(err)}`)
+        return []
+      }
+    })(),
+  ])
+
+  const merged = [...results[0], ...results[1]]
+    .filter((e) => e.date)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .slice(0, limit)
+
+  return { events: merged, errors }
+}
+
+/** Cursos oficiais publicados do catálogo (para sugestões no portal do aluno). */
+export async function fetchOfficialCourses(limit = 4): Promise<{
+  courses: PortalOfficialCourse[]
+  errors: string[]
+}> {
+  const errors: string[] = []
+  try {
+    const list = await pb.collection('courses').getList(1, limit, {
+      filter: 'is_published = true',
+      sort: '-created',
+      fields: 'id,title,slug,category,level,price,course_cover',
+    })
+    return {
+      courses: list.items.map((c: Record<string, unknown>) => ({
+        id: String(c.id),
+        title: String(c.title || 'Curso'),
+        slug: String(c.slug || ''),
+        category: String(c.category || ''),
+        level: String(c.level || ''),
+        price: Number(c.price) || 0,
+        cover: String(c.course_cover || ''),
+      })),
+      errors,
+    }
+  } catch (err: unknown) {
+    errors.push(`courses: ${err instanceof Error ? err.message : String(err)}`)
+    return { courses: [], errors }
+  }
+}
+
 /** Monta o CSV com os cruzamentos lab × portal. */
 export function buildLabPortalCsv(
   sessionsCount: number,

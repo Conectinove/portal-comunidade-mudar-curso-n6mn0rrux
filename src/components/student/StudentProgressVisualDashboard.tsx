@@ -79,11 +79,11 @@ export function StudentProgressVisualDashboard() {
       // 1. Total de aulas, progresso, XP e ofensiva — TUDO real, sem fallback inventado
       const [allLessons, userProgress, userProfile, studySessions, xpHistory] = await Promise.all([
         pb.collection('classroom_lessons').getFullList({
-          fields: 'id,course,title',
+          fields: 'id,course_id,title',
         }),
         pb.collection('lesson_progress').getFullList({
-          filter: `user = "${userId}" && completed = true`,
-          fields: 'id,lesson,created,updated',
+          filter: `user = "${userId}" && status = "concluida"`,
+          fields: 'id,lesson,created,updated,completed_at',
         }),
         pb
           .collection('users')
@@ -152,10 +152,12 @@ export function StudentProgressVisualDashboard() {
 
       const lessonsByCourse: Record<string, string[]> = {}
       for (const les of allLessons) {
-        if (!lessonsByCourse[les.course]) {
-          lessonsByCourse[les.course] = []
+        const courseId = les.course_id || ''
+        if (!courseId) continue
+        if (!lessonsByCourse[courseId]) {
+          lessonsByCourse[courseId] = []
         }
-        lessonsByCourse[les.course].push(les.id)
+        lessonsByCourse[courseId].push(les.id)
       }
 
       const completedLessonSet = new Set(userProgress.map((p) => p.lesson))
@@ -735,7 +737,7 @@ export function StudentProgressVisualDashboard() {
 
         {trackProgressList.length === 0 ? (
           <EmptyState
-            icon={Layers}
+            icon={<Layers className="h-5 w-5" aria-hidden="true" />}
             title="Nenhuma trilha por aqui ainda"
             description="Assim que você entrar em uma trilha ou curso, seu progresso real aparece neste painel."
             action={
