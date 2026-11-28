@@ -104,13 +104,10 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
   // Estado da aba Materiais Impressos
   const [selectedTemplateId, setSelectedTemplateId] =
     useState<PrintedMaterialTemplate['id']>('certificado')
-  const [materialData, setMaterialData] = useState<PrintedMaterialData>(
-    () =>
-      ({
-        ...DEFAULT_PORTAL_PRINTED_MATERIALS,
-        date: new Date().toLocaleDateString('pt-BR'),
-      }) as PrintedMaterialData,
-  )
+  const [materialData, setMaterialData] = useState<PrintedMaterialData>(() => ({
+    ...DEFAULT_PORTAL_PRINTED_MATERIALS,
+    date: new Date().toLocaleDateString('pt-BR'),
+  }))
 
   // Canvas / Logo preview ref
   const logoCanvasRef = useRef<HTMLCanvasElement | null>(null)

@@ -1,4 +1,4 @@
-import type { PortalGlobalConfig } from '@/services/portalConfigService'
+import type { PortalGlobalConfig, PortalPrintedMaterialData } from '@/services/portalConfigService'
 
 export interface PrintedMaterialTemplate {
   id: 'certificado' | 'flyer' | 'cartao' | 'cartaz'
@@ -43,22 +43,14 @@ export const PRINTED_TEMPLATES: PrintedMaterialTemplate[] = [
   },
 ]
 
-export interface PrintedMaterialData {
-  schoolName: string
-  instructorName: string
-  studentName?: string
-  courseTitle: string
-  date: string
-  cityState: string
-  contactPhone: string
-  contactEmail: string
-  additionalText: string
-  workloadHours?: number
-}
+// O material persiste em portal_config.printed_materials (parcial no banco), e o
+// engine resolve os valores ausentes com fallbacks — por isso o tipo é o parcial
+// do serviço (fonte única de verdade), nunca uma réplica com campos obrigatórios.
+export type PrintedMaterialData = PortalPrintedMaterialData
 
 export function generateMaterialHtml(
   templateId: PrintedMaterialTemplate['id'],
-  data: PrintedMaterialData,
+  data: PortalPrintedMaterialData,
   portalConfig: PortalGlobalConfig,
   logoUrl?: string,
 ): string {
