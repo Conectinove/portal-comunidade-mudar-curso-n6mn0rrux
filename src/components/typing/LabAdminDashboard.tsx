@@ -16,6 +16,7 @@ import {
   SkeletonCardRows,
 } from '@/components/design/PortalPrimitives'
 import { listTypingTexts, type TypingTextRecord } from '@/services/typingTextsService'
+import { fetchPortalLabMetrics, type PortalLabMetrics } from '@/services/labPortalIntegration'
 import {
   listLabPracticeMaterials,
   listLabPrograms,
@@ -45,6 +46,8 @@ interface Props {
   sessions: LabAdminSessionRow[] | null
   loadingSessions: boolean
   onTextsChanged?: () => void
+  /** Ranking de alunos e dados do portal só aparecem para o Admin Master. */
+  isAdminMaster?: boolean
 }
 
 function isReliable(s: LabAdminSessionRow) {
@@ -140,9 +143,16 @@ const PERIOD_OPTIONS: { key: string; label: string; days: number }[] = [
 
 const MAX_SESSIONS = 500
 
-export function LabAdminDashboard({ sessions, loadingSessions, onTextsChanged }: Props) {
+export function LabAdminDashboard({
+  sessions,
+  loadingSessions,
+  onTextsChanged,
+  isAdminMaster = false,
+}: Props) {
   const [periodDays, setPeriodDays] = useState(30)
   const [texts, setTexts] = useState<TypingTextRecord[] | null>(null)
+  const [portal, setPortal] = useState<PortalLabMetrics | null>(null)
+  const [portalLoading, setPortalLoading] = useState(isAdminMaster)
   const [materials, setMaterials] = useState<LabPracticeMaterialRecord[]>([])
   const [programs, setPrograms] = useState<LabProgramRecord[]>([])
   const [loadingMeta, setLoadingMeta] = useState(true)
@@ -281,6 +291,87 @@ export function LabAdminDashboard({ sessions, loadingSessions, onTextsChanged }:
     return [...map.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, 10)
   }, [validCurrent])
 
+  // Cartão de conversão: dados reais do portal (course_payments, crm_leads, central_post_events)
+  useEffect(() => {
+    if (!isAdminMaster) return
+    let cancelled = false
+    setPortalLoading(true)
+    fetchPortalLabMetrics(periodDays)
+      .then((m) => {
+        if (!cancelled) setPortal(m)
+      })
+      .catch(() => {
+        if (!cancelled) setPortal(null)
+      })
+      .finally(() => {
+        if (!cancelled) setPortalLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAdminMaster, periodDays, reloadKey])
+
+  // Distribuição por dificuldade: join das sessões com typing_texts via material_id
+  const byDifficulty = useMemo(() => {
+    const difficultyOf = new Map(texts?.map((t) => [t.id, t.difficulty || 'iniciante']) ?? [])
+    const ORDER = ['iniciante', 'intermediario', 'avancado']
+    const map = new Map<string, { sessions: number; users: Set<string>; wpmSum: number }>()
+    let semTexto = 0
+    for (const s of validCurrent) {
+      if (!s.material_id) continue
+      const diff = difficultyOf.get(s.material_id) || 'sem texto'
+      if (diff === 'sem texto') {
+        semTexto++
+        continue
+      }
+      const cur = map.get(diff) || { sessions: 0, users: new Set<string>(), wpmSum: 0 }
+      cur.sessions++
+      cur.users.add(s.user)
+      cur.wpmSum += s.wpm
+      map.set(diff, cur)
+    }
+    const total = validCurrent.filter((s) => s.material_id).length
+    const rows = [...map.entries()]
+      .map(([difficulty, d]) => ({
+        difficulty,
+        sessions: d.sessions,
+        users: d.users.size,
+        avgWpm: avg(d.wpmSum, d.sessions),
+        pct: total > 0 ? Math.round((d.sessions / total) * 100) : 0,
+      }))
+      .sort((a, b) => ORDER.indexOf(a.difficulty) - ORDER.indexOf(b.difficulty))
+    return { rows, semTexto, total }
+  }, [validCurrent, texts])
+
+  // Ranking de alunos (Admin Master): melhor WPM, média e sessões no período
+  const studentRanking = useMemo(() => {
+    const map = new Map<
+      string,
+      { name: string; turma: string; sessions: number; bestWpm: number; wpmSum: number }
+    >()
+    for (const s of validCurrent) {
+      const cur = map.get(s.user) || {
+        name: s.user_name || 'Sem nome',
+        turma: s.turma || '—',
+        sessions: 0,
+        bestWpm: 0,
+        wpmSum: 0,
+      }
+      cur.sessions++
+      cur.bestWpm = Math.max(cur.bestWpm, s.wpm)
+      cur.wpmSum += s.wpm
+      map.set(s.user, cur)
+    }
+    return [...map.entries()]
+      .map(([user, d]) => ({
+        user,
+        ...d,
+        avgWpm: avg(d.wpmSum, d.sessions),
+      }))
+      .sort((a, b) => b.bestWpm - a.bestWpm)
+      .slice(0, 10)
+  }, [validCurrent])
+
   // Contagem de uso por texto (via material_id das sessões)
   const textUsage = useMemo(() => {
     const map = new Map<
@@ -386,6 +477,63 @@ export function LabAdminDashboard({ sessions, loadingSessions, onTextsChanged }:
       </div>
 
       <div className="space-y-2">
+        <h4 className="text-sm font-black text-foreground">Distribuição por dificuldade</h4>
+        {byDifficulty.rows.length === 0 ? (
+          <EmptyState
+            title="Nenhuma prática por texto no período"
+            description="A distribuição por dificuldade aparece quando há sessões ligadas a textos cadastrados (material_id)."
+          />
+        ) : (
+          <MetricTable
+            head={['Dificuldade', 'Sessões', '% do uso', 'Usuários', 'WPM médio']}
+            rows={byDifficulty.rows.map((d) => [
+              d.difficulty,
+              d.sessions,
+              `${d.pct}%`,
+              d.users,
+              d.avgWpm,
+            ])}
+          />
+        )}
+      </div>
+
+      {isAdminMaster && (
+        <div className="space-y-2">
+          <h4 className="text-sm font-black text-foreground">Conversão do portal (Admin Master)</h4>
+          {portalLoading ? (
+            <SkeletonCardRows rows={2} />
+          ) : portal ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat
+                label="Pagamentos"
+                value={portal.payments}
+                hint={`R$ ${portal.paymentsSum.toLocaleString('pt-BR', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`}
+              />
+              <Stat label="Leads (CRM)" value={portal.leads} hint="crm_leads no período" />
+              <Stat
+                label="Eventos do feed"
+                value={portal.centralEvents}
+                hint="central_post_events"
+              />
+              <Stat
+                label="Sessões do lab"
+                value={validCurrent.length}
+                hint="typing_sessions válidas"
+              />
+            </div>
+          ) : (
+            <EmptyState
+              title="Não foi possível carregar os dados do portal"
+              description="Falha ao consultar course_payments, crm_leads ou central_post_events. Tente recarregar."
+            />
+          )}
+        </div>
+      )}
+
+      <div className="space-y-2">
         <h4 className="text-sm font-black text-foreground">Uso por módulo / programa</h4>
         {byModule.length === 0 ? (
           <EmptyState
@@ -399,6 +547,30 @@ export function LabAdminDashboard({ sessions, loadingSessions, onTextsChanged }:
           />
         )}
       </div>
+
+      {isAdminMaster && (
+        <div className="space-y-2">
+          <h4 className="text-sm font-black text-foreground">Ranking de alunos (por melhor WPM)</h4>
+          {studentRanking.length === 0 ? (
+            <EmptyState
+              title="Nenhum aluno praticou no período"
+              description="O ranking aparece assim que houver sessões válidas no período selecionado."
+            />
+          ) : (
+            <MetricTable
+              head={['#', 'Aluno', 'Turma', 'Sessões', 'Melhor WPM', 'WPM médio']}
+              rows={studentRanking.map((s, i) => [
+                i + 1,
+                s.name,
+                s.turma,
+                s.sessions,
+                s.bestWpm,
+                s.avgWpm,
+              ])}
+            />
+          )}
+        </div>
+      )}
 
       <div className="space-y-2">
         <h4 className="text-sm font-black text-foreground">Últimos usuários que praticaram</h4>

@@ -493,7 +493,7 @@ export default function LabCustomPageView() {
             />
           </div>
         ) : (
-          <LabModuleLiveContent slug={cleanSlug} />
+          <LabModuleLiveContent slug={cleanSlug} isAdminMaster={isAdminMaster} />
         )}
 
         {/* Banners Auxiliares do Ecossistema CtLabs */}

@@ -25,6 +25,7 @@ import {
 import { listTypingTexts, type TypingTextRecord } from '@/services/typingTextsService'
 import { LabAdminDashboard } from './LabAdminDashboard'
 import { LabTutorChat } from './LabTutorChat'
+import { LabModelsGallery } from './LabModelsGallery'
 import { Download, Keyboard, Printer } from 'lucide-react'
 
 interface SessionRow {
@@ -179,7 +180,13 @@ const SHORTCUTS: [string, string][] = [
   ['F2', 'Renomear arquivo no explorador'],
 ]
 
-export function LabModuleLiveContent({ slug }: { slug: string }) {
+export function LabModuleLiveContent({
+  slug,
+  isAdminMaster = false,
+}: {
+  slug: string
+  isAdminMaster?: boolean
+}) {
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [sessions, setSessions] = useState<SessionRow[] | null>(null)
@@ -366,13 +373,17 @@ export function LabModuleLiveContent({ slug }: { slug: string }) {
 
   if (slug === 'textos-exercicios') {
     const active = realTexts.filter((t) => t.active)
-    if (active.length === 0) return <EmptyNoData what="textos de treino" />
     return (
-      <div className="space-y-3">
-        <SectionHeading
-          title={`${active.length} texto(s) disponível(is)`}
-          description="Biblioteca real da coleção typing_texts — clique para treinar no laboratório."
+      <div className="space-y-4">
+        <LabModelsGallery
+          title="Modelos prontos para treino"
+          description="Planilhas, documentos e apresentações do acervo do Editor Avançado — copie e treine a digitação com conteúdo real."
         />
+        <SectionHeading
+          title={`${active.length} texto(s) da biblioteca`}
+          description="Textos reais da coleção typing_texts — clique para treinar no laboratório."
+        />
+        {active.length === 0 ? <EmptyNoData what="textos de treino" /> : null}
         {active.map((t) => (
           <PortalCard key={t.id} className="p-4 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -594,6 +605,10 @@ export function LabModuleLiveContent({ slug }: { slug: string }) {
             Abrir Editor Avançado v2.0
           </Button>
         </Link>
+        <LabModelsGallery
+          title="Galeria de modelos prontos (Excel, Word, Apresentações, Código)"
+          description="Modelos reais do Editor Avançado v2.0 — copie o conteúdo e cole no editor para montar a aula."
+        />
         {realTexts.length === 0 ? (
           <EmptyNoData what="textos-base" />
         ) : (
@@ -613,7 +628,13 @@ export function LabModuleLiveContent({ slug }: { slug: string }) {
   }
 
   if (slug === 'dashboard-admin') {
-    return <LabAdminDashboard sessions={sessions} loadingSessions={loading} />
+    return (
+      <LabAdminDashboard
+        sessions={sessions}
+        loadingSessions={loading}
+        isAdminMaster={isAdminMaster}
+      />
+    )
   }
 
   if (slug === 'textos-oficiais') {
@@ -855,6 +876,10 @@ export function LabModuleLiveContent({ slug }: { slug: string }) {
     const topics = new Set(realTexts.map((t) => t.topic).filter(Boolean))
     return (
       <div className="space-y-4">
+        <LabModelsGallery
+          title="Acervo de modelos da escola"
+          description="Modelos profissionais do Editor Avançado — Excel, Word, Apresentações, Código e Documentos — prontos para as aulas e treinos da instituição."
+        />
         <SectionHeading
           title="Matriz curricular do laboratório"
           description="Programas e tópicos reais cadastrados no banco."
