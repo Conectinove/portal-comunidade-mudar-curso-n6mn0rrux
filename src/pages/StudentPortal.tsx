@@ -1455,8 +1455,8 @@ export default function StudentPortal() {
                           </div>
 
                           <div className="mt-4 space-y-3">
-                            {upcomingLessons.length > 0 ? (
-                              upcomingLessons.slice(0, 4).map((lesson) => (
+                            {reminders.length > 0 ? (
+                              reminders.slice(0, 4).map((lesson) => (
                                 <div
                                   key={lesson.id}
                                   className="flex items-center justify-between gap-2 rounded-lg border border-violet-100 bg-violet-50/40 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/60"
@@ -1464,9 +1464,9 @@ export default function StudentPortal() {
                                   <span className="min-w-0 truncate text-xs font-bold text-zinc-800 dark:text-zinc-200">
                                     {lesson.title}
                                   </span>
-                                  {lesson.date && (
+                                  {lesson.scheduled_datetime && (
                                     <span className="shrink-0 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
-                                      {lesson.date}
+                                      {lesson.scheduled_datetime}
                                     </span>
                                   )}
                                 </div>
@@ -1515,7 +1515,7 @@ export default function StudentPortal() {
 
                           <div className="mt-4">
                             <span className="text-3xl font-black text-zinc-900 dark:text-white">
-                              {realCertificatesCount}
+                              {certificatesLoaded ? realCertificatesCount : '…'}
                             </span>
                             <div className="mt-2 flex items-center justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400">
                               <span>
