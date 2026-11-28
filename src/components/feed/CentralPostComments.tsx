@@ -1,30 +1,23 @@
 import { useEffect, useState } from 'react'
 import { MessageCircle, LogIn, Send } from 'lucide-react'
-import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/hooks/use-toast'
+import { addComment, listComments } from '@/services/community'
+import type { CommentRecord } from '@/types/community'
 
 /**
- * Comentários de posts da Central no Feed — coleção real `comments`
- * (campos: post, user, content, created). Thread simples por post:
+ * Comentários de posts da Central no Feed — via serviços canônicos
+ * listComments/addComment (coleção post_comments com fallback para a legada
+ * comments, campo author, moderação, XP e badges). Thread simples por post:
  * lista + input, novo comentário aparece sem recarregar.
  * Gate: só autenticados comentam; visitante vê CTA para logar.
  */
 
-interface CommentItem {
-  id: string
-  post: string
-  user: string
-  content: string
-  created: string
-  expand?: { user?: { name?: string; username?: string } }
-}
-
-function authorName(c: CommentItem): string {
-  const u = c.expand?.user
-  if (u) return u.name || u.username || 'Membro'
+function authorName(c: CommentRecord): string {
+  const u = c.expand?.author
+  if (u) return u.name || (u as unknown as { username?: string }).username || 'Membro'
   return 'Membro'
 }
 
@@ -37,7 +30,7 @@ function formatCommentDate(value: string): string {
 export function CentralPostComments({ postId }: { postId: string }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
-  const [comments, setComments] = useState<CommentItem[]>([])
+  const [comments, setComments] = useState<CommentRecord[]>([])
   const [count, setCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [draft, setDraft] = useState('')
@@ -46,13 +39,9 @@ export function CentralPostComments({ postId }: { postId: string }) {
   // Carrega a contagem de comentários de cada card (leve: 1 por página)
   useEffect(() => {
     let cancelled = false
-    pb.collection('comments')
-      .getList<CommentItem>(1, 1, {
-        filter: `post = "${postId}"`,
-        requestKey: null,
-      })
-      .then((res) => {
-        if (!cancelled) setCount(res.totalItems)
+    listComments(postId)
+      .then((list) => {
+        if (!cancelled) setCount(list.length)
       })
       .catch(() => {
         if (!cancelled) setCount(0)
@@ -65,13 +54,9 @@ export function CentralPostComments({ postId }: { postId: string }) {
   async function loadComments() {
     setLoading(true)
     try {
-      const res = await pb.collection('comments').getFullList<CommentItem>({
-        filter: `post = "${postId}"`,
-        sort: 'created',
-        requestKey: null,
-      })
-      setComments(res)
-      setCount(res.length)
+      const list = await listComments(postId)
+      setComments(list)
+      setCount(list.length)
     } catch {
       setComments([])
       setCount(0)
@@ -93,13 +78,9 @@ export function CentralPostComments({ postId }: { postId: string }) {
     if (!content || !user) return
     setSending(true)
     try {
-      const created = await pb.collection('comments').create<CommentItem>({
-        post: postId,
-        user: user.id,
-        content,
-      })
+      const { comment } = await addComment(postId, content)
       // Aparece na hora, sem recarregar
-      setComments((prev) => [...prev, { ...created, expand: { user: user as never } }])
+      setComments((prev) => [...prev, comment])
       setCount((prev) => (prev ?? 0) + 1)
       setDraft('')
       toast({ title: 'Comentário publicado' })

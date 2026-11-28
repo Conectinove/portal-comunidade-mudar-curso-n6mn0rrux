@@ -10,12 +10,9 @@ migrate(
         type: 'base',
         listRule: '',
         viewRule: '',
-        createRule:
-          "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
-        updateRule:
-          "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
-        deleteRule:
-          "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')",
+        createRule: "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        updateRule: "@request.auth.id != '' && @request.auth.role = 'admin_master'",
+        deleteRule: "@request.auth.id != '' && @request.auth.role = 'admin_master'",
         fields: [
           {
             name: 'platform',
@@ -62,9 +59,9 @@ migrate(
       if (needsUpdate) {
         commentsCol.listRule = ''
         commentsCol.viewRule = ''
-        commentsCol.createRule = "@request.auth.id != '' && user = @request.auth.id"
-        commentsCol.updateRule = "@request.auth.id != '' && user = @request.auth.id"
-        commentsCol.deleteRule = "@request.auth.id != '' && user = @request.auth.id"
+        commentsCol.createRule = "@request.auth.id != '' && author = @request.auth.id"
+        commentsCol.updateRule = "@request.auth.id != '' && author = @request.auth.id"
+        commentsCol.deleteRule = "@request.auth.id != '' && author = @request.auth.id"
         app.save(commentsCol)
       }
     } catch (_) {

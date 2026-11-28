@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
-import { listThematicSeries, getSeriesImageUrl, SERIES_GRADIENTS } from '@/services/thematicSeries'
+import { listThematicSeries } from '@/services/thematicSeries'
 import type { ThematicSeriesRecord } from '@/types/thematicSeries'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions, canUseAdvancedPostEditor } from '@/lib/roles'
@@ -80,7 +80,7 @@ export function FeedCentralSection() {
 
     async function loadAll() {
       setLoading(true)
-      const [series, postsRes, broadcastsRes] = await Promise.allSettled([
+      const [series, postsRes, broadcastsRes, socialRes] = await Promise.allSettled([
         listThematicSeries({ onlyPublished: true }),
         pb.collection('central_posts').getList<CentralPostItem>(1, 6, {
           filter: 'status = "publicado"',
@@ -248,68 +248,6 @@ export function FeedCentralSection() {
         )}
       </div>
     </section>
-  )
-}
-
-function SeriesList({ seriesList }: { seriesList: ThematicSeriesRecord[] }) {
-  if (seriesList.length === 0) {
-    return (
-      <EmptyState
-        icon={<Layers className="h-8 w-8 text-violet-500" />}
-        title="Nenhuma série gerada ainda"
-        description="As séries temáticas geradas pela equipe aparecem aqui assim que forem publicadas na /central."
-        action={
-          <Button asChild variant="outline" className="min-h-[44px] rounded-full text-xs font-bold">
-            <Link to="/comunidade/series">Ver página de Séries</Link>
-          </Button>
-        }
-      />
-    )
-  }
-
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {seriesList.slice(0, 6).map((series) => {
-        const gradient = SERIES_GRADIENTS[series.gradient ?? 2] ?? SERIES_GRADIENTS[2]
-        const imageUrl = getSeriesImageUrl(series)
-        const articlesCount = Array.isArray(series.articles) ? series.articles.length : 0
-        return (
-          <Link
-            key={series.id}
-            to="/comunidade/series"
-            className="group block overflow-hidden rounded-2xl border transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-          >
-            <div
-              className="flex aspect-[16/9] w-full flex-col justify-between p-4 text-white"
-              style={
-                imageUrl
-                  ? {
-                      backgroundImage: `linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.55)), url(${imageUrl})`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                    }
-                  : { backgroundImage: gradient.style }
-              }
-            >
-              {series.badge && (
-                <span className="w-fit max-w-full truncate rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide backdrop-blur-xs">
-                  {series.badge}
-                </span>
-              )}
-              <h3 className="line-clamp-2 text-sm font-black leading-snug sm:text-base">
-                {series.title}
-              </h3>
-            </div>
-            <div className="space-y-1.5 p-3.5">
-              <p className="line-clamp-2 text-xs text-muted-foreground">{series.subtitle}</p>
-              <p className="text-[11px] font-bold text-violet-600 dark:text-violet-300">
-                {articlesCount} {articlesCount === 1 ? 'artigo' : 'artigos'} na coleção
-              </p>
-            </div>
-          </Link>
-        )
-      })}
-    </div>
   )
 }
 
