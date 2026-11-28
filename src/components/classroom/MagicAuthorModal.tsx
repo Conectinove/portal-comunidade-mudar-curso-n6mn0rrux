@@ -41,6 +41,8 @@ import {
   Download,
   ListChecks,
   FileDown,
+  CloudUpload,
+  Calendar,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -76,6 +78,10 @@ import { MagicAuthorAiStudio } from '@/components/classroom/MagicAuthorAiStudio'
 import { MagicAuthorEducationalModels } from '@/components/classroom/MagicAuthorEducationalModels'
 import { MagicAuthorImport } from '@/components/classroom/MagicAuthorImport'
 import { MagicAuthorDriveImport } from '@/components/classroom/MagicAuthorDriveImport'
+import { uploadEditorDocumentToDrive } from '@/services/editorDriveUploadService'
+import { listConnectors } from '@/lib/skipConnectors'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import { GoogleCalendarPanelModal } from '@/components/typing/editor/GoogleCalendarPanelModal'
 import { logMagicAuthorUsage } from '@/services/magicAuthorUsage'
 import type { ExtractedLessonContent } from '@/lib/documentTextExtractor'
 import type { ModuleTemplateRecord } from '@/services/templatesService'
@@ -1016,6 +1022,103 @@ export function MagicAuthorModal({
       .join('\n\n')
   }
 
+  // ===== Google Drive / Google Agenda (conectores de conta própria do usuário) =====
+  const [driveConnected, setDriveConnected] = useState<boolean | null>(null)
+  const [isSavingToDrive, setIsSavingToDrive] = useState(false)
+  const [calendarPanelOpen, setCalendarPanelOpen] = useState(false)
+  const [embedLinkUrl, setEmbedLinkUrl] = useState('')
+  const [embedLinkLabel, setEmbedLinkLabel] = useState('')
+  const [lessonTags, setLessonTags] = useState<string[]>([])
+  const [tagInput, setTagInput] = useState('')
+  const [isSavingTags, setIsSavingTags] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    listConnectors()
+      .then((cs) => {
+        if (cancelled) return
+        const drive = cs.find((c) => c.toolkit === 'googledrive')
+        setDriveConnected(!!drive && drive.status === 'connected')
+      })
+      .catch(() => {
+        if (!cancelled) setDriveConnected(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (activeCtLabsTab === 'tags') {
+      const t = (targetLesson as any)?.tags
+      setLessonTags(Array.isArray(t) ? t.filter((x: any) => typeof x === 'string') : [])
+    }
+  }, [activeCtLabsTab, targetLesson])
+
+  // Salva a aula atual (blocos consolidados em HTML) no Google Drive do usuário (pasta MudarCurso)
+  const handleSaveLessonToDrive = async () => {
+    const blocks = moduleBlocksMap[activeModuleId] || []
+    const html = buildBlocksHtml(blocks)
+    setIsSavingToDrive(true)
+    try {
+      const res = await uploadEditorDocumentToDrive({
+        title: `${currentCourseTitle || currentCourseSlug || courseSlug || 'MudarCurso'} - ${
+          activeModule.title || 'Licao'
+        }`,
+        activeSpace: 'word',
+        html,
+      })
+      if (res.notConnected) {
+        setDriveConnected(false)
+        toast.error(
+          'Conta Google não conectada. Use "Conectar sua conta Google" para autorizar o Drive.',
+        )
+        return
+      }
+      if (!res.success) throw new Error(res.error || 'Falha ao salvar no Google Drive')
+      toast.success(
+        `Aula "${activeModule.title || 'sem título'}" salva no Google Drive (pasta MudarCurso)!`,
+        { description: `Arquivo: ${res.fileName}` },
+      )
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao salvar a aula no Google Drive')
+    } finally {
+      setIsSavingToDrive(false)
+    }
+  }
+
+  // Insere bloco real de link (usado pelas abas SCORM e Links)
+  const handleInsertEmbedLink = () => {
+    const url = embedLinkUrl.trim()
+    if (!url) return
+    insertBlock({
+      type: 'cta',
+      ctaLabel:
+        embedLinkLabel.trim() ||
+        (activeCtLabsTab === 'scorm' ? 'Abrir Pacote SCORM' : 'Acessar material'),
+      ctaUrl: url,
+    })
+    setEmbedLinkUrl('')
+    setEmbedLinkLabel('')
+    toast.success('Bloco de link inserido no conteúdo da aula!')
+    setActiveCtLabsTab('conteudo')
+  }
+
+  // Grava as tags no registro real da aula (updateClassroomLesson)
+  const handleSaveLessonTags = async () => {
+    if (!targetLesson) return
+    setIsSavingTags(true)
+    try {
+      await updateClassroomLesson(targetLesson.id, { tags: lessonTags } as any)
+      toast.success('Tags salvas na aula!')
+    } catch (err: any) {
+      toast.error(err?.message || 'Falha ao salvar tags da aula')
+    } finally {
+      setIsSavingTags(false)
+    }
+  }
+
   // Exportar Aula completa (HTML e Markdown baixáveis)
   const handleExportLesson = () => {
     const blocks = moduleBlocksMap[activeModuleId] || []
@@ -1907,6 +2010,32 @@ export function MagicAuthorModal({
             </Button>
           )}
 
+          {/* Ações Google (conta própria do usuário): Salvar no Drive + Google Agenda */}
+          {driveConnected === false ? (
+            <ConnectorButton toolkit="googledrive" name="Conectar sua conta Google" />
+          ) : (
+            <Button
+              size="sm"
+              disabled={isSavingToDrive}
+              onClick={handleSaveLessonToDrive}
+              className="text-xs font-bold border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 rounded-xl shadow-2xs gap-1.5 transition-all dark:bg-emerald-950/70 dark:border-emerald-700 dark:text-emerald-200 hidden sm:flex"
+              title="Salvar a aula atual como documento na pasta MudarCurso do seu Google Drive"
+            >
+              <CloudUpload className="h-3.5 w-3.5" />
+              <span>{isSavingToDrive ? 'Enviando...' : 'Salvar no Drive'}</span>
+            </Button>
+          )}
+
+          <Button
+            size="sm"
+            onClick={() => setCalendarPanelOpen(true)}
+            className="text-xs font-bold border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 rounded-xl shadow-2xs gap-1.5 transition-all dark:bg-blue-950/70 dark:border-blue-700 dark:text-blue-200 hidden sm:flex"
+            title="Agendar revisão da aula e ver compromissos na sua Google Agenda"
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            <span>Google Agenda</span>
+          </Button>
+
           {/* Botão Salvar Principal (Idêntico ao botão Salvar roxo da captura) */}
           <Button
             size="sm"
@@ -1988,9 +2117,16 @@ export function MagicAuthorModal({
           })
           setActiveCtLabsTab('conteudo')
         }}
-        onApplyFormat={(fmt) => {
-          toast.info(`Formatação "${fmt}" aplicada ao bloco selecionado`)
-        }}
+      />
+
+      {/* Painel Google Agenda: eventos reais na agenda do usuário conectado */}
+      <GoogleCalendarPanelModal
+        open={calendarPanelOpen}
+        onOpenChange={setCalendarPanelOpen}
+        currentTitle={`${activeModule.title || 'Aula'} - ${
+          currentCourseTitle || currentCourseSlug || courseSlug || 'MudarCurso'
+        }`}
+        activeSpace="magic-author"
       />
 
       {/* ÁREA PRINCIPAL: Sidebar Esquerda de Módulos + Área Central com Hero Lilás e Conteúdo */}
@@ -2266,10 +2402,210 @@ export function MagicAuthorModal({
             </div>
           )}
 
+          {/* ABA: SCORM / LINKS — inserir bloco de link real (pacote SCORM ou link externo) */}
+          {(activeCtLabsTab === 'scorm' || activeCtLabsTab === 'links') && (
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-3xl w-full mx-auto space-y-4">
+              <h3 className="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
+                <span>{activeCtLabsTab === 'scorm' ? '📦' : '🔗'}</span>
+                <span>{activeCtLabsTab === 'scorm' ? 'Pacote SCORM' : 'Links Externos'}</span>
+              </h3>
+              <div className="p-5 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-white dark:bg-slate-900 space-y-3">
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {activeCtLabsTab === 'scorm'
+                    ? 'Informe a URL do pacote/aula SCORM hospedada externamente. Um bloco de acesso será inserido na aula e aberto pelo aluno no player.'
+                    : 'Insira um bloco de link/CTA com rótulo e destino. O aluno acessa pelo player da aula.'}
+                </p>
+                <div>
+                  <label
+                    htmlFor="magic-author-link-label"
+                    className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+                  >
+                    Rótulo do link
+                  </label>
+                  <Input
+                    id="magic-author-link-label"
+                    value={embedLinkLabel}
+                    onChange={(e) => setEmbedLinkLabel(e.target.value)}
+                    placeholder={
+                      activeCtLabsTab === 'scorm' ? 'Abrir Pacote SCORM' : 'Acessar material'
+                    }
+                    className="h-10 text-xs rounded-xl"
+                    autoComplete="off"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="magic-author-link-url"
+                    className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+                  >
+                    URL de destino
+                  </label>
+                  <Input
+                    id="magic-author-link-url"
+                    type="url"
+                    value={embedLinkUrl}
+                    onChange={(e) => setEmbedLinkUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="h-10 text-xs rounded-xl"
+                    autoComplete="off"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  disabled={!embedLinkUrl.trim()}
+                  onClick={handleInsertEmbedLink}
+                  className="min-h-11 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl"
+                >
+                  Inserir bloco de link
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* ABA: TAGS — etiquetas reais gravadas no registro da aula */}
+          {activeCtLabsTab === 'tags' && (
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-3xl w-full mx-auto space-y-4">
+              <h3 className="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
+                <span>🏷️</span>
+                <span>Tags da Aula</span>
+              </h3>
+              {targetLesson ? (
+                <div className="p-5 rounded-2xl border border-violet-200 dark:border-violet-900/60 bg-white dark:bg-slate-900 space-y-3">
+                  <p className="text-xs text-muted-foreground">
+                    Etiquetas salvas no registro da aula{' '}
+                    <strong>{targetLesson.title || 'sem título'}</strong>.
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const v = tagInput.trim()
+                      if (!v) return
+                      if (!lessonTags.includes(v)) setLessonTags([...lessonTags, v])
+                      setTagInput('')
+                    }}
+                    className="flex gap-2"
+                  >
+                    <Input
+                      id="magic-author-tag-input"
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      placeholder="Nova tag (ex.: revisão, prova final)"
+                      className="h-10 text-xs rounded-xl flex-1"
+                      autoComplete="off"
+                    />
+                    <Button
+                      type="submit"
+                      className="min-h-11 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl"
+                    >
+                      Adicionar
+                    </Button>
+                  </form>
+                  {lessonTags.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {lessonTags.map((t) => (
+                        <span
+                          key={t}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-violet-50 border border-violet-200 text-violet-700 text-xs font-semibold dark:bg-violet-950/40 dark:border-violet-800 dark:text-violet-300"
+                        >
+                          {t}
+                          <button
+                            type="button"
+                            aria-label={`Remover tag ${t}`}
+                            onClick={() => setLessonTags(lessonTags.filter((x) => x !== t))}
+                            className="h-6 w-6 rounded-full flex items-center justify-center text-violet-500 hover:text-violet-800 dark:hover:text-white"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">Nenhuma tag ainda.</p>
+                  )}
+                  <Button
+                    type="button"
+                    disabled={isSavingTags}
+                    onClick={handleSaveLessonTags}
+                    className="min-h-11 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl"
+                  >
+                    {isSavingTags ? 'Salvando...' : 'Salvar Tags na Aula'}
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center p-8 text-center space-y-3">
+                  <div className="h-16 w-16 rounded-3xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center text-2xl shadow-xs">
+                    🏷️
+                  </div>
+                  <p className="text-xs text-muted-foreground max-w-sm">
+                    Tags são gravadas por aula. Abra o MagicAuthor a partir de uma aula específica
+                    (Editor Avançado de Aula) para editar as etiquetas.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveCtLabsTab('conteudo')}
+                    className="min-h-11 text-xs font-bold rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50"
+                  >
+                    Voltar para o Editor de Conteúdo
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ABA: LAB AULAS — lista real de aulas com abertura no player */}
+          {activeCtLabsTab === 'lab_aulas' && (
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-3xl w-full mx-auto space-y-3">
+              <h3 className="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
+                <span>🎓</span>
+                <span>Aulas do Lab ({lessons.length})</span>
+              </h3>
+              {lessons.length === 0 ? (
+                <div className="flex flex-col items-center justify-center p-8 text-center space-y-3">
+                  <p className="text-xs text-muted-foreground max-w-sm">
+                    Nenhuma aula criada ainda para este curso.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveCtLabsTab('conteudo')}
+                    className="min-h-11 text-xs font-bold rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50"
+                  >
+                    Criar conteúdo da aula
+                  </Button>
+                </div>
+              ) : (
+                lessons.map((l) => (
+                  <div
+                    key={l.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-800 dark:text-white truncate">
+                        {l.title || 'Aula sem título'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {(l as any).description || 'Sem descrição'}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => onOpenRealPlayer?.(l)}
+                      className="min-h-11 shrink-0 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl"
+                    >
+                      Abrir
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
           {/* OUTRAS ABAS COM ESTADO AMIGÁVEL ("Em breve") */}
-          {['apresentacao', 'scorm', 'links', 'midia', 'tags', 'lab_aulas', 'notas'].includes(
-            activeCtLabsTab,
-          ) && (
+          {['apresentacao', 'midia', 'notas'].includes(activeCtLabsTab) && (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3 my-auto">
               <div className="h-16 w-16 rounded-3xl bg-violet-100 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center text-2xl shadow-xs">
                 🚀
@@ -2287,7 +2623,7 @@ export function MagicAuthorModal({
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveCtLabsTab('conteudo')}
-                className="text-xs font-bold rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50"
+                className="min-h-11 text-xs font-bold rounded-xl border-violet-300 text-violet-700 hover:bg-violet-50"
               >
                 Voltar para o Editor de Conteúdo
               </Button>
