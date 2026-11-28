@@ -75,6 +75,19 @@ export interface PortalForumThemeConfig {
   showRepliesCount: boolean
 }
 
+export interface PortalPrintedMaterialData {
+  schoolName?: string
+  instructorName?: string
+  studentName?: string
+  courseTitle?: string
+  date?: string
+  cityState?: string
+  contactPhone?: string
+  contactEmail?: string
+  additionalText?: string
+  workloadHours?: number
+}
+
 export interface PortalGlobalConfig {
   appearance: {
     accentColor: string // Ex: #6B03ED
@@ -97,6 +110,7 @@ export interface PortalGlobalConfig {
   navigation: PortalNavItemConfig[]
   sections: PortalSectionVisibilityConfig[]
   logoStudio: PortalLogoStudioConfig
+  printed_materials?: PortalPrintedMaterialData
   external_lms_webhook?: string
   updated_at?: string
 }
@@ -354,6 +368,20 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
   updated_at: new Date().toISOString(),
 }
 
+export const DEFAULT_PORTAL_PRINTED_MATERIALS: PortalPrintedMaterialData = {
+  schoolName: 'Comunidade MudarCurso',
+  instructorName: 'Prof. Ronaldo Conectinove',
+  studentName: 'Lucas Oliveira Santos',
+  courseTitle: 'Formação Completa em Informática & Práticas Digitais',
+  date: '',
+  cityState: 'Ji-Paraná - RO',
+  contactPhone: '(69) 99268-6170',
+  contactEmail: 'oi@mudarcurso.com.br',
+  additionalText:
+    'Turma de aceleração profissional com foco em renda rápida e ferramentas do mercado de trabalho.',
+  workloadHours: 60,
+}
+
 const SETTING_KEY = 'portal_config'
 const LOCAL_STORAGE_KEY = 'mc_portal_global_config'
 let cachedPortalConfig: PortalGlobalConfig | null = null
@@ -503,6 +531,10 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
         logoStudio: {
           ...DEFAULT_PORTAL_CONFIG.logoStudio,
           ...(parsed.logoStudio || {}),
+        },
+        printed_materials: {
+          ...DEFAULT_PORTAL_PRINTED_MATERIALS,
+          ...(parsed.printed_materials || {}),
         },
         external_lms_webhook:
           typeof parsed.external_lms_webhook === 'string'

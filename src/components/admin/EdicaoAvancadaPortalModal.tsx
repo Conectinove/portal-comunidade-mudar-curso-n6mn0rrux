@@ -20,6 +20,7 @@ import {
   getPortalConfig,
   savePortalConfig,
   DEFAULT_PORTAL_CONFIG,
+  DEFAULT_PORTAL_PRINTED_MATERIALS,
   type PortalGlobalConfig,
 } from '@/services/portalConfigService'
 import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'
@@ -103,19 +104,13 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
   // Estado da aba Materiais Impressos
   const [selectedTemplateId, setSelectedTemplateId] =
     useState<PrintedMaterialTemplate['id']>('certificado')
-  const [materialData, setMaterialData] = useState<PrintedMaterialData>({
-    schoolName: 'Comunidade MudarCurso',
-    instructorName: 'Prof. Ronaldo Conectinove',
-    studentName: 'Lucas Oliveira Santos',
-    courseTitle: 'Formação Completa em Informática & Práticas Digitais',
-    date: new Date().toLocaleDateString('pt-BR'),
-    cityState: 'Ji-Paraná - RO',
-    contactPhone: '(69) 99268-6170',
-    contactEmail: 'oi@mudarcurso.com.br',
-    additionalText:
-      'Turma de aceleração profissional com foco em renda rápida e ferramentas do mercado de trabalho.',
-    workloadHours: 60,
-  })
+  const [materialData, setMaterialData] = useState<PrintedMaterialData>(
+    () =>
+      ({
+        ...DEFAULT_PORTAL_PRINTED_MATERIALS,
+        date: new Date().toLocaleDateString('pt-BR'),
+      }) as PrintedMaterialData,
+  )
 
   // Canvas / Logo preview ref
   const logoCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -132,12 +127,24 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
         if (!mounted) return
         setConfig(cfg)
         setEmailMarketingConfig(emCfg)
-        setMaterialData((prev) => ({
-          ...prev,
-          schoolName: cfg.identity?.portalName || prev.schoolName,
-          contactPhone: cfg.identity?.contactPhone || prev.contactPhone,
-          contactEmail: cfg.identity?.contactEmail || prev.contactEmail,
-        }))
+        setMaterialData((prev) => {
+          const saved = cfg.printed_materials || {}
+          const hasSaved = Object.keys(saved).length > 0
+          return {
+            ...prev,
+            ...saved,
+            // Fallback: derivar dos dados de identidade quando nada foi salvo ainda
+            schoolName: hasSaved
+              ? saved.schoolName || prev.schoolName
+              : cfg.identity?.portalName || prev.schoolName,
+            contactPhone: hasSaved
+              ? saved.contactPhone || prev.contactPhone
+              : cfg.identity?.contactPhone || prev.contactPhone,
+            contactEmail: hasSaved
+              ? saved.contactEmail || prev.contactEmail
+              : cfg.identity?.contactEmail || prev.contactEmail,
+          }
+        })
       })
       .catch((err) => console.warn('Erro ao carregar dados:', err))
       .finally(() => {
@@ -244,12 +251,12 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
     activeTab,
   ])
 
-  // Salvar tudo
+  // Salvar tudo (inclui os dados do material impresso da aba Materiais)
   const handleSaveAll = async () => {
     setSaving(true)
     try {
       const [res, emRes] = await Promise.all([
-        savePortalConfig(config),
+        savePortalConfig({ ...config, printed_materials: { ...materialData } }),
         saveEmailMarketingConfig(emailMarketingConfig),
       ])
       if (res.success || emRes.success) {
@@ -387,6 +394,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
       const updatedConfig: PortalGlobalConfig = {
         ...config,
+        printed_materials: { ...materialData },
         identity: {
           ...config.identity,
           faviconUrl: logoStudio.syncFavicon ? logoUrlToApply : config.identity?.faviconUrl,
@@ -550,7 +558,14 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setConfig(DEFAULT_PORTAL_CONFIG)
+                  setConfig({
+                    ...DEFAULT_PORTAL_CONFIG,
+                    printed_materials: { ...DEFAULT_PORTAL_PRINTED_MATERIALS },
+                  })
+                  setMaterialData({
+                    ...DEFAULT_PORTAL_PRINTED_MATERIALS,
+                    date: new Date().toLocaleDateString('pt-BR'),
+                  })
                   toast({
                     title: 'Valores Padrão Restaurados',
                     description: 'Clique em Salvar para persistir.',

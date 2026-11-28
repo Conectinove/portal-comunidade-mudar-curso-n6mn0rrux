@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router-dom'
-import { Link } from 'react-router-dom'
+import { useLocation, Link } from 'react-router-dom'
 import {
   Palette,
   FileBarChart,
@@ -19,10 +18,12 @@ import {
   KeyRound,
   Lock,
   Settings2,
+  ShieldCheck,
+  Wand2,
+  ArrowLeft,
 } from 'lucide-react'
-
 import { cn } from '@/lib/utils'
-import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -45,6 +46,7 @@ import {
   type AdminSectionState,
 } from '@/lib/adminSettingsClient'
 import pb from '@/lib/pocketbase/client'
+import { EdicaoAvancadaPortalModal } from '@/components/admin/EdicaoAvancadaPortalModal'
 import {
   AparenciaPanel,
   BoletimPanel,
@@ -183,6 +185,7 @@ export default function Configuracoes() {
   const [active, setActive] = useState<SectionId>('whatsapp')
   const [accessOk, setAccessOk] = useState<boolean | null>(null)
   const [isMaster, setIsMaster] = useState(false)
+  const [advancedPortalOpen, setAdvancedPortalOpen] = useState(false)
 
   // deep-link ?section=whatsapp
   useEffect(() => {
@@ -209,14 +212,20 @@ export default function Configuracoes() {
 
   if (!accessOk) {
     return (
-      <div className="grid min-h-64 place-items-center rounded-2xl border border-amber-200 bg-amber-50/50 p-8 text-center dark:border-amber-900/50 dark:bg-amber-950/10">
-        <div>
-          <Lock className="mx-auto h-8 w-8 text-amber-500" />
-          <h2 className="mt-2 text-base font-black text-foreground">Acesso restrito</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Esta central de configurações é exclusiva para administradores do portal.
-          </p>
-        </div>
+      <div className="mx-auto w-full max-w-6xl p-4 pb-16 md:p-6">
+        <EmptyState
+          icon={<Lock className="h-10 w-10 text-amber-500" />}
+          title="Acesso restrito"
+          description="Esta central de configurações é exclusiva para administradores do portal. Se você acredita que deveria ter acesso, fale com o Admin Master da sua equipe."
+          action={
+            <Button asChild variant="outline" className="min-h-[44px]">
+              <Link to="/comunidade">
+                <ArrowLeft className="mr-2 h-4 w-4" /> Voltar para a comunidade
+              </Link>
+            </Button>
+          }
+          className="min-h-[50vh] justify-center"
+        />
       </div>
     )
   }
@@ -242,6 +251,37 @@ export default function Configuracoes() {
           </Badge>
         )}
       </div>
+
+      {/* Edição Avançada do Portal — Admin Master */}
+      {isMaster && (
+        <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-600/5 via-purple-600/5 to-pink-600/5 p-5 dark:border-violet-900/50">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-pink-600 text-white shadow-sm">
+                <Wand2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-black text-foreground">
+                  Edição Avançada do Portal
+                  <Badge className="bg-violet-100 text-[10px] font-extrabold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                    Admin Master
+                  </Badge>
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Personalização global de aparência, identidade oficial, estúdio de logos,
+                  navegação, fórum e materiais impressos.
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={() => setAdvancedPortalOpen(true)}
+              className="min-h-[44px] shrink-0 bg-gradient-to-r from-violet-600 to-pink-600 text-xs font-extrabold text-white shadow-sm"
+            >
+              <Wand2 className="mr-2 h-4 w-4" /> Abrir Editor Avançado
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-5 lg:flex-row">
         {/* Menu lateral */}
@@ -300,6 +340,15 @@ export default function Configuracoes() {
           )}
         </div>
       </div>
+
+      {/* Editor Avançado do Portal (Admin Master) */}
+      {isMaster && (
+        <EdicaoAvancadaPortalModal
+          open={advancedPortalOpen}
+          onOpenChange={setAdvancedPortalOpen}
+          onSaved={() => toast.success('Configurações do portal atualizadas!')}
+        />
+      )}
     </div>
   )
 }
