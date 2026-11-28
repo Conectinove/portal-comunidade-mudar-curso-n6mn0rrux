@@ -130,9 +130,7 @@ export async function createTrackInPortal(
     description,
     category: 'Geral',
     level: 'Todos os níveis',
-    courses: track.modules.length
-      ? [{ id: '', title: track.title }]
-      : [],
+    courses: track.modules.length ? [{ id: '', title: track.title }] : [],
     user: authorId,
     active: true,
     is_ai_generated: true,
@@ -182,7 +180,8 @@ export async function createTrackInPortal(
         published: true,
         description: objectives,
         content:
-          objectives || `Aula da trilha "${track.title}" gerada pelo Segundo Cérebro · MagicAuthor.`,
+          objectives ||
+          `Aula da trilha "${track.title}" gerada pelo Segundo Cérebro · MagicAuthor.`,
       })
       lessonsCreated++
     }
