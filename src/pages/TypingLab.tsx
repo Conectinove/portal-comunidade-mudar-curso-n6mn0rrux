@@ -96,6 +96,9 @@ import { TypingGoalModal } from '@/components/student/TypingGoalModal'
 import { ImportPerformanceModal } from '@/components/student/ImportPerformanceModal'
 import { getUserTypingGoal, type TypingGoalData } from '@/services/typingGoalsService'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Switch } from '@/components/ui/switch'
+import { Label } from '@/components/ui/label'
+import { EmptyState } from '@/components/design/PortalPrimitives'
 import { evaluateAndAwardBadges } from '@/services/badgeService'
 import { evaluateTypingChallenges } from '@/services/challengesService'
 import { LabMechanicsHud } from '@/components/typing/LabMechanicsHud'
@@ -2074,6 +2077,282 @@ export default function TypingLabPage() {
               {canManageTypingTexts && (
                 <TypingTextsAdminSection onTextsChanged={() => loadData()} />
               )}
+            </div>
+          )}
+
+          {/* Aba Modo Corrida — mesma máquina de sessão da prática, com duração fixa de 60s */}
+          {activeTab === 'corrida' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTab('praticar')}
+                  className={touchTarget + ' text-violet-600 hover:text-violet-700'}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Voltar à Prática Livre</span>
+                </Button>
+                <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
+                  Corrida
+                </Badge>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-[20px] border border-amber-200 dark:border-amber-900/50 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Timer className="w-5 h-5 text-amber-600" />
+                    <h3 className="text-base font-black text-neutral-900 dark:text-white">
+                      Corrida de 60 segundos
+                    </h3>
+                  </div>
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                    A mesma máquina de sessão da prática, com cronômetro fixo de 60s. Um texto da
+                    biblioteca é carregado e você corre contra o relógio: máxima distância com
+                    precisão.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const material =
+                        materials.find((m) => m.id === selectedMaterialId) || materials[0]
+                      if (!material) {
+                        toast.error('Nenhum texto disponível. Crie um texto na Gestão de Textos.')
+                        return
+                      }
+                      handleSelectMaterial(material.id)
+                      setSessionDurationSeconds(60)
+                      setActiveTab('praticar')
+                      resetPractice()
+                      toast.success('Corrida de 60s preparada! Clique em Iniciar para largar.')
+                    }}
+                    className="min-h-[44px] sm:min-h-[36px] rounded-xl text-xs font-black gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-xs"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Preparar corrida de 60s</span>
+                  </Button>
+                </div>
+                <div className="rounded-[20px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Gauge className="w-5 h-5 text-violet-600" />
+                    <h3 className="text-base font-black text-neutral-900 dark:text-white">
+                      Corrida Livre
+                    </h3>
+                  </div>
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                    Usa a duração configurada do laboratório ({sessionDurationSeconds}s) e o texto
+                    selecionado no seletor de materiais. Ideal para treinos com meta própria.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const material =
+                        materials.find((m) => m.id === selectedMaterialId) || materials[0]
+                      if (!material) {
+                        toast.error('Nenhum texto disponível. Crie um texto na Gestão de Textos.')
+                        return
+                      }
+                      handleSelectMaterial(material.id)
+                      setActiveTab('praticar')
+                      resetPractice()
+                      toast.success(
+                        `Corrida livre de ${sessionDurationSeconds}s preparada! Clique em Iniciar.`,
+                      )
+                    }}
+                    className="min-h-[44px] sm:min-h-[36px] rounded-xl text-xs font-bold gap-1.5 border-violet-300 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Preparar corrida livre</span>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Aba Curso 30 Dias — plano diário gerado a partir dos materiais reais da biblioteca */}
+          {activeTab === 'curso' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTab('praticar')}
+                  className={touchTarget + ' text-violet-600 hover:text-violet-700'}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Voltar à Prática Livre</span>
+                </Button>
+                <Badge className="bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 text-[10px] font-bold">
+                  Curso 30 Dias
+                </Badge>
+              </div>
+              {materials.length === 0 ? (
+                <EmptyState
+                  title="Biblioteca sem textos ainda"
+                  description="O plano de 30 dias é montado com os textos reais do laboratório. Assim que houver textos cadastrados, cada dia recebe um treino guiado."
+                  action={
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        setActiveTab(canManageTypingTexts ? 'gestao_textos' : 'nivelamento')
+                      }
+                      className="h-9 min-h-[44px] sm:min-h-[36px] rounded-xl text-xs font-bold gap-1.5"
+                    >
+                      {canManageTypingTexts ? 'Cadastrar textos' : 'Ver Nivelamento'}
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    Plano de 30 dias montado com os {materials.length} texto(s) reais da biblioteca
+                    — clique em um dia para carregar o treino.
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                    {Array.from({ length: 30 }, (_, i) => {
+                      const material = materials[i % materials.length]
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => {
+                            handleSelectMaterial(material.id)
+                            setActiveTab('praticar')
+                            resetPractice()
+                            toast.success(`Dia ${i + 1} carregado: ${material.title}`)
+                          }}
+                          className="text-left min-h-[44px] rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3 hover:border-violet-400 dark:hover:border-violet-600 transition focus-visible:ring-2 focus-visible:ring-violet-500"
+                        >
+                          <span className="text-[10px] font-black uppercase tracking-wide text-violet-600 dark:text-violet-400">
+                            Dia {i + 1}
+                          </span>
+                          <p className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">
+                            {material.title}
+                          </p>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Aba Config. Teclado — ajustes ao vivo do motor de prática */}
+          {activeTab === 'teclado' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTab('praticar')}
+                  className={touchTarget + ' text-violet-600 hover:text-violet-700'}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Voltar à Prática Livre</span>
+                </Button>
+                <Badge className="bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 text-[10px] font-bold">
+                  Config. Teclado
+                </Badge>
+              </div>
+              <div className="rounded-[20px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 sm:p-6 space-y-5 max-w-2xl">
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="lab-switch-keyboard" className="text-xs font-bold">
+                    Teclado virtual visível
+                  </Label>
+                  <Switch
+                    id="lab-switch-keyboard"
+                    checked={showKeyboard}
+                    onCheckedChange={setShowKeyboard}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="lab-switch-highlight" className="text-xs font-bold">
+                    Destacar próxima tecla
+                  </Label>
+                  <Switch
+                    id="lab-switch-highlight"
+                    checked={highlightKey}
+                    onCheckedChange={setHighlightKey}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="lab-switch-livewpm" className="text-xs font-bold">
+                    WPM em tempo real
+                  </Label>
+                  <Switch
+                    id="lab-switch-livewpm"
+                    checked={liveWpmEnabled}
+                    onCheckedChange={setLiveWpmEnabled}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="lab-switch-penalty" className="text-xs font-bold">
+                    Penalidade de backspace
+                  </Label>
+                  <Switch
+                    id="lab-switch-penalty"
+                    checked={backspacePenaltyEnabled}
+                    onCheckedChange={setBackspacePenaltyEnabled}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="lab-switch-sound" className="text-xs font-bold">
+                    Som de digitação
+                  </Label>
+                  <Switch
+                    id="lab-switch-sound"
+                    checked={soundEnabled}
+                    onCheckedChange={setSoundEnabled}
+                  />
+                </div>
+                {soundEnabled && (
+                  <div className="flex items-center gap-3">
+                    <Label htmlFor="lab-volume" className="text-xs font-bold shrink-0">
+                      Volume
+                    </Label>
+                    <input
+                      id="lab-volume"
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={soundVolume}
+                      onChange={(e) => setSoundVolume(Number(e.target.value))}
+                      className="flex-1 accent-violet-600"
+                    />
+                    <span className="text-xs font-bold text-neutral-500 w-8 text-right">
+                      {soundVolume}%
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 pt-1 border-t border-neutral-100 dark:border-neutral-800">
+                  <span className="text-xs font-bold shrink-0">Layout:</span>
+                  {(['ABNT2', 'US'] as const).map((layout) => (
+                    <Button
+                      key={layout}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-pressed={keyboardLayout === layout}
+                      onClick={() => setKeyboardLayout(layout)}
+                      className={
+                        touchTarget +
+                        (keyboardLayout === layout
+                          ? ' border-violet-400 text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40'
+                          : '')
+                      }
+                    >
+                      {layout}
+                    </Button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
