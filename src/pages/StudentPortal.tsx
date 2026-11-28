@@ -129,7 +129,6 @@ import { StudentWeeklyGoalCard } from '@/components/student/StudentWeeklyGoalCar
 import { StudentXpEvolutionChart } from '@/components/student/StudentXpEvolutionChart'
 import { StudentDisciplineRecommendations } from '@/components/student/StudentDisciplineRecommendations'
 import { StudentClassCalendar } from '@/components/student/StudentClassCalendar'
-import { StudentCompetencyReportCard } from '@/components/student/StudentCompetencyReportCard'
 import { StudentGoogleCalendarPanel } from '@/components/student/StudentGoogleCalendarPanel'
 import { Calendar as CalendarCheckIcon } from 'lucide-react'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
@@ -1203,7 +1202,7 @@ export default function StudentPortal() {
                       {/* Grid dos Cards de Atalhos com Suporte a Drag-and-drop e Setinhas */}
                       {visibleShortcuts.length === 0 ? (
                         <EmptyState
-                          icon={SlidersHorizontal}
+                          icon={<SlidersHorizontal className="h-5 w-5 text-violet-600" />}
                           title="Nenhum atalho visível no momento"
                           description="Ative atalhos existentes ou crie novos para acessar rapidamente suas seções favoritas."
                           action={
@@ -1592,12 +1591,11 @@ export default function StudentPortal() {
                                 </div>
                               ))
                             ) : (
-                              <EditableInlineText
-                                value={portalConfig?.emptyAulasText || upcomingLessonsText}
-                                onSave={(val) => handleUpdateText('emptyAulasText', val)}
-                                isEditMode={canEditAdvanced && advancedEditMode}
-                                tag="p"
-                                className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 leading-relaxed"
+                              <EmptyState
+                                icon={<BookOpen className="h-5 w-5 text-violet-600" />}
+                                title="Nenhuma aula agendada por aqui"
+                                description={upcomingLessonsText}
+                                className="border-dashed bg-violet-50/50 px-4 py-5 dark:border-zinc-700 dark:bg-zinc-900/50"
                               />
                             )}
                           </div>
