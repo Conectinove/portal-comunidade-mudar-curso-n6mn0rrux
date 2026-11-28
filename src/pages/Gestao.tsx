@@ -69,6 +69,10 @@ import type { NewsItemRecord } from '@/lib/news'
 import { GestaoPremiosTab } from '@/components/admin/GestaoPremiosTab'
 import { GestaoTrilhasTab } from '@/components/admin/GestaoTrilhasTab'
 import { GestaoFinanceiroTab } from '@/components/admin/GestaoFinanceiroTab'
+import { FinanceiroPeriodoCursoSection } from '@/components/admin/FinanceiroPeriodoCursoSection'
+import { GoogleAdsTrackerSection } from '@/components/admin/GoogleAdsTrackerSection'
+import { ReportsAccessControlSection } from '@/components/admin/ReportsAccessControlSection'
+import { SalesFunnelRefinedSection } from '@/components/admin/SalesFunnelRefinedSection'
 import { Activity, Trophy, Route, Gift, Newspaper } from 'lucide-react'
 import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
 import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompanhamentoTab'
@@ -1724,11 +1728,11 @@ export default function Gestao() {
         {/* ABA DASHBOARD CONVERSÃO & ROI POR CANAL */}
         {/* ============================================================== */}
         {(isAdmin || isVendedor) && (
-          <TabsContent value="dashboard-conversao" className="space-y-6">
-            <DashboardConversaoView />
+          <TabsContent value="metricas-uso" className="space-y-6">
+            <AdminMetricasUsoTab />
+            <GoogleAdsTrackerSection user={user} />
           </TabsContent>
         )}
-
         {(isAdmin || isVendedor) && (
           <TabsContent value="roi-canal" className="space-y-6">
             <DashboardConversaoView />
@@ -2814,6 +2818,7 @@ export default function Gestao() {
         {/* ============================================================== */}
         {isAdmin && (
           <TabsContent value="financeiro" className="space-y-6">
+            <FinanceiroPeriodoCursoSection user={user} />
             <GestaoFinanceiroTab />
           </TabsContent>
         )}
@@ -2860,6 +2865,7 @@ export default function Gestao() {
         {(isAdmin || isVendedor) && (
           <TabsContent value="funil-conversao" className="space-y-6">
             <AdminConversionFunnelTab />
+            <SalesFunnelRefinedSection user={user} />
           </TabsContent>
         )}
 
@@ -3060,6 +3066,25 @@ export default function Gestao() {
         {(isAdmin || isVendedor || isProfessor) && (
           <TabsContent value="metricas-uso" className="space-y-6">
             <AdminMetricasUsoTab />
+            <GoogleAdsTrackerSection user={user} />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA GOOGLE ADS NO TRACKER (GATED POR PERMISSÃO, DADOS REAIS)  */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="google-ads-tracker" className="space-y-6">
+            <GoogleAdsTrackerSection user={user} />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA ACESSO AOS RELATÓRIOS POR PERFIL (ADMIN MASTER)           */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="relatorios-acesso" className="space-y-6">
+            <ReportsAccessControlSection user={user} courses={courses} />
           </TabsContent>
         )}
 
