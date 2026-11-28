@@ -27,15 +27,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const token = pocketbase.authStore.token
   if (!token) throw new Error('Faça login como administrador para gerenciar tokens MCP.')
 
-  if (method === 'GET') {
-    return pocketbase.send<T>(path, { headers: { Authorization: token } })
-  }
-
   try {
-    // pb.send POSTa por padrão contra o baseUrl do PocketBase (backend correto).
+    // pb.send aponta para o baseUrl do PocketBase (backend correto — evita 405 do host estático).
     return await pocketbase.send<T>(path, {
+      method,
       headers: { Authorization: token },
-      body: (body ?? {}) as Record<string, unknown>,
+      ...(method !== 'GET' ? { body: (body ?? {}) as Record<string, unknown> } : {}),
     })
   } catch (err) {
     throw normalizePbError(err)
@@ -65,9 +62,8 @@ export const mcpTokensService = {
   },
 }
 
-/** URL pública do servidor MCP do portal. */
-export const MCP_SERVER_URL =
-  'https://portal-comunidade-mudar-curso-93990.shrd03.internal.goskip.dev/backend/v1/mcp'
+/** URL pública do servidor MCP do portal — sempre a mesma base do backend PocketBase em uso. */
+export const MCP_SERVER_URL = `${pocketbase.baseUrl}/backend/v1/mcp`
 
 /** Catálogo das ferramentas expostas pelo servidor MCP (para a UI). */
 export interface McpToolInfo {
