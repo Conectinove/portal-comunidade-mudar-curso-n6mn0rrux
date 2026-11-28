@@ -48,6 +48,17 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { EmptyState } from '@/components/design/PortalPrimitives'
+import {
+  listCoupons,
+  createCoupon,
+  listReferrals,
+  listNpsResponses,
+  type CrmCoupon,
+  type CrmReferral,
+  type CrmNpsResponse,
+} from '@/services/crmService'
+import pb from '@/lib/pocketbase/client'
 import { ListaMatriculas } from './ListaMatriculas'
 import { DashboardConversaoView } from './DashboardConversaoView'
 import { PortalVendasOverview } from './PortalVendasOverview'
@@ -128,19 +139,19 @@ export function PortalVendas({
   const [searchQuery, setSearchQuery] = useState('')
   const [fabOpen, setFabOpen] = useState(false)
 
-  // KPIs dinâmicos do banco
+  // KPIs dinâmicos do banco (estado inicial honesto: zeros até o banco responder)
   const [kpis, setKpis] = useState<CrmKpiSummary>({
-    totalAlunos: 1,
-    totalMatriculas: 98,
-    totalReceita: 2699,
-    taxaConversao: 32,
-    cac: 87.5,
-    ltv: 2340,
-    ticketMedio: 497,
-    metaMensalValor: 1999,
-    metaMensalTotal: 50000,
-    metaMensalPorcentagem: 4,
-    leadsCount: 936,
+    totalAlunos: 0,
+    totalMatriculas: 0,
+    totalReceita: 0,
+    taxaConversao: 0,
+    cac: 0,
+    ltv: 0,
+    ticketMedio: 0,
+    metaMensalValor: 0,
+    metaMensalTotal: 0,
+    metaMensalPorcentagem: 0,
+    leadsCount: 0,
   })
 
   // Hero roxo editável
@@ -157,6 +168,20 @@ export function PortalVendas({
   const [leads, setLeads] = useState<CrmLead[]>([])
   const [sales, setSales] = useState<CrmSale[]>([])
   const [campaigns, setCampaigns] = useState<CrmCampaign[]>([])
+  const [coupons, setCoupons] = useState<CrmCoupon[]>([])
+  const [referrals, setReferrals] = useState<CrmReferral[]>([])
+  const [npsResponses, setNpsResponses] = useState<CrmNpsResponse[]>([])
+  const [apiLatency, setApiLatency] = useState<number | null>(null)
+  const [loadingData, setLoadingData] = useState(true)
+
+  // Modal de criar cupom (ação real na coleção coupons)
+  const [couponModalOpen, setCouponModalOpen] = useState(false)
+  const [couponCode, setCouponCode] = useState('')
+  const [couponDesc, setCouponDesc] = useState('')
+  const [couponType, setCouponType] = useState<'percentage' | 'fixed'>('percentage')
+  const [couponValue, setCouponValue] = useState('20')
+  const [couponMax, setCouponMax] = useState('100')
+  const [savingCoupon, setSavingCoupon] = useState(false)
 
   // Formulário Rápido de Novo Lead
   const [newLeadNome, setNewLeadNome] = useState('')
@@ -180,22 +205,34 @@ export function PortalVendas({
 
   // Carregar dados reais
   const loadAllData = async () => {
+    setLoadingData(true)
     try {
-      const [kpiRes, heroSettings, leadsRes, salesRes, campsRes] = await Promise.all([
-        getCrmKpiSummary(),
-        getVendasHeroSettings(),
-        listCrmLeads(),
-        listCrmSales(),
-        listCrmCampaigns(),
-      ])
+      const t0 = performance.now()
+      const [kpiRes, heroSettings, leadsRes, salesRes, campsRes, couponsRes, referralsRes, npsRes] =
+        await Promise.all([
+          getCrmKpiSummary(),
+          getVendasHeroSettings(),
+          listCrmLeads(),
+          listCrmSales(),
+          listCrmCampaigns(),
+          listCoupons(),
+          listReferrals(),
+          listNpsResponses(),
+        ])
       setKpis(kpiRes)
       setHeroTitle(heroSettings.titulo)
       setHeroSubtitle(heroSettings.subtitulo)
       setLeads(leadsRes)
       setSales(salesRes)
       setCampaigns(campsRes)
+      setCoupons(couponsRes)
+      setReferrals(referralsRes)
+      setNpsResponses(npsRes)
+      setApiLatency(Math.round(performance.now() - t0))
     } catch (e) {
       console.warn('Erro ao carregar dados do CRM:', e)
+    } finally {
+      setLoadingData(false)
     }
   }
 
@@ -287,6 +324,81 @@ export function PortalVendas({
     }
   }
 
+  // Criar cupom real na coleção coupons
+  const handleSubmitCoupon = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!couponCode.trim()) {
+      toast.error('Informe o código do cupom')
+      return
+    }
+    try {
+      setSavingCoupon(true)
+      await createCoupon({
+        code: couponCode.trim(),
+        description: couponDesc.trim(),
+        discount_type: couponType,
+        discount_value: Number(couponValue) || 0,
+        max_uses: Number(couponMax) || 0,
+      })
+      toast.success('Cupom criado com sucesso!')
+      setCouponModalOpen(false)
+      setCouponCode('')
+      setCouponDesc('')
+      loadAllData()
+    } catch (e: any) {
+      toast.error('Erro ao criar cupom: ' + (e?.message || 'falha'))
+    } finally {
+      setSavingCoupon(false)
+    }
+  }
+
+  // Derivados reais (sem número inventado)
+  const newLeadsToday = React.useMemo(() => {
+    const today = new Date().toDateString()
+    return leads.filter((l) => l.created && new Date(l.created).toDateString() === today).length
+  }, [leads])
+
+  const referralStats = React.useMemo(() => {
+    const total = referrals.length
+    const convertedStatuses = [
+      'convertida',
+      'converted',
+      'aceita',
+      'accepted',
+      'matriculada',
+      'enrolled',
+    ]
+    const converted = referrals.filter((r) =>
+      convertedStatuses.includes((r.status || '').toLowerCase()),
+    ).length
+    const xpTotal = referrals.reduce((acc, r) => acc + (Number(r.xp_referrer) || 0), 0)
+    const afiliados = new Set(referrals.map((r) => (r.referrer || '').trim()).filter(Boolean)).size
+    return { total, converted, xpTotal, afiliados }
+  }, [referrals])
+
+  const npsScore = React.useMemo(() => {
+    const total = npsResponses.length
+    if (total === 0) return null
+    const promoters = npsResponses.filter((r) => Number(r.score) >= 9).length
+    const detractors = npsResponses.filter((r) => Number(r.score) <= 6).length
+    return Math.round(((promoters - detractors) / total) * 100)
+  }, [npsResponses])
+
+  const sellerStats = React.useMemo(() => {
+    const map = new Map<string, { nome: string; vendas: number; valor: number }>()
+    for (const s of sales) {
+      const nome = (s.vendedor_nome || s.vendedor || '').trim()
+      if (!nome) continue
+      const cur = map.get(nome) || { nome, vendas: 0, valor: 0 }
+      if (s.status === 'pago') {
+        cur.vendas += 1
+        cur.valor += Number(s.valor) || 0
+      }
+      map.set(nome, cur)
+    }
+    return Array.from(map.values()).sort((a, b) => b.valor - a.valor)
+  }, [sales])
+
   // 17 Itens exatos do menu comercial
   const menuItems: Array<{
     id: VendasSidebarItemKey
@@ -311,7 +423,7 @@ export function PortalVendas({
       id: 'leads-interessados',
       label: 'Leads / Interessados',
       icon: Users,
-      badge: String(kpis.leadsCount || 936),
+      badge: loadingData ? '…' : String(kpis.leadsCount || 0),
     },
     { id: 'telemarketing', label: 'Telemarketing', icon: PhoneCall },
     { id: 'campanhas', label: 'Campanhas', icon: Megaphone },
@@ -327,31 +439,13 @@ export function PortalVendas({
     { id: 'comunidade', label: 'Comunidade', icon: MessageSquare, hasSubmenu: true },
   ]
 
-  // Exportar Alunos / Relatório em CSV
+  // Exportar Alunos / Relatório em CSV (somente dados reais: sem lista falsa)
   const handleExportAlunos = () => {
-    const list =
-      enrollments.length > 0
-        ? enrollments
-        : [
-            {
-              student_name: 'Carlos Eduardo Silva',
-              student_email: 'carlos.eduardo@exemplo.com',
-              student_phone: '11987654321',
-              payment_status: 'paga',
-              amount: 497.0,
-              billing_type: 'PIX',
-              created: new Date().toISOString(),
-            },
-            {
-              student_name: 'Mariana Souza Lima',
-              student_email: 'mariana.souza@exemplo.com',
-              student_phone: '21998765432',
-              payment_status: 'paga',
-              amount: 497.0,
-              billing_type: 'CARTAO',
-              created: new Date().toISOString(),
-            },
-          ]
+    if (enrollments.length === 0) {
+      toast.warning('Nenhuma matrícula carregada para exportar.')
+      return
+    }
+    const list = enrollments
 
     const header = 'Nome;E-mail;Telefone;Status;Valor;Forma de Pagamento;Data\n'
     const rows = list
@@ -359,7 +453,7 @@ export function PortalVendas({
         (e: any) =>
           `"${e.student_name || ''}";"${e.student_email || ''}";"${e.student_phone || ''}";"${
             e.payment_status || 'paga'
-          }";"${e.amount || 497}";"${e.billing_type || 'PIX'}";"${(e.created || '').slice(0, 10)}"`,
+          }";"${e.amount || 0}";"${e.billing_type || 'PIX'}";"${(e.created || '').slice(0, 10)}"`,
       )
       .join('\n')
 
@@ -425,24 +519,26 @@ export function PortalVendas({
           <div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-none">
             <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-4 py-2 text-center shadow-xs">
               <span className="text-[10px] font-bold text-muted-foreground block">Alunos</span>
-              <strong className="text-base font-black text-foreground">{kpis.totalAlunos}</strong>
+              <strong className="text-base font-black text-foreground">
+                {loadingData ? '…' : kpis.totalAlunos}
+              </strong>
             </div>
             <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-4 py-2 text-center shadow-xs">
               <span className="text-[10px] font-bold text-muted-foreground block">Matrículas</span>
               <strong className="text-base font-black text-purple-600">
-                {kpis.totalMatriculas}
+                {loadingData ? '…' : kpis.totalMatriculas}
               </strong>
             </div>
             <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-4 py-2 text-center shadow-xs">
               <span className="text-[10px] font-bold text-muted-foreground block">Receita</span>
               <strong className="text-base font-black text-emerald-600">
-                R$ {kpis.totalReceita.toLocaleString('pt-BR')}
+                {loadingData ? '…' : `R$ ${kpis.totalReceita.toLocaleString('pt-BR')}`}
               </strong>
             </div>
             <div className="bg-white/90 dark:bg-card/90 border border-violet-100 dark:border-violet-900/40 rounded-2xl px-4 py-2 text-center shadow-xs">
               <span className="text-[10px] font-bold text-muted-foreground block">Conversão</span>
               <strong className="text-base font-black text-violet-600">
-                {kpis.taxaConversao}%
+                {loadingData ? '…' : `${kpis.taxaConversao}%`}
               </strong>
             </div>
           </div>
@@ -476,19 +572,30 @@ export function PortalVendas({
                 />
               </div>
 
-              {/* Sino com badge 9+ */}
+              {/* Sino: notificações reais (leads novos hoje) */}
               <button
                 type="button"
                 onClick={() =>
-                  toast.info('9+ notificações comerciais e novos leads cadastrados hoje.')
+                  toast.info(
+                    newLeadsToday > 0
+                      ? `${newLeadsToday} novo(s) lead(s) cadastrado(s) hoje.`
+                      : 'Nenhuma notificação comercial nova hoje.',
+                  )
                 }
                 className="relative flex h-9 w-9 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md text-white hover:bg-white/30 transition-all"
                 title="Notificações"
+                aria-label={
+                  newLeadsToday > 0
+                    ? `${newLeadsToday} notificações comerciais novas`
+                    : 'Nenhuma notificação nova'
+                }
               >
                 <Bell className="h-4 w-4" />
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-rose-600 text-[9px] font-black text-white shadow">
-                  9+
-                </span>
+                {newLeadsToday > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-rose-600 text-[9px] font-black text-white shadow">
+                    {newLeadsToday > 9 ? '9+' : newLeadsToday}
+                  </span>
+                )}
               </button>
 
               {/* Botão Exportar */}
@@ -1089,37 +1196,53 @@ export function PortalVendas({
               </div>
 
               <div className="space-y-3">
-                {leads.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-2xl border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-violet-300 transition-all"
-                  >
-                    <div>
-                      <strong className="text-sm font-black text-foreground">{item.nome}</strong>
-                      <p className="text-xs text-muted-foreground">
-                        {item.telefone} · Curso:{' '}
-                        <span className="text-violet-600 font-bold">{item.curso_interesse}</span>
-                      </p>
-                      <span className="text-[10px] text-muted-foreground">
-                        Origem: {item.origem_canal || 'Meta Ads'} · {item.polo || 'Geral'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-xs font-bold">
-                        {item.status.toUpperCase()}
-                      </Badge>
-                      <a
-                        href={`https://wa.me/55${(item.telefone || '').replace(/\D/g, '')}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="h-8 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-emerald-700 transition-all"
+                {leads.length === 0 ? (
+                  <EmptyState
+                    icon={<Users className="h-6 w-6" />}
+                    title="Nenhum lead na fila"
+                    description="Novos leads cadastrados no CRM aparecem aqui para contato prioritário."
+                    action={
+                      <Button
+                        onClick={() => setActiveItem('novo-lead')}
+                        className="gradient-button rounded-2xl text-xs font-black"
                       >
-                        <PhoneCall className="h-3 w-3" /> Falar Agora
-                      </a>
+                        <UserPlus className="h-3.5 w-3.5 mr-1" /> Cadastrar Lead
+                      </Button>
+                    }
+                  />
+                ) : (
+                  leads.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3.5 rounded-2xl border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-violet-300 transition-all"
+                    >
+                      <div>
+                        <strong className="text-sm font-black text-foreground">{item.nome}</strong>
+                        <p className="text-xs text-muted-foreground">
+                          {item.telefone} · Curso:{' '}
+                          <span className="text-violet-600 font-bold">{item.curso_interesse}</span>
+                        </p>
+                        <span className="text-[10px] text-muted-foreground">
+                          Origem: {item.origem_canal || 'Meta Ads'} · {item.polo || 'Geral'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs font-bold">
+                          {item.status.toUpperCase()}
+                        </Badge>
+                        <a
+                          href={`https://wa.me/55${(item.telefone || '').replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="h-8 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-emerald-700 transition-all"
+                        >
+                          <PhoneCall className="h-3 w-3" /> Falar Agora
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </Surface>
           )}
@@ -1143,32 +1266,46 @@ export function PortalVendas({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {campaigns.map((camp) => (
-                  <div key={camp.id} className="p-4 rounded-2xl border bg-muted/20 space-y-2">
-                    <div className="flex justify-between items-center">
-                      <strong className="text-sm font-black text-foreground">{camp.nome}</strong>
-                      <Badge className="bg-emerald-600 text-white text-[10px]">
-                        {camp.status.toUpperCase()}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{camp.publico}</p>
-                    <div className="flex justify-between text-xs pt-2 border-t">
-                      <span>
-                        Gasto:{' '}
-                        <strong>
-                          R${' '}
-                          {(camp.gasto_atual || 0).toLocaleString('pt-BR', {
-                            minimumFractionDigits: 2,
-                          })}
-                        </strong>
-                      </span>
-                      <span>
-                        Leads:{' '}
-                        <strong className="text-purple-600">{camp.leads_gerados || 0}</strong>
-                      </span>
-                    </div>
+                {loadingData ? (
+                  <p className="text-xs text-muted-foreground py-4 text-center col-span-full">
+                    Carregando campanhas…
+                  </p>
+                ) : campaigns.length === 0 ? (
+                  <div className="col-span-full">
+                    <EmptyState
+                      icon={<Megaphone className="h-6 w-6" />}
+                      title="Nenhuma campanha cadastrada"
+                      description="As campanhas de captação criadas no CRM aparecem aqui com gasto e leads gerados."
+                    />
                   </div>
-                ))}
+                ) : (
+                  campaigns.map((camp) => (
+                    <div key={camp.id} className="p-4 rounded-2xl border bg-muted/20 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <strong className="text-sm font-black text-foreground">{camp.nome}</strong>
+                        <Badge className="bg-emerald-600 text-white text-[10px]">
+                          {camp.status.toUpperCase()}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{camp.publico}</p>
+                      <div className="flex justify-between text-xs pt-2 border-t">
+                        <span>
+                          Gasto:{' '}
+                          <strong>
+                            R${' '}
+                            {(camp.gasto_atual || 0).toLocaleString('pt-BR', {
+                              minimumFractionDigits: 2,
+                            })}
+                          </strong>
+                        </span>
+                        <span>
+                          Leads:{' '}
+                          <strong className="text-purple-600">{camp.leads_gerados || 0}</strong>
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </Surface>
           )}
@@ -1184,7 +1321,7 @@ export function PortalVendas({
                   </p>
                 </div>
                 <Button
-                  onClick={() => toast.info('Criador de Cupom aberto.')}
+                  onClick={() => setCouponModalOpen(true)}
                   className="gradient-button rounded-2xl text-xs font-black shadow-xs"
                 >
                   <PlusCircle className="h-3.5 w-3.5 mr-1" /> Criar Cupom
@@ -1192,33 +1329,56 @@ export function PortalVendas({
               </div>
 
               <div className="space-y-3">
-                {[
-                  {
-                    codigo: 'BEMVINDO20',
-                    desc: '20% de Desconto na 1ª Matrícula',
-                    usos: 42,
-                    max: 100,
-                  },
-                  { codigo: 'POLOROLIM', desc: 'R$ 100 OFF Polo Presencial', usos: 18, max: 50 },
-                  { codigo: 'AFILIADOVIP', desc: '15% de Desconto Parceiros', usos: 94, max: 200 },
-                ].map((c, i) => (
-                  <div
-                    key={i}
-                    className="p-3.5 rounded-2xl border bg-muted/20 flex justify-between items-center"
-                  >
-                    <div>
-                      <strong className="text-sm font-black font-mono text-violet-600">
-                        {c.codigo}
-                      </strong>
-                      <p className="text-xs text-muted-foreground">{c.desc}</p>
+                {loadingData ? (
+                  <p className="text-xs text-muted-foreground py-4 text-center">
+                    Carregando cupons…
+                  </p>
+                ) : coupons.length === 0 ? (
+                  <EmptyState
+                    icon={<Ticket className="h-6 w-6" />}
+                    title="Nenhum cupom cadastrado"
+                    description="Crie o primeiro código promocional para usar nas campanhas de matrícula."
+                    action={
+                      <Button
+                        onClick={() => setCouponModalOpen(true)}
+                        className="gradient-button rounded-2xl text-xs font-black"
+                      >
+                        <PlusCircle className="h-3.5 w-3.5 mr-1" /> Criar Cupom
+                      </Button>
+                    }
+                  />
+                ) : (
+                  coupons.map((c) => (
+                    <div
+                      key={c.id}
+                      className="p-3.5 rounded-2xl border bg-muted/20 flex justify-between items-center"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <strong className="text-sm font-black font-mono text-violet-600">
+                            {c.code}
+                          </strong>
+                          {c.active === false && (
+                            <Badge variant="outline" className="text-[10px]">
+                              Inativo
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {c.description ||
+                            (c.discount_type === 'fixed'
+                              ? `R$ ${c.discount_value} de desconto`
+                              : `${c.discount_value}% de desconto`)}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-950 text-xs font-bold">
+                          {c.used_count || 0} / {c.max_uses || '∞'} usados
+                        </Badge>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-950 text-xs font-bold">
-                        {c.usos} / {c.max} usados
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </Surface>
           )}
@@ -1234,32 +1394,48 @@ export function PortalVendas({
                   </p>
                 </div>
                 <Badge className="bg-purple-600 text-white font-bold text-xs">
-                  6 Afiliados Ativos
+                  {loadingData ? '…' : `${referralStats.afiliados} Afiliados Ativos`}
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-4 rounded-2xl border bg-muted/20 text-center">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground">
-                    Indicações Totais
-                  </span>
-                  <strong className="text-2xl font-black text-foreground block mt-1">148</strong>
+              {loadingData ? (
+                <p className="text-xs text-muted-foreground py-4 text-center">
+                  Carregando indicações…
+                </p>
+              ) : referrals.length === 0 ? (
+                <EmptyState
+                  icon={<Share2 className="h-6 w-6" />}
+                  title="Nenhuma indicação registrada"
+                  description="As indicações feitas pelos alunos aparecerão aqui automaticamente."
+                />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="p-4 rounded-2xl border bg-muted/20 text-center">
+                    <span className="text-[10px] uppercase font-black text-muted-foreground">
+                      Indicações Totais
+                    </span>
+                    <strong className="text-2xl font-black text-foreground block mt-1">
+                      {referralStats.total}
+                    </strong>
+                  </div>
+                  <div className="p-4 rounded-2xl border bg-muted/20 text-center">
+                    <span className="text-[10px] uppercase font-black text-muted-foreground">
+                      Indicações Convertidas
+                    </span>
+                    <strong className="text-2xl font-black text-purple-600 block mt-1">
+                      {referralStats.converted}
+                    </strong>
+                  </div>
+                  <div className="p-4 rounded-2xl border bg-muted/20 text-center">
+                    <span className="text-[10px] uppercase font-black text-muted-foreground">
+                      XP de Recompensas
+                    </span>
+                    <strong className="text-2xl font-black text-emerald-600 block mt-1">
+                      {referralStats.xpTotal.toLocaleString('pt-BR')}
+                    </strong>
+                  </div>
                 </div>
-                <div className="p-4 rounded-2xl border bg-muted/20 text-center">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground">
-                    Matrículas Geradas
-                  </span>
-                  <strong className="text-2xl font-black text-purple-600 block mt-1">40</strong>
-                </div>
-                <div className="p-4 rounded-2xl border bg-muted/20 text-center">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground">
-                    Comissões Pagas
-                  </span>
-                  <strong className="text-2xl font-black text-emerald-600 block mt-1">
-                    R$ 1.960
-                  </strong>
-                </div>
-              </div>
+              )}
             </Surface>
           )}
 
@@ -1270,12 +1446,23 @@ export function PortalVendas({
               <p className="text-xs text-muted-foreground">
                 Pesquisa pós-venda e avaliação das primeiras 48h de experiência do aluno.
               </p>
-              <div className="p-6 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 text-center space-y-2">
-                <span className="text-4xl font-black text-emerald-600">92 NPS</span>
-                <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                  Zona de Excelência · 96% dos novos alunos recomendam a Comunidade MudarCurso.
-                </p>
-              </div>
+              {loadingData ? (
+                <p className="text-xs text-muted-foreground py-4 text-center">Calculando NPS…</p>
+              ) : npsScore === null ? (
+                <EmptyState
+                  icon={<Smile className="h-6 w-6" />}
+                  title="Nenhuma resposta de NPS ainda"
+                  description="Assim que os alunos responderem às pesquisas de satisfação, o índice aparece aqui."
+                />
+              ) : (
+                <div className="p-6 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 text-center space-y-2">
+                  <span className="text-4xl font-black text-emerald-600">{npsScore} NPS</span>
+                  <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                    Base real: {npsResponses.length} resposta(s) registrada(s) na pesquisa de
+                    satisfação.
+                  </p>
+                </div>
+              )}
             </Surface>
           )}
 
@@ -1286,35 +1473,41 @@ export function PortalVendas({
                 Equipe Comercial e Vendedores
               </h3>
               <p className="text-xs text-muted-foreground">
-                Metas, comissões individuais e fechamentos por atendente.
+                Fechamentos consolidados por vendedor, direto das vendas registradas no CRM.
               </p>
-              <div className="space-y-3">
-                {[
-                  {
-                    nome: 'Ana Carolina (Comercial SP)',
-                    vendas: 42,
-                    meta: 50,
-                    valor: 'R$ 20.874,00',
-                  },
-                  { nome: 'Lucas Ribeiro (Polo RO)', vendas: 36, meta: 35, valor: 'R$ 17.892,00' },
-                  { nome: 'Mariana Duarte (Online)', vendas: 20, meta: 30, valor: 'R$ 9.940,00' },
-                ].map((f, i) => (
-                  <div
-                    key={i}
-                    className="p-3.5 rounded-2xl border bg-muted/20 flex justify-between items-center"
-                  >
-                    <div>
-                      <strong className="text-sm font-black">{f.nome}</strong>
-                      <p className="text-xs text-muted-foreground">
-                        {f.vendas} vendas ({f.valor})
-                      </p>
+              {loadingData ? (
+                <p className="text-xs text-muted-foreground py-4 text-center">Carregando equipe…</p>
+              ) : sellerStats.length === 0 ? (
+                <EmptyState
+                  icon={<UserCheck className="h-6 w-6" />}
+                  title="Nenhum vendedor com vendas registradas"
+                  description="Registre vendas no CRM informando o vendedor para consolidar o desempenho da equipe aqui."
+                />
+              ) : (
+                <div className="space-y-3">
+                  {sellerStats.map((f) => (
+                    <div
+                      key={f.nome}
+                      className="p-3.5 rounded-2xl border bg-muted/20 flex justify-between items-center"
+                    >
+                      <div>
+                        <strong className="text-sm font-black">{f.nome}</strong>
+                        <p className="text-xs text-muted-foreground">
+                          {f.vendas} venda(s) ({' '}
+                          {f.valor.toLocaleString('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          })}
+                          )
+                        </p>
+                      </div>
+                      <Badge className="bg-violet-600 text-white font-bold text-xs">
+                        {f.vendas} fechamento(s)
+                      </Badge>
                     </div>
-                    <Badge className="bg-violet-600 text-white font-bold text-xs">
-                      {Math.round((f.vendas / f.meta) * 100)}% da meta
-                    </Badge>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </Surface>
           )}
 
@@ -1337,7 +1530,8 @@ export function PortalVendas({
                     <Badge className="bg-emerald-600 text-white text-[10px]">Online</Badge>
                   </div>
                   <span className="text-[11px] text-muted-foreground">
-                    Latência: 42ms · Realtime ativo
+                    Latência: {apiLatency !== null ? `${apiLatency}ms medida agora` : 'medindo…'} ·
+                    Realtime ativo
                   </span>
                 </div>
                 <div className="p-4 rounded-2xl border bg-muted/20 space-y-1">
@@ -1504,6 +1698,122 @@ export function PortalVendas({
               {savingHero ? 'Salvando...' : 'Salvar Alterações'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Criar Cupom (ação real na coleção coupons) */}
+      <Dialog open={couponModalOpen} onOpenChange={setCouponModalOpen}>
+        <DialogContent className="rounded-3xl border-violet-100 dark:border-violet-900 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black text-foreground flex items-center gap-2">
+              <Ticket className="h-5 w-5 text-violet-600" />
+              Criar Cupom de Desconto
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmitCoupon} className="space-y-4 py-2">
+            <div>
+              <label
+                htmlFor="coupon-code"
+                className="text-xs font-bold text-muted-foreground block mb-1"
+              >
+                Código do cupom
+              </label>
+              <Input
+                id="coupon-code"
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                placeholder="EX: BEMVINDO20"
+                className="rounded-2xl font-mono"
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="coupon-desc"
+                className="text-xs font-bold text-muted-foreground block mb-1"
+              >
+                Descrição
+              </label>
+              <Input
+                id="coupon-desc"
+                value={couponDesc}
+                onChange={(e) => setCouponDesc(e.target.value)}
+                placeholder="20% de Desconto na 1ª Matrícula"
+                className="rounded-2xl"
+                autoComplete="off"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="coupon-type"
+                  className="text-xs font-bold text-muted-foreground block mb-1"
+                >
+                  Tipo de desconto
+                </label>
+                <select
+                  id="coupon-type"
+                  value={couponType}
+                  onChange={(e) => setCouponType(e.target.value as 'percentage' | 'fixed')}
+                  className="h-10 w-full rounded-2xl border bg-background px-3 text-sm"
+                >
+                  <option value="percentage">Percentual (%)</option>
+                  <option value="fixed">Valor fixo (R$)</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="coupon-value"
+                  className="text-xs font-bold text-muted-foreground block mb-1"
+                >
+                  Valor
+                </label>
+                <Input
+                  id="coupon-value"
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={couponValue}
+                  onChange={(e) => setCouponValue(e.target.value)}
+                  className="rounded-2xl"
+                />
+              </div>
+            </div>
+            <div>
+              <label
+                htmlFor="coupon-max"
+                className="text-xs font-bold text-muted-foreground block mb-1"
+              >
+                Limite de usos (0 = ilimitado)
+              </label>
+              <Input
+                id="coupon-max"
+                type="number"
+                min="0"
+                inputMode="numeric"
+                value={couponMax}
+                onChange={(e) => setCouponMax(e.target.value)}
+                className="rounded-2xl"
+              />
+            </div>
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCouponModalOpen(false)}
+                className="rounded-2xl text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingCoupon}
+                className="gradient-button rounded-2xl text-xs font-black"
+              >
+                {savingCoupon ? 'Salvando...' : 'Criar Cupom'}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
