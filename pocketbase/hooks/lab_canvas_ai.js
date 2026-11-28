@@ -3,36 +3,55 @@
 // POST /backend/v1/typing-lab/canvas/generate
 //   { mode: 'full'|'update', prompt, width, height, element? }
 // Usa $ai.chat para gerar elementos de canvas REAIS (JSON validado) a partir de um prompt.
+//
+// IMPORTANTE (JSVM, padrão 0.0.735 / mcp_conectinove.js): constantes e helpers
+// declarados no topo do arquivo NÃO são visíveis dentro dos callbacks de rota.
+// Tudo que o callback usa (limites, tipos permitidos, helpers num/color/clamp)
+// está DUPLICADO inline no corpo do callback abaixo.
 
 routerAdd(
   'POST',
   '/backend/v1/typing-lab/canvas/generate',
   (e) => {
-    const auth = e.auth
+    // --- constantes/helpers inline (visíveis neste escopo) ---
+    var allowedTypes = ['text', 'rect', 'circle', 'triangle', 'star', 'polygon', 'line', 'image']
+    var num = function (v, d) {
+      var n = Number(v)
+      return isFinite(n) ? n : d
+    }
+    var clamp = function (v, min, max) {
+      return Math.max(min, Math.min(max, v))
+    }
+    var colorOf = function (v, d) {
+      var s = (v || '').toString()
+      return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : d
+    }
+
+    var auth = e.auth
     if (!auth || !auth.id) {
       return e.json(401, { error: 'Autenticação necessária.' })
     }
 
-    let body = {}
+    var body = {}
     try {
       body = e.requestInfo().body
     } catch (err) {
       return e.json(400, { error: 'Corpo da requisição inválido.' })
     }
 
-    const mode = body.mode === 'update' ? 'update' : 'full'
-    const prompt = (body.prompt || '').toString().trim()
-    const width = Math.max(200, Math.min(4000, Number(body.width) || 800))
-    const height = Math.max(200, Math.min(4000, Number(body.height) || 600))
-    const element = body.element || null
+    var mode = body.mode === 'update' ? 'update' : 'full'
+    var prompt = (body.prompt || '').toString().trim()
+    var width = clamp(num(body.width, 800), 200, 4000)
+    var height = clamp(num(body.height, 600), 200, 4000)
+    var element = body.element || null
 
     if (prompt.length < 3) {
       return e.json(400, { error: 'Descreva o que você quer criar (mínimo 3 caracteres).' })
     }
 
-    const elementJson = element ? JSON.stringify(element) : 'null'
+    var elementJson = element ? JSON.stringify(element) : 'null'
 
-    const sys =
+    var sys =
       'Você é o agente de design do Studio de Artes. Responda SEMPRE apenas com JSON válido, sem markdown e sem texto fora do JSON. ' +
       'Formato: {"background":"#RRGGBB","elements":[{"type":"text|rect|circle|triangle|star|polygon|line|image","x":numero,"y":numero,"w":numero,"h":numero,' +
       '"text":"...","fill":"#RRGGBB","stroke":"#RRGGBB","strokeWidth":numero,"radius":numero,"opacity":0-1,"rotation":graus,"fontSize":numero,"fontWeight":100-900,' +
@@ -47,14 +66,14 @@ routerAdd(
           elementJson
         : 'Crie um layout completo para o pedido do usuário, com no máximo 12 elementos.')
 
-    let raw = ''
+    var raw = ''
     try {
       if (typeof $ai === 'undefined' || !$ai || typeof $ai.chat !== 'function') {
         return e.json(502, {
           error: 'IA do canvas indisponível neste momento. Tente novamente em instantes.',
         })
       }
-      const res = $ai.chat({
+      var res = $ai.chat({
         model: 'fast',
         messages: [
           { role: 'system', content: sys },
@@ -87,11 +106,11 @@ routerAdd(
         .trim()
     }
 
-    let parsed
+    var parsed = null
     try {
       parsed = JSON.parse(raw)
     } catch (err) {
-      const m = raw.match(/\{[\s\S]*\}/)
+      var m = raw.match(/\{[\s\S]*\}/)
       if (!m) {
         return e.json(502, {
           error:
@@ -108,48 +127,38 @@ routerAdd(
       }
     }
 
-    const allowedTypes = ['text', 'rect', 'circle', 'triangle', 'star', 'polygon', 'line', 'image']
-    const num = (v, d) => {
-      const n = Number(v)
-      return Number.isFinite(n) ? n : d
-    }
-    const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
-    const color = (v, d) => {
-      const s = (v || '').toString()
-      return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : d
+    var background = null
+    if (mode === 'full' && parsed && parsed.background) {
+      background = colorOf(parsed.background, null)
     }
 
-    let background = null
-    if (mode === 'full' && parsed.background) {
-      background = color(parsed.background, null)
-    }
-
-    const outElements = []
-    const source =
+    var outElements = []
+    var source =
       mode === 'update'
         ? Array.isArray(parsed)
           ? parsed
           : [parsed]
-        : Array.isArray(parsed.elements)
+        : parsed && Array.isArray(parsed.elements)
           ? parsed.elements
           : []
 
-    for (const el of source) {
+    for (var i = 0; i < source.length; i++) {
+      var el = source[i]
       if (!el || typeof el !== 'object') continue
-      const type = allowedTypes.includes(el.type) ? el.type : 'rect'
-      const item = {
+      var type = allowedTypes.indexOf(el.type) >= 0 ? el.type : 'rect'
+      var item = {
         id:
           mode === 'update' && element && element.id
             ? element.id
             : 'ai_' + Date.now() + '_' + outElements.length,
-        type,
+        type: type,
         name: (el.name || '').toString().slice(0, 80) || undefined,
         x: clamp(num(el.x, 40), 0, width - 20),
         y: clamp(num(el.y, 40), 0, height - 20),
         w: clamp(num(el.w, 200), 8, width),
         h: clamp(num(el.h, type === 'text' ? 48 : 100), 8, height),
-        fill: color(el.fill, type === 'text' ? undefined : '#7C3AED'),
-        stroke: color(el.stroke, undefined),
+        fill: colorOf(el.fill, type === 'text' ? undefined : '#7C3AED'),
+        stroke: colorOf(el.stroke, undefined),
         strokeWidth: el.strokeWidth != null ? clamp(num(el.strokeWidth, 0), 0, 40) : undefined,
         radius: el.radius != null ? clamp(num(el.radius, 0), 0, 400) : undefined,
         opacity: el.opacity != null ? clamp(num(el.opacity, 1), 0.05, 1) : undefined,
@@ -160,12 +169,13 @@ routerAdd(
           type === 'text'
             ? (el.fontFamily || 'Inter, sans-serif').toString().slice(0, 80)
             : undefined,
-        align: ['left', 'center', 'right'].includes(el.align)
-          ? el.align
-          : type === 'text'
-            ? 'left'
-            : undefined,
-        fit: ['cover', 'contain'].includes(el.fit) ? el.fit : undefined,
+        align:
+          ['left', 'center', 'right'].indexOf(el.align) >= 0
+            ? el.align
+            : type === 'text'
+              ? 'left'
+              : undefined,
+        fit: ['cover', 'contain'].indexOf(el.fit) >= 0 ? el.fit : undefined,
         src:
           type === 'image' && /^https?:\/\//.test((el.src || '').toString())
             ? el.src.toString().slice(0, 2000)
@@ -182,7 +192,7 @@ routerAdd(
       })
     }
 
-    return e.json(200, { mode, background, elements: outElements })
+    return e.json(200, { mode: mode, background: background, elements: outElements })
   },
   $apis.requireAuth(),
 )
