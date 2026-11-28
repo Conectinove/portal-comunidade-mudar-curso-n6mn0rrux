@@ -75,6 +75,7 @@ import {
   unsavePost,
 } from '@/services/community'
 import { RedditAdvancedFilters } from '@/components/community/RedditAdvancedFilters'
+import { PortalBanners } from '@/components/community/PortalBanners'
 import { SavedPostsView } from '@/components/community/SavedPostsView'
 import { getPortfolioByUserId, type PortfolioRecord } from '@/services/portfolio'
 import type { CommunityRecord, PostRecord, PostSearchFilters } from '@/types/community'
@@ -977,6 +978,9 @@ export default function Feed() {
                 onOpenCreateCommunity={handleOpenCreateCommunity}
               />
 
+              {/* Banners internos do portal — topo do feed (só some quando não há banner ativo) */}
+              <PortalBanners position="topo" showEmptyState={isAdmin} />
+
               {/* Barra de Filtros Avançados estilo Reddit (período, autor, ordenação, mídia, chips removíveis) */}
               <RedditAdvancedFilters
                 filters={searchFilters}
@@ -1500,6 +1504,9 @@ export default function Feed() {
 
         {/* 3. Sidebar Direita de Informações da Comunidade & Posts Recentes (Desktop >= 1200px) */}
         <aside className="hidden xl:block w-80 shrink-0 space-y-4 sticky top-20">
+          {/* Banners internos do portal — sidebar (some quando não há banner ativo) */}
+          <PortalBanners position="sidebar" showEmptyState={isAdmin} />
+
           {/* Card de Portfólio Profissional no Feed para Usuários Premium / CTA Upgrade Free */}
           <FeedPortfolioCard
             isPremium={isPremium}
