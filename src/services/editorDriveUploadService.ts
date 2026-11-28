@@ -102,10 +102,32 @@ export async function uploadEditorDocumentToDrive({
       ? baseTitle
       : `${baseTitle}${extension}`
 
+    // Resolve (ou cria) a pasta "MudarCurso" no Drive para que o arquivo
+    // nunca caia na raiz: busca a pasta e, se não existir, cria na raiz.
+    let folderId: string | undefined
+    try {
+      const found = await execute('GOOGLEDRIVE_FIND_FILE', {
+        q: "name = 'MudarCurso' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+        pageSize: 1,
+      })
+      const files = (found?.data as any)?.files || (found?.data as any)?.folders || []
+      const existing = Array.isArray(files) ? files[0] : undefined
+      if (existing?.id) {
+        folderId = existing.id
+      } else {
+        const created = await execute('GOOGLEDRIVE_CREATE_FOLDER', { name: 'MudarCurso' })
+        folderId = (created?.data as any)?.id || (created?.data as any)?.folder_id
+      }
+    } catch {
+      // Sem pasta resolvida o arquivo segue na raiz — melhor que falhar o save.
+      folderId = undefined
+    }
+
     const res = await execute('GOOGLEDRIVE_CREATE_FILE_FROM_TEXT', {
       file_name: finalName,
       text_content: content,
       mime_type: mimeType,
+      ...(folderId ? { parent_id: folderId } : {}),
     })
 
     if (!res.successful) {

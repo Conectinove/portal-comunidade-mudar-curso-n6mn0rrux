@@ -196,12 +196,14 @@ function createDefaultBlocksForModule(
 export function MagicAuthorModal({
   open,
   onClose,
+
   modules = [],
   lessons = [],
   initialModuleIndex = 0,
   courseSlug,
   courseTitle,
   onSave,
+  onOpenRealPlayer,
   enabledBlocksConfig,
   targetLesson = null,
   onCourseCreated,
