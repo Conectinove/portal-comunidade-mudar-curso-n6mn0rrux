@@ -1379,7 +1379,7 @@ export default function Gestao() {
         }}
         className="space-y-6 slim-section-gap"
       >
-        <TabsList className="flex w-full overflow-x-auto rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1 scrollbar-none">
+        <TabsList className="flex w-full overflow-x-auto rounded-2xl bg-violet-100/70 p-1 dark:bg-white/5 gap-1">
           {(isAdminMaster || isVendedor) && (
             <TabsTrigger
               value="central-integracoes"

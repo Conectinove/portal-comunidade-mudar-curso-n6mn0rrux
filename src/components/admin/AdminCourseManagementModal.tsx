@@ -32,10 +32,7 @@ import {
   deleteCourseReview,
   type CourseReviewsSummary,
 } from '@/services/courseReviewsService'
-import {
-  countCourseCertificates,
-  listCourseCertificatesForCourse,
-} from '@/services/courseCertificatesService'
+import { listCourseCertificatesForCourse } from '@/services/courseCertificatesService'
 import type { CourseCertificateRecord } from '@/types/community'
 import {
   Dialog,
@@ -61,8 +58,6 @@ interface AdminCourseManagementModalProps {
   course: CourseRecord | null
   onCourseUpdated?: (updated: CourseRecord) => void
 }
-
-const PAID_STATUSES = ['paga', 'pago', 'paid', 'confirmada', 'recebida', 'completed', 'confirmed']
 
 const slugify = (text: string) =>
   text
@@ -149,81 +144,48 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
       setLoadingCertificates(true)
       setLoadingReviews(true)
 
-      const [enrollments, payments, realCourseCertCount, realCourseCerts, revSummary] =
-        await Promise.all([
-          pb
-            .collection('enrollments')
-            .getFullList({ filter: `course = "${courseId}"`, requestKey: null })
-            .catch(() => [] as any[]),
-          pb
-            .collection('course_payments')
-            .getFullList({ filter: `course = "${courseId}"`, requestKey: null })
-            .catch(() => [] as any[]),
-          countCourseCertificates(courseId).catch(() => 0),
-          listCourseCertificatesForCourse(courseId).catch(() => [] as CourseCertificateRecord[]),
-          getCourseReviewsSummary(courseId).catch(() => null),
-        ])
-
-      const totalEnrolled = enrollments.length
-      const totalPaid = enrollments.filter((e: any) =>
-        PAID_STATUSES.includes(String(e.payment_status || e.status || '').toLowerCase()),
-      ).length
-
-      // Receita real: soma dos pagamentos confirmados na coleção course_payments
-      let totalRevenue = 0
-      payments.forEach((p: any) => {
-        const status = String(p.status || p.payment_status || '').toLowerCase()
-        const value = Number(p.amount ?? p.value ?? 0)
-        if (PAID_STATUSES.includes(status)) totalRevenue += value
-      })
-
-      // Progresso médio real a partir de lesson_progress (0 e "sem dados" quando não há linhas)
-      let progressoMedio = 0
-      let progressoDisponivel = false
+      // KPIs reais via hook server-side (course_reviews tem regras de leitura vazias e
+      // lesson_progress não tem campo course — avaliação e progresso só no backend).
+      // Matriculados contam via turmas: course_classes → enrollments.class.
+      let hookData: any = null
       try {
-        const progressRows = await pb
-          .collection('lesson_progress')
-          .getFullList({ filter: `course = "${courseId}"`, requestKey: null })
-        if (progressRows.length > 0) {
-          const values = progressRows.map((row: any) =>
-            typeof row.progress === 'number' ? row.progress : row.completed ? 100 : 0,
-          )
-          progressoMedio = Math.round(
-            values.reduce((acc: number, v: number) => acc + v, 0) / values.length,
-          )
-          progressoDisponivel = true
-        }
+        hookData = await pb.send<any>(`/backend/v1/courses/kpis?course_id=${courseId}`, {
+          method: 'GET',
+        })
       } catch {
-        progressoMedio = 0
-        progressoDisponivel = false
+        hookData = null
       }
 
-      // Fallback para a coleção legada de certificados
-      let totalCertificates = realCourseCertCount
+      let realCourseCerts: CourseCertificateRecord[] = []
+      try {
+        realCourseCerts = await listCourseCertificatesForCourse(courseId)
+      } catch {
+        realCourseCerts = []
+      }
       setCourseCertificatesList(realCourseCerts)
-      if (realCourseCertCount === 0) {
-        try {
-          const legacyCerts = await pb.collection('certificates').getList(1, 1, {
-            filter: `course = "${courseId}"`,
-            requestKey: null,
-          })
-          totalCertificates = legacyCerts.totalItems || 0
-        } catch {
-          totalCertificates = 0
-        }
-      }
 
+      let revSummary: CourseReviewsSummary | null = null
+      try {
+        revSummary = await getCourseReviewsSummary(courseId)
+      } catch {
+        revSummary = null
+      }
       const summary = revSummary || EMPTY_REVIEW_SUMMARY
       setReviewsSummary(summary)
 
+      let totalCertificates = Number(hookData?.certificados ?? 0)
+      if (totalCertificates === 0 && realCourseCerts.length > 0) {
+        totalCertificates = realCourseCerts.length
+      }
+
       setKpis({
-        matriculados: totalEnrolled,
-        pagos: totalPaid,
-        progressoMedio,
-        progressoDisponivel,
-        receitaTotal: totalRevenue,
-        receitaDisponivel: payments.length > 0,
-        avaliacao: summary.total > 0 ? summary.average : 0,
+        matriculados: Number(hookData?.matriculados ?? 0),
+        pagos: Number(hookData?.pagos ?? 0),
+        progressoMedio: Math.round(Number(hookData?.progressoMedio ?? 0)),
+        progressoDisponivel: hookData?.progressoDisponivel === true,
+        receitaTotal: Number(hookData?.receita ?? 0),
+        receitaDisponivel: Number(hookData?.receita ?? 0) > 0,
+        avaliacao: Number(hookData?.avaliacao ?? summary.average),
         certificados: totalCertificates,
       })
     } catch (err) {
@@ -353,12 +315,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
     setSavingAction('modulo')
     try {
       const last = await pb
-        .collection('modules')
+        .collection('course_modules')
         .getList(1, 1, { filter: `course = "${course.id}"`, sort: '-order', requestKey: null })
         .catch(() => ({ items: [] as any[], totalItems: 0 }))
       const nextOrder = (last.items?.[0]?.order ?? last.totalItems ?? 0) + 1
       await pb
-        .collection('modules')
+        .collection('course_modules')
         .create({ course: course.id, title: 'Novo Módulo', order: nextOrder }, { requestKey: null })
       toast({
         title: 'Módulo criado ✅',
@@ -391,14 +353,43 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
     return created.id
   }
 
-  const createEnrollment = async (courseId: string, userId: string, name: string) => {
+  // Matrícula real: class (obrigatória), student (obrigatório) e access_code único
+  const createEnrollment = async (
+    courseId: string,
+    userId: string,
+    name: string,
+    email: string,
+  ) => {
+    let classId = ''
+    try {
+      const classes = await pb.collection('course_classes').getList(1, 1, {
+        filter: `course = "${courseId}"`,
+        sort: 'created',
+        requestKey: null,
+      })
+      classId = classes.items?.[0]?.id || ''
+    } catch {
+      classId = ''
+    }
+    if (!classId) {
+      const createdClass = await pb
+        .collection('course_classes')
+        .create({ course: courseId, name: 'Turma 1' }, { requestKey: null })
+      classId = createdClass.id
+    }
+    const accessCode = `MUD-${courseId.slice(0, 4).toUpperCase()}-${Math.random()
+      .toString(36)
+      .slice(2, 8)
+      .toUpperCase()}`
     await pb.collection('enrollments').create(
       {
         course: courseId,
-        user: userId,
+        student: userId,
+        class: classId,
         student_name: name,
-        status: 'ativo',
+        student_email: email,
         payment_status: 'pendente',
+        access_code: accessCode,
       },
       { requestKey: null },
     )
@@ -419,7 +410,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
     setAddingStudent(true)
     try {
       const userId = await findOrCreateUser(name, email)
-      await createEnrollment(course.id, userId, name)
+      await createEnrollment(course.id, userId, name, email)
       toast({
         title: 'Aluno matriculado! 🎉',
         description: `${name} agora consta como matriculado neste curso.`,
@@ -457,8 +448,9 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
           continue
         }
         try {
-          const userId = await findOrCreateUser(name || email, email.toLowerCase())
-          await createEnrollment(course.id, userId, name || email)
+          const userEmail = email.toLowerCase()
+          const userId = await findOrCreateUser(name || email, userEmail)
+          await createEnrollment(course.id, userId, name || email, userEmail)
           criados++
         } catch {
           falhas++
@@ -512,7 +504,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
       for (let m = 0; m < modules.length; m++) {
         const mod = modules[m]
         const newMod = await pb
-          .collection('modules')
+          .collection('course_modules')
           .create(
             { course: newCourse.id, title: mod?.title || `Módulo ${m + 1}`, order: m + 1 },
             { requestKey: null },
@@ -522,13 +514,15 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
         const lessons = Array.isArray(mod?.lessons) ? mod.lessons : []
         for (let l = 0; l < lessons.length; l++) {
           await pb
-            .collection('lessons')
+            .collection('classroom_lessons')
             .create(
               {
-                course: newCourse.id,
-                module: newMod.id,
+                course_id: newCourse.id,
+                module_id: newMod.id,
                 title: lessons[l]?.title || `Aula ${l + 1}`,
+                track: 'geral',
                 order: l + 1,
+                published: true,
               },
               { requestKey: null },
             )
@@ -557,12 +551,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
     try {
       const [mods, lessons] = await Promise.all([
         pb
-          .collection('modules')
+          .collection('course_modules')
           .getFullList({ filter: `course = "${course.id}"`, sort: 'order', requestKey: null })
           .catch(() => [] as any[]),
         pb
-          .collection('lessons')
-          .getFullList({ filter: `course = "${course.id}"`, sort: 'order', requestKey: null })
+          .collection('classroom_lessons')
+          .getFullList({ filter: `course_id = "${course.id}"`, sort: 'order', requestKey: null })
           .catch(() => [] as any[]),
       ])
       const payload = {
@@ -578,7 +572,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
           title: m.title,
           order: m.order,
           lessons: lessons
-            .filter((l: any) => l.module === m.id)
+            .filter((l: any) => l.module_id === m.id)
             .map((l: any) => ({ title: l.title, order: l.order })),
         })),
       }
