@@ -231,6 +231,39 @@ const DEDICATED_PRESETS: Array<{ match: RegExp; preset: SpaceModelPreset }> = [
     },
   },
   {
+    match: /imagem|foto|photo|gimp|pixel/i,
+    preset: {
+      title: 'Imagem — Roteiro de Edição e Tratamento',
+      html: sectionDoc(
+        'Imagem — Roteiro de Edição e Tratamento',
+        'Do arquivo bruto à arte final pronta para publicar',
+        [
+          {
+            h: 'Preparação do arquivo',
+            items: [
+              'Trabalhe sempre com uma cópia do original; o arquivo bruto nunca é editado.',
+              'Confira resolução: 300 DPI para impresso e 72 DPI para tela.',
+            ],
+          },
+          {
+            h: 'Ajustes essenciais',
+            items: [
+              'Corrija exposição e contraste antes de qualquer cor ou filtro.',
+              'Recorte e endireite o horizonte; aplique máscara de nitidez por último.',
+            ],
+          },
+          {
+            h: 'Exportação',
+            items: [
+              'PNG para arte com transparência; JPG qualidade 80 para fotografia.',
+              'Nomeie o arquivo com data e versão (ex.: banner-2026-v2.png).',
+            ],
+          },
+        ],
+      ),
+    },
+  },
+  {
     match: /espaço|espaco|criativ/i,
     preset: {
       title: 'Espaços Criativos — Roteiro de Produção',
@@ -304,4 +337,125 @@ export function getSpaceModelPreset(spaceId: string, spaceLabel: string): SpaceM
   const key = `${spaceId} ${spaceLabel}`
   const dedicated = DEDICATED_PRESETS.find((p) => p.match.test(key))
   return dedicated ? dedicated.preset : minimalPresetFor(spaceLabel)
+}
+
+// ─── Bibliotecas por espaço (galeria do Admin Master na toolbar) ─────────────
+
+/** Mapas mentais prontos para colar no documento — pedidos para o espaço "Espaços". */
+export const MIND_MAP_LIBRARY: SpaceModelPreset[] = [
+  {
+    title: 'Mapa Mental — Ideia Central',
+    html: mindMapDoc('IDEIA CENTRAL', [
+      {
+        h: '🎯 Ramo 1 — Contexto',
+        color: '#7c3aed',
+        items: ['Onde a ideia nasceu', 'Quem ela serve', 'Qual problema resolve'],
+      },
+      {
+        h: '🧩 Ramo 2 — Estrutura',
+        color: '#2563eb',
+        items: ['Partes principais', 'Dependências', 'Sequência de execução'],
+      },
+      {
+        h: '🚀 Ramo 3 — Ação',
+        color: '#059669',
+        items: ['Primeiro passo concreto', 'Prazo e responsável', 'Como medir o resultado'],
+      },
+    ]),
+  },
+  {
+    title: 'Mapa Mental — Estudo de Aula',
+    html: mindMapDoc('TEMA DA AULA', [
+      {
+        h: '📘 Conceitos',
+        color: '#7c3aed',
+        items: ['Definição em uma frase', 'Termos-chave para memorizar'],
+      },
+      {
+        h: '💡 Exemplos',
+        color: '#d97706',
+        items: ['Exemplo do dia a dia', 'Exemplo prático do exercício'],
+      },
+      {
+        h: '❓ Dúvidas',
+        color: '#dc2626',
+        items: ['O que ainda não ficou claro', 'Pergunta para levar ao professor'],
+      },
+      {
+        h: '✅ Próximos passos',
+        color: '#059669',
+        items: ['Revisar em 24 horas', 'Aplicar em um exercício novo'],
+      },
+    ]),
+  },
+  {
+    title: 'Mapa Mental — Projeto Criativo',
+    html: mindMapDoc('PROJETO CRIATIVO', [
+      {
+        h: '🎨 Visual',
+        color: '#7c3aed',
+        items: ['Paleta (máx. 3 cores)', 'Tipografia e tom visual'],
+      },
+      {
+        h: '🗂️ Entregas',
+        color: '#2563eb',
+        items: ['Versão 1 — rascunho', 'Versão 2 — refinada', 'Arte final exportada'],
+      },
+      {
+        h: '📣 Publicação',
+        color: '#059669',
+        items: ['Canal de publicação', 'Legenda e hashtags', 'Data de postagem'],
+      },
+    ]),
+  },
+]
+
+function mindMapDoc(
+  central: string,
+  branches: Array<{ h: string; color: string; items: string[] }>,
+): string {
+  const cards = branches
+    .map(
+      (b) =>
+        `<div style="flex:1 1 240px; min-width:220px; border:2px solid ${b.color}55; border-top:6px solid ${b.color}; border-radius:14px; padding:12px 14px; background:#fafaff;">` +
+        `<p style="margin:0 0 8px; font-weight:800; color:${b.color};">${b.h}</p>` +
+        `<ul style="margin:0; padding-left:18px;">` +
+        b.items.map((i) => `<li style="margin:4px 0;">${i}</li>`).join('') +
+        `</ul></div>`,
+    )
+    .join('\n')
+  return `<div style="text-align:center; margin:20px 0 24px;">
+ <span style="display:inline-block; padding:16px 34px; border-radius:9999px; background:#7c3aed; color:#ffffff; font-size:22px; font-weight:800; letter-spacing:0.5px; box-shadow:0 8px 20px #7c3aed44;">${central}</span>
+</div>
+<div style="display:flex; flex-wrap:wrap; gap:14px; justify-content:center;">
+${cards}
+</div>
+<p style="margin-top:22px; color:#9ca3af; font-size:13px; text-align:center;">Mapa mental pronto para editar: troque os ramos, cores e itens conforme o seu conteúdo.</p>`
+}
+
+export interface SpaceModelGroup {
+  label: string
+  presets: SpaceModelPreset[]
+}
+
+/**
+ * Galerias de modelos aplicáveis ao espaço atual, usadas pela barra de ferramentas.
+ * Espaços gerenciados (Word/Excel/Code/Slides) retornam []: já possuem galeria própria
+ * (WORD_FULL_MODELS, EXCEL_FULL_MODELS, CODE_TEMPLATES, PRESENTATION_MODELS).
+ */
+export function listSpaceModelGroups(spaceId: string, spaceLabel: string): SpaceModelGroup[] {
+  const managed = ['word', 'excel', 'code', 'powerpoint']
+  if (managed.includes(spaceId)) return []
+  const key = `${spaceId} ${spaceLabel}`
+  const dedicated = DEDICATED_PRESETS.filter((p) => p.match.test(key)).map((p) => p.preset)
+  const groups: SpaceModelGroup[] = []
+  if (dedicated.length > 0) {
+    groups.push({ label: `Modelos ${spaceLabel || 'do espaço'}`, presets: dedicated })
+  }
+  if (/espaço|espaco|criativ|mapa/i.test(key)) {
+    groups.push({ label: 'Mapas Mentais', presets: MIND_MAP_LIBRARY })
+  } else {
+    groups.push({ label: 'Mapas Mentais (todos os espaços)', presets: MIND_MAP_LIBRARY })
+  }
+  return groups
 }

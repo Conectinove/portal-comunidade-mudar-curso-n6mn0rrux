@@ -87,7 +87,9 @@ import { GoogleCalendarPanelModal } from './GoogleCalendarPanelModal'
 import { CodeTemplateSelectorModal } from './CodeTemplateSelectorModal'
 import { WordModelSelectorModal } from './WordModelSelectorModal'
 import { CODE_TEMPLATES, type CodeTemplate } from './lib/codeTemplates'
-import { getSpaceModelPreset } from './lib/spaceModelPresets'
+import { getSpaceModelPreset, type SpaceModelPreset } from './lib/spaceModelPresets'
+import { SpaceToolsBar } from './SpaceToolsBar'
+import { isMasterAdmin } from '@/lib/roles'
 import {
   EditorCollabManager,
   type CollabUserPresence,
@@ -240,6 +242,20 @@ function ToolbarButton({
 export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPageProps) {
   const navigate = useNavigate()
   const canvasRef = useRef<HTMLDivElement>(null)
+  // Gate Admin Master (checagem canônica do projeto): recursos exclusivos —
+  // criar modelo, importar e importar embed na barra de ferramentas.
+  const [authUser, setAuthUser] = useState(
+    () => pb.authStore.model as Record<string, unknown> | null,
+  )
+  useEffect(() => {
+    const onChange = () => setAuthUser(pb.authStore.model as Record<string, unknown> | null)
+    pb.authStore.onChange(onChange)
+    return () => {
+      // pb.authStore.onChange retorna a função de remoção; sem ela, limpa manualmente
+      onChange()
+    }
+  }, [])
+  const isAdminMaster = isMasterAdmin(authUser as never)
   const importInputRef = useRef<HTMLInputElement>(null)
   const wordModelInputRef = useRef<HTMLInputElement>(null)
   const htmlImportInputRef = useRef<HTMLInputElement>(null)
@@ -340,6 +356,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const myPresence = collabEditors.find((e) => e.id === currentUserId)
   const isOwner = myPresence?.role === 'owner' || (!myPresence && collabEditors.length <= 1)
   const canEdit = isOwner || myPresence?.canEdit !== false
+  // Permissão efetiva de edição passada à barra de ferramentas por espaço.
+  const canEditInSession = canEdit || isAdminMaster
 
   const [stats, setStats] = useState({ words: 0, chars: 0, lines: 1 })
 
@@ -1168,6 +1186,30 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
 
   const space = WORKSPACE_SPACES.find((s) => s.id === activeSpace) || WORKSPACE_SPACES[0]
 
+  // Aplica um modelo do espaço (galeria "Modelos do Espaço", mapas mentais,
+  // modelo criado pelo Admin Master ou embed importado) no documento atual.
+  const applySpaceModel = useCallback(
+    (preset: SpaceModelPreset, mode: 'replace' | 'append') => {
+      const el = canvasRef.current
+      if (!el) return
+      if (mode === 'replace') {
+        el.innerHTML = preset.html
+      } else {
+        el.innerHTML += preset.html
+      }
+      if (mode === 'replace') setDocTitle(preset.title)
+      recalcStats()
+      persistDoc()
+      toast.success(
+        mode === 'replace'
+          ? `Modelo "${preset.title}" aplicado ao documento. 📄`
+          : `Modelo "${preset.title}" inserido no documento. ➕`,
+      )
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [docTitle],
+  )
+
   const moreActions = useMemo(
     () => [
       {
@@ -1899,6 +1941,16 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 </div>
               )}
             </div>
+
+            {/* Modelos do espaço, criar modelo / importar embed (Admin Master)
+                e Studio de Artes (canvas do /typing-lab/canvas-artes embutido) */}
+            <SpaceToolsBar
+              spaceId={activeSpace}
+              spaceLabel={space.label}
+              isAdminMaster={isAdminMaster}
+              canEdit={canEditInSession}
+              onApplyModel={applySpaceModel}
+            />
 
             {/* Importar (toolbar) */}
             <ToolbarButton title="Importar arquivo" onClick={() => importInputRef.current?.click()}>
