@@ -48,6 +48,7 @@ import type {
 import type { MagicAuthorBlock } from '@/types/community'
 import {
   listMagicAuthorAgentMessages,
+  loadPersistedConversationId,
   streamMagicAuthorAgentChat,
   type MagicAuthorAgentMessage,
 } from '@/services/magicAuthorAgentChat'
@@ -158,10 +159,15 @@ export function MagicAuthorChatPreview({
   const chatBottomRef = useRef<HTMLDivElement>(null)
   const lastAgentResponseRef = useRef<string>('')
 
+  // Id da conversa com o agente (memória persistida entre reaberturas do painel)
+  const conversationIdRef = useRef<string>('')
+
   // Restaurar histórico da conversa com o agente (persistido no Segundo Cérebro)
   useEffect(() => {
     let cancelled = false
-    listMagicAuthorAgentMessages()
+    conversationIdRef.current = loadPersistedConversationId()
+    if (!conversationIdRef.current) return
+    listMagicAuthorAgentMessages(conversationIdRef.current)
       .then((history) => {
         if (!cancelled && history.length > 0) {
           setMessages(mapHistoryToChatMessages(history))

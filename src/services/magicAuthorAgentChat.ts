@@ -22,9 +22,37 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: token } : {}
 }
 
+/** Chave de persistência local do id de conversa (por usuário). */
+function conversationStorageKey(): string {
+  const userId = pb.authStore.model?.id || 'anon'
+  return `magicAuthorAgentConversationId:${userId}`
+}
+
+/** Id da conversa persistida (memória do agente entre reaberturas do painel). */
+export function loadPersistedConversationId(): string {
+  try {
+    return localStorage.getItem(conversationStorageKey()) || ''
+  } catch {
+    return ''
+  }
+}
+
+function persistConversationId(id: string) {
+  try {
+    localStorage.setItem(conversationStorageKey(), id)
+  } catch {
+    /* storage indisponível — memória só dura a sessão */
+  }
+}
+
 /** Restaura o histórico da conversa com o agente (persistido no Segundo Cérebro). */
-export async function listMagicAuthorAgentMessages(): Promise<MagicAuthorAgentMessage[]> {
-  const res = await fetch(apiUrl('/backend/v1/magic-author/agent/messages'), {
+export async function listMagicAuthorAgentMessages(
+  conversationId?: string,
+): Promise<MagicAuthorAgentMessage[]> {
+  const convId = conversationId || loadPersistedConversationId()
+  const url = new URL(apiUrl('/backend/v1/magic-author/agent/messages'))
+  if (convId) url.searchParams.set('conversation_id', convId)
+  const res = await fetch(url.toString(), {
     method: 'GET',
     headers: { ...authHeaders() },
   })
@@ -41,6 +69,8 @@ export async function listMagicAuthorAgentMessages(): Promise<MagicAuthorAgentMe
 
 export interface MagicAuthorAgentChatOptions {
   message: string
+  /** Id da conversa a continuar (memória do agente); cai para o id persistido. */
+  conversationId?: string
   /** Contexto pedagógico adicional (sistema pedagógico, materiais anexados, curso/trilha). */
   context?: string
   modelIntensity?: string
@@ -48,6 +78,8 @@ export interface MagicAuthorAgentChatOptions {
   courseTitle?: string
   courseSlug?: string
   onDelta?: (fullText: string, chunk: string) => void
+  /** Id da conversa retornado pelo backend (header X-Conversation-Id) — persiste a memória */
+  onConversationId?: (conversationId: string) => void
   signal?: AbortSignal
 }
 
@@ -72,6 +104,8 @@ export async function streamMagicAuthorAgentChat(
     },
     body: JSON.stringify({
       message: opts.message,
+      // Continua a mesma conversa do agente (memória entre reaberturas do painel)
+      conversation_id: opts.conversationId || loadPersistedConversationId() || undefined,
       context: opts.context || '',
       model_intensity: opts.modelIntensity || 'Ultra',
       pedagogical_system: opts.pedagogicalSystem || 'Padrão MudarCurso (Método dos 5 Passos)',
@@ -90,6 +124,12 @@ export async function streamMagicAuthorAgentChat(
       /* sem corpo */
     }
     throw new Error(detail || `Falha na conversa com o agente (${res.status})`)
+  }
+
+  const conversationId = res.headers.get('X-Conversation-Id') || ''
+  if (conversationId) {
+    persistConversationId(conversationId)
+    opts.onConversationId?.(conversationId)
   }
 
   const reader = res.body?.getReader()
