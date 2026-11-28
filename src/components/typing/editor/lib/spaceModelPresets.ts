@@ -408,6 +408,131 @@ export const MIND_MAP_LIBRARY: SpaceModelPreset[] = [
       },
     ]),
   },
+  {
+    title: 'Mapa Mental — Mapa de Decisão',
+    html: mindMapDoc('DECISÃO', [
+      {
+        h: '👍 Prós',
+        color: '#059669',
+        items: ['Benefícios imediatos', 'Ganhos no longo prazo'],
+      },
+      {
+        h: '👎 Contras',
+        color: '#dc2626',
+        items: ['Custos e riscos', 'O que pode dar errado'],
+      },
+      {
+        h: '🔀 Alternativas',
+        color: '#d97706',
+        items: ['Plano B viável', 'O que dá para adiar'],
+      },
+      {
+        h: '⚖️ Critério de escolha',
+        color: '#7c3aed',
+        items: ['O que pesa mais na decisão', 'Prazo para decidir'],
+      },
+    ]),
+  },
+  {
+    title: 'Mapa Mental — Ciclo de Estudos',
+    html: mindMapDoc('CICLO DE ESTUDOS', [
+      {
+        h: '🔁 Revisão 24h',
+        color: '#7c3aed',
+        items: ['Reler o resumo do dia', 'Refazer 2 exercícios'],
+      },
+      {
+        h: '📆 Revisão 7 dias',
+        color: '#2563eb',
+        items: ['Flashcards do tema', 'Explicar em voz alta'],
+      },
+      {
+        h: '✍️ Prática',
+        color: '#d97706',
+        items: ['Questões novas do tema', 'Simulado curto'],
+      },
+      {
+        h: '📊 Avaliação',
+        color: '#059669',
+        items: ['Pontos fortes', 'Tema para reforçar na próxima rodada'],
+      },
+    ]),
+  },
+  {
+    title: 'Mapa Mental — Linha do Tempo',
+    html: mindMapDoc('LINHA DO TEMPO', [
+      {
+        h: '1️⃣ Semana 1',
+        color: '#7c3aed',
+        items: ['Marco inicial do plano', 'Entrega parcial 1'],
+      },
+      {
+        h: '2️⃣ Semana 2',
+        color: '#2563eb',
+        items: ['Desenvolvimento principal', 'Checkpoint de revisão'],
+      },
+      {
+        h: '3️⃣ Semana 3',
+        color: '#d97706',
+        items: ['Ajustes finais', 'Validação com o público'],
+      },
+      {
+        h: '🏁 Entrega',
+        color: '#059669',
+        items: ['Versão final', 'Divulgação do resultado'],
+      },
+    ]),
+  },
+  {
+    title: 'Mapa Mental — Aula Invertida',
+    html: mindMapDoc('AULA INVERTIDA', [
+      {
+        h: '🏠 Antes (em casa)',
+        color: '#7c3aed',
+        items: ['Assistir ao vídeo da aula', 'Anotar as dúvidas'],
+      },
+      {
+        h: '🏫 Durante (sala)',
+        color: '#2563eb',
+        items: ['Discutir as dúvidas', 'Exercício guiado em dupla'],
+      },
+      {
+        h: '🎯 Depois (fixação)',
+        color: '#059669',
+        items: ['Lista de fixação', 'Aplicar no projeto real'],
+      },
+      {
+        h: '📝 Avaliação',
+        color: '#dc2626',
+        items: ['Quiz rápido do tema', 'Retomada na próxima aula'],
+      },
+    ]),
+  },
+  {
+    title: 'Mapa Mental — Metas (OKR)',
+    html: mindMapDoc('OBJETIVO DO TRIMESTRE', [
+      {
+        h: '🎯 KR1',
+        color: '#7c3aed',
+        items: ['Meta mensurável', 'Indicador de acompanhamento'],
+      },
+      {
+        h: '📈 KR2',
+        color: '#2563eb',
+        items: ['Meta mensurável', 'Data limite'],
+      },
+      {
+        h: '🚀 KR3',
+        color: '#059669',
+        items: ['Meta mensurável', 'Responsável pela entrega'],
+      },
+      {
+        h: '🛠️ Iniciativas',
+        color: '#d97706',
+        items: ['Ação desta semana', 'Apoio necessário'],
+      },
+    ]),
+  },
 ]
 
 function mindMapDoc(
