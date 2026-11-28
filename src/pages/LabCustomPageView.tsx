@@ -11,7 +11,6 @@ import {
   Keyboard,
   Award,
   Trophy,
-  Construction,
   Layers,
   FileText,
   Clock,
@@ -31,6 +30,10 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { getLabCustomPageBySlug, type LabCustomPageRecord } from '@/services/labCustomPagesService'
 import { usePageMeta } from '@/hooks/usePageMeta'
+import { useAuth } from '@/contexts/AuthContext'
+import { getUserPermissions } from '@/lib/roles'
+import { EmptyState } from '@/components/design/PortalPrimitives'
+import { LabModuleLiveContent } from '@/components/typing/LabModuleLiveContent'
 
 // Mapeamento de metadados para slugs conhecidos da plataforma CtLabs
 const KNOWN_PAGES: Record<
@@ -303,6 +306,8 @@ export default function LabCustomPageView() {
   const cleanSlug = (slug || '').trim().toLowerCase().replace(/^\/+/, '')
   const [page, setPage] = useState<LabCustomPageRecord | null>(null)
   const [loading, setLoading] = useState(true)
+  const { user } = useAuth()
+  const { isProfessor, isAdminMaster } = getUserPermissions(user)
 
   // Metadados estáticos pré-configurados
   const known = KNOWN_PAGES[cleanSlug]
@@ -340,6 +345,40 @@ export default function LabCustomPageView() {
       navigator.clipboard.writeText(window.location.href)
       toast.success('Link copiado para a área de transferência!')
     }
+  }
+
+  // Gate de segurança por grupo do módulo (padrão LabCanvasPage/TypingLab):
+  // Pedagógico exige Professor ou Admin Master; Admin Master exige Admin Master.
+  const knownGroup = known?.group
+  const groupAllowed =
+    knownGroup === 'Admin Master'
+      ? isAdminMaster
+      : knownGroup === 'Pedagógico'
+        ? isProfessor || isAdminMaster
+        : true
+
+  if (!groupAllowed) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center px-4">
+        <EmptyState
+          icon={<Shield className="h-10 w-10 text-violet-600 dark:text-violet-400" />}
+          title="Acesso restrito"
+          description={
+            knownGroup === 'Admin Master'
+              ? 'Este módulo do Laboratório CtLabs é exclusivo do Admin Master.'
+              : 'Este módulo pedagógico é exclusivo de professores e do Admin Master.'
+          }
+          action={
+            <Link to="/typing-lab">
+              <Button size="sm" className="h-9 min-h-[36px] rounded-xl text-xs font-bold gap-1.5">
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Voltar ao Typing Lab
+              </Button>
+            </Link>
+          }
+        />
+      </div>
+    )
   }
 
   if (loading) {
@@ -445,7 +484,7 @@ export default function LabCustomPageView() {
           </div>
         </div>
 
-        {/* Conteúdo Dinâmico OU Banner Elegante de Em Construção */}
+        {/* Conteúdo REAL do módulo (dados do PocketBase) ou HTML autoral da página */}
         {page?.content_html ? (
           <div className="rounded-[28px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 sm:p-10 shadow-sm prose prose-neutral dark:prose-invert max-w-none">
             <div
@@ -454,45 +493,7 @@ export default function LabCustomPageView() {
             />
           </div>
         ) : (
-          <div className="rounded-[28px] border-2 border-dashed border-amber-300 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 p-8 sm:p-10 text-center space-y-4">
-            <div className="w-16 h-16 rounded-3xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex items-center justify-center mx-auto shadow-2xs">
-              <Construction className="w-8 h-8" />
-            </div>
-            <div className="space-y-2 max-w-lg mx-auto">
-              <Badge
-                variant="outline"
-                className="bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 border-amber-300 text-[10px] font-black uppercase tracking-wider px-3 py-1"
-              >
-                Módulo em Construção
-              </Badge>
-              <h2 className="text-xl sm:text-2xl font-black text-neutral-900 dark:text-white">
-                Módulo Pedagógico em Fase de Ativação
-              </h2>
-              <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                A tela <strong>{title}</strong> faz parte do plano pedagógico e administrativo do
-                Laboratório CtLabs. Os recursos interativos estão sendo preparados pela coordenação
-                e estarão disponíveis para prática e gestão em breve.
-              </p>
-            </div>
-
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-              <Link to="/typing-lab">
-                <Button className="bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold h-10 px-5 gap-2 shadow-sm">
-                  <Keyboard className="w-4 h-4" />
-                  <span>Praticar Digitação Agora</span>
-                </Button>
-              </Link>
-              <Link to="/ranking">
-                <Button
-                  variant="outline"
-                  className="rounded-xl text-xs font-bold h-10 px-5 gap-2 border-neutral-300 dark:border-neutral-700"
-                >
-                  <Trophy className="w-4 h-4 text-amber-500" />
-                  <span>Ver Ranking Geral</span>
-                </Button>
-              </Link>
-            </div>
-          </div>
+          <LabModuleLiveContent slug={cleanSlug} />
         )}
 
         {/* Banners Auxiliares do Ecossistema CtLabs */}

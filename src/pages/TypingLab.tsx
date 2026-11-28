@@ -98,7 +98,6 @@ import { getUserTypingGoal, type TypingGoalData } from '@/services/typingGoalsSe
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
-import { EmptyState } from '@/components/design/PortalPrimitives'
 import { evaluateAndAwardBadges } from '@/services/badgeService'
 import { evaluateTypingChallenges } from '@/services/challengesService'
 import { LabMechanicsHud } from '@/components/typing/LabMechanicsHud'
