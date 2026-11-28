@@ -283,6 +283,7 @@ function escapeXml(s: string): string {
 }
 
 function elementToSvgString(el: CanvasElement): string {
+  if (el.visible === false) return ''
   const opacityAttr = el.opacity != null && el.opacity < 1 ? ` opacity="${el.opacity}"` : ''
   const transformAttr = el.rotation
     ? ` transform="rotate(${el.rotation} ${el.x + el.w / 2} ${el.y + el.h / 2})"`

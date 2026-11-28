@@ -21,7 +21,13 @@ import {
 import { Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING, TOUCH_TARGET } from '@/lib/designTokens'
-import { CANVAS_TEMPLATES, type CanvasTemplate } from './labCanvasTemplates'
+import {
+  CANVAS_TEMPLATES,
+  TEMPLATE_CATEGORIES,
+  countTemplatesByCategory,
+  type CanvasTemplate,
+  type CanvasTemplateCategory,
+} from './labCanvasTemplates'
 
 interface TemplatesModalProps {
   open: boolean
@@ -29,41 +35,29 @@ interface TemplatesModalProps {
   onApply: (template: CanvasTemplate) => void
 }
 
-const CATEGORIES = [
-  'Todos',
-  'Redes Sociais',
-  'Educacional',
-  'Marketing',
-  'Apresentação',
-  'Dados',
-  'E-mail',
-  'Documento',
-] as const
-
 export default function LabCanvasTemplatesModal({
   open,
   onOpenChange,
   onApply,
 }: TemplatesModalProps) {
   const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<string>('Todos')
+  const [category, setCategory] = useState<CanvasTemplateCategory | 'all'>('all')
   const [sort, setSort] = useState<'name' | 'recent'>('name')
 
   const counts = useMemo(() => {
-    const map: Record<string, number> = { Todos: CANVAS_TEMPLATES.length }
-    for (const c of CATEGORIES.slice(1))
-      map[c] = CANVAS_TEMPLATES.filter((t) => t.category === c).length
+    const map: Partial<Record<CanvasTemplateCategory | 'all', number>> = {
+      all: CANVAS_TEMPLATES.length,
+    }
+    for (const c of TEMPLATE_CATEGORIES)
+      if (c.id !== 'all') map[c.id] = countTemplatesByCategory(c.id)
     return map
   }, [])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     let list = CANVAS_TEMPLATES.filter((t) => {
-      const inCat = category === 'Todos' || t.category === category
-      const inQuery =
-        !q ||
-        t.name.toLowerCase().includes(q) ||
-        t.tags.some((tag) => tag.toLowerCase().includes(q))
+      const inCat = category === 'all' || t.category === category
+      const inQuery = !q || t.name.toLowerCase().includes(q)
       return inCat && inQuery
     })
     if (sort === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
@@ -108,24 +102,24 @@ export default function LabCanvasTemplatesModal({
         </div>
 
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Categorias de template">
-          {CATEGORIES.map((c) => (
+          {TEMPLATE_CATEGORIES.map((c) => (
             <button
-              key={c}
+              key={c.id}
               type="button"
               role="tab"
-              aria-selected={category === c}
-              onClick={() => setCategory(c)}
+              aria-selected={category === c.id}
+              onClick={() => setCategory(c.id)}
               className={cn(
                 'flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors',
-                category === c
+                category === c.id
                   ? 'border-violet-500 bg-violet-50 text-violet-700'
                   : 'hover:bg-muted',
                 FOCUS_RING,
               )}
             >
-              {c}
+              {c.label}
               <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-                {counts[c] ?? 0}
+                {counts[c.id] ?? 0}
               </span>
             </button>
           ))}

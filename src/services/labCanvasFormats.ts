@@ -2,7 +2,7 @@
 // Catálogo de formatos de criação rápida do Studio de Artes (/typing-lab/canvas-artes):
 // 17 formatos com dimensões profissionais e 6 categorias de filtro (Tudo/Social/Web/Vídeo/Print/Educacional).
 
-export type CanvasFormatCategory = 'social' | 'web' | 'video' | 'print' | 'educacional'
+export type CanvasFormatCategory = 'social' | 'web' | 'video' | 'print' | 'educacional' | 'email'
 
 export interface CanvasFormat {
   id: string

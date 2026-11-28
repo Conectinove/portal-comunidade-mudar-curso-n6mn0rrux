@@ -1,32 +1,31 @@
 // src/pages/LabCanvasPage.tsx
-// Página da aba Canvas do CtLabs Studio (rota /typing-lab/canvas-artes).
-// Permite importar imagem (upload local) ou embed do Canva, listar/reordenar camadas,
-// mover/selecionar, undo/redo em memória, exportar PNG (canvas 2D) e PDF (jsPDF),
-// com persistência do estado na coleção lab_canvas_states por usuário.
+// Studio de Artes (rota /typing-lab/canvas-artes) — CtLabs Studio.
+// Grade de formatos, biblioteca de templates, inspetor de propriedades,
+// agente de IA (hook lab_canvas_ai.js), autosave em lab_canvas_states e export SVG/PNG/PDF.
+// O canvas é um <svg> real: o render desenha exatamente as propriedades que o inspetor edita.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
+  Circle,
   Download,
   FileDown,
-  Globe,
+  Frame,
   Image as ImageIcon,
   Layers,
-  MoveDown,
-  MoveUp,
-  Plus,
+  Minus,
   Redo2,
   Save,
-  Trash2,
+  Shapes,
+  Sparkles,
+  Square,
+  Star,
   Type,
   Undo2,
   Upload,
   ZoomIn,
   ZoomOut,
-  Maximize2,
-  Minimize2,
-  Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -37,62 +36,104 @@ import { LabSidebar } from '@/components/typing/LabSidebar'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useAuth } from '@/contexts/AuthContext'
 import { getUserPermissions } from '@/lib/roles'
-import {
-  type CanvasElement,
-  type CanvasState,
-  EMPTY_CANVAS_STATE,
-  getCanvasState,
-  saveCanvasState,
-} from '@/services/labCanvasState'
+import { EmptyState } from '@/components/design/PortalPrimitives'
+import LabCanvasFormatGrid from '@/services/labCanvasFormatsGrid'
+import LabCanvasTemplatesModal from '@/services/labCanvasTemplatesModal'
+import LabCanvasInspector from '@/services/labCanvasInspector'
+import CanvasAiPanel from '@/services/labCanvasAiPanel'
+import { createElement, exportCanvasSvg, renderElementSvg } from '@/services/labCanvasElements'
+import type { CanvasElement, CanvasState } from '@/services/labCanvasState'
+import { EMPTY_CANVAS_STATE, getCanvasState, saveCanvasState } from '@/services/labCanvasState'
+
+type InspectorTab = 'properties' | 'layers' | 'brand'
+type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 export default function LabCanvasPage() {
   const { user } = useAuth()
   const { isProfessor, isAdminMaster } = getUserPermissions(user)
 
   usePageMeta({
-    title: 'Canva — Artes Avançadas · CtLabs · MudarCurso',
+    title: 'Studio de Artes · CtLabs · MudarCurso',
     description:
-      'Estúdio de artes e certificados do Lab de Digitação. Composição de camadas, importação de imagens, embed do Canva, exportação PNG/PDF e persistência em nuvem.',
+      'Estúdio de criação visual do Lab: formatos profissionais, templates, edição avançada de camadas, agente de IA e exportação em SVG/PNG/PDF.',
   })
 
-  // Estado do Canvas
   const [state, setState] = useState<CanvasState>({ ...EMPTY_CANVAS_STATE, elements: [] })
   const [history, setHistory] = useState<CanvasState[]>([])
   const [future, setFuture] = useState<CanvasState[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [zoom, setZoom] = useState<number>(1)
-  const [canvaEmbedUrl, setCanvaEmbedUrl] = useState<string>('')
-  const [showEmbedInput, setShowEmbedInput] = useState<boolean>(false)
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [autosave, setAutosave] = useState<AutosaveStatus>('idle')
+  const [zoom, setZoom] = useState(1)
+  const [showFormats, setShowFormats] = useState(true)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('properties')
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const svgWrapRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const containerRef = useRef<HTMLDivElement | null>(null)
+  const dragRef = useRef<{
+    id: string
+    startX: number
+    startY: number
+    elX: number
+    elY: number
+  } | null>(null)
+  const skipAutosaveRef = useRef(true)
+  const lastSavedJsonRef = useRef('')
 
-  // Carrega estado persistido no mount
+  // ---- Carregamento inicial ----
   useEffect(() => {
     let active = true
     getCanvasState()
       .then(({ state: loaded }) => {
         if (!active) return
         setState(loaded)
-        if (loaded.elements.length > 0) {
-          setSelectedId(loaded.elements[0].id)
-        }
+        if (loaded.elements.length > 0) setShowFormats(false)
       })
-      .catch((err) => {
-        console.warn('[LabCanvasPage] Erro ao carregar canvas:', err)
+      .catch(() => toast.error('Não foi possível carregar seu design salvo.'))
+      .finally(() => {
+        if (active) setLoading(false)
       })
     return () => {
       active = false
     }
   }, [])
 
-  // Push para histórico (undo)
+  // ---- Autosave (debounce) ----
+  const persist = useCallback(async (toSave: CanvasState) => {
+    const json = JSON.stringify(toSave)
+    if (json === lastSavedJsonRef.current) return
+    lastSavedJsonRef.current = json
+    setAutosave('saving')
+    try {
+      const res = await saveCanvasState(toSave)
+      setAutosave(res.savedToBackend ? 'saved' : 'error')
+      if (!res.savedToBackend && res.error) {
+        toast.error(`Autosave falhou: ${res.error}`)
+      }
+    } catch {
+      setAutosave('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (loading || skipAutosaveRef.current) {
+      skipAutosaveRef.current = false
+      return
+    }
+    setAutosave('saving')
+    const t = setTimeout(() => {
+      void persist(state)
+    }, 1200)
+    return () => clearTimeout(t)
+  }, [state, loading, persist])
+
+  // ---- Histórico ----
   const pushState = useCallback(
     (next: CanvasState) => {
-      setHistory((prev) => [...prev.slice(-20), state])
+      setHistory((prev) => [...prev.slice(-30), state])
       setFuture([])
       setState(next)
     },
@@ -100,39 +141,38 @@ export default function LabCanvasPage() {
   )
 
   const handleUndo = useCallback(() => {
-    if (history.length === 0) return
-    const prev = history[history.length - 1]
-    setHistory((h) => h.slice(0, -1))
-    setFuture((f) => [state, ...f])
-    setState(prev)
-  }, [history, state])
+    setHistory((h) => {
+      if (h.length === 0) return h
+      const prev = h[h.length - 1]
+      setFuture((f) => [state, ...f].slice(0, 30))
+      setState(prev)
+      return h.slice(0, -1)
+    })
+  }, [state])
 
   const handleRedo = useCallback(() => {
-    if (future.length === 0) return
-    const next = future[0]
-    setFuture((f) => f.slice(1))
-    setHistory((h) => [...h, state])
-    setState(next)
-  }, [future, state])
+    setFuture((f) => {
+      if (f.length === 0) return f
+      const next = f[0]
+      setHistory((h) => [...h, state].slice(-30))
+      setState(next)
+      return f.slice(1)
+    })
+  }, [state])
 
-  // Salvar no backend / localStorage
-  const handleSave = async () => {
-    setSaving(true)
-    try {
-      const res = await saveCanvasState(state)
-      if (res.savedToBackend) {
-        toast.success('Artes salvas com sucesso no seu perfil!')
-      } else {
-        toast.info(res.error || 'Artes salvas localmente neste dispositivo.')
-      }
-    } catch {
-      toast.error('Não foi possível salvar o estado do canvas.')
-    } finally {
-      setSaving(false)
-    }
-  }
+  // ---- Mutadores ----
+  const addElement = useCallback(
+    (type: CanvasElement['type']) => {
+      const el = createElement(type, {
+        x: Math.max(16, Math.round(state.width / 2 - 110)),
+        y: Math.max(16, Math.round(state.height / 2 - 40)),
+      })
+      pushState({ ...state, elements: [...state.elements, el] })
+      setSelectedId(el.id)
+    },
+    [pushState, state],
+  )
 
-  // Upload de imagem local
   const handleUploadImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -140,228 +180,317 @@ export default function LabCanvasPage() {
     reader.onload = (ev) => {
       const src = ev.target?.result as string
       if (!src) return
-      const newEl: CanvasElement = {
-        id: 'img_' + Date.now(),
-        type: 'image',
-        x: 40 + state.elements.length * 20,
-        y: 40 + state.elements.length * 20,
-        w: 240,
-        h: 160,
-        src,
-      }
-      pushState({
-        ...state,
-        elements: [...state.elements, newEl],
-      })
-      setSelectedId(newEl.id)
+      const el = createElement('image', { src, x: 40, y: 40, w: 320, h: 220 })
+      pushState({ ...state, elements: [...state.elements, el] })
+      setSelectedId(el.id)
       toast.success('Imagem adicionada ao canvas!')
     }
     reader.readAsDataURL(file)
     e.target.value = ''
   }
 
-  // Adicionar texto
-  const handleAddText = () => {
-    const newEl: CanvasElement = {
-      id: 'text_' + Date.now(),
-      type: 'text',
-      x: 60,
-      y: 80,
-      w: 280,
-      h: 50,
-      text: 'Texto de Exemplo',
-      fontSize: 22,
-      fill: '#1e293b',
-    }
-    pushState({
-      ...state,
-      elements: [...state.elements, newEl],
-    })
-    setSelectedId(newEl.id)
-    toast.success('Texto adicionado!')
-  }
-
-  // Adicionar retângulo/fundo
-  const handleAddRect = () => {
-    const newEl: CanvasElement = {
-      id: 'rect_' + Date.now(),
-      type: 'rect',
-      x: 50,
-      y: 50,
-      w: 200,
-      h: 120,
-      fill: '#8b5cf6',
-    }
-    pushState({
-      ...state,
-      elements: [...state.elements, newEl],
-    })
-    setSelectedId(newEl.id)
-    toast.success('Forma geométrica adicionada!')
-  }
-
-  // Remover camada selecionada
-  const handleDeleteSelected = () => {
-    if (!selectedId) return
-    pushState({
-      ...state,
-      elements: state.elements.filter((el) => el.id !== selectedId),
-    })
-    setSelectedId(null)
-    toast.info('Camada removida.')
-  }
-
-  // Mover camada para cima/baixo na ordem z
-  const handleMoveLayer = (id: string, direction: 'up' | 'down') => {
-    const idx = state.elements.findIndex((el) => el.id === id)
-    if (idx < 0) return
-    const targetIdx = direction === 'up' ? idx + 1 : idx - 1
-    if (targetIdx < 0 || targetIdx >= state.elements.length) return
-    const nextElements = [...state.elements]
-    const [item] = nextElements.splice(idx, 1)
-    nextElements.splice(targetIdx, 0, item)
-    pushState({ ...state, elements: nextElements })
-  }
-
-  // Atualizar propriedades do elemento selecionado
-  const updateSelected = (patch: Partial<CanvasElement>) => {
-    if (!selectedId) return
-    const nextElements = state.elements.map((el) =>
-      el.id === selectedId ? { ...el, ...patch } : el,
-    )
-    pushState({ ...state, elements: nextElements })
-  }
-
-  const selectedEl = state.elements.find((el) => el.id === selectedId)
-
-  // Renderização no HTML Canvas 2D
-  const renderCanvasToContext = useCallback(
-    async (ctx: CanvasRenderingContext2D, width: number, height: number) => {
-      ctx.fillStyle = state.background || '#ffffff'
-      ctx.fillRect(0, 0, width, height)
-
-      // Grade sutil
-      ctx.strokeStyle = '#f1f5f9'
-      ctx.lineWidth = 1
-      const gridSize = 20
-      for (let x = 0; x < width; x += gridSize) {
-        ctx.beginPath()
-        ctx.moveTo(x, 0)
-        ctx.lineTo(x, height)
-        ctx.stroke()
-      }
-      for (let y = 0; y < height; y += gridSize) {
-        ctx.beginPath()
-        ctx.moveTo(0, y)
-        ctx.lineTo(width, y)
-        ctx.stroke()
-      }
-
-      for (const el of state.elements) {
-        if (el.type === 'rect') {
-          ctx.fillStyle = el.fill || '#8b5cf6'
-          ctx.fillRect(el.x, el.y, el.w, el.h)
-        } else if (el.type === 'text') {
-          ctx.fillStyle = el.fill || '#0f172a'
-          ctx.font = `${el.fontSize || 20}px sans-serif`
-          ctx.textBaseline = 'top'
-          ctx.fillText(el.text || '', el.x, el.y)
-        } else if (el.type === 'image' && el.src) {
-          await new Promise<void>((resolve) => {
-            const img = new Image()
-            img.crossOrigin = 'anonymous'
-            img.onload = () => {
-              ctx.drawImage(img, el.x, el.y, el.w, el.h)
-              resolve()
-            }
-            img.onerror = () => resolve()
-            img.src = el.src!
-          })
-        }
-      }
+  const updateSelected = useCallback(
+    (patch: Partial<CanvasElement>) => {
+      if (!selectedId) return
+      setState((s) => ({
+        ...s,
+        elements: s.elements.map((el) => (el.id === selectedId ? { ...el, ...patch } : el)),
+      }))
     },
-    [state],
+    [selectedId],
   )
 
-  // Redesenha sempre que os elementos mudarem
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    renderCanvasToContext(ctx, canvas.width, canvas.height)
-  }, [state, renderCanvasToContext])
+  const deleteSelected = useCallback(() => {
+    if (!selectedId) return
+    pushState({ ...state, elements: state.elements.filter((el) => el.id !== selectedId) })
+    setSelectedId(null)
+  }, [pushState, selectedId, state])
 
-  // Exportar PNG
-  const handleExportPng = async () => {
-    const off = document.createElement('canvas')
-    off.width = 800
-    off.height = 500
-    const ctx = off.getContext('2d')
-    if (!ctx) return
-    await renderCanvasToContext(ctx, 800, 500)
-    const url = off.toDataURL('image/png')
-    const link = document.createElement('a')
-    link.download = `arte-lab-${Date.now()}.png`
-    link.href = url
-    link.click()
-    toast.success('Imagem PNG exportada!')
-  }
+  const duplicateSelected = useCallback(() => {
+    const el = state.elements.find((e2) => e2.id === selectedId)
+    if (!el) return
+    const copy = createElement(el.type, { ...el, x: el.x + 24, y: el.y + 24 })
+    pushState({ ...state, elements: [...state.elements, copy] })
+    setSelectedId(copy.id)
+  }, [pushState, selectedId, state])
 
-  // Exportar PDF
-  const handleExportPdf = async () => {
-    const off = document.createElement('canvas')
-    off.width = 1200
-    off.height = 750
-    const ctx = off.getContext('2d')
-    if (!ctx) return
-    await renderCanvasToContext(ctx, 1200, 750)
-    const imgData = off.toDataURL('image/jpeg', 0.95)
+  const changeLayer = useCallback(
+    (dir: 'front' | 'back' | 'up' | 'down') => {
+      if (!selectedId) return
+      const idx = state.elements.findIndex((el) => el.id === selectedId)
+      if (idx < 0) return
+      const next = [...state.elements]
+      const [item] = next.splice(idx, 1)
+      if (dir === 'front') next.push(item)
+      else if (dir === 'back') next.unshift(item)
+      else next.splice(dir === 'up' ? idx + 1 : idx - 1, 0, item)
+      pushState({ ...state, elements: next })
+    },
+    [pushState, selectedId, state],
+  )
 
-    const doc = new jsPDF({
-      orientation: 'landscape',
-      unit: 'mm',
-      format: 'a4',
+  const selectedEl = useMemo(
+    () => state.elements.find((el) => el.id === selectedId) || null,
+    [state.elements, selectedId],
+  )
+
+  // ---- Formatos e templates ----
+  const applyFormat = (format: { id: string; label: string; width: number; height: number }) => {
+    pushState({
+      ...state,
+      width: format.width,
+      height: format.height,
+      name: format.label,
+      background: '#F8FAFC',
+      background_image: undefined,
     })
-    // A4 paisagem = 297mm x 210mm
-    doc.addImage(imgData, 'JPEG', 10, 10, 277, 190)
-    doc.save(`arte-lab-${Date.now()}.pdf`)
-    toast.success('Documento PDF exportado!')
+    setZoom(format.width > 1400 ? 0.5 : format.width > 1000 ? 0.7 : 1)
+    toast.success(`Formato ${format.label} aplicado — ${format.width}×${format.height}px`)
   }
+
+  const applyTemplate = (tpl: {
+    name: string
+    width: number
+    height: number
+    background: string
+    elements: CanvasElement[]
+  }) => {
+    const elements = tpl.elements.map((el) => ({
+      ...el,
+      id: `el_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    }))
+    pushState({
+      ...state,
+      width: tpl.width,
+      height: tpl.height,
+      background: tpl.background || '#F8FAFC',
+      name: tpl.name,
+      elements,
+    })
+    setSelectedId(elements[0]?.id || null)
+    setShowFormats(false)
+    toast.success(`Template "${tpl.name}" aplicado ao canvas!`)
+  }
+
+  // ---- IA ----
+  const applyAiFull = useCallback(
+    (elements: CanvasElement[], background?: string | null) => {
+      const withIds = elements.map((el) => ({
+        ...el,
+        id: `el_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      }))
+      pushState({
+        ...state,
+        elements: withIds,
+        background: background || state.background,
+      })
+      setSelectedId(withIds[0]?.id || null)
+      setAiOpen(false)
+      toast.success('Design gerado pela IA e aplicado ao canvas!')
+    },
+    [pushState, state],
+  )
+
+  const applyAiUpdate = useCallback(
+    (element: CanvasElement) => {
+      pushState({
+        ...state,
+        elements: state.elements.map((el) => (el.id === element.id ? element : el)),
+      })
+      toast.success('Elemento refinado pela IA!')
+    },
+    [pushState, state],
+  )
+
+  // ---- Drag / seleção no SVG ----
+  const onElementPointerDown = (e: React.PointerEvent, el: CanvasElement) => {
+    e.stopPropagation()
+    setSelectedId(el.id)
+    const wrap = svgWrapRef.current
+    if (!wrap) return
+    const rect = wrap.getBoundingClientRect()
+    const scale = (rect.width / Math.max(1, state.width)) * zoom
+    dragRef.current = {
+      id: el.id,
+      startX: (e.clientX - rect.left) / scale,
+      startY: (e.clientY - rect.top) / scale,
+      elX: el.x,
+      elY: el.y,
+    }
+    ;(e.target as Element).setPointerCapture?.(e.pointerId)
+  }
+
+  const onCanvasPointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current
+    const wrap = svgWrapRef.current
+    if (!d || !wrap) return
+    const rect = wrap.getBoundingClientRect()
+    const scale = (rect.width / Math.max(1, state.width)) * zoom
+    const nx = (e.clientX - rect.left) / scale
+    const ny = (e.clientY - rect.top) / scale
+    const dx = nx - d.startX
+    const dy = ny - d.startY
+    setState((s) => ({
+      ...s,
+      elements: s.elements.map((el) =>
+        el.id === d.id
+          ? {
+              ...el,
+              x: Math.round(Math.min(Math.max(0, d.elX + dx), Math.max(0, s.width - el.w))),
+              y: Math.round(Math.min(Math.max(0, d.elY + dy), Math.max(0, s.height - el.h))),
+            }
+          : el,
+      ),
+    }))
+  }
+
+  const onCanvasPointerUp = () => {
+    dragRef.current = null
+  }
+
+  // ---- Exportações ----
+  const handleExportSvg = () => {
+    exportCanvasSvg(state, (state.name || 'arte-lab').replace(/\s+/g, '-').toLowerCase())
+    toast.success('Arquivo SVG exportado!')
+  }
+
+  const rasterize = async (targetW: number): Promise<string> => {
+    const svgHost = svgWrapRef.current?.querySelector('svg')
+    if (!svgHost) throw new Error('Canvas não encontrado')
+    const clone = svgHost.cloneNode(true) as SVGSVGElement
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    const ratio = state.height / Math.max(1, state.width)
+    const targetH = Math.round(targetW * ratio)
+    clone.setAttribute('width', String(targetW))
+    clone.setAttribute('height', String(targetH))
+    const xml = new XMLSerializer().serializeToString(clone)
+    const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(svgBlob)
+    try {
+      const img = new Image()
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve()
+        img.onerror = () => reject(new Error('Falha ao rasterizar o design.'))
+        img.src = url
+      })
+      const off = document.createElement('canvas')
+      off.width = targetW
+      off.height = targetH
+      const ctx = off.getContext('2d')
+      if (!ctx) throw new Error('Canvas 2D indisponível')
+      ctx.fillStyle = state.background || '#FFFFFF'
+      ctx.fillRect(0, 0, targetW, targetH)
+      ctx.drawImage(img, 0, 0, targetW, targetH)
+      return off.toDataURL('image/png')
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+
+  const handleExportPng = async () => {
+    try {
+      const dataUrl = await rasterize(state.width)
+      const link = document.createElement('a')
+      link.download = `${(state.name || 'arte-lab').replace(/\s+/g, '-').toLowerCase()}.png`
+      link.href = dataUrl
+      link.click()
+      toast.success('Imagem PNG exportada!')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Falha ao exportar PNG.')
+    }
+  }
+
+  const handleExportPdf = async () => {
+    try {
+      const dataUrl = await rasterize(1600)
+      const doc = new jsPDF({
+        orientation: state.width >= state.height ? 'landscape' : 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      })
+      const pageW = doc.internal.pageSize.getWidth() - 20
+      const pageH = doc.internal.pageSize.getHeight() - 20
+      const ratio = state.height / Math.max(1, state.width)
+      let w = pageW
+      let h = w * ratio
+      if (h > pageH) {
+        h = pageH
+        w = h / ratio
+      }
+      doc.addImage(dataUrl, 'PNG', 10, 10, w, h)
+      doc.save(`${(state.name || 'arte-lab').replace(/\s+/g, '-').toLowerCase()}.pdf`)
+      toast.success('Documento PDF exportado!')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Falha ao exportar PDF.')
+    }
+  }
+
+  const handleManualSave = async () => {
+    setSaving(true)
+    try {
+      const res = await saveCanvasState(state)
+      lastSavedJsonRef.current = JSON.stringify(state)
+      setAutosave(res.savedToBackend ? 'saved' : 'idle')
+      if (res.savedToBackend) toast.success('Design salvo com sucesso no seu perfil!')
+      else toast.info(res.error || 'Design salvo localmente neste dispositivo.')
+    } catch {
+      toast.error('Não foi possível salvar o design.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const autosaveLabel =
+    autosave === 'saving'
+      ? 'Salvando…'
+      : autosave === 'saved'
+        ? 'Design salvo automaticamente'
+        : autosave === 'error'
+          ? 'Autosave com falha — use Salvar'
+          : ''
+
+  const emptyCanvas = state.elements.length === 0
 
   return (
-    <div className="min-h-screen bg-neutral-50/60 dark:bg-neutral-950/40 flex flex-col">
-      {/* Topo / Breadcrumb */}
-      <header className="border-b border-neutral-200 dark:border-neutral-800 bg-white/90 dark:bg-neutral-900/90 backdrop-blur sticky top-0 z-20 px-4 py-2.5 flex items-center justify-between gap-4">
+    <div className="flex min-h-dvh flex-col bg-neutral-50/60 dark:bg-neutral-950/40">
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-white/90 px-4 py-2.5 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/90">
         <div className="flex items-center gap-3">
           <Link
             to="/typing-lab"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-600 dark:text-neutral-400 hover:text-violet-600 transition"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-600 transition hover:text-violet-600 dark:text-neutral-400"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden />
             <span>Voltar ao Lab</span>
           </Link>
-          <span className="text-neutral-300">/</span>
-          <span className="text-xs font-semibold text-neutral-900 dark:text-white flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-violet-600" />
-            <span>Canva — Artes Avançadas</span>
+          <span className="text-neutral-300" aria-hidden>
+            /
           </span>
-          <Badge className="bg-gradient-to-r from-violet-600 to-pink-500 text-white font-extrabold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900 dark:text-white">
+            <Layers className="h-3.5 w-3.5 text-violet-600" aria-hidden />
+            <span>{state.name || 'Studio de Artes'}</span>
+          </span>
+          <Badge className="rounded-full bg-gradient-to-r from-violet-600 to-pink-500 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
             CtLabs Studio
           </Badge>
+          {autosaveLabel && (
+            <span className="text-[11px] font-semibold text-muted-foreground" aria-live="polite">
+              {autosave === 'saving' ? '⏳ ' : autosave === 'saved' ? '✓ ' : '⚠ '}
+              {autosaveLabel}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleUndo}
             disabled={history.length === 0}
-            className="h-8 w-8 p-0"
-            title="Desfazer (Undo)"
+            aria-label="Desfazer"
+            className="h-9 w-9 p-0"
           >
-            <Undo2 className="w-3.5 h-3.5" />
+            <Undo2 className="h-3.5 w-3.5" aria-hidden />
           </Button>
           <Button
             type="button"
@@ -369,443 +498,329 @@ export default function LabCanvasPage() {
             size="sm"
             onClick={handleRedo}
             disabled={future.length === 0}
-            className="h-8 w-8 p-0"
-            title="Refazer (Redo)"
+            aria-label="Refazer"
+            className="h-9 w-9 p-0"
           >
-            <Redo2 className="w-3.5 h-3.5" />
+            <Redo2 className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setTemplatesOpen(true)}
+            className="h-9 gap-1.5 rounded-xl text-xs font-bold"
+          >
+            <Shapes className="h-3.5 w-3.5" aria-hidden /> Templates
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAiOpen((v) => !v)}
+            className="h-9 gap-1.5 rounded-xl border-violet-200 bg-violet-50/60 text-xs font-bold text-violet-700 hover:bg-violet-100"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden /> IA
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportSvg}
+            className="h-9 gap-1.5 rounded-xl text-xs font-bold"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden /> Exportar SVG
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleExportPng}
-            className="text-xs h-8 rounded-xl gap-1.5"
+            className="h-9 gap-1.5 rounded-xl text-xs font-bold"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Exportar PNG</span>
+            <Download className="h-3.5 w-3.5" aria-hidden /> PNG
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleExportPdf}
-            className="text-xs h-8 rounded-xl gap-1.5"
+            className="h-9 gap-1.5 rounded-xl text-xs font-bold"
           >
-            <FileDown className="w-3.5 h-3.5" />
-            <span>PDF</span>
+            <FileDown className="h-3.5 w-3.5" aria-hidden /> PDF
           </Button>
           <Button
             type="button"
             size="sm"
-            onClick={handleSave}
+            onClick={handleManualSave}
             disabled={saving}
-            className="bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold h-8 rounded-xl gap-1.5 shadow-xs"
+            className="h-9 gap-1.5 rounded-xl bg-violet-600 text-xs font-bold text-white shadow-xs hover:bg-violet-700"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span>{saving ? 'Salvando...' : 'Salvar Artes'}</span>
+            <Save className="h-3.5 w-3.5" aria-hidden />
+            <span>{saving ? 'Salvando…' : 'Salvar'}</span>
           </Button>
         </div>
       </header>
 
-      {/* Layout com Sidebar e Área Central */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex flex-1 flex-col lg:flex-row">
         <LabSidebar isProfessor={isProfessor} isAdminMaster={isAdminMaster} />
 
-        <main
-          ref={containerRef}
-          className="flex-1 p-4 md:p-6 overflow-y-auto space-y-4 max-w-7xl mx-auto w-full"
-        >
-          {/* Barra de Ferramentas do Canvas */}
-          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3 shadow-xs flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+        <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-4 overflow-y-auto p-4 md:p-6">
+          {showFormats && (
+            <LabCanvasFormatGrid
+              onPick={(f) => {
+                applyFormat(f)
+                setShowFormats(false)
+              }}
+            />
+          )}
+          {!showFormats && (
+            <div className="flex items-center justify-between rounded-2xl border bg-card p-3">
+              <p className="text-sm font-semibold text-foreground">
+                {state.width}×{state.height}px · {state.elements.length} elemento(s)
+              </p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                className="h-8 text-xs font-bold gap-1.5 rounded-xl border-violet-200 text-violet-700 bg-violet-50/60 hover:bg-violet-100"
+                onClick={() => setShowFormats(true)}
+                className="min-h-11 rounded-xl text-xs font-bold"
               >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Importar Imagem</span>
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleUploadImage}
-              />
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddText}
-                className="h-8 text-xs font-bold gap-1.5 rounded-xl"
-              >
-                <Type className="w-3.5 h-3.5" />
-                <span>Texto</span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddRect}
-                className="h-8 text-xs font-bold gap-1.5 rounded-xl"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Forma</span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowEmbedInput((v) => !v)}
-                className="h-8 text-xs font-bold gap-1.5 rounded-xl"
-              >
-                <Globe className="w-3.5 h-3.5" />
-                <span>Embed Canva</span>
-              </Button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1 rounded-xl border border-neutral-200 dark:border-neutral-800 px-2 py-0.5">
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(1))))}
-                  className="p-1 hover:text-violet-600 text-neutral-500"
-                  title="Diminuir Zoom"
-                >
-                  <ZoomOut className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-xs font-mono font-bold w-12 text-center text-neutral-700 dark:text-neutral-300">
-                  {Math.round(zoom * 100)}%
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => Math.min(2, Number((z + 0.1).toFixed(1))))}
-                  className="p-1 hover:text-violet-600 text-neutral-500"
-                  title="Aumentar Zoom"
-                >
-                  <ZoomIn className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsFullscreen((v) => !v)}
-                className="p-2 rounded-xl border border-neutral-200 dark:border-neutral-800 text-neutral-600 hover:text-neutral-900"
-                title="Expandir Área"
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="w-4 h-4" />
-                ) : (
-                  <Maximize2 className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Campo opcional de embed do Canva */}
-          {showEmbedInput && (
-            <div className="rounded-2xl border border-violet-200 bg-violet-50/60 dark:bg-neutral-900 p-3 flex flex-wrap items-center gap-2">
-              <Globe className="w-4 h-4 text-violet-600" />
-              <Input
-                type="url"
-                placeholder="Cole o link de visualização ou embed do Canva (https://www.canva.com/design/...)"
-                value={canvaEmbedUrl}
-                onChange={(e) => setCanvaEmbedUrl(e.target.value)}
-                className="flex-1 h-8 text-xs bg-white dark:bg-neutral-800 rounded-xl"
-              />
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  if (canvaEmbedUrl) toast.success('Link do Canva vinculado ao seu projeto!')
-                }}
-                className="h-8 text-xs font-bold rounded-xl bg-violet-600 hover:bg-violet-700 text-white"
-              >
-                Vincular
+                <Shapes className="h-4 w-4" aria-hidden /> Trocar formato
               </Button>
             </div>
           )}
 
-          {/* Painel Principal: Canvas + Painel Lateral de Camadas */}
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-            {/* Coluna 1 a 3: Prancheta / Canvas */}
-            <div className="lg:col-span-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 shadow-xs flex flex-col items-center justify-center min-h-[460px] overflow-auto">
-              <div
-                style={{
-                  transform: `scale(${zoom})`,
-                  transformOrigin: 'top center',
-                  transition: 'transform 0.15s ease',
-                }}
-                className="relative rounded-xl border-2 border-dashed border-neutral-300 dark:border-neutral-700 shadow-md bg-white overflow-hidden"
-              >
-                <canvas
-                  ref={canvasRef}
-                  width={800}
-                  height={500}
-                  className="block cursor-crosshair bg-white"
-                />
-
-                {/* Overlays interativos para seleção/movimentação */}
-                {state.elements.map((el) => {
-                  const isSelected = el.id === selectedId
-                  return (
-                    <div
-                      key={el.id}
-                      onClick={() => setSelectedId(el.id)}
-                      style={{
-                        position: 'absolute',
-                        left: el.x,
-                        top: el.y,
-                        width: el.w,
-                        height: el.h,
-                      }}
-                      className={`cursor-move select-none transition-shadow ${
-                        isSelected
-                          ? 'ring-2 ring-violet-500 ring-offset-1 bg-violet-500/10'
-                          : 'hover:ring-1 hover:ring-neutral-400'
-                      }`}
-                      title={`${el.type} (${Math.round(el.x)}, ${Math.round(el.y)})`}
-                    />
-                  )
-                })}
-              </div>
-
-              {/* Se houver URL do Canva vinculada, exibe iframe de referência abaixo */}
-              {canvaEmbedUrl && (
-                <div className="mt-4 w-full rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 bg-neutral-50 dark:bg-neutral-900">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-                      Referência Canva embutida
-                    </span>
-                    <a
-                      href={canvaEmbedUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[11px] text-violet-600 hover:underline font-bold"
-                    >
-                      Abrir no Canva ↗
-                    </a>
-                  </div>
-                  <iframe
-                    src={canvaEmbedUrl}
-                    title="Canva Embed"
-                    className="w-full h-64 rounded-lg border border-neutral-200"
-                    loading="lazy"
-                    allowFullScreen
+          {loading ? (
+            <div
+              className="grid min-h-[420px] animate-pulse place-items-center rounded-2xl border bg-muted/40"
+              role="status"
+              aria-label="Carregando canvas"
+            >
+              <p className="text-sm font-semibold text-muted-foreground">Carregando seu design…</p>
+            </div>
+          ) : (
+            <div className="relative flex flex-1 gap-4">
+              {/* Área do canvas */}
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                {/* Barra de ferramentas */}
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="min-h-9 gap-1.5 rounded-xl text-xs font-bold"
+                  >
+                    <Upload className="h-3.5 w-3.5" aria-hidden /> Imagem
+                  </Button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleUploadImage}
+                    aria-hidden
                   />
-                </div>
-              )}
-            </div>
-
-            {/* Coluna 4: Camadas & Propriedades */}
-            <div className="space-y-4">
-              {/* Lista de Camadas */}
-              <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-violet-600" />
-                    <span>Camadas ({state.elements.length})</span>
-                  </h3>
-                  {selectedId && (
-                    <Button
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addElement('text')}
+                    className="min-h-9 gap-1.5 rounded-xl text-xs font-bold"
+                  >
+                    <Type className="h-3.5 w-3.5" aria-hidden /> Texto
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addElement('rect')}
+                    aria-label="Adicionar retângulo"
+                    className="min-h-9 w-9 p-0"
+                  >
+                    <Square className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addElement('circle')}
+                    aria-label="Adicionar círculo"
+                    className="min-h-9 w-9 p-0"
+                  >
+                    <Circle className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addElement('star')}
+                    aria-label="Adicionar estrela"
+                    className="min-h-9 w-9 p-0"
+                  >
+                    <Star className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addElement('line')}
+                    aria-label="Adicionar linha"
+                    className="min-h-9 w-9 p-0"
+                  >
+                    <Minus className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addElement('frame')}
+                    aria-label="Adicionar frame"
+                    className="min-h-9 w-9 p-0"
+                  >
+                    <Frame className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                  <div className="ml-auto flex items-center gap-1 rounded-xl border px-2 py-0.5">
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleDeleteSelected}
-                      className="h-7 px-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-xs gap-1"
-                      title="Excluir camada selecionada"
+                      onClick={() => setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))))}
+                      aria-label="Diminuir zoom"
+                      className="grid h-11 w-11 place-items-center text-neutral-500 hover:text-violet-600"
                     >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Excluir</span>
-                    </Button>
+                      <ZoomOut className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                    <span className="w-12 text-center font-mono text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                      {Math.round(zoom * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setZoom((z) => Math.min(2, Number((z + 0.1).toFixed(2))))}
+                      aria-label="Aumentar zoom"
+                      className="grid h-11 w-11 place-items-center text-neutral-500 hover:text-violet-600"
+                    >
+                      <ZoomIn className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Prancheta SVG */}
+                <div className="flex-1 overflow-auto rounded-2xl border bg-[repeating-conic-gradient(#f1f5f9_0%_25%,#ffffff_0%_50%)] bg-[length:20px_20px] p-6">
+                  <div
+                    ref={svgWrapRef}
+                    className="mx-auto w-fit rounded-xl border-2 border-dashed border-neutral-300 bg-white shadow-md"
+                    style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
+                    onPointerMove={onCanvasPointerMove}
+                    onPointerUp={onCanvasPointerUp}
+                    onPointerLeave={onCanvasPointerUp}
+                    onPointerDown={() => setSelectedId(null)}
+                  >
+                    <svg
+                      width={state.width}
+                      height={state.height}
+                      viewBox={`0 0 ${state.width} ${state.height}`}
+                      role="img"
+                      aria-label={`Canvas ${state.width}×${state.height} com ${state.elements.length} elementos`}
+                      style={{ display: 'block', touchAction: 'none' }}
+                    >
+                      {state.background_image ? (
+                        <image
+                          href={state.background_image}
+                          x={0}
+                          y={0}
+                          width={state.width}
+                          height={state.height}
+                          preserveAspectRatio="xMidYMid slice"
+                        />
+                      ) : null}
+                      {state.elements.map((el) =>
+                        el.visible === false ? null : (
+                          <g
+                            key={el.id}
+                            onPointerDown={(e) => onElementPointerDown(e, el)}
+                            style={{ cursor: 'move' }}
+                          >
+                            {renderElementSvg(el, el.id)}
+                          </g>
+                        ),
+                      )}
+                      {selectedEl && (
+                        <rect
+                          x={selectedEl.x - 3}
+                          y={selectedEl.y - 3}
+                          width={selectedEl.w + 6}
+                          height={selectedEl.h + 6}
+                          fill="none"
+                          stroke="#7C3AED"
+                          strokeWidth={2}
+                          strokeDasharray="6 4"
+                          pointerEvents="none"
+                        />
+                      )}
+                    </svg>
+                  </div>
+
+                  {emptyCanvas && (
+                    <div className="mx-auto mt-6 max-w-md">
+                      <EmptyState
+                        icon={<Shapes className="h-8 w-8 text-violet-500" aria-hidden />}
+                        title="Canvas vazio"
+                        desc="Escolha um formato, aplique um template, gere com IA ou adicione elementos na barra acima."
+                      />
+                    </div>
                   )}
                 </div>
-
-                {state.elements.length === 0 ? (
-                  <p className="text-xs text-neutral-400 italic py-4 text-center">
-                    Nenhuma camada criada. Importe uma imagem ou adicione texto.
-                  </p>
-                ) : (
-                  <div className="space-y-1.5 max-h-60 overflow-y-auto">
-                    {state.elements.map((el, i) => {
-                      const isSelected = el.id === selectedId
-                      return (
-                        <div
-                          key={el.id}
-                          onClick={() => setSelectedId(el.id)}
-                          className={`flex items-center justify-between p-2 rounded-xl text-xs font-medium cursor-pointer border transition ${
-                            isSelected
-                              ? 'border-violet-300 bg-violet-50 text-violet-900 dark:bg-violet-950/40 dark:text-violet-200'
-                              : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 truncate">
-                            {el.type === 'image' && (
-                              <ImageIcon className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                            )}
-                            {el.type === 'text' && (
-                              <Type className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                            )}
-                            {el.type === 'rect' && (
-                              <Layers className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                            )}
-                            <span className="truncate">
-                              {el.type === 'text' ? el.text || 'Texto' : `${el.type} #${i + 1}`}
-                            </span>
-                          </div>
-
-                          <div
-                            className="flex items-center gap-1 shrink-0"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleMoveLayer(el.id, 'down')}
-                              disabled={i === 0}
-                              className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-20"
-                              title="Recuar camada"
-                            >
-                              <MoveDown className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleMoveLayer(el.id, 'up')}
-                              disabled={i === state.elements.length - 1}
-                              className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-20"
-                              title="Avançar camada"
-                            >
-                              <MoveUp className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
               </div>
 
-              {/* Propriedades do Elemento Selecionado */}
-              {selectedEl && (
-                <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 shadow-xs space-y-3">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                    Propriedades: {selectedEl.type}
-                  </h4>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <label className="text-[10px] font-bold text-neutral-400 uppercase">
-                        Pos X
-                      </label>
-                      <Input
-                        type="number"
-                        value={selectedEl.x}
-                        onChange={(e) => updateSelected({ x: Number(e.target.value) || 0 })}
-                        className="h-7 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-neutral-400 uppercase">
-                        Pos Y
-                      </label>
-                      <Input
-                        type="number"
-                        value={selectedEl.y}
-                        onChange={(e) => updateSelected({ y: Number(e.target.value) || 0 })}
-                        className="h-7 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-neutral-400 uppercase">
-                        Largura
-                      </label>
-                      <Input
-                        type="number"
-                        value={selectedEl.w}
-                        onChange={(e) => updateSelected({ w: Number(e.target.value) || 10 })}
-                        className="h-7 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-neutral-400 uppercase">
-                        Altura
-                      </label>
-                      <Input
-                        type="number"
-                        value={selectedEl.h}
-                        onChange={(e) => updateSelected({ h: Number(e.target.value) || 10 })}
-                        className="h-7 text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  {selectedEl.type === 'text' && (
-                    <div className="space-y-2">
-                      <div>
-                        <label className="text-[10px] font-bold text-neutral-400 uppercase">
-                          Conteúdo
-                        </label>
-                        <Input
-                          type="text"
-                          value={selectedEl.text || ''}
-                          onChange={(e) => updateSelected({ text: e.target.value })}
-                          className="h-8 text-xs"
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-[10px] font-bold text-neutral-400 uppercase">
-                            Tamanho
-                          </label>
-                          <Input
-                            type="number"
-                            value={selectedEl.fontSize || 20}
-                            onChange={(e) =>
-                              updateSelected({ fontSize: Number(e.target.value) || 12 })
-                            }
-                            className="h-7 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-neutral-400 uppercase">
-                            Cor
-                          </label>
-                          <Input
-                            type="color"
-                            value={selectedEl.fill || '#1e293b'}
-                            onChange={(e) => updateSelected({ fill: e.target.value })}
-                            className="h-7 p-1 cursor-pointer"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {selectedEl.type === 'rect' && (
-                    <div>
-                      <label className="text-[10px] font-bold text-neutral-400 uppercase">
-                        Cor do Fundo
-                      </label>
-                      <Input
-                        type="color"
-                        value={selectedEl.fill || '#8b5cf6'}
-                        onChange={(e) => updateSelected({ fill: e.target.value })}
-                        className="h-7 p-1 cursor-pointer"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* Inspetor */}
+              <LabCanvasInspector
+                state={state}
+                selected={selectedEl}
+                onChange={updateSelected}
+                onDuplicate={duplicateSelected}
+                onDelete={deleteSelected}
+                onLayer={changeLayer}
+                onBackgroundChange={(color) => setState((s) => ({ ...s, background: color }))}
+                onBackgroundImage={(dataUrl) =>
+                  setState((s) => ({ ...s, background_image: dataUrl || undefined }))
+                }
+                onNameChange={(id, name) =>
+                  setState((s) => ({
+                    ...s,
+                    elements: s.elements.map((el) => (el.id === id ? { ...el, name } : el)),
+                  }))
+                }
+                onToggleVisible={(id) =>
+                  setState((s) => ({
+                    ...s,
+                    elements: s.elements.map((el) =>
+                      el.id === id ? { ...el, visible: el.visible === false } : el,
+                    ),
+                  }))
+                }
+                onSelect={setSelectedId}
+                tab={inspectorTab}
+                onTabChange={setInspectorTab}
+              />
             </div>
-          </div>
+          )}
         </main>
       </div>
+
+      {aiOpen && !loading && (
+        <CanvasAiPanel
+          state={state}
+          selected={selectedEl}
+          onApplyFull={applyAiFull}
+          onApplyUpdate={applyAiUpdate}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
+
+      <LabCanvasTemplatesModal
+        open={templatesOpen}
+        onOpenChange={setTemplatesOpen}
+        onApply={applyTemplate}
+      />
     </div>
   )
 }

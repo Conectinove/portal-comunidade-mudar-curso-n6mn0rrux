@@ -37,6 +37,7 @@ export interface CanvasElement {
   align?: 'left' | 'center' | 'right'
   fit?: 'cover' | 'contain'
   points?: number
+  visible?: boolean
 }
 
 export interface CanvasState {
@@ -214,7 +215,9 @@ export interface CanvasAiResult {
 
 /** Chama o agente de IA do canvas (hook lab_canvas_ai.js no backend). */
 export async function generateCanvasAi(req: CanvasAiRequest): Promise<CanvasAiResult> {
-  const res = await pb.send('/backend/v1/typing-lab/canvas/generate', {
+  // pb.send resolve para o corpo JSON já parseado (padrão do SDK) — aceitamos
+  // também o formato embrulhado { data: … } por robustez.
+  const res = (await pb.send('/backend/v1/typing-lab/canvas/generate', {
     method: 'POST',
     body: JSON.stringify({
       mode: req.mode,
@@ -223,8 +226,8 @@ export async function generateCanvasAi(req: CanvasAiRequest): Promise<CanvasAiRe
       height: req.height,
       element: req.element || null,
     }),
-  })
-  const data = (res as { data?: CanvasAiResult })?.data
+  })) as CanvasAiResult & { data?: CanvasAiResult }
+  const data = res && Array.isArray(res.elements) ? res : res?.data
   if (!data || !Array.isArray(data.elements)) {
     throw new Error('Resposta inesperada da IA do canvas.')
   }
