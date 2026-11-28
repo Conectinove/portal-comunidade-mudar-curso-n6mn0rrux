@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   GraduationCap,
@@ -98,6 +98,7 @@ import { StudentClassCalendar } from '@/components/student/StudentClassCalendar'
 import { StudentCompetencyReportCard } from '@/components/student/StudentCompetencyReportCard'
 import { StudentGoogleCalendarPanel } from '@/components/student/StudentGoogleCalendarPanel'
 import { Calendar as CalendarCheckIcon } from 'lucide-react'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 
 // Itens da barra lateral e menus com os rótulos VERBATIM exigidos:
 // "Sala do aluno", "Progresso Geral", "Minha Jornada", "Playbook", "Trilhas",
@@ -197,6 +198,7 @@ export default function StudentPortal() {
   const [shortcutsConfig, setShortcutsConfig] = useState<StudentShortcutsConfig | null>(null)
   const [portalConfig, setPortalConfig] = useState<StudentPortalConfig | null>(null)
   const [reminders, setReminders] = useState<StudentLessonReminder[]>([])
+  const [loadError, setLoadError] = useState(false)
 
   // Modais de IA e Configuração Master
   const [aiPanelOpen, setAiPanelOpen] = useState(false)
@@ -237,7 +239,7 @@ export default function StudentPortal() {
   const isAdminMaster = canEditAdvanced
   const studentName = user?.name || user?.email?.split('@')[0] || 'Aluno'
   const firstName = studentName.split(' ')[0]
-  const greeting = getGreeting(firstName)
+  const greeting = useMemo(() => getGreeting(firstName), [firstName])
 
   useEffect(() => {
     if (!user) return
@@ -337,6 +339,7 @@ export default function StudentPortal() {
         }
       } catch (err) {
         console.error('Erro ao carregar dados do aluno:', err)
+        setLoadError(true)
       } finally {
         if (isMounted) setLoading(false)
       }
@@ -578,16 +581,64 @@ export default function StudentPortal() {
 
   const widgetsOrder = widgetVis.widgets_order || DEFAULT_WIDGETS_ORDER
 
+  // Média de progresso das trilhas calculada UMA vez por mudança de dados (não a cada render)
+  const trackAverageProgress = useMemo(
+    () =>
+      studentTracks.length > 0
+        ? Math.round(studentTracks.reduce((acc, t) => acc + t.progress, 0) / studentTracks.length)
+        : 0,
+    [studentTracks],
+  )
+
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#faf8ff] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <Loader2 className="h-8 w-8 animate-spin text-violet-600" />
+      <div
+        className="min-h-dvh bg-[#faf8ff] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 flex"
+        aria-busy="true"
+      >
+        <div
+          className="hidden md:block w-64 shrink-0 border-r border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 p-5 space-y-3"
+          aria-hidden="true"
+        >
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-9 w-full rounded-xl bg-violet-100 dark:bg-zinc-800" />
+          ))}
+        </div>
+        <main className="flex-1 min-w-0 p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
+          <div className="space-y-2 pb-6 border-b border-violet-100 dark:border-zinc-800">
+            <Skeleton className="h-8 w-64 bg-violet-100 dark:bg-zinc-800" />
+            <Skeleton className="h-4 w-80 bg-violet-50 dark:bg-zinc-800/60" />
+          </div>
+          <div className="flex gap-4 sm:gap-6 overflow-hidden pb-3 border-b border-violet-100 dark:border-zinc-800">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-4 w-24 shrink-0 bg-violet-100 dark:bg-zinc-800" />
+            ))}
+          </div>
+          <div className="space-y-4" aria-hidden="true">
+            <Skeleton className="h-36 w-full rounded-3xl bg-violet-100 dark:bg-zinc-800" />
+            <div className="grid gap-4 md:grid-cols-3">
+              <Skeleton className="h-44 rounded-2xl bg-violet-50 dark:bg-zinc-800/60" />
+              <Skeleton className="h-44 rounded-2xl bg-violet-50 dark:bg-zinc-800/60" />
+              <Skeleton className="h-44 rounded-2xl bg-violet-50 dark:bg-zinc-800/60" />
+            </div>
+            <SkeletonCardRows rows={3} />
+          </div>
+          <span className="sr-only" role="status">
+            Carregando portal do aluno…
+          </span>
+        </main>
       </div>
     )
   }
 
   return (
     <div className="min-h-screen bg-[#faf8ff] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 flex">
+      <a
+        href="#conteudo-aluno"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-violet-600 focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-white"
+      >
+        Pular para o conteúdo principal
+      </a>
       {/* SIDEBAR ESQUERDA FIXA COM TODOS OS 14 MENUS EXATOS QUE NÃO SAEM DA PÁGINA */}
       <aside className="w-64 shrink-0 border-r border-violet-100 bg-white dark:border-zinc-800 dark:bg-zinc-900 hidden md:flex flex-col justify-between py-5 px-3 sticky top-0 h-screen overflow-y-auto">
         <div>
@@ -615,7 +666,7 @@ export default function StudentPortal() {
           </div>
 
           {/* Menus do Painel do Aluno - reproduzidos verbatim */}
-          <nav className="space-y-1">
+          <nav className="space-y-1" aria-label="Seções do portal do aluno">
             {STUDENT_PORTAL_MENUS.map((item) => {
               const Icon = item.icon
               const active = currentTab === item.id
@@ -623,6 +674,7 @@ export default function StudentPortal() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => handleTabChange(item.id)}
                   className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-bold transition text-left ${
                     active
@@ -666,7 +718,11 @@ export default function StudentPortal() {
       </aside>
 
       {/* ÁREA PRINCIPAL */}
-      <main className="flex-1 min-w-0 p-4 sm:p-8 max-w-7xl mx-auto">
+      <main
+        id="conteudo-aluno"
+        tabIndex={-1}
+        className="flex-1 min-w-0 p-4 sm:p-8 max-w-7xl mx-auto focus:outline-none"
+      >
         {/* HEADER: Saudação Dinâmica por Horário + Edição avançada restrita a Admin Master + Busca + Sino */}
         <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-violet-100 dark:border-zinc-800">
           <div>
@@ -702,7 +758,7 @@ export default function StudentPortal() {
                   variant={advancedEditMode ? 'default' : 'outline'}
                   size="sm"
                   onClick={() => setAdvancedEditMode(!advancedEditMode)}
-                  className={`h-9 text-xs font-bold border-violet-300 dark:border-zinc-700 ${
+                  className={`h-11 sm:h-9 text-xs font-bold border-violet-300 dark:border-zinc-700 ${
                     advancedEditMode
                       ? 'bg-violet-600 text-white hover:bg-violet-700 shadow-sm shadow-violet-500/20'
                       : 'text-zinc-700 hover:bg-violet-50 dark:text-zinc-200 dark:hover:bg-zinc-800'
@@ -716,7 +772,7 @@ export default function StudentPortal() {
                   variant="outline"
                   size="sm"
                   onClick={() => setAiPanelOpen(true)}
-                  className="h-9 text-xs font-bold border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                 className="h-11 sm:h-9 text-xs font-bold border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5 text-amber-600 fill-amber-500/20" />
                   IA Master
@@ -728,7 +784,7 @@ export default function StudentPortal() {
               type="button"
               aria-label="Buscar"
               onClick={() => handleTabChange('cursos')}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
+             className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
             >
               <Search className="h-4 w-4" />
             </button>
@@ -736,7 +792,7 @@ export default function StudentPortal() {
             <Link
               to="/comunidade/notificacoes"
               aria-label="Notificações"
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
+             className="relative flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
             >
               <Bell className="h-4 w-4" />
               <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-black text-white">
@@ -745,6 +801,27 @@ export default function StudentPortal() {
             </Link>
           </div>
         </header>
+
+        {/* AVISO DE ERRO DE CARREGAMENTO — nunca silencioso */}
+        {loadError && (
+          <div
+            role="alert"
+            className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+          >
+            <span>
+              Não foi possível carregar alguns dados da sala. Verifique sua conexão e tente
+              novamente.
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => window.location.reload()}
+              className="h-11 sm:h-9 shrink-0 border-amber-300 text-amber-800 dark:border-amber-800 dark:text-amber-300"
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        )}
 
         {/* MODO DE EDIÇÃO AVANÇADA ATIVO — EXCLUSIVO ADMIN MASTER */}
         {canEditAdvanced && advancedEditMode && (
@@ -769,7 +846,7 @@ export default function StudentPortal() {
                 <Button
                   size="sm"
                   onClick={() => setAiPanelOpen(true)}
-                  className="bg-amber-500 text-white hover:bg-amber-600 text-xs font-bold h-9 shadow-xs"
+                 className="bg-amber-500 text-white hover:bg-amber-600 text-xs font-bold h-11 sm:h-9 shadow-xs"
                 >
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
                   Personalização IA
@@ -778,7 +855,7 @@ export default function StudentPortal() {
                   size="sm"
                   variant="outline"
                   onClick={() => setAdvancedModalOpen(true)}
-                  className="border-violet-300 text-violet-700 hover:bg-violet-100 text-xs font-bold h-9"
+                 className="border-violet-300 text-violet-700 hover:bg-violet-100 text-xs font-bold h-11 sm:h-9"
                 >
                   <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
                   Configurações do Portal
@@ -786,7 +863,7 @@ export default function StudentPortal() {
                 <Button
                   size="sm"
                   onClick={() => setManageShortcutsModalOpen(true)}
-                  className="bg-violet-600 text-white hover:bg-violet-700 text-xs font-bold h-9 shadow-sm shadow-violet-500/20"
+                  className="bg-violet-600 text-white hover:bg-violet-700 text-xs font-bold h-11 sm:h-9 shadow-sm shadow-violet-500/20"
                 >
                   <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
                   Gerenciar Atalhos
@@ -899,7 +976,7 @@ export default function StudentPortal() {
               key={tab.id}
               type="button"
               onClick={() => handleTabChange(tab.id)}
-              className={`pb-3 text-xs sm:text-sm font-extrabold transition border-b-2 whitespace-nowrap ${
+             className={`flex min-h-[44px] items-center pb-3 text-xs sm:text-sm font-extrabold transition border-b-2 whitespace-nowrap ${
                 currentTab === tab.id
                   ? 'border-violet-600 text-violet-700 dark:text-violet-400 font-black'
                   : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -1073,7 +1150,7 @@ export default function StudentPortal() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setManageShortcutsModalOpen(true)}
-                            className="text-xs font-bold text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-zinc-800 h-8"
+                            className="text-xs font-bold text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-zinc-800 h-11 sm:h-8"
                           >
                             <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
                             Gerenciar Atalhos
@@ -1083,18 +1160,20 @@ export default function StudentPortal() {
 
                       {/* Grid dos Cards de Atalhos com Suporte a Drag-and-drop e Setinhas */}
                       {visibleShortcuts.length === 0 ? (
-                        <div className="text-center py-8 border-2 border-dashed border-violet-200 rounded-xl">
-                          <p className="text-xs font-bold text-zinc-500">
-                            Nenhum atalho visível no momento.
-                          </p>
-                          <Button
-                            size="sm"
-                            onClick={() => setManageShortcutsModalOpen(true)}
-                            className="mt-2 bg-violet-600 text-white text-xs"
-                          >
-                            Configurar Atalhos
-                          </Button>
-                        </div>
+                        <EmptyState
+                          icon={SlidersHorizontal}
+                          title="Nenhum atalho visível no momento"
+                          description="Ative atalhos existentes ou crie novos para acessar rapidamente suas seções favoritas."
+                          action={
+                            <Button
+                              size="sm"
+                              onClick={() => setManageShortcutsModalOpen(true)}
+                              className="h-11 sm:h-9 bg-violet-600 text-white text-xs"
+                            >
+                              Configurar Atalhos
+                            </Button>
+                          }
+                        />
                       ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                           {visibleShortcuts.map((sc, idx) => {
@@ -1183,7 +1262,7 @@ export default function StudentPortal() {
                                       type="button"
                                       aria-label="Mover à esquerda"
                                       onClick={() => handleMoveShortcut(idx, 'up')}
-                                      className="hover:text-violet-600 p-0.5"
+                                      className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
                                     >
                                       <ChevronLeft className="h-3 w-3" />
                                     </button>
@@ -1193,7 +1272,7 @@ export default function StudentPortal() {
                                       type="button"
                                       aria-label="Mover à direita"
                                       onClick={() => handleMoveShortcut(idx, 'down')}
-                                      className="hover:text-violet-600 p-0.5"
+                                      className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
                                     >
                                       <ChevronRight className="h-3 w-3" />
                                     </button>
@@ -1240,7 +1319,7 @@ export default function StudentPortal() {
                         </div>
                         <Button
                           onClick={() => setReminderModalOpen(true)}
-                          className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-9 shadow-sm shadow-violet-500/20"
+                          className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-11 sm:h-9 shadow-sm shadow-violet-500/20"
                         >
                           <Plus className="mr-1.5 h-4 w-4" />
                           Novo lembrete
@@ -1351,24 +1430,14 @@ export default function StudentPortal() {
 
                           <div className="mt-4">
                             <span className="text-3xl font-black text-zinc-900 dark:text-white">
-                              {studentPerformance?.courseAverageProgressPercent !== null &&
-                              studentPerformance?.courseAverageProgressPercent !== undefined
-                                ? `${studentPerformance.courseAverageProgressPercent}%`
-                                : studentTracks.length > 0
-                                  ? `${Math.round(studentTracks.reduce((acc, t) => acc + t.progress, 0) / studentTracks.length)}%`
-                                  : '0%'}
+                              {studentPerformance?.courseAverageProgressPercent ??
+                                trackAverageProgress}
+                              %
                             </span>
                             <Progress
                               value={
-                                studentPerformance?.courseAverageProgressPercent !== null &&
-                                studentPerformance?.courseAverageProgressPercent !== undefined
-                                  ? studentPerformance.courseAverageProgressPercent
-                                  : studentTracks.length > 0
-                                    ? Math.round(
-                                        studentTracks.reduce((acc, t) => acc + t.progress, 0) /
-                                          studentTracks.length,
-                                      )
-                                    : 0
+                                studentPerformance?.courseAverageProgressPercent ??
+                                trackAverageProgress
                               }
                               className="h-2 mt-2 bg-violet-100 dark:bg-zinc-800"
                             />
@@ -1419,7 +1488,7 @@ export default function StudentPortal() {
                               </div>
                             ))}
                             {studentTracks.length === 0 && (
-                              <div className="text-zinc-400 text-xs">
+                              <div className="text-zinc-500 text-xs">
                                 Nenhuma trilha ativa encontrada.
                               </div>
                             )}
@@ -1430,7 +1499,7 @@ export default function StudentPortal() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleTabChange('trilhas')}
-                          className="mt-5 w-full border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black"
+                          className="mt-5 w-full border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
                         >
                           Ver trilhas
                         </Button>
@@ -1487,7 +1556,7 @@ export default function StudentPortal() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleTabChange('cursos')}
-                          className="mt-5 w-full border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black"
+                          className="mt-5 w-full border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
                         >
                           Continuar estudando
                         </Button>
@@ -1533,14 +1602,14 @@ export default function StudentPortal() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleTabChange('certificados')}
-                            className="flex-1 border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black"
+                            className="flex-1 border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
                           >
                             Ver todos
                           </Button>
                           <Button
                             size="sm"
                             onClick={handleGeneratePdfSummary}
-                            className="flex-1 bg-violet-600 text-white hover:bg-violet-700 text-xs font-black shadow-xs shadow-violet-500/20"
+                            className="flex-1 bg-violet-600 text-white hover:bg-violet-700 text-xs font-black shadow-xs shadow-violet-500/20 h-11 sm:h-9"
                           >
                             <FileText className="mr-1 h-3.5 w-3.5" />
                             Resumo PDF
@@ -1629,8 +1698,9 @@ export default function StudentPortal() {
                               <button
                                 type="button"
                                 onClick={() => handleTabChange('perfil')}
-                                className="text-zinc-400 hover:text-violet-600 p-0.5"
+                                className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
                                 title="Editar perfil"
+                                aria-label="Editar perfil"
                               >
                                 <Pencil className="h-3 w-3" />
                               </button>
@@ -1644,7 +1714,7 @@ export default function StudentPortal() {
                         <button
                           type="button"
                           onClick={() => handleTabChange('perfil')}
-                          className="inline-flex items-center gap-1 text-xs font-extrabold text-violet-700 hover:text-violet-900 dark:text-violet-400"
+                          className="inline-flex min-h-[44px] items-center gap-1 text-xs font-extrabold text-violet-700 hover:text-violet-900 dark:text-violet-400"
                         >
                           minha conta
                           <ArrowRight className="h-3 w-3" />
@@ -1680,7 +1750,7 @@ export default function StudentPortal() {
                             <button
                               type="button"
                               onClick={() => handleTabChange('recursos-salvos')}
-                              className="inline-flex items-center gap-1 text-xs font-extrabold text-violet-700 hover:text-violet-900 dark:text-violet-400"
+                              className="inline-flex min-h-[44px] items-center gap-1 text-xs font-extrabold text-violet-700 hover:text-violet-900 dark:text-violet-400"
                             >
                               Visite os Recursos Salvos
                               <ArrowRight className="h-3 w-3" />
@@ -1746,8 +1816,9 @@ export default function StudentPortal() {
                     <button
                       key={ch.id}
                       type="button"
+                      aria-pressed={reminderChannel === ch.id}
                       onClick={() => setReminderChannel(ch.id as any)}
-                      className={`py-2 px-2 text-xs font-bold rounded-xl border text-center transition ${
+                      className={`min-h-[44px] py-2 px-2 text-xs font-bold rounded-xl border text-center transition ${
                         reminderChannel === ch.id
                           ? 'border-violet-600 bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300 font-extrabold'
                           : 'border-zinc-200 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-300'
@@ -1764,6 +1835,7 @@ export default function StudentPortal() {
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="h-11 sm:h-9"
                   onClick={() => setReminderModalOpen(false)}
                   disabled={savingReminder}
                 >
@@ -1773,7 +1845,7 @@ export default function StudentPortal() {
                   type="submit"
                   size="sm"
                   disabled={savingReminder || !reminderTitle.trim()}
-                  className="bg-violet-600 text-white hover:bg-violet-700 font-bold"
+                  className="bg-violet-600 text-white hover:bg-violet-700 font-bold h-11 sm:h-9"
                 >
                   {savingReminder ? (
                     <>
