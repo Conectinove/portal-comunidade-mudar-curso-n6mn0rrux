@@ -237,7 +237,7 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
       </div>
 
       {/* Filtros: período + curso + status + faixa de valor + aluno */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl border bg-muted/20 p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 rounded-2xl border bg-muted/20 p-4">
         <div className="space-y-1.5">
           <label
             htmlFor="fin-from"
@@ -250,7 +250,7 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
             type="date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className="w-full rounded-xl border bg-background px-3 py-2 text-sm"
+            className="w-full min-h-[44px] rounded-xl border bg-background px-3 py-2 text-sm"
             aria-label="Data inicial do período"
           />
         </div>
@@ -266,7 +266,7 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
             type="date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className="w-full rounded-xl border bg-background px-3 py-2 text-sm"
+            className="w-full min-h-[44px] rounded-xl border bg-background px-3 py-2 text-sm"
             aria-label="Data final do período"
           />
         </div>
@@ -281,7 +281,7 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
             id="fin-course"
             value={courseFilter}
             onChange={(e) => setCourseFilter(e.target.value)}
-            className="w-full rounded-xl border bg-background px-3 py-2 text-sm"
+            className="w-full min-h-[44px] rounded-xl border bg-background px-3 py-2 text-sm"
             aria-label="Filtrar por curso"
           >
             <option value="todos">Todos os cursos</option>
@@ -291,6 +291,83 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
               </option>
             ))}
           </select>
+        </div>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="fin-status"
+            className="text-xs font-black text-foreground flex items-center gap-1.5"
+          >
+            <BadgeDollarSign className="h-3.5 w-3.5 text-emerald-600" /> Status
+          </label>
+          <select
+            id="fin-status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+            className="w-full min-h-[44px] rounded-xl border bg-background px-3 py-2 text-sm"
+            aria-label="Filtrar por status de pagamento"
+          >
+            <option value="confirmed">Confirmados</option>
+            <option value="pending">Pendentes</option>
+            <option value="todos">Todos os status</option>
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="fin-min"
+            className="text-xs font-black text-foreground flex items-center gap-1.5"
+          >
+            <BadgeDollarSign className="h-3.5 w-3.5 text-emerald-600" /> Valor mín. (R$)
+          </label>
+          <input
+            id="fin-min"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            value={valueMin}
+            onChange={(e) => setValueMin(e.target.value)}
+            placeholder="0,00"
+            className="w-full min-h-[44px] rounded-xl border bg-background px-3 py-2 text-sm"
+            aria-label="Valor mínimo em reais"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label
+            htmlFor="fin-max"
+            className="text-xs font-black text-foreground flex items-center gap-1.5"
+          >
+            <BadgeDollarSign className="h-3.5 w-3.5 text-emerald-600" /> Valor máx. (R$)
+          </label>
+          <input
+            id="fin-max"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            value={valueMax}
+            onChange={(e) => setValueMax(e.target.value)}
+            placeholder="Sem limite"
+            className="w-full min-h-[44px] rounded-xl border bg-background px-3 py-2 text-sm"
+            aria-label="Valor máximo em reais"
+          />
+        </div>
+        <div className="space-y-1.5 sm:col-span-3 lg:col-span-3">
+          <label
+            htmlFor="fin-student"
+            className="text-xs font-black text-foreground flex items-center gap-1.5"
+          >
+            <Search className="h-3.5 w-3.5 text-emerald-600" /> Buscar aluno
+          </label>
+          <input
+            id="fin-student"
+            type="search"
+            value={studentQuery}
+            onChange={(e) => setStudentQuery(e.target.value)}
+            placeholder="Nome ou e-mail do aluno…"
+            autoComplete="off"
+            className="w-full min-h-[44px] rounded-xl border bg-background px-3 py-2 text-sm"
+            aria-label="Buscar pagamentos por nome do aluno"
+          />
         </div>
       </div>
 
@@ -314,8 +391,26 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
       ) : hasFilteredEmpty ? (
         <EmptyState
           icon={<Receipt className="h-8 w-8 text-muted-foreground" />}
-          title="Nenhum resultado no período/curso selecionado"
-          description="Ajuste as datas ou selecione 'Todos os cursos' para ver outros resultados."
+          title="Nenhum resultado com os filtros ativos"
+          description="Ajuste datas, curso, status, faixa de valor (mín/máx) ou a busca por aluno para ver outros resultados."
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                setFromDate(toISODate(new Date(Date.now() - 30 * 86400000)))
+                setToDate(toISODate(new Date()))
+                setCourseFilter('todos')
+                setStatusFilter('confirmed')
+                setValueMin('')
+                setValueMax('')
+                setStudentQuery('')
+              }}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              aria-label="Limpar todos os filtros"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Limpar filtros
+            </button>
+          }
         />
       ) : (
         <div className="space-y-5">
