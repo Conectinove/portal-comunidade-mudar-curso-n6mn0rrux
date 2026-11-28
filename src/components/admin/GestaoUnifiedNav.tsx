@@ -265,6 +265,15 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     description: 'Campanhas, custo, cliques, impressões e conversões do Google Ads (Admin Master)',
   },
   {
+    id: 'facebook-ads-tracker',
+    label: 'Facebook Ads — Tracker',
+    category: 'crescimento',
+    icon: Target,
+    badgeColor: 'violet',
+    description:
+      'Campanhas, custo, cliques, impressões e conversões do Facebook/Meta Ads (Admin Master)',
+  },
+  {
     id: 'relatorios-acesso',
     label: 'Acesso aos Relatórios',
     category: 'configuracoes',

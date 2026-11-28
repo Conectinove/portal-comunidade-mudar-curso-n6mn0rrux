@@ -71,6 +71,7 @@ import { GestaoTrilhasTab } from '@/components/admin/GestaoTrilhasTab'
 import { GestaoFinanceiroTab } from '@/components/admin/GestaoFinanceiroTab'
 import { FinanceiroPeriodoCursoSection } from '@/components/admin/FinanceiroPeriodoCursoSection'
 import { GoogleAdsTrackerSection } from '@/components/admin/GoogleAdsTrackerSection'
+import { FacebookAdsTrackerSection } from '@/components/admin/FacebookAdsTrackerSection'
 import { ReportsAccessControlSection } from '@/components/admin/ReportsAccessControlSection'
 import { SalesFunnelRefinedSection } from '@/components/admin/SalesFunnelRefinedSection'
 import { Activity, Trophy, Route, Gift, Newspaper } from 'lucide-react'
@@ -299,6 +300,7 @@ export default function Gestao() {
         'realtime',
         'news-publisher',
         'google-ads-tracker',
+        'facebook-ads-tracker',
         'relatorios-acesso',
       ]
     }
@@ -3078,6 +3080,15 @@ export default function Gestao() {
         {isAdminMaster && (
           <TabsContent value="google-ads-tracker" className="space-y-6">
             <GoogleAdsTrackerSection user={user} />
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA FACEBOOK/META ADS NO TRACKER (GATED, DADOS REAIS, SEM MOCK) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="facebook-ads-tracker" className="space-y-6">
+            <FacebookAdsTrackerSection user={user} />
           </TabsContent>
         )}
 

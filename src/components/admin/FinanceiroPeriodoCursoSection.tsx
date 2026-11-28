@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, RefreshCw, Receipt, Users, TrendingUp, CalendarDays, Lock } from 'lucide-react'
+import {
+  Loader2,
+  RefreshCw,
+  Receipt,
+  Users,
+  TrendingUp,
+  CalendarDays,
+  Lock,
+  Search,
+  BadgeDollarSign,
+} from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { EmptyState } from '@/components/design/PortalPrimitives'
 import { getUserPermissions, type UserRecord } from '@/lib/roles'
@@ -32,9 +42,9 @@ function toISODate(d: Date): string {
 }
 
 /**
- * Dashboard financeiro com filtros de período (datas) + curso.
- * Lê pagamentos REAIS de course_payments com status 'confirmed'.
- * Sem dados reais: vazio honesto.
+ * Dashboard financeiro com filtros de período (datas) + curso + status +
+ * faixa de valor + busca por nome do aluno.
+ * Lê pagamentos REAIS de course_payments. Sem dados reais: vazio honesto.
  */
 export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | null }) {
   const perms = getUserPermissions(user)
@@ -48,6 +58,10 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
   const [courseFilter, setCourseFilter] = useState<string>('todos')
   const [fromDate, setFromDate] = useState<string>(toISODate(new Date(Date.now() - 30 * 86400000)))
   const [toDate, setToDate] = useState<string>(toISODate(new Date()))
+  const [statusFilter, setStatusFilter] = useState<'confirmed' | 'pending' | 'todos'>('confirmed')
+  const [valueMin, setValueMin] = useState<string>('')
+  const [valueMax, setValueMax] = useState<string>('')
+  const [studentQuery, setStudentQuery] = useState<string>('')
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
   const mountedRef = useRef(true)
 
@@ -63,13 +77,17 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
     setLoading(true)
     setError(null)
     try {
-      // 1) Pagamentos confirmados reais
+      // 1) Pagamentos reais (confirmados, pendentes ou todos)
       const all: PaymentRecord[] = []
       let page = 1
       const perPage = 200
+      const statusFilterStr =
+        statusFilter === 'todos'
+          ? ''
+          : `status='${statusFilter === 'pending' ? 'pending' : 'confirmed'}'`
       for (;;) {
         const res = await pb.collection('course_payments').getList(page, perPage, {
-          filter: `status='confirmed'`,
+          filter: statusFilterStr || undefined,
           sort: '-created',
           requestKey: null,
         })
@@ -106,7 +124,7 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
     } finally {
       if (mountedRef.current) setLoading(false)
     }
-  }, [user, canView])
+  }, [user, canView, statusFilter])
 
   useEffect(() => {
     load()
@@ -122,15 +140,34 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
     return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10)
   }
 
+  const studentNameOf = (p: PaymentRecord): string => {
+    const ex = p.expand?.student || p.expand?.user
+    return String(
+      p.student_name ||
+        p.payer_name ||
+        p.customer_name ||
+        (ex as any)?.name ||
+        (ex as any)?.email ||
+        '',
+    ).toLowerCase()
+  }
+
   const filtered = useMemo(() => {
+    const min = valueMin.trim() === '' ? null : Number(valueMin.replace(',', '.'))
+    const max = valueMax.trim() === '' ? null : Number(valueMax.replace(',', '.'))
+    const q = studentQuery.trim().toLowerCase()
     return payments.filter((p) => {
       const d = paymentDate(p)
       if (fromDate && (!d || d < fromDate)) return false
       if (toDate && (!d || d > toDate)) return false
       if (courseFilter !== 'todos' && String(p.course || '') !== courseFilter) return false
+      const v = paymentValue(p)
+      if (min !== null && !isNaN(min) && v < min) return false
+      if (max !== null && !isNaN(max) && v > max) return false
+      if (q && !studentNameOf(p).includes(q)) return false
       return true
     })
-  }, [payments, fromDate, toDate, courseFilter])
+  }, [payments, fromDate, toDate, courseFilter, valueMin, valueMax, studentQuery])
 
   const stats = useMemo(() => {
     const total = filtered.reduce((acc, p) => acc + paymentValue(p), 0)
@@ -174,11 +211,11 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
         <div>
           <h3 className="text-base font-black text-foreground flex items-center gap-2">
-            💰 Dashboard Financeiro — Período & Curso
+            💰 Dashboard Financeiro — Período, Curso & Filtros
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Receita de pagamentos confirmados (course_payments status 'confirmed'), filtrável por
-            datas e curso.
+            Pagamentos reais de <code className="font-mono text-[10px]">course_payments</code>,
+            filtráveis por datas, curso, status, faixa de valor e nome do aluno.
           </p>
         </div>
         <button
@@ -199,7 +236,7 @@ export function FinanceiroPeriodoCursoSection({ user }: { user: UserRecord | nul
         </button>
       </div>
 
-      {/* Filtros: período + curso */}
+      {/* Filtros: período + curso + status + faixa de valor + aluno */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl border bg-muted/20 p-4">
         <div className="space-y-1.5">
           <label
