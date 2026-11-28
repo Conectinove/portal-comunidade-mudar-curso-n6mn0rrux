@@ -1239,16 +1239,16 @@ export default function SalaDeAula() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-2 flex-wrap w-full md:w-auto md:justify-end">
             <Button
               type="button"
               variant="outline"
               onClick={() => setImportLessonModalOpen(true)}
-              className="h-9 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs"
+              className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
               title="Importar registros de aulas concluídas em CSV ou JSON"
             >
-              <Upload className="h-4 w-4 text-violet-600" />
-              <span>Importar Aulas</span>
+              <Upload className="h-4 w-4 shrink-0 text-violet-600" />
+              <span className="whitespace-nowrap">Importar Aulas</span>
             </Button>
 
             {activeCourse && (
@@ -1256,11 +1256,11 @@ export default function SalaDeAula() {
                 type="button"
                 variant="outline"
                 onClick={() => setFeedbackModalOpen(true)}
-                className="h-9 px-3.5 rounded-full border-amber-300/80 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 hover:bg-amber-100/60 text-xs font-black gap-1.5 shadow-2xs"
+                className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-amber-300/80 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 hover:bg-amber-100/60 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
                 title="Avaliar este curso com estrelas e comentário"
               >
-                <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
-                <span>Avaliar Curso</span>
+                <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-500" />
+                <span className="whitespace-nowrap">Avaliar Curso</span>
               </Button>
             )}
 
@@ -1269,11 +1269,11 @@ export default function SalaDeAula() {
                 type="button"
                 variant="outline"
                 onClick={() => navigate(`/curso/${activeCourse.id}`)}
-                className="h-9 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs"
+                className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
                 title="Abrir o Portal Dedicado deste curso"
               >
-                <GraduationCap className="h-4 w-4 text-violet-600" />
-                <span>Portal do Curso</span>
+                <GraduationCap className="h-4 w-4 shrink-0 text-violet-600" />
+                <span className="whitespace-nowrap">Portal do Curso</span>
               </Button>
             )}
 
@@ -1284,8 +1284,8 @@ export default function SalaDeAula() {
               className="h-11 px-3.5 rounded-full border-emerald-300/80 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/60 text-xs font-black gap-1.5 shadow-2xs"
               title="Copiar o link público da Sala de Aula para enviar aos alunos (WhatsApp, e-mail…)"
             >
-              <Share2 className="h-4 w-4 text-emerald-600" />
-              <span>Compartilhar com Alunos</span>
+              <Share2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span className="whitespace-nowrap">Compartilhar com Alunos</span>
             </Button>
 
             {activeCourse && (
@@ -1293,11 +1293,11 @@ export default function SalaDeAula() {
                 type="button"
                 variant="outline"
                 onClick={() => setShareModalOpen(true)}
-                className="h-9 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs"
+                className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
                 title="Compartilhar o curso ativo: link público, WhatsApp, QR Code e status Publicado/Privado"
               >
-                <Share2 className="h-4 w-4 text-violet-600" />
-                <span>Compartilhar</span>
+                <Share2 className="h-4 w-4 shrink-0 text-violet-600" />
+                <span className="whitespace-nowrap">Compartilhar</span>
               </Button>
             )}
 
@@ -1306,10 +1306,10 @@ export default function SalaDeAula() {
                 <Button
                   type="button"
                   onClick={() => setCreationModalOpen(true)}
-                  className="h-9 px-4 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 hover:opacity-95 text-white text-xs font-black gap-1.5 shadow-sm"
+                  className="h-11 min-h-[44px] shrink-0 px-4 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 hover:opacity-95 text-white text-xs font-black gap-1.5 shadow-sm whitespace-nowrap"
                 >
-                  <PlusCircle className="h-4 w-4" />
-                  <span>+ Criar Trilha / Curso / Aula</span>
+                  <PlusCircle className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap">+ Criar Trilha / Curso / Aula</span>
                 </Button>
                 <span className="text-[10px] font-bold text-violet-700 dark:text-violet-300 bg-violet-100/70 dark:bg-violet-950/60 px-2 py-0.5 rounded-full border border-violet-200/60 dark:border-violet-800/60 self-start sm:self-center hidden sm:inline-flex items-center gap-1">
                   ✨ 5 passos guiados
@@ -1321,21 +1321,21 @@ export default function SalaDeAula() {
               type="button"
               variant="outline"
               onClick={() => setCourseProgressReportOpen(true)}
-              className="h-9 px-3.5 rounded-full border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 text-xs font-black gap-1.5 shadow-2xs"
+              className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
               title="Abrir Relatório de Progresso do Curso com % de conclusão, módulos e exportação CSV/PDF"
             >
-              <Check className="h-4 w-4 text-emerald-600" />
-              <span>Relatório de Progresso</span>
+              <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span className="whitespace-nowrap">Relatório de Progresso</span>
             </Button>
 
             <Button
               type="button"
               variant="outline"
               onClick={() => setCompletionCertModalOpen(true)}
-              className="h-9 px-3.5 rounded-full border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-xs font-black gap-1.5 shadow-2xs"
+              className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
             >
-              <Award className="h-4 w-4 text-amber-600" />
-              <span>Certificado (100%)</span>
+              <Award className="h-4 w-4 shrink-0 text-amber-600" />
+              <span className="whitespace-nowrap">Certificado (100%)</span>
             </Button>
           </div>
         </div>
