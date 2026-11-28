@@ -392,18 +392,16 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
   }
 
   const createEnrollment = async (courseId: string, userId: string, name: string) => {
-    await pb
-      .collection('enrollments')
-      .create(
-        {
-          course: courseId,
-          user: userId,
-          student_name: name,
-          status: 'ativo',
-          payment_status: 'pendente',
-        },
-        { requestKey: null },
-      )
+    await pb.collection('enrollments').create(
+      {
+        course: courseId,
+        user: userId,
+        student_name: name,
+        status: 'ativo',
+        payment_status: 'pendente',
+      },
+      { requestKey: null },
+    )
   }
 
   const handleAddStudent = async () => {

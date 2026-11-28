@@ -60,6 +60,10 @@ export interface AdminSectionState {
   custom_domain?: string
   seo_title?: string
   seo_description?: string
+  seo_keywords?: string
+  seo_og_image?: string
+  seo_canonical?: string
+  seo_noindex?: boolean
   google_site_verification?: string
   ga4_measurement_id?: string
   // Ferramentas de conversão
