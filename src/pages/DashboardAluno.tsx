@@ -44,6 +44,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { MemberAvatar, Surface } from '@/components/community/CommunityUI'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { StudentMetricsCards } from '@/components/student/StudentMetricsCards'
 import { EmptyState } from '@/components/design/PortalPrimitives'
 import { cn } from '@/lib/utils'
 
@@ -983,6 +984,20 @@ export default function DashboardAluno() {
           </Link>
         </div>
       </section>
+
+      {/* =========================================================================
+          3.5 MÉTRICAS DO ALUNO (fontes reais: typing, cursos, comunidade, medalhas…)
+          - Respeita hiddenSections ('metricas') e hiddenMetricCards da personalização
+          ========================================================================= */}
+      {!hiddenPageSections.includes('metricas') && (
+        <section id="metricas" aria-label="Métricas do Aluno" className="scroll-mt-24">
+          <StudentMetricsCards
+            studentId={user.id}
+            loading={loading}
+            hiddenCards={pageCust?.hiddenMetricCards}
+          />
+        </section>
+      )}
 
       {/* =========================================================================
           4. PROGRESSO DO ALUNO & ATIVIDADE
