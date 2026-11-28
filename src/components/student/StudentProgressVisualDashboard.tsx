@@ -29,6 +29,8 @@ import {
   type StudentWeeklyComparison,
   type HeatmapDay,
 } from '@/services/studentCompetencyService'
+import { EmptyState } from '@/components/design/PortalPrimitives'
+import { Link } from 'react-router-dom'
 
 interface TrackProgressItem {
   id: string
@@ -49,7 +51,7 @@ interface WeeklyActivityDay {
 export function StudentProgressVisualDashboard() {
   const gradientId = useId()
   const [loading, setLoading] = useState(true)
-  const [totalXP, setTotalXP] = useState(0)
+  const [totalXP, setTotalXP] = useState<number | null>(null)
   const [streak, setStreak] = useState(0)
   const [userProgressCount, setUserProgressCount] = useState(0)
   const [totalLessonsCatalog, setTotalLessonsCatalog] = useState(0)
@@ -74,8 +76,8 @@ export function StudentProgressVisualDashboard() {
 
       const userId = currentUser.id
 
-      // 1. Total de aulas e progresso do aluno
-      const [allLessons, userProgress, userProfile] = await Promise.all([
+      // 1. Total de aulas, progresso, XP e ofensiva — TUDO real, sem fallback inventado
+      const [allLessons, userProgress, userProfile, studySessions, xpHistory] = await Promise.all([
         pb.collection('classroom_lessons').getFullList({
           fields: 'id,course,title',
         }),
@@ -87,17 +89,61 @@ export function StudentProgressVisualDashboard() {
           .collection('users')
           .getOne(userId)
           .catch(() => null),
+        // Ofensiva real: sessões confiáveis do Typing Lab — NUNCA o campo completed
+        pb.collection('typing_sessions').getFullList({
+          filter: `user = "${userId}" && duration_seconds >= 5 && correct_chars > 0`,
+          fields: 'id,created',
+        }),
+        pb.collection('xp_history').getFullList({
+          filter: `user = "${userId}"`,
+          fields: 'id,amount,created',
+        }),
       ])
 
       const completedCount = userProgress.length
       setUserProgressCount(completedCount)
       setTotalLessonsCatalog(allLessons.length)
 
-      // XP e Streak do perfil
-      const rawXP = (userProfile as any)?.xp || completedCount * 50
-      setTotalXP(rawXP)
-      const rawStreak = (userProfile as any)?.streak_days || Math.min(completedCount, 5)
-      setStreak(rawStreak)
+      // XP real: perfil (xp_total) ou soma do histórico — se não houver, exibe "—"
+      const profileXp = Number((userProfile as any)?.xp_total)
+      const historyXpSum = xpHistory.reduce(
+        (acc, h) => acc + (Number.isFinite(Number(h.amount)) ? Number(h.amount) : 0),
+        0,
+      )
+      const realXp =
+        Number.isFinite(profileXp) && profileXp > 0
+          ? profileXp
+          : xpHistory.length > 0
+            ? historyXpSum
+            : null
+      setTotalXP(realXp)
+
+      // Ofensiva real: sequência de dias com sessão válida de digitação
+      const studyDays = Array.from(
+        new Set(studySessions.map((s) => (s.created || '').slice(0, 10))),
+      )
+        .filter(Boolean)
+        .sort()
+        .reverse()
+      let realStreak = 0
+      if (studyDays.length > 0) {
+        const mostRecent = new Date(`${studyDays[0]}T00:00:00`)
+        const daysSince = Math.floor((Date.now() - mostRecent.getTime()) / 86400000)
+        if (daysSince <= 1) {
+          let cursor = mostRecent
+          for (const dayStr of studyDays) {
+            const d = new Date(`${dayStr}T00:00:00`)
+            const diff = Math.round((cursor.getTime() - d.getTime()) / 86400000)
+            if (diff <= 1) {
+              realStreak++
+              cursor = d
+            } else {
+              break
+            }
+          }
+        }
+      }
+      setStreak(realStreak)
 
       // 2. Progresso por Curso/Trilha
       const courses = await pb.collection('courses').getFullList({
@@ -132,10 +178,17 @@ export function StudentProgressVisualDashboard() {
 
       setTrackProgressList(tracks)
 
-      // 3. Atividade Semanal (Últimos 7 dias)
+      // 3. Atividade Semanal (Últimos 7 dias) — XP real vem de xp_history, nunca estimado
       const daysOfWeek = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
       const last7Days: WeeklyActivityDay[] = []
       const now = new Date()
+
+      const xpByDay = new Map<string, number>()
+      for (const h of xpHistory) {
+        const day = (h.created || '').slice(0, 10)
+        if (!day) continue
+        xpByDay.set(day, (xpByDay.get(day) || 0) + (Number(h.amount) || 0))
+      }
 
       for (let i = 6; i >= 0; i--) {
         const d = new Date(now)
@@ -148,13 +201,11 @@ export function StudentProgressVisualDashboard() {
           return pDate === dateStr
         }).length
 
-        const xp = lessonsOnDay * 50
-
         last7Days.push({
           dayName,
           dateStr,
           lessonsCompleted: lessonsOnDay,
-          xpEarned: xp,
+          xpEarned: xpByDay.get(dateStr) || 0,
         })
       }
 
@@ -191,7 +242,7 @@ export function StudentProgressVisualDashboard() {
   const completionRate =
     totalLessonsCatalog > 0 ? Math.round((userProgressCount / totalLessonsCatalog) * 100) : 0
 
-  const maxWeeklyXP = Math.max(100, ...weeklyData.map((d) => d.xpEarned))
+  const maxWeeklyXP = Math.max(1, ...weeklyData.map((d) => d.xpEarned))
 
   if (loading) {
     return (
@@ -262,10 +313,10 @@ export function StudentProgressVisualDashboard() {
             <Sparkles className="h-4 w-4 text-violet-600" />
           </div>
           <p className="text-xl font-black text-zinc-900 dark:text-white mt-1">
-            {totalXP.toLocaleString('pt-BR')} XP
+            {totalXP === null ? '—' : `${totalXP.toLocaleString('pt-BR')} XP`}
           </p>
           <span className="text-[10px] text-zinc-500 font-semibold block mt-0.5">
-            Pontuação total de estudo
+            {totalXP === null ? 'Sem XP registrado ainda' : 'Pontuação total de estudo'}
           </span>
         </div>
 
@@ -683,9 +734,20 @@ export function StudentProgressVisualDashboard() {
         </div>
 
         {trackProgressList.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-violet-200 p-6 text-center text-xs text-zinc-500">
-            Nenhuma trilha encontrada. Acesse a Sala de Aula para começar!
-          </div>
+          <EmptyState
+            icon={Layers}
+            title="Nenhuma trilha por aqui ainda"
+            description="Assim que você entrar em uma trilha ou curso, seu progresso real aparece neste painel."
+            action={
+              <Link
+                to="/comunidade/sala-de-aula"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-violet-600 px-4 text-sm font-bold text-white transition-colors hover:bg-violet-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+              >
+                Explorar Sala de Aula
+              </Link>
+            }
+            className="border-dashed border-violet-200 dark:border-zinc-700"
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {trackProgressList.map((tr) => (
