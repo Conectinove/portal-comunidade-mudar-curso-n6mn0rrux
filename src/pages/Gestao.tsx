@@ -2433,14 +2433,22 @@ export default function Gestao() {
                   size="sm"
                   variant="outline"
                   onClick={async () => {
-                    await sendLiveRoomPresence({
-                      class_id: selectedClassId,
-                      action: 'enter',
-                      lesson_title:
-                        lessons.find((l) => l.id === selectedLessonForLive)?.title ||
-                        'Aula Inaugural',
-                    })
-                    toast.success('Sua presença foi confirmada na sala ao vivo!')
+                    try {
+                      await sendLiveRoomPresence({
+                        class_id: selectedClassId,
+                        action: 'enter',
+                        lesson_title:
+                          lessons.find((l) => l.id === selectedLessonForLive)?.title ||
+                          'Aula Inaugural',
+                      })
+                      toast.success('Sua presença foi confirmada na sala ao vivo!')
+                    } catch (err) {
+                      toast.error(
+                        err instanceof Error
+                          ? err.message
+                          : 'Não foi possível simular a entrada do aluno.',
+                      )
+                    }
                   }}
                   className="w-full rounded-xl text-xs font-bold"
                 >
@@ -2821,11 +2829,19 @@ export default function Gestao() {
               <Button
                 variant="outline"
                 onClick={async () => {
-                  await sendLiveRoomPresence({
-                    class_id: selectedClassId,
-                    action: 'enter',
-                  })
-                  toast.success('Você entrou na sala ao vivo! 🎉')
+                  try {
+                    await sendLiveRoomPresence({
+                      class_id: selectedClassId,
+                      action: 'enter',
+                    })
+                    toast.success('Você entrou na sala ao vivo! 🎉')
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error
+                        ? err.message
+                        : 'Não foi possível confirmar presença na sala ao vivo.',
+                    )
+                  }
                 }}
                 className="w-full rounded-2xl text-xs font-bold"
               >

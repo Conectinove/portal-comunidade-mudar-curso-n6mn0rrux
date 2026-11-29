@@ -62,31 +62,57 @@ export class CommunityApiError extends Error {
   }
 }
 
-async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${apiBase}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: pb.authStore.token,
-    },
-    body: JSON.stringify(body),
-  })
+async function readApiError(response: Response): Promise<CommunityApiError> {
   const payload = (await response.json().catch(() => ({}))) as {
     message?: string
     error?: string
     data?: Record<string, { message?: string }>
   }
-  if (!response.ok) {
-    const fields: Record<string, string> = {}
-    for (const [field, detail] of Object.entries(payload.data || {})) {
-      if (detail?.message) fields[field] = detail.message
-    }
-    throw new CommunityApiError(
-      payload.error || payload.message || 'Não foi possível concluir a ação.',
-      fields,
-    )
+  const fields: Record<string, string> = {}
+  for (const [field, detail] of Object.entries(payload.data || {})) {
+    if (detail?.message) fields[field] = detail.message
   }
-  return payload as T
+  return new CommunityApiError(
+    payload.error || payload.message || 'Não foi possível concluir a ação.',
+    fields,
+  )
+}
+
+async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  const doFetch = (token: string) =>
+    fetch(`${apiBase}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        // Só envia o token quando há sessão válida: rotas públicas (ex. assinatura
+        // de contrato) não podem receber Authorization vazio.
+        ...(token ? { Authorization: token } : {}),
+      },
+      body: JSON.stringify(body),
+    })
+
+  let response = await doFetch(pb.authStore.token)
+
+  // 401: token ausente ou expirado no servidor. Renova a sessão e tenta uma
+  // única vez; se a renovação falhar, encerra a sessão local e devolve um erro
+  // claro (sem crash).
+  if (response.status === 401) {
+    if (!pb.authStore.token) {
+      throw new CommunityApiError('Sua sessão expirou. Faça login novamente para continuar.')
+    }
+    try {
+      await pb.collection('users').authRefresh()
+      response = await doFetch(pb.authStore.token)
+    } catch {
+      pb.authStore.clear()
+      throw new CommunityApiError('Sua sessão expirou. Faça login novamente para continuar.')
+    }
+  }
+
+  if (!response.ok) {
+    throw await readApiError(response)
+  }
+  return (await response.json().catch(() => ({}))) as T
 }
 
 async function apiGet<T>(path: string): Promise<T> {
@@ -96,22 +122,10 @@ async function apiGet<T>(path: string): Promise<T> {
       Authorization: pb.authStore.token,
     },
   })
-  const payload = (await response.json().catch(() => ({}))) as {
-    message?: string
-    error?: string
-    data?: Record<string, { message?: string }>
-  }
   if (!response.ok) {
-    const fields: Record<string, string> = {}
-    for (const [field, detail] of Object.entries(payload.data || {})) {
-      if (detail?.message) fields[field] = detail.message
-    }
-    throw new CommunityApiError(
-      payload.error || payload.message || 'Não foi possível concluir a ação.',
-      fields,
-    )
+    throw await readApiError(response)
   }
-  return payload as T
+  return (await response.json().catch(() => ({}))) as T
 }
 
 export function backendUrl(path: string) {
