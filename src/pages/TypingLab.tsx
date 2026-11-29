@@ -124,6 +124,9 @@ import { SessionAiFeedbackPanel } from '@/components/typing/SessionAiFeedbackPan
 import { listTypingTexts, type TypingTextRecord } from '@/services/typingTextsService'
 import { TypingTextsAdminSection } from '@/components/typing/TypingTextsAdminSection'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { SharedTemplatesDrawer } from '@/components/ctlabs/SharedTemplatesDrawer'
+import { usePortalTemplateApply } from '@/hooks/usePortalTemplates'
+import { LayoutTemplate } from 'lucide-react'
 
 // Teclado virtual ABNT2 com destaque das teclas
 interface KeyDef {
@@ -465,6 +468,9 @@ export default function TypingLabPage() {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true)
   const [soundVolume, setSoundVolume] = useState<number>(70)
 
+  // Drawer de Modelos avançados (galeria compartilhada — mesma coleção do CtLabs)
+  const [showSharedTemplates, setShowSharedTemplates] = useState<boolean>(false)
+
   // Estado de sincronização e gravação da sessão final (honesto)
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'unsynced'>('idle')
   const [syncError, setSyncError] = useState<string | null>(null)
@@ -580,6 +586,42 @@ export default function TypingLabPage() {
       /* ignore */
     }
   }, [])
+
+  // Modelos avançados: aplica o config do template (accent/hero) no tema do portal
+  const typingLabApply = usePortalTemplateApply('typing-lab')
+  const handleApplySharedTemplate = useCallback(
+    (config: Record<string, unknown>) => {
+      try {
+        if (typeof config.accent === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(config.accent)) {
+          applyLabColor(config.accent)
+        }
+        const hero = config as {
+          hero_title?: string
+          hero_description?: string
+          hero_badge?: string
+          accent_color?: string
+        }
+        if (hero.accent_color && /^#[0-9a-fA-F]{3,8}$/.test(hero.accent_color)) {
+          applyLabColor(hero.accent_color)
+        }
+        if (hero.hero_title) {
+          setCustomizationConfig((prev) => ({ ...prev, hero_title: hero.hero_title }))
+          localStorage.setItem('portal_hero_title', hero.hero_title)
+        }
+        if (hero.hero_description) {
+          setCustomizationConfig((prev) => ({ ...prev, hero_description: hero.hero_description }))
+          localStorage.setItem('portal_hero_description', hero.hero_description)
+        }
+        if (hero.hero_badge) {
+          setCustomizationConfig((prev) => ({ ...prev, hero_badge: hero.hero_badge }))
+          localStorage.setItem('portal_hero_badge', hero.hero_badge)
+        }
+      } catch (err) {
+        console.warn('Erro ao aplicar modelo compartilhado:', err)
+      }
+    },
+    [applyLabColor],
+  )
 
   // Fullscreen API nativa sincronizada com o state
   useEffect(() => {

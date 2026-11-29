@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T20:21:57.064Z",
+  "generatedAt": "2026-11-29T21:35:22.892Z",
   "collections": [
     {
       "name": "users",
@@ -3274,6 +3274,12 @@
         {
           "name": "imported_at",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sort_order",
+          "type": "number",
           "required": false,
           "system": false
         }
