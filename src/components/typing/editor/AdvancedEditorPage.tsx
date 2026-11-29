@@ -89,6 +89,7 @@ import { WordModelSelectorModal } from './WordModelSelectorModal'
 import { CODE_TEMPLATES, type CodeTemplate } from './lib/codeTemplates'
 import { getSpaceModelPreset, type SpaceModelPreset } from './lib/spaceModelPresets'
 import { SpaceToolsBar } from './SpaceToolsBar'
+import type { BoardConnector, BoardElement } from './board/InfiniteBoard'
 import { isMasterAdmin, normalizeUserRole } from '@/lib/roles'
 import {
   EditorCollabManager,
@@ -284,6 +285,11 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [showWordDrawer, setShowWordDrawer] = useState(false)
   const [showSymbols, setShowSymbols] = useState(false)
   const [showFind, setShowFind] = useState(false)
+  // ── Quadro profissional (InfiniteBoard + galeria de templates) ──
+  const [boardOpen, setBoardOpen] = useState(false)
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const [boardElements, setBoardElements] = useState<BoardElement[]>([])
+  const [boardConnectors, setBoardConnectors] = useState<BoardConnector[]>([])
   const [showImport, setShowImport] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [formatState, setFormatState] = useState<Record<string, boolean>>({})
@@ -1967,6 +1973,17 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               canEdit={canEditInSession}
               isDocumentEmpty={isDocumentEmpty}
               onApplyModel={applySpaceModel}
+              boardOpen={boardOpen}
+              onBoardOpenChange={setBoardOpen}
+              galleryOpen={galleryOpen}
+              onGalleryOpenChange={setGalleryOpen}
+              boardElements={boardElements}
+              boardConnectors={boardConnectors}
+              onBoardChange={setBoardElements}
+              onApplyBoardTemplate={(elements, connectors) => {
+                setBoardElements(elements)
+                setBoardConnectors(connectors)
+              }}
             />
 
             {/* Importar (toolbar) */}

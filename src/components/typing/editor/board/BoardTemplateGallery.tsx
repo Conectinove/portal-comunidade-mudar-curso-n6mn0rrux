@@ -19,7 +19,6 @@ import {
 import { BOARD_TEMPLATES, type BoardTemplateCategory } from '../boardTemplates'
 import { MIND_MAP_LIBRARY } from '../lib/spaceModelPresets'
 import {
-  CANVAS_TEMPLATES,
   TEMPLATE_CATEGORIES,
   countTemplatesByCategory,
   type CanvasTemplateCategory,
@@ -143,6 +142,10 @@ const ITEMS: GalleryItem[] = [
     build: () => canvasTemplateToPayload(t.id, t.elements),
   })),
 ]
+// NOTA: CANVAS_TEMPLATES usa elementos SVG do Studio de Artes; aqui entram APENAS
+// como navegação por categoria (TEMPLATE_CATEGORIES + countTemplatesByCategory).
+// A conversão para cards de texto (canvasTemplateToPayload) é best-effort e não
+// substitui o motor SVG — o Studio continua renderizando seus próprios templates.
 
 const boardCount = (cat: BoardTemplateCategory) =>
   ITEMS.filter((i) => i.boardCategory === cat).length

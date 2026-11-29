@@ -14,6 +14,7 @@ import {
   Frame,
   Image as ImageIcon,
   Layers,
+  Maximize2,
   Minus,
   Redo2,
   Save,
@@ -44,6 +45,19 @@ import CanvasAiPanel from '@/services/labCanvasAiPanel'
 import { createElement, exportCanvasSvg, renderElementSvg } from '@/services/labCanvasElements'
 import type { CanvasElement, CanvasState } from '@/services/labCanvasState'
 import { EMPTY_CANVAS_STATE, getCanvasState, saveCanvasState } from '@/services/labCanvasState'
+import {
+  InfiniteBoard,
+  type BoardConnector,
+  type BoardElement,
+} from '@/components/typing/editor/board/InfiniteBoard'
+import { BoardTemplateGallery } from '@/components/typing/editor/board/BoardTemplateGallery'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 type InspectorTab = 'properties' | 'layers' | 'brand'
 type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
@@ -70,6 +84,11 @@ export default function LabCanvasPage() {
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('properties')
+  // ── Quadro profissional (não interfere no motor SVG/IA/autosave) ──
+  const [boardOpen, setBoardOpen] = useState(false)
+  const [boardGalleryOpen, setBoardGalleryOpen] = useState(false)
+  const [boardElements, setBoardElements] = useState<BoardElement[]>([])
+  const [boardConnectors, setBoardConnectors] = useState<BoardConnector[]>([])
 
   const svgWrapRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -516,6 +535,24 @@ export default function LabCanvasPage() {
             type="button"
             variant="outline"
             size="sm"
+            onClick={() => setBoardOpen(true)}
+            className="h-9 gap-1.5 rounded-xl border-amber-200 text-xs font-bold text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
+          >
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden /> Quadro
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setBoardGalleryOpen(true)}
+            className="h-9 gap-1.5 rounded-xl border-teal-200 text-xs font-bold text-teal-700 hover:bg-teal-50 dark:border-teal-800 dark:bg-teal-950/30 dark:text-teal-300"
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden /> Modelos do quadro
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setAiOpen((v) => !v)}
             className="h-9 gap-1.5 rounded-xl border-violet-200 bg-violet-50/60 text-xs font-bold text-violet-700 hover:bg-violet-100"
           >
@@ -820,6 +857,39 @@ export default function LabCanvasPage() {
         open={templatesOpen}
         onOpenChange={setTemplatesOpen}
         onApply={applyTemplate}
+      />
+
+      {/* ══ Quadro infinito em tela cheia (motor SVG/IA/autosave intactos) ══ */}
+      <Dialog open={boardOpen} onOpenChange={setBoardOpen}>
+        <DialogContent className="h-[88dvh] max-w-[1200px] overflow-hidden p-0 sm:max-w-[1200px]">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Quadro infinito</DialogTitle>
+            <DialogDescription>
+              Cards arrastáveis, conectores, zoom com Ctrl+roda e modo Apresentar (Esc sai).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="relative h-[calc(88dvh-3rem)]">
+            <InfiniteBoard
+              elements={boardElements}
+              connectors={boardConnectors}
+              onChangeElements={setBoardElements}
+              className="h-full w-full"
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ══ Galeria de templates do quadro (mapas mentais + board templates) ══ */}
+      <BoardTemplateGallery
+        open={boardGalleryOpen}
+        onOpenChange={setBoardGalleryOpen}
+        onApply={(elements, connectors, title) => {
+          setBoardElements(elements)
+          setBoardConnectors(connectors)
+          setBoardOpen(true)
+          toast.success(`Modelo "${title}" aplicado ao quadro!`)
+        }}
+        currentElements={boardElements}
       />
     </div>
   )

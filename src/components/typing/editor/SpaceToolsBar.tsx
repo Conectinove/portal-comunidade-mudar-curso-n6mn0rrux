@@ -18,6 +18,7 @@ import {
   Code2,
   Palette,
   ChevronDown,
+  Maximize2,
   ShieldCheck,
   Sparkles,
   Search,
@@ -41,6 +42,8 @@ import {
 } from './lib/spaceModelPresets'
 import { generateMindMapAi } from './lib/mindMapAi'
 import LabCanvasPage from '@/pages/LabCanvasPage'
+import { InfiniteBoard, type BoardConnector, type BoardElement } from './board/InfiniteBoard'
+import { BoardTemplateGallery } from './board/BoardTemplateGallery'
 
 interface SpaceToolsBarProps {
   spaceId: string
@@ -52,6 +55,20 @@ interface SpaceToolsBarProps {
   /** Retorna true se o documento está vazio (a IA só aplica em documento vazio). */
   isDocumentEmpty?: () => boolean
   onApplyModel: (preset: SpaceModelPreset, mode: 'replace' | 'append') => void
+  /** Estado do quadro infinito, controlado pela página (AdvancedEditorPage). */
+  boardOpen?: boolean
+  onBoardOpenChange?: (open: boolean) => void
+  galleryOpen?: boolean
+  onGalleryOpenChange?: (open: boolean) => void
+  boardElements?: BoardElement[]
+  boardConnectors?: BoardConnector[]
+  onBoardChange?: (next: BoardElement[]) => void
+  /** Chamado ao aplicar um template da galeria no quadro. */
+  onApplyBoardTemplate?: (
+    elements: BoardElement[],
+    connectors: BoardConnector[],
+    title: string,
+  ) => void
 }
 
 const MIND_MAP_SEARCH_MIN = 4
@@ -64,6 +81,14 @@ export function SpaceToolsBar({
   canEdit,
   isDocumentEmpty,
   onApplyModel,
+  boardOpen = false,
+  onBoardOpenChange,
+  galleryOpen = false,
+  onGalleryOpenChange,
+  boardElements = [],
+  boardConnectors = [],
+  onBoardChange,
+  onApplyBoardTemplate,
 }: SpaceToolsBarProps) {
   const [modelsOpen, setModelsOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -303,6 +328,32 @@ export function SpaceToolsBar({
         </Button>
       )}
 
+      {/* ── Quadro infinito (cards, conectores e Apresentar) ── */}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => onBoardOpenChange?.(true)}
+        title="Abrir o quadro infinito (cards, conectores e modo Apresentar)"
+        className="h-8 gap-1.5 rounded-md border-amber-200 px-2.5 text-xs font-semibold text-amber-700 shadow-2xs hover:bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
+      >
+        <Maximize2 className="h-3.5 w-3.5 text-amber-600" aria-hidden />
+        <span className="hidden lg:inline">Quadro</span>
+      </Button>
+
+      {/* ── Templates do quadro (galeria com categorias e busca) ── */}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => onGalleryOpenChange?.(true)}
+        title="Galeria de templates para o quadro"
+        className="h-8 gap-1.5 rounded-md border-teal-200 px-2.5 text-xs font-semibold text-teal-700 shadow-2xs hover:bg-teal-50/70 dark:border-teal-800 dark:bg-teal-950/30 dark:text-teal-300"
+      >
+        <LayoutTemplate className="h-3.5 w-3.5 text-teal-600" aria-hidden />
+        <span className="hidden lg:inline">Templates</span>
+      </Button>
+
       {/* ── Studio de Artes (canvas do /typing-lab/canvas-artes embutido) ── */}
       <Button
         type="button"
@@ -446,6 +497,37 @@ export function SpaceToolsBar({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* ══ Modal: Quadro infinito em tela cheia ══ */}
+      <Dialog open={boardOpen} onOpenChange={(o) => onBoardOpenChange?.(o)}>
+        <DialogContent className="h-[88dvh] max-w-[1200px] overflow-hidden p-0 sm:max-w-[1200px]">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Quadro infinito</DialogTitle>
+            <DialogDescription>
+              Cards arrastáveis, conectores, zoom com Ctrl+roda e modo Apresentar (Esc sai).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="relative h-[calc(88dvh-3rem)]">
+            <InfiniteBoard
+              elements={boardElements}
+              connectors={boardConnectors}
+              onChangeElements={onBoardChange}
+              className="h-full w-full"
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ══ Galeria de templates do quadro ══ */}
+      <BoardTemplateGallery
+        open={galleryOpen}
+        onOpenChange={(o) => onGalleryOpenChange?.(o)}
+        onApply={(elements, connectors, title) => {
+          onApplyBoardTemplate?.(elements, connectors, title)
+          onBoardOpenChange?.(true)
+        }}
+        currentElements={boardElements}
+      />
 
       {/* ══ Modal: Studio de Artes em tela cheia ══ */}
       <Dialog open={studioOpen} onOpenChange={setStudioOpen}>

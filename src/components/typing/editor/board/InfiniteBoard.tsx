@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Maximize2,
   Minus,
+  Play,
   Plus,
   Trash2,
   X,
@@ -40,6 +41,8 @@ interface InfiniteBoardProps {
   onChangeElements?: (next: BoardElement[]) => void
   className?: string
   readOnly?: boolean
+  /** Esconde o controle de zoom e a toolbar flutuante (usado no preview da galeria). */
+  hideToolbar?: boolean
 }
 
 const MIN_ZOOM = 0.25
@@ -87,6 +90,7 @@ export function InfiniteBoard({
   onChangeElements,
   className,
   readOnly = false,
+  hideToolbar = false,
 }: InfiniteBoardProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const dragState = useRef<{
@@ -320,7 +324,7 @@ export function InfiniteBoard({
       </div>
 
       {/* ══ BARRA DE FERRAMENTAS FLUTUANTE SOBRE O CARD SELECIONADO ════ */}
-      {selected && !presenting && !readOnly && (
+      {selected && !presenting && !readOnly && !hideToolbar && (
         <div
           className="absolute z-30 flex items-center gap-0.5 rounded-full border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-lg px-1 py-0.5"
           style={{
@@ -361,36 +365,49 @@ export function InfiniteBoard({
         </div>
       )}
 
-      {/* ══ CONTROLE DE ZOOM + % ══════════════════════════════════════ */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-full border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-lg px-2 py-1">
-        <button
-          type="button"
-          aria-label="Diminuir zoom"
-          onClick={() => zoomBy(-ZOOM_STEP)}
-          className="min-w-[44px] h-[44px] grid place-items-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          aria-label="Redefinir zoom para 100%"
-          onClick={() => {
-            setZoom(1)
-            setPan({ x: 0, y: 0 })
-          }}
-          className="h-[44px] px-2 rounded-full text-xs font-bold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <button
-          type="button"
-          aria-label="Aumentar zoom"
-          onClick={() => zoomBy(ZOOM_STEP)}
-          className="min-w-[44px] h-[44px] grid place-items-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-      </div>
+      {/* ══ CONTROLE DE ZOOM + % + APRESENTAR ═══════════════════════════ */}
+      {!hideToolbar && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-full border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-lg px-2 py-1">
+          <button
+            type="button"
+            aria-label="Diminuir zoom"
+            onClick={() => zoomBy(-ZOOM_STEP)}
+            className="min-w-[44px] h-[44px] grid place-items-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Redefinir zoom para 100%"
+            onClick={() => {
+              setZoom(1)
+              setPan({ x: 0, y: 0 })
+            }}
+            className="h-[44px] px-2 rounded-full text-xs font-bold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            aria-label="Aumentar zoom"
+            onClick={() => zoomBy(ZOOM_STEP)}
+            className="min-w-[44px] h-[44px] grid place-items-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+          <span className="h-6 w-px bg-neutral-200 dark:bg-neutral-700" aria-hidden />
+          <button
+            type="button"
+            aria-label="Apresentar quadro em tela cheia"
+            title="Apresentar — setas navegam os cards, Esc sai"
+            onClick={enterPresent}
+            disabled={!orderedElements.length}
+            className="min-w-[44px] h-[44px] grid place-items-center rounded-full text-violet-600 hover:bg-violet-50 hover:text-violet-700 dark:hover:bg-violet-900/40 disabled:opacity-40 disabled:hover:bg-transparent dark:disabled:hover:bg-transparent"
+          >
+            <Play className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* ══ MODO APRESENTAR (overlay fullscreen) ══════════════════════ */}
       {presenting && presentElement && (
