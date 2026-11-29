@@ -20,7 +20,8 @@ export const BRAIN_CONNECTORS: BrainConnector[] = [
   { toolkit: 'googledrive', name: 'Drive', dotClass: 'bg-amber-500' },
   { toolkit: 'googlecalendar', name: 'Agenda', dotClass: 'bg-blue-500' },
   { toolkit: 'googledocs', name: 'Docs', dotClass: 'bg-sky-500' },
-  { toolkit: 'whatsapp', name: 'WhatsApp', dotClass: 'bg-emerald-500' },
+  { toolkit: 'googlesheets', name: 'Sheets', dotClass: 'bg-green-600' },
+  { toolkit: 'googleslides', name: 'Slides', dotClass: 'bg-yellow-500' },
 ]
 
 /** Hook com o estado (conectado ou não) de cada conector da faixa. */
