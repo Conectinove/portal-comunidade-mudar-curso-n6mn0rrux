@@ -1,5 +1,19 @@
 import { useId, useMemo, useState } from 'react'
-import { Eye, EyeOff, Filter, Pencil, Plus, Search, ShieldCheck, X } from 'lucide-react'
+import {
+  ArrowDownAZ,
+  ArrowDownZA,
+  ArrowUpDown,
+  Check,
+  Download,
+  Eye,
+  EyeOff,
+  Filter,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +25,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { fileUrl } from '@/services/community'
 import { toggleStudyMaterialPublished } from '@/services/studyMaterialsAdmin'
 import type { StudyMaterialRecord } from '@/types/community'
+import {
+  DEFAULT_SORT,
+  HighlightedText,
+  exportMaterialsCsv,
+  filterAndSortMaterials,
+  filterSummaryLabel,
+  getAuthorName,
+  adminSortAriaLabel,
+} from '@/components/community/materialsAdminHelpers'
+import type { AdminSortState, SortDir } from '@/components/community/materialsAdminHelpers'
 
 const TYPE_BADGES: Record<string, { label: string; className: string }> = {
   PDF: {
@@ -30,6 +54,23 @@ const TYPE_BADGES: Record<string, { label: string; className: string }> = {
     className: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300',
   },
 }
+
+const TYPE_FILTERS = ['PDF', 'Resumo', 'Embed', 'HTML'] as const
+
+const STATUS_FILTERS = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'publicado', label: 'Publicado' },
+  { id: 'oculto', label: 'Oculto' },
+] as const
+
+const SORT_OPTIONS: { id: AdminSortState['key']; label: string }[] = [
+  { id: 'recent', label: 'Mais recentes' },
+  { id: 'title', label: 'Título (A–Z)' },
+  { id: 'type', label: 'Tipo' },
+  { id: 'created', label: 'Criação' },
+  { id: 'updated', label: 'Atualização' },
+  { id: 'status', label: 'Status' },
+]
 
 /**
  * Seção de administração do portal /comunidade/materiais.
@@ -51,8 +92,9 @@ export function MaterialsAdminSection({
 
   // Filtros da gestão (client-side — o painel já recebe a lista completa da página)
   const [adminSearch, setAdminSearch] = useState('')
-  const [adminType, setAdminType] = useState<string>('todos')
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([])
   const [adminStatus, setAdminStatus] = useState<'todos' | 'publicado' | 'oculto'>('todos')
+  const [sort, setSort] = useState<AdminSortState>(DEFAULT_SORT)
   const searchInputId = useId()
 
   const hiddenCount = useMemo(
@@ -60,43 +102,47 @@ export function MaterialsAdminSection({
     [materials],
   )
 
+  const filteredMaterials = useMemo(
+    () => filterAndSortMaterials(materials, adminSearch, selectedTypes, adminStatus, sort),
+    [materials, adminSearch, selectedTypes, adminStatus, sort],
+  )
+
   const hasActiveFilters =
-    adminSearch.trim() !== '' || adminType !== 'todos' || adminStatus !== 'todos'
+    adminSearch.trim() !== '' ||
+    selectedTypes.length > 0 ||
+    adminStatus !== 'todos' ||
+    sort.key !== DEFAULT_SORT.key ||
+    sort.dir !== DEFAULT_SORT.dir
 
   const clearFilters = () => {
     setAdminSearch('')
-    setAdminType('todos')
+    setSelectedTypes([])
     setAdminStatus('todos')
+    setSort(DEFAULT_SORT)
   }
 
-  const filteredMaterials = useMemo(() => {
-    const q = adminSearch.trim().toLowerCase()
-    return materials.filter((m) => {
-      if (q && !m.title.toLowerCase().includes(q)) return false
-      if (adminType !== 'todos' && m.type !== adminType) return false
-      if (adminStatus === 'publicado' && m.published === false) return false
-      if (adminStatus === 'oculto' && m.published !== false) return false
-      return true
-    })
-  }, [materials, adminSearch, adminType, adminStatus])
+  const toggleType = (t: string) => {
+    setSelectedTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]))
+  }
 
   const handleTogglePublished = async (item: StudyMaterialRecord) => {
     const nextValue = item.published === false
     setTogglingId(item.id)
-    try {
-      const updated = await toggleStudyMaterialPublished(item)
-      onChanged(updated, 'update')
-      toast.success(
-        nextValue
-          ? `"${item.title}" está público — alunos voltam a ver.`
-          : `"${item.title}" foi ocultado dos alunos.`,
-      )
-    } catch (err) {
-      console.error(err)
-      toast.error('Não foi possível alterar a publicação do material.')
-    } finally {
-      setTogglingId(null)
-    }
+    toggleStudyMaterialPublished(item)
+      .then((updated) => {
+        onChanged(updated, 'update')
+        toast.success(
+          nextValue
+            ? `"${item.title}" está público — alunos voltam a ver.`
+            : `"${item.title}" foi ocultado dos alunos.`,
+        )
+      })
+      .catch((err) => {
+        console.error(err)
+        toast.error('Não foi possível alterar a publicação do material.')
+      })
+      .finally(() => setTogglingId(null))
+    return
   }
 
   const handleEdit = (item: StudyMaterialRecord) => {
@@ -107,8 +153,35 @@ export function MaterialsAdminSection({
     setEditing(item)
   }
 
+  const handleExportCsv = () => {
+    if (filteredMaterials.length === 0) {
+      toast.error('Nenhum material na lista atual para exportar.')
+      return
+    }
+    const ok = exportMaterialsCsv(filteredMaterials)
+    if (ok) {
+      toast.success(`CSV gerado com ${filteredMaterials.length} material(is).`)
+    } else {
+      toast.error('Não foi possível gerar o CSV.')
+    }
+  }
+
+  const cycleSort = (key: AdminSortState['key']) => {
+    setSort((prev) => {
+      if (prev.key === key) {
+        return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+      }
+      // default "natural" ao escolher uma coluna nova
+      const naturalDir: SortDir = key === 'status' ? 'asc' : key === 'title' ? 'asc' : 'desc'
+      return { key, dir: naturalDir }
+    })
+  }
+
+  const q = adminSearch.trim()
+
   return (
     <Surface className="overflow-hidden border border-violet-300 dark:border-violet-800 p-4 sm:p-5 space-y-4">
+      {/* Cabeçalho */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <div className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-sm">
@@ -126,80 +199,128 @@ export function MaterialsAdminSection({
             </p>
           </div>
         </div>
-        <Button
-          onClick={() => {
-            setEditing(null)
-            setEditorOpen(true)
-          }}
-          className="gradient-button rounded-full text-xs font-black shadow-sm shrink-0"
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          Novo Material
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            onClick={handleExportCsv}
+            disabled={filteredMaterials.length === 0}
+            variant="outline"
+            className="rounded-full text-xs font-black shadow-sm"
+          >
+            <Download className="mr-1.5 h-4 w-4" />
+            Exportar CSV
+          </Button>
+          <Button
+            onClick={() => {
+              setEditing(null)
+              setEditorOpen(true)
+            }}
+            className="gradient-button rounded-full text-xs font-black shadow-sm"
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            Novo Material
+          </Button>
+        </div>
       </div>
 
-      {/* Busca e filtros da gestão */}
+      {/* Busca + filtros + ordenação */}
       {materials.length > 0 && (
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative flex-1">
-            <label htmlFor={searchInputId} className="sr-only">
-              Buscar material por título
-            </label>
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id={searchInputId}
-              type="search"
-              enterKeyHint="search"
-              value={adminSearch}
-              onChange={(e) => setAdminSearch(e.target.value)}
-              placeholder="Buscar material por título…"
-              className="rounded-2xl pl-10 text-xs h-10 bg-background font-semibold"
-            />
-            {adminSearch && (
-              <button
-                type="button"
-                aria-label="Limpar busca"
-                onClick={() => setAdminSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+        <div className="space-y-3">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="relative flex-1">
+              <label htmlFor={searchInputId} className="sr-only">
+                Buscar material por título, descrição, conteúdo ou autor
+              </label>
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id={searchInputId}
+                type="search"
+                enterKeyHint="search"
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+                placeholder="Buscar por título, descrição, conteúdo ou autor…"
+                className="rounded-2xl pl-10 pr-9 text-xs h-10 bg-background font-semibold"
+              />
+              {adminSearch && (
+                <button
+                  type="button"
+                  aria-label="Limpar busca"
+                  onClick={() => setAdminSearch('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Ordenação */}
+            <div className="flex items-center gap-2">
+              <ArrowUpDown className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <span className="text-xs font-black text-muted-foreground uppercase">Ordenar:</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {SORT_OPTIONS.map((opt) => {
+                  const isActive = sort.key === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-label={adminSortAriaLabel(opt.label, isActive ? sort.dir : 'asc')}
+                      onClick={() => cycleSort(opt.id)}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition',
+                        isActive
+                          ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {opt.label}
+                      {isActive &&
+                        (sort.dir === 'asc' ? (
+                          <ArrowDownZA className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <ArrowDownAZ className="h-3.5 w-3.5" aria-hidden="true" />
+                        ))}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           </div>
 
+          {/* Filtros de tipo (multi-seleção) + status */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-violet-600 dark:text-violet-400" />
               <span className="text-xs font-black text-muted-foreground uppercase">Tipo:</span>
-              <div className="flex items-center rounded-2xl bg-violet-50 p-1 dark:bg-white/5">
-                {(['todos', 'PDF', 'Resumo', 'Embed', 'HTML'] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setAdminType(t)}
-                    className={cn(
-                      'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
-                      adminType === t
-                        ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {t === 'todos' ? 'Todos' : (TYPE_BADGES[t]?.label ?? t)}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {TYPE_FILTERS.map((t) => {
+                  const active = selectedTypes.includes(t)
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      role="switch"
+                      aria-checked={active}
+                      aria-pressed={active}
+                      onClick={() => toggleType(t)}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-extrabold transition',
+                        active
+                          ? 'border-violet-400 bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300'
+                          : 'border-violet-200 bg-white text-muted-foreground hover:text-foreground dark:border-white/10 dark:bg-card',
+                      )}
+                    >
+                      {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                      {t === 'todos' ? 'Todos' : (TYPE_BADGES[t]?.label ?? t)}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
             <div className="flex items-center gap-2">
               <span className="text-xs font-black text-muted-foreground uppercase">Status:</span>
               <div className="flex items-center rounded-2xl bg-violet-50 p-1 dark:bg-white/5">
-                {(
-                  [
-                    { id: 'todos', label: 'Todos' },
-                    { id: 'publicado', label: 'Publicado' },
-                    { id: 'oculto', label: 'Oculto' },
-                  ] as const
-                ).map((s) => (
+                {STATUS_FILTERS.map((s) => (
                   <button
                     key={s.id}
                     type="button"
@@ -215,6 +336,23 @@ export function MaterialsAdminSection({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
+              <span className="text-xs font-bold text-muted-foreground">
+                {filterSummaryLabel(filteredMaterials.length, materials.length)}
+              </span>
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="rounded-full text-xs font-bold text-muted-foreground"
+                >
+                  <X className="mr-1 h-3.5 w-3.5" />
+                  Limpar filtros
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -246,6 +384,7 @@ export function MaterialsAdminSection({
             const badge = TYPE_BADGES[item.type] ?? TYPE_BADGES.PDF
             const isHidden = item.published === false
             const isBusy = togglingId === item.id
+            const authorName = getAuthorName(item)
             return (
               <li
                 key={item.id}
@@ -258,7 +397,9 @@ export function MaterialsAdminSection({
                     >
                       {badge.label}
                     </span>
-                    <span className="truncate text-sm font-bold text-foreground">{item.title}</span>
+                    <span className="truncate text-sm font-bold text-foreground">
+                      <HighlightedText text={item.title} query={q} />
+                    </span>
                     {isHidden && (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
                         Oculto dos alunos
@@ -267,7 +408,13 @@ export function MaterialsAdminSection({
                   </div>
                   <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                     {item.track}
-                    {item.description ? ` · ${item.description}` : ''}
+                    {item.description ? (
+                      <>
+                        {' · '}
+                        <HighlightedText text={item.description} query={q} />
+                      </>
+                    ) : null}
+                    {authorName ? ` · ${authorName}` : ''}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
