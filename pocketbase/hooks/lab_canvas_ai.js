@@ -41,6 +41,104 @@ routerAdd(
       return e.json(400, { error: 'Corpo da requisição inválido.' })
     }
 
+    // ── Roteamento: type=board → geração de layout de quadro (cards) ──
+    if (body.type === 'board') {
+      var bRole = (auth.role || '').toString()
+      if (staffRoles.indexOf(bRole) < 0) {
+        return e.json(403, {
+          error: 'Apenas professores e administradores podem gerar layouts de quadro.',
+        })
+      }
+      var bPrompt = (body.prompt || '').toString().trim()
+      if (bPrompt.length < 2) {
+        return e.json(400, { error: 'Informe o tema do quadro (mínimo 2 caracteres).' })
+      }
+
+      var bSys =
+        'Você é o agente de estudos do Typing Lab. Responda SEMPRE apenas com JSON válido, sem markdown e sem texto fora do JSON. ' +
+        'Formato exato: {"type":"board","cards":[{"title":"TÍTULO DO CARD","content":"texto curto do card"}]} ' +
+        'Regras: 3 a 8 cards; title com no máximo 60 caracteres; content com no máximo 240 caracteres, cada card cobrindo um aspecto diferente do tema. ' +
+        'Tema: ' +
+        bPrompt +
+        '. Todo o conteúdo deve estar em português do Brasil.'
+
+      var bRaw = ''
+      try {
+        if (typeof $ai === 'undefined' || !$ai || typeof $ai.chat !== 'function') {
+          return e.json(502, {
+            error: 'IA de quadros indisponível neste momento. Tente novamente em instantes.',
+          })
+        }
+        var bRes = $ai.chat({
+          model: 'fast',
+          messages: [
+            { role: 'system', content: bSys },
+            { role: 'user', content: 'Gere o layout de quadro do tema: ' + bPrompt },
+          ],
+        })
+        bRaw =
+          (bRes &&
+            bRes.choices &&
+            bRes.choices[0] &&
+            bRes.choices[0].message &&
+            bRes.choices[0].message.content) ||
+          (bRes && bRes.content ? String(bRes.content) : '')
+      } catch (err) {
+        console.warn('[lab_canvas_ai] $ai.chat (board) falhou:', err)
+        return e.json(502, {
+          error: 'A IA de quadros não conseguiu responder agora. Tente novamente.',
+        })
+      }
+
+      bRaw = bRaw.trim()
+      if (bRaw.startsWith('```')) {
+        bRaw = bRaw
+          .replace(/^```(json)?/i, '')
+          .replace(/```$/, '')
+          .trim()
+      }
+
+      var bParsed = null
+      try {
+        bParsed = JSON.parse(bRaw)
+      } catch (err) {
+        var bM = bRaw.match(/\{[\s\S]*\}/)
+        if (bM) {
+          try {
+            bParsed = JSON.parse(bM[0])
+          } catch (err2) {
+            bParsed = null
+          }
+        }
+      }
+      if (!bParsed || !Array.isArray(bParsed.cards) || bParsed.cards.length === 0) {
+        return e.json(502, {
+          error: 'A IA não conseguiu gerar um layout de quadro válido. Tente reformular o tema.',
+        })
+      }
+
+      var bCards = []
+      var seenTitles = {}
+      for (var bi = 0; bi < bParsed.cards.length && bi < 10; bi++) {
+        var bc = bParsed.cards[bi]
+        if (!bc || typeof bc !== 'object') continue
+        var bTitle = (bc.title || '').toString().slice(0, 80).trim()
+        if (!bTitle || seenTitles[bTitle]) continue
+        seenTitles[bTitle] = true
+        bCards.push({
+          title: bTitle,
+          content: (bc.content || '').toString().slice(0, 500).trim(),
+        })
+      }
+      if (bCards.length === 0) {
+        return e.json(502, {
+          error: 'A IA não conseguiu gerar um layout de quadro válido. Tente reformular o tema.',
+        })
+      }
+
+      return e.json(200, { type: 'board', cards: bCards })
+    }
+
     // ── Roteamento: type=mindmap → geração de mapa mental ──
     if (body.type === 'mindmap') {
       var role0 = (auth.role || '').toString()

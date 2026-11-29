@@ -1,8 +1,8 @@
 // src/components/typing/editor/board/BoardTemplateGallery.tsx
 // Galeria de templates do quadro infinito: busca no topo, categorias na lateral e
 // "Meus templates". Reusa as bibliotecas REAIS do projeto — BOARD_TEMPLATES
-// (boardTemplates.ts), MIND_MAP_LIBRARY (spaceModelPresets.ts) e CANVAS_TEMPLATES +
-// TEMPLATE_CATEGORIES + countTemplatesByCategory (labCanvasTemplates.ts) — sem duplicar catálogo.
+// (boardTemplates.ts), MIND_MAP_LIBRARY (spaceModelPresets.ts) e TEMPLATE_CATEGORIES +
+// countTemplatesByCategory (labCanvasTemplates.ts, navegação) — sem duplicar catálogo.
 import { useEffect, useMemo, useState } from 'react'
 import { LayoutTemplate, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -90,30 +90,6 @@ function mindMapToPayload(idx: number, preset: { title: string; html: string }):
   return { elements, connectors }
 }
 
-/** CANVAS_TEMPLATES (elementos SVG do Studio de Artes) → cards de texto do quadro. */
-function canvasTemplateToPayload(
-  tplId: string,
-  raw: ReadonlyArray<{ name?: string; text?: string; x: number; y: number }>,
-): GalleryPayload {
-  const elements: BoardElement[] = []
-  raw.forEach((e) => {
-    const text = typeof e.text === 'string' ? e.text : ''
-    if (!text.trim() || elements.length >= 12) return
-    elements.push({
-      id: `${tplId}-el-${elements.length}`,
-      type: 'card',
-      title: e.name,
-      content: text,
-      x: 80 + (e.x % 900) * 0.45,
-      y: 80 + (e.y % 1200) * 0.35,
-      width: 260,
-      height: 150,
-      color: CARD_COLORS[elements.length % CARD_COLORS.length],
-    })
-  })
-  return { elements, connectors: [] }
-}
-
 // ══ Catálogo unificado (sem duplicar as bibliotecas) ═════════════════════════
 
 const ITEMS: GalleryItem[] = [
@@ -133,19 +109,10 @@ const ITEMS: GalleryItem[] = [
     boardCategory: 'mapas',
     build: () => mindMapToPayload(i, p),
   })),
-  ...CANVAS_TEMPLATES.map<GalleryItem>((t) => ({
-    id: `canvas-${t.id}`,
-    title: t.name,
-    icon: '🎨',
-    source: 'Studio de Artes',
-    canvasCategory: t.category,
-    build: () => canvasTemplateToPayload(t.id, t.elements),
-  })),
 ]
-// NOTA: CANVAS_TEMPLATES usa elementos SVG do Studio de Artes; aqui entram APENAS
-// como navegação por categoria (TEMPLATE_CATEGORIES + countTemplatesByCategory).
-// A conversão para cards de texto (canvasTemplateToPayload) é best-effort e não
-// substitui o motor SVG — o Studio continua renderizando seus próprios templates.
+// NOTA: os templates do Studio de Artes (CANVAS_TEMPLATES) NÃO entram como itens
+// aplicáveis — usam motor SVG próprio. Aqui aparecem APENAS como navegação por
+// categoria (TEMPLATE_CATEGORIES + countTemplatesByCategory).
 
 const boardCount = (cat: BoardTemplateCategory) =>
   ITEMS.filter((i) => i.boardCategory === cat).length
