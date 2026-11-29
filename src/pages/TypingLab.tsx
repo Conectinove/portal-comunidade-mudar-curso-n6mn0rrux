@@ -2449,6 +2449,16 @@ export default function TypingLabPage() {
                     <SlidersHorizontal className="w-4 h-4 text-neutral-500" />
                     <span>Configurações</span>
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowSharedTemplates(true)}
+                    className="self-start sm:self-center min-h-[44px] h-10 px-3.5 rounded-xl text-xs font-bold gap-2 border-violet-200 dark:border-violet-900 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 shrink-0"
+                  >
+                    <LayoutTemplate className="w-4 h-4 text-violet-600" />
+                    <span>Modelos avançados</span>
+                  </Button>
                 </div>
               )}
             </div>
@@ -4268,6 +4278,13 @@ export default function TypingLabPage() {
         open={showImportModal}
         onClose={() => setShowImportModal(false)}
         onImportComplete={refreshStats}
+      />
+      {/* Drawer 10: Modelos avançados (galeria compartilhada — escopo typing-lab) */}
+      <SharedTemplatesDrawer
+        open={showSharedTemplates}
+        onOpenChange={setShowSharedTemplates}
+        scope="typing-lab"
+        onApplyConfig={handleApplySharedTemplate}
       />
     </div>
   )
