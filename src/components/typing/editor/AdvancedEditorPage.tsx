@@ -102,7 +102,9 @@ import {
   resolveBoardPermission,
   subscribeToBoardState,
 } from './board/boardRealtime'
-import { isMasterAdmin, normalizeUserRole } from '@/lib/roles'
+import { getUserPermissions, isMasterAdmin, normalizeUserRole } from '@/lib/roles'
+import { useCatalogAdmin } from '@/hooks/usePortalTemplates'
+import { CatalogAdminTab } from '@/components/ctlabs/CatalogAdminTab'
 import {
   EditorCollabManager,
   type CollabUserPresence,
@@ -252,6 +254,15 @@ function ToolbarButton({
   )
 }
 
+/**
+ * Monta o hook useCatalogAdmin somente quando a aba Catálogo está aberta
+ * (evita fetch de cursos em toda visita ao editor).
+ */
+function CatalogAdminTabLazy() {
+  const admin = useCatalogAdmin()
+  return <CatalogAdminTab admin={admin} />
+}
+
 export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPageProps) {
   const navigate = useNavigate()
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -275,6 +286,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     ['professor', 'admin_master'].includes(
       normalizeUserRole((authUser as { role?: string } | null)?.role),
     )
+  // Gate da aba Catálogo (critério canônico do projeto): canCreateContent.
+  const canCreateContent = getUserPermissions(authUser as never).canCreateContent
   const importInputRef = useRef<HTMLInputElement>(null)
   const wordModelInputRef = useRef<HTMLInputElement>(null)
   const htmlImportInputRef = useRef<HTMLInputElement>(null)
@@ -1793,6 +1806,27 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 {sp.label}
               </button>
             ))}
+            {canCreateContent && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSpace('catalogo')
+                  toast.info('Aba Catálogo ativada.', {
+                    description: 'Gerencie os cursos exibidos no hub /catalogo.',
+                  })
+                }}
+                className={cn(
+                  'h-8 px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border',
+                  activeSpace === 'catalogo'
+                    ? 'border-violet-600 ring-2 ring-violet-300 dark:ring-violet-700 scale-[1.03] bg-gradient-to-r from-violet-600 to-pink-500 text-white'
+                    : 'border-transparent bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-violet-300 dark:hover:border-violet-700',
+                )}
+                title="Gerenciar cursos do catálogo (requer permissão de criação de conteúdo)"
+              >
+                <span aria-hidden>🗂️</span>
+                Catálogo
+              </button>
+            )}
           </div>
         </div>
 
@@ -2662,6 +2696,13 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
             }}
             onNotify={(msg) => toast.info(msg)}
           />
+        </main>
+      ) : activeSpace === 'catalogo' && canCreateContent ? (
+        /* ABA CATÁLOGO (gate canCreateContent): CRUD dos cursos do hub /catalogo */
+        <main className="flex-1 overflow-y-auto px-3 sm:px-6 py-6">
+          <div className="mx-auto max-w-3xl rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 sm:p-6">
+            <CatalogAdminTabLazy />
+          </div>
         </main>
       ) : (
         /* ESPAÇO WORD E PADRÃO (Captura 2) */
