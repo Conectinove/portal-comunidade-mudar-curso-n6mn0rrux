@@ -2,7 +2,7 @@
 // Compartilhamento do quadro profissional: busca de usuários (coleção users,
 // filtro name ~ q || email ~ q), criação de board_shares e lista dos acessos dados.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Search, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
+import { Eye, Loader2, Pencil, Search, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,6 +22,7 @@ import {
   deleteBoardShare,
   listBoardSharesByOwner,
   searchUsersToShare,
+  updateBoardShareCanEdit,
   type BoardShareRecord,
   type ShareableUser,
 } from '@/services/boardShareService'
@@ -45,6 +46,8 @@ export function BoardShareDialog({
   const [sharingId, setSharingId] = useState<string | null>(null)
   const [shares, setShares] = useState<BoardShareRecord[]>([])
   const [error, setError] = useState('')
+  const [canEditNewInvite, setCanEditNewInvite] = useState(false)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const loadShares = useCallback(async () => {
@@ -91,15 +94,36 @@ export function BoardShareDialog({
     setSharingId(userId)
     setError('')
     try {
-      await createBoardShare(boardId, userId, 'view')
+      const permission: 'view' | 'edit' = canEditNewInvite ? 'edit' : 'view'
+      await createBoardShare(boardId, userId, permission)
       await loadShares()
       setQuery('')
       setResults([])
-      toast.success('Quadro compartilhado! A pessoa verá o selo "Compartilhado com você".')
+      toast.success(
+        canEditNewInvite
+          ? 'Quadro compartilhado! A pessoa pode EDITAR em tempo real.'
+          : 'Quadro compartilhado em modo somente leitura.',
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha ao compartilhar o quadro.')
     } finally {
       setSharingId(null)
+    }
+  }
+
+  const handleToggleCanEdit = async (share: BoardShareRecord) => {
+    const next = !(share.can_edit ?? share.permission === 'edit')
+    setTogglingId(share.id)
+    try {
+      await updateBoardShareCanEdit(share.id, next)
+      await loadShares()
+      toast.success(
+        next ? 'Permissão alterada para "Pode editar".' : 'Permissão alterada para "Só ver".',
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao alterar a permissão.')
+    } finally {
+      setTogglingId(null)
     }
   }
 
@@ -123,8 +147,8 @@ export function BoardShareDialog({
             Compartilhar quadro
           </DialogTitle>
           <DialogDescription>
-            Busque um usuário por nome ou e-mail. Ele verá o quadro com o selo "Compartilhado com
-            você" e em modo somente leitura.
+            Busque um usuário por nome ou e-mail e escolha se ele pode editar o quadro junto com
+            você em tempo real ou apenas visualizar. Ele verá o selo "Compartilhado com você".
           </DialogDescription>
         </DialogHeader>
 
@@ -153,6 +177,35 @@ export function BoardShareDialog({
               {error}
             </p>
           )}
+
+          {/* Escolha de permissão do novo convite */}
+          <div
+            className="flex items-center gap-2 rounded-lg border p-2"
+            role="radiogroup"
+            aria-label="Permissão do novo convidado"
+          >
+            <span className="text-xs font-semibold text-neutral-500">Permissão:</span>
+            <Button
+              type="button"
+              size="sm"
+              variant={canEditNewInvite ? 'default' : 'outline'}
+              onClick={() => setCanEditNewInvite(true)}
+              aria-pressed={canEditNewInvite}
+              className="h-7 text-xs"
+            >
+              <Pencil className="h-3 w-3" aria-hidden /> Pode editar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={!canEditNewInvite ? 'default' : 'outline'}
+              onClick={() => setCanEditNewInvite(false)}
+              aria-pressed={!canEditNewInvite}
+              className="h-7 text-xs"
+            >
+              <Eye className="h-3 w-3" aria-hidden /> Só ver
+            </Button>
+          </div>
 
           {query.trim() && (
             <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border p-1">
@@ -222,9 +275,27 @@ export function BoardShareDialog({
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="secondary">
-                      {s.permission === 'edit' ? 'Pode editar' : 'Só ver'}
-                    </Badge>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={togglingId === s.id}
+                      onClick={() => void handleToggleCanEdit(s)}
+                      aria-label={
+                        (s.can_edit ?? s.permission === 'edit')
+                          ? `Mudar ${s.expand?.shared_with?.name || 'usuário'} para somente leitura`
+                          : `Conceder edição a ${s.expand?.shared_with?.name || 'usuário'}`
+                      }
+                      className="h-7 gap-1 text-xs"
+                    >
+                      {togglingId === s.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                      ) : (s.can_edit ?? s.permission === 'edit') ? (
+                        <Pencil className="h-3 w-3 text-emerald-600" aria-hidden />
+                      ) : (
+                        <Eye className="h-3 w-3" aria-hidden />
+                      )}
+                      {(s.can_edit ?? s.permission === 'edit') ? 'Pode editar' : 'Só ver'}
+                    </Button>
                     <Button
                       size="icon"
                       variant="ghost"

@@ -11,6 +11,7 @@ export interface BoardShareRecord {
   id: string
   board_id: string
   permission: 'view' | 'edit'
+  can_edit?: boolean
   board_owner: string
   shared_with: string
   expand?: {
@@ -74,6 +75,36 @@ export async function createBoardShare(
     board_owner: pb.authStore.model?.id,
     shared_with: sharedWithId,
     permission,
+    can_edit: permission === 'edit',
+  })
+
+  // Notificação no sino do destinatário (coleção notifications — campo de
+  // destinatário confirmado no banco REAL: `user`). Falha no aviso não
+  // desfaz o compartilhamento.
+  const me = pb.authStore.model as { name?: string; username?: string } | null
+  const ownerName = me?.name || me?.username || 'Alguém'
+  try {
+    await pb.collection('notifications').create({
+      user: sharedWithId,
+      title: '🧩 Quadro compartilhado com você',
+      body:
+        permission === 'edit'
+          ? `${ownerName} compartilhou um quadro com você — você PODE EDITAR em tempo real.`
+          : `${ownerName} compartilhou um quadro com você (somente visualização).`,
+      link: '/typing-lab/editor-avancado',
+      type: 'board_share',
+      read: false,
+    })
+  } catch (err) {
+    console.warn('[boardShareService] Falha ao criar notificação de compartilhamento:', err)
+  }
+}
+
+/** Alterna "Pode editar" / "Só ver" de um convite existente (dono do quadro). */
+export async function updateBoardShareCanEdit(shareId: string, canEdit: boolean): Promise<void> {
+  await pb.collection(COLLECTION).update(shareId, {
+    can_edit: canEdit,
+    permission: canEdit ? 'edit' : 'view',
   })
 }
 
