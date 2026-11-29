@@ -1,99 +1,274 @@
-// src/components/typing/editor/board/boardTemplateGallery.tsx
-// Galeria de templates estilo quadro branco: busca no topo, categorias na lateral
-// (Sugeridos, Mapas, Diagramas, Quadros brancos, Wireframes, Todos) e "Meus templates".
-// Reusa a biblioteca existente CANVAS_TEMPLATES + TEMPLATE_CATEGORIES (não duplica).
-import { useMemo, useState } from 'react'
+// src/components/typing/editor/board/BoardTemplateGallery.tsx
+// Galeria de templates do quadro infinito: busca no topo, categorias na lateral e
+// "Meus templates". Reusa as bibliotecas REAIS do projeto — BOARD_TEMPLATES
+// (boardTemplates.ts), MIND_MAP_LIBRARY (spaceModelPresets.ts) e CANVAS_TEMPLATES +
+// TEMPLATE_CATEGORIES + countTemplatesByCategory (labCanvasTemplates.ts) — sem duplicar catálogo.
+import { useEffect, useMemo, useState } from 'react'
 import { LayoutTemplate, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/design/PortalPrimitives'
-import { InfiniteBoard, elementsFromHtml, type BoardElement } from './InfiniteBoard'
+import {
+  InfiniteBoard,
+  elementsFromHtml,
+  type BoardConnector,
+  type BoardElement,
+} from './InfiniteBoard'
+import { BOARD_TEMPLATES, type BoardTemplateCategory } from '../boardTemplates'
+import { MIND_MAP_LIBRARY } from '../lib/spaceModelPresets'
 import {
   CANVAS_TEMPLATES,
   TEMPLATE_CATEGORIES,
+  countTemplatesByCategory,
   type CanvasTemplateCategory,
 } from '@/services/labCanvasTemplates'
+
+const CARD_COLORS = ['#fef3c7', '#dbeafe', '#dcfce7', '#fae8ff', '#ffe4e6', '#e0e7ff']
+const USER_TEMPLATES_KEY = 'board-user-templates-v1'
+
+export interface GalleryPayload {
+  elements: BoardElement[]
+  connectors: BoardConnector[]
+}
+
+interface GalleryItem {
+  id: string
+  title: string
+  icon: string
+  source: string
+  boardCategory?: BoardTemplateCategory
+  canvasCategory?: CanvasTemplateCategory
+  build: () => GalleryPayload
+}
 
 export interface UserBoardTemplate {
   id: string
   title: string
-  html: string
+  elements: BoardElement[]
   createdAt: string
 }
 
-type CategoryId = 'sugeridos' | CanvasTemplateCategory | 'todos'
+// ══ Conversões das bibliotecas reais → cards do quadro ══════════════════════
 
-/** Categorias do quadro → ids da biblioteca existente (TEMPLATE_CATEGORIES). */
-const CATEGORY_TABS: { id: CategoryId; label: string; icon: React.ReactNode }[] = [
-  { id: 'sugeridos', label: 'Sugeridos', icon: <Sparkles className="w-4 h-4" /> },
-  { id: 'educacional', label: 'Educacionais', icon: <LayoutTemplate className="w-4 h-4" /> },
-  { id: 'marketing', label: 'Marketing', icon: <LayoutTemplate className="w-4 h-4" /> },
-  { id: 'redes-sociais', label: 'Redes sociais', icon: <LayoutTemplate className="w-4 h-4" /> },
-  { id: 'apresentacao', label: 'Apresentações', icon: <LayoutTemplate className="w-4 h-4" /> },
-  { id: 'dados', label: 'Dados', icon: <LayoutTemplate className="w-4 h-4" /> },
-  { id: 'email', label: 'E-mail', icon: <LayoutTemplate className="w-4 h-4" /> },
-  { id: 'documento', label: 'Documento', icon: <LayoutTemplate className="w-4 h-4" /> },
-  { id: 'todos', label: 'Todos', icon: <LayoutTemplate className="w-4 h-4" /> },
+/** BOARD_TEMPLATES (cards nativos do quadro) → cards posicionados + conectores. */
+function boardCardsToPayload(
+  id: string,
+  category: BoardTemplateCategory,
+  cards: ReadonlyArray<{ title: string; text: string }>,
+): GalleryPayload {
+  const elements: BoardElement[] = cards.map((c, i) => ({
+    id: `${id}-card-${i}`,
+    type: (i === 0 ? 'heading' : 'card') as BoardElement['type'],
+    title: c.title,
+    content: c.text,
+    x: i === 0 ? 420 : 80 + ((i - 1) % 3) * 320,
+    y: i === 0 ? 60 : 300 + Math.floor((i - 1) / 3) * 230,
+    width: 280,
+    height: 170,
+    color: CARD_COLORS[i % CARD_COLORS.length],
+  }))
+  const connectors: BoardConnector[] =
+    category === 'mapas'
+      ? elements
+          .slice(1)
+          .map((el, i) => ({ id: `${id}-con-${i}`, from: elements[0].id, to: el.id }))
+      : category === 'diagramas'
+        ? elements
+            .slice(1)
+            .map((el, i) => ({ id: `${id}-con-${i}`, from: elements[i].id, to: el.id }))
+        : []
+  return { elements, connectors }
+}
+
+/** MIND_MAP_LIBRARY (presets html dos mapas mentais) → cards via elementsFromHtml. */
+function mindMapToPayload(idx: number, preset: { title: string; html: string }): GalleryPayload {
+  const elements = elementsFromHtml(preset.html)
+  const connectors: BoardConnector[] = elements
+    .slice(1)
+    .map((el, i) => ({ id: `mind-${idx}-con-${i}`, from: elements[0]?.id ?? '', to: el.id }))
+  return { elements, connectors }
+}
+
+/** CANVAS_TEMPLATES (elementos SVG do Studio de Artes) → cards de texto do quadro. */
+function canvasTemplateToPayload(
+  tplId: string,
+  raw: ReadonlyArray<{ name?: string; text?: string; x: number; y: number }>,
+): GalleryPayload {
+  const elements: BoardElement[] = []
+  raw.forEach((e) => {
+    const text = typeof e.text === 'string' ? e.text : ''
+    if (!text.trim() || elements.length >= 12) return
+    elements.push({
+      id: `${tplId}-el-${elements.length}`,
+      type: 'card',
+      title: e.name,
+      content: text,
+      x: 80 + (e.x % 900) * 0.45,
+      y: 80 + (e.y % 1200) * 0.35,
+      width: 260,
+      height: 150,
+      color: CARD_COLORS[elements.length % CARD_COLORS.length],
+    })
+  })
+  return { elements, connectors: [] }
+}
+
+// ══ Catálogo unificado (sem duplicar as bibliotecas) ═════════════════════════
+
+const ITEMS: GalleryItem[] = [
+  ...BOARD_TEMPLATES.map<GalleryItem>((t) => ({
+    id: t.id,
+    title: t.label,
+    icon: t.icon,
+    source: 'Quadro',
+    boardCategory: t.category,
+    build: () => boardCardsToPayload(t.id, t.category, t.cards),
+  })),
+  ...MIND_MAP_LIBRARY.map<GalleryItem>((p, i) => ({
+    id: `mind-${i}`,
+    title: p.title,
+    icon: '🧠',
+    source: 'Mapas mentais',
+    boardCategory: 'mapas',
+    build: () => mindMapToPayload(i, p),
+  })),
+  ...CANVAS_TEMPLATES.map<GalleryItem>((t) => ({
+    id: `canvas-${t.id}`,
+    title: t.name,
+    icon: '🎨',
+    source: 'Studio de Artes',
+    canvasCategory: t.category,
+    build: () => canvasTemplateToPayload(t.id, t.elements),
+  })),
 ]
 
-function matchCategory(templateCategory: string, tab: CategoryId) {
-  if (tab === 'todos' || tab === 'sugeridos') return true
-  return templateCategory === tab
-}
+const boardCount = (cat: BoardTemplateCategory) =>
+  ITEMS.filter((i) => i.boardCategory === cat).length
+
+type TabId = 'sugeridos' | 'todos' | BoardTemplateCategory | `canvas-${CanvasTemplateCategory}`
+
+const CATEGORY_TABS: { id: TabId; label: string; icon: React.ReactNode; count?: number }[] = [
+  { id: 'sugeridos', label: 'Sugeridos', icon: <Sparkles className="w-4 h-4" /> },
+  {
+    id: 'mapas',
+    label: 'Mapas',
+    icon: <Sparkles className="w-4 h-4" />,
+    count: boardCount('mapas'),
+  },
+  {
+    id: 'diagramas',
+    label: 'Diagramas',
+    icon: <LayoutTemplate className="w-4 h-4" />,
+    count: boardCount('diagramas'),
+  },
+  {
+    id: 'quadros',
+    label: 'Quadros brancos',
+    icon: <LayoutTemplate className="w-4 h-4" />,
+    count: boardCount('quadros'),
+  },
+  {
+    id: 'wireframes',
+    label: 'Wireframes',
+    icon: <LayoutTemplate className="w-4 h-4" />,
+    count: boardCount('wireframes'),
+  },
+  ...TEMPLATE_CATEGORIES.filter((c) => c.id !== 'all').map((c) => ({
+    id: `canvas-${c.id}` as TabId,
+    label: c.label,
+    icon: <LayoutTemplate className="w-4 h-4" />,
+    count: countTemplatesByCategory(c.id),
+  })),
+  { id: 'todos', label: 'Todos', icon: <LayoutTemplate className="w-4 h-4" /> },
+]
 
 interface BoardTemplateGalleryProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onApply: (elements: BoardElement[], templateTitle: string) => void
-  userTemplates?: UserBoardTemplate[]
-  onSaveAsTemplate?: (elements: BoardElement[]) => void
+  onApply: (elements: BoardElement[], connectors: BoardConnector[], title: string) => void
   currentElements?: BoardElement[]
 }
 
-function TemplatePreview({ html }: { html: string }) {
-  const elements = useMemo(() => elementsFromHtml(html), [html])
+function TemplatePreview({ elements }: { elements: BoardElement[] }) {
   return (
     <div className="aspect-[4/3] bg-neutral-50 dark:bg-neutral-950 border-t border-neutral-100 dark:border-neutral-800 pointer-events-none overflow-hidden">
       {elements.length ? (
         <div className="w-[182%] h-[182%] origin-top-left scale-[0.55]">
-          <InfiniteBoard elements={elements} readOnly className="w-full h-full" />
+          <InfiniteBoard elements={elements} readOnly hideToolbar className="w-full h-full" />
         </div>
       ) : null}
     </div>
   )
 }
 
+function loadUserTemplates(): UserBoardTemplate[] {
+  try {
+    const raw = localStorage.getItem(USER_TEMPLATES_KEY)
+    return raw ? (JSON.parse(raw) as UserBoardTemplate[]) : []
+  } catch {
+    return []
+  }
+}
+
 export function BoardTemplateGallery({
   open,
   onOpenChange,
   onApply,
-  userTemplates = [],
-  onSaveAsTemplate,
   currentElements = [],
 }: BoardTemplateGalleryProps) {
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<CategoryId>('sugeridos')
-  const [tabMeus, setTabMeus] = useState(false)
+  const [tab, setTab] = useState<TabId>('sugeridos')
+  const [showMeus, setShowMeus] = useState(false)
+  const [userTemplates, setUserTemplates] = useState<UserBoardTemplate[]>(loadUserTemplates)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(USER_TEMPLATES_KEY, JSON.stringify(userTemplates))
+    } catch {
+      /* storage indisponível — segue sem persistir */
+    }
+  }, [userTemplates])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return CANVAS_TEMPLATES.filter((t) => {
-      if (q && !`${t.name} ${t.category}`.toLowerCase().includes(q)) return false
-      return matchCategory(t.category, tab)
+    return ITEMS.filter((item) => {
+      if (q && !`${item.title} ${item.source}`.toLowerCase().includes(q)) return false
+      if (tab === 'sugeridos') return Boolean(item.boardCategory)
+      if (tab === 'todos') return true
+      if (tab.startsWith('canvas-')) return item.canvasCategory === tab.slice(7)
+      return item.boardCategory === tab
     })
   }, [query, tab])
 
   const filteredUser = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!tabMeus) return []
     return userTemplates.filter((t) => !q || t.title.toLowerCase().includes(q))
-  }, [query, tabMeus, userTemplates])
+  }, [query, userTemplates])
 
-  const applyTemplate = (title: string, html: string) => {
-    onApply(elementsFromHtml(html), title)
+  const applyItem = (item: GalleryItem) => {
+    const payload = item.build()
+    onApply(payload.elements, payload.connectors, item.title)
     onOpenChange(false)
+  }
+
+  const applyUser = (t: UserBoardTemplate) => {
+    onApply(t.elements, [], t.title)
+    onOpenChange(false)
+  }
+
+  const saveCurrentAsTemplate = () => {
+    if (!currentElements.length) return
+    const item: UserBoardTemplate = {
+      id: `user-${Date.now().toString(36)}`,
+      title: `Meu quadro ${userTemplates.length + 1}`,
+      elements: currentElements,
+      createdAt: new Date().toISOString(),
+    }
+    setUserTemplates((prev) => [item, ...prev])
+    setShowMeus(true)
+    setQuery('')
   }
 
   return (
@@ -101,7 +276,7 @@ export function BoardTemplateGallery({
       <DialogContent className="max-w-5xl h-[80dvh] p-0 overflow-hidden flex flex-col">
         <DialogHeader className="px-6 pt-5 pb-3 border-b border-neutral-100 dark:border-neutral-800">
           <DialogTitle className="text-xl font-black tracking-tight">
-            Templates sugeridos <span className="text-neutral-400 font-bold">para quadros</span>
+            Templates <span className="text-neutral-400 font-bold">para quadros</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -117,28 +292,34 @@ export function BoardTemplateGallery({
                 type="button"
                 onClick={() => {
                   setTab(c.id)
-                  setTabMeus(false)
+                  setShowMeus(false)
                 }}
-                aria-pressed={tab === c.id && !tabMeus}
+                aria-pressed={tab === c.id && !showMeus}
                 className={cn(
                   'min-h-[44px] px-3 rounded-lg flex items-center gap-2 text-sm font-semibold transition-colors',
-                  tab === c.id && !tabMeus
+                  tab === c.id && !showMeus
                     ? 'bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200'
                     : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800',
                 )}
               >
                 {c.icon}
-                {c.label}
+                <span className="truncate">{c.label}</span>
+                {typeof c.count === 'number' && (
+                  <span className="ml-auto text-xs font-bold text-neutral-400">{c.count}</span>
+                )}
               </button>
             ))}
             <div className="mt-auto pt-3 border-t border-neutral-100 dark:border-neutral-800">
               <button
                 type="button"
-                onClick={() => setTabMeus(true)}
-                aria-pressed={tabMeus}
+                onClick={() => {
+                  setShowMeus(true)
+                  setQuery('')
+                }}
+                aria-pressed={showMeus}
                 className={cn(
                   'min-h-[44px] w-full px-3 rounded-lg flex items-center gap-2 text-sm font-semibold',
-                  tabMeus
+                  showMeus
                     ? 'bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-200'
                     : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800',
                 )}
@@ -175,7 +356,7 @@ export function BoardTemplateGallery({
             </div>
 
             <div className="flex-1 overflow-y-auto px-4 pb-4">
-              {tabMeus ? (
+              {showMeus ? (
                 filteredUser.length ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filteredUser.map((t) => (
@@ -183,23 +364,23 @@ export function BoardTemplateGallery({
                         key={t.id}
                         className="rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden bg-white dark:bg-neutral-900 shadow-sm hover:shadow-md transition-shadow"
                       >
-                        <TemplatePreview html={t.html} />
+                        <TemplatePreview elements={t.elements} />
                         <div className="flex items-center justify-between gap-2 p-3">
                           <p className="text-sm font-bold truncate">{t.title}</p>
                           <div className="flex items-center gap-1 shrink-0">
-                            <Button size="sm" onClick={() => applyTemplate(t.title, t.html)}>
+                            <Button size="sm" onClick={() => applyUser(t)}>
                               Aplicar
                             </Button>
-                            {onSaveAsTemplate && (
-                              <button
-                                type="button"
-                                aria-label={`Excluir template ${t.title}`}
-                                onClick={() => onSaveAsTemplate([])}
-                                className="min-w-[44px] h-[44px] grid place-items-center rounded-full text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/40"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              aria-label={`Excluir template ${t.title}`}
+                              onClick={() =>
+                                setUserTemplates((prev) => prev.filter((u) => u.id !== t.id))
+                              }
+                              className="min-w-[44px] h-[44px] grid place-items-center rounded-full text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/40"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -215,22 +396,25 @@ export function BoardTemplateGallery({
                 )
               ) : filtered.length ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filtered.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => applyTemplate(t.name, t.html)}
-                      className="text-left rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden bg-white dark:bg-neutral-900 shadow-sm hover:shadow-md hover:border-violet-300 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-                    >
-                      <div className="flex items-center gap-2 px-4 py-3">
-                        <span className="w-7 h-7 rounded-lg bg-violet-100 dark:bg-violet-900/40 grid place-items-center text-sm">
-                          {t.icon}
-                        </span>
-                        <p className="text-sm font-bold truncate">{t.name}</p>
-                      </div>
-                      <TemplatePreview html={t.html} />
-                    </button>
-                  ))}
+                  {filtered.map((item) => {
+                    const preview = item.build()
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => applyItem(item)}
+                        className="text-left rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden bg-white dark:bg-neutral-900 shadow-sm hover:shadow-md hover:border-violet-300 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                      >
+                        <div className="flex items-center gap-2 px-4 py-3">
+                          <span className="w-7 h-7 rounded-lg bg-violet-100 dark:bg-violet-900/40 grid place-items-center text-sm">
+                            {item.icon}
+                          </span>
+                          <p className="text-sm font-bold truncate">{item.title}</p>
+                        </div>
+                        <TemplatePreview elements={preview.elements} />
+                      </button>
+                    )
+                  })}
                 </div>
               ) : (
                 <EmptyState
@@ -242,9 +426,9 @@ export function BoardTemplateGallery({
               )}
             </div>
 
-            {onSaveAsTemplate && currentElements.length > 0 && (
+            {currentElements.length > 0 && (
               <div className="border-t border-neutral-100 dark:border-neutral-800 p-3 flex justify-end">
-                <Button variant="outline" onClick={() => onSaveAsTemplate(currentElements)}>
+                <Button variant="outline" onClick={saveCurrentAsTemplate}>
                   <Plus className="w-4 h-4 mr-1.5" />
                   Salvar quadro atual como template
                 </Button>
