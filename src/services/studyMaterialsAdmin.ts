@@ -1,52 +1,88 @@
-import pb from '@/lib/pocketbase/client'
-import type { StudyMaterialRecord } from '@/types/community'
+import { pocketbase } from '@/lib/pocketbase/client'
+import type { StudyMaterial } from '@/types/community'
 
-const COLLECTION = 'study_materials'
-
-/** Registra o arquivo no FormData do PocketBase (upload nativo). */
-export function appendMaterialFile(fd: FormData, file: File) {
-  fd.append('file', file)
-}
-
-export type StudyMaterialDraft = {
+/**
+ * Admin service para study_materials (Admin Master / Professor).
+ * CREATE/UPDATE/DELETE via collection API, upload nativo via FormData do PocketBase.
+ * Rejeita id 'local-temp' (registros locais do fallback offline do studentPortal).
+ */
+export interface StudyMaterialAdminPayload {
   title: string
-  description: string
+  description?: string
   track: string
-  type: string
-  external_url: string
-  html_content: string
-  published: boolean
+  type: 'PDF' | 'Resumo' | 'Embed' | 'HTML'
   file?: File | null
+  external_url?: string
+  html_content?: string
+  published?: boolean
 }
 
-function draftToForm(draft: StudyMaterialDraft) {
+export const isStudyMaterialAdmin = (role?: string | null): role is 'admin_master' | 'professor' =>
+  role === 'admin_master' || role === 'professor'
+
+const assertRealId = (id: string) => {
+  if (!id || id === 'local-temp' || id.startsWith('local-')) {
+    throw new Error('Registro local não sincronizado — recarregue a página e tente novamente.')
+  }
+}
+
+const buildFormData = (
+  payload: Partial<StudyMaterialAdminPayload>,
+  existing?: StudyMaterial,
+): FormData => {
   const fd = new FormData()
-  fd.append('title', draft.title.trim())
-  fd.append('description', draft.description?.trim() ?? '')
-  fd.append('track', draft.track)
-  fd.append('type', draft.type)
-  fd.append('external_url', draft.external_url?.trim() ?? '')
-  fd.append('html_content', draft.html_content ?? '')
-  fd.append('published', String(draft.published ?? true))
-  if (draft.file) appendMaterialFile(fd, draft.file)
+  fd.append('title', payload.title ?? existing?.title ?? '')
+  if (payload.description !== undefined) fd.append('description', payload.description ?? '')
+  if (payload.track) fd.append('track', payload.track)
+  if (payload.type) fd.append('type', payload.type)
+  if (payload.external_url !== undefined) fd.append('external_url', payload.external_url ?? '')
+  if (payload.html_content !== undefined) fd.append('html_content', payload.html_content ?? '')
+  if (payload.published !== undefined) fd.append('published', String(payload.published))
+  if (payload.file instanceof File) fd.append('file', payload.file)
   return fd
 }
 
-/** Criação real — nunca id 'local-temp' (o fallback silencioso causou 404 em produção). */
-export async function createMaterial(draft: StudyMaterialDraft) {
-  return pb.collection(COLLECTION).create<StudyMaterialRecord>(draftToForm(draft))
+export const createStudyMaterial = async (
+  payload: StudyMaterialAdminPayload,
+): Promise<StudyMaterial> => {
+  const user = pocketbase.authStore.record
+  const fd = buildFormData(payload)
+  fd.append('downloads_count', '0')
+  fd.append('file_size_bytes', payload.file ? String(payload.file.size) : '0')
+  if (user?.id) fd.append('uploaded_by', user.id)
+  return (await pocketbase.send('/api/collections/study_materials/records', {
+    method: 'POST',
+    body: fd,
+  })) as StudyMaterial
 }
 
-export async function updateMaterial(id: string, draft: StudyMaterialDraft) {
-  if (!id || id === 'local-temp') {
-    throw new Error('ID de material inválido — não é possível salvar um registro temporário.')
-  }
-  return pb.collection(COLLECTION).update<StudyMaterialRecord>(id, draftToForm(draft))
+export const updateStudyMaterial = async (
+  id: string,
+  payload: Partial<StudyMaterialAdminPayload>,
+): Promise<StudyMaterial> => {
+  assertRealId(id)
+  const fd = buildFormData(payload)
+  return (await pocketbase.send(`/api/collections/study_materials/records/${id}`, {
+    method: 'PATCH',
+    body: fd,
+  })) as StudyMaterial
 }
 
-export async function deleteMaterial(id: string) {
-  if (!id || id === 'local-temp') {
-    throw new Error('ID de material inválido — não é possível excluir um registro temporário.')
-  }
-  return pb.collection(COLLECTION).delete(id)
+export const deleteStudyMaterial = async (id: string): Promise<void> => {
+  assertRealId(id)
+  await pocketbase.send(`/api/collections/study_materials/records/${id}`, { method: 'DELETE' })
+}
+
+export const toggleStudyMaterialPublished = async (
+  material: StudyMaterial,
+): Promise<StudyMaterial> =>
+  updateStudyMaterial(material.id, { published: material.published === false })
+
+/** Conta todos os materiais publicados (para o gate do portal). */
+export const fetchPublishedMaterialsCount = async (): Promise<number> => {
+  const res = (await pocketbase.send('/api/collections/study_materials/records', {
+    method: 'GET',
+    query: { filter: 'published=true', count: '1' },
+  })) as { totalItems?: number }
+  return res?.totalItems ?? 0
 }

@@ -21,7 +21,11 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
-import { createMaterial, deleteMaterial, updateMaterial } from '@/services/studyMaterialsAdmin'
+import {
+  createStudyMaterial as createMaterial,
+  deleteStudyMaterial as deleteMaterial,
+  updateStudyMaterial as updateMaterial,
+} from '@/services/studyMaterialsAdmin'
 import type { StudyMaterialRecord } from '@/types/community'
 
 const TRACK_OPTIONS = [
