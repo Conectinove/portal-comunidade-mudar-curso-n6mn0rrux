@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
-import { Eye, EyeOff, Pencil, Plus, ShieldCheck } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import { Eye, EyeOff, Filter, Pencil, Plus, Search, ShieldCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Surface } from '@/components/community/CommunityUI'
+import { Input } from '@/components/ui/input'
+import { EmptyState, Surface } from '@/components/community/CommunityUI'
+import { cn } from '@/lib/utils'
 import { MaterialEditorModal } from '@/components/community/MaterialEditorModal'
 import { MaterialViewerBody } from '@/components/community/MaterialViewer'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -47,10 +49,36 @@ export function MaterialsAdminSection({
   const [viewerMaterial, setViewerMaterial] = useState<StudyMaterialRecord | null>(null)
   const [togglingId, setTogglingId] = useState<string | null>(null)
 
+  // Filtros da gestão (client-side — o painel já recebe a lista completa da página)
+  const [adminSearch, setAdminSearch] = useState('')
+  const [adminType, setAdminType] = useState<string>('todos')
+  const [adminStatus, setAdminStatus] = useState<'todos' | 'publicado' | 'oculto'>('todos')
+  const searchInputId = useId()
+
   const hiddenCount = useMemo(
     () => materials.filter((m) => m.published === false).length,
     [materials],
   )
+
+  const hasActiveFilters =
+    adminSearch.trim() !== '' || adminType !== 'todos' || adminStatus !== 'todos'
+
+  const clearFilters = () => {
+    setAdminSearch('')
+    setAdminType('todos')
+    setAdminStatus('todos')
+  }
+
+  const filteredMaterials = useMemo(() => {
+    const q = adminSearch.trim().toLowerCase()
+    return materials.filter((m) => {
+      if (q && !m.title.toLowerCase().includes(q)) return false
+      if (adminType !== 'todos' && m.type !== adminType) return false
+      if (adminStatus === 'publicado' && m.published === false) return false
+      if (adminStatus === 'oculto' && m.published !== false) return false
+      return true
+    })
+  }, [materials, adminSearch, adminType, adminStatus])
 
   const handleTogglePublished = async (item: StudyMaterialRecord) => {
     const nextValue = item.published === false
@@ -110,13 +138,111 @@ export function MaterialsAdminSection({
         </Button>
       </div>
 
+      {/* Busca e filtros da gestão */}
+      {materials.length > 0 && (
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative flex-1">
+            <label htmlFor={searchInputId} className="sr-only">
+              Buscar material por título
+            </label>
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id={searchInputId}
+              type="search"
+              enterKeyHint="search"
+              value={adminSearch}
+              onChange={(e) => setAdminSearch(e.target.value)}
+              placeholder="Buscar material por título…"
+              className="rounded-2xl pl-10 text-xs h-10 bg-background font-semibold"
+            />
+            {adminSearch && (
+              <button
+                type="button"
+                aria-label="Limpar busca"
+                onClick={() => setAdminSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <span className="text-xs font-black text-muted-foreground uppercase">Tipo:</span>
+              <div className="flex items-center rounded-2xl bg-violet-50 p-1 dark:bg-white/5">
+                {(['todos', 'PDF', 'Resumo', 'Embed', 'HTML'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setAdminType(t)}
+                    className={cn(
+                      'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
+                      adminType === t
+                        ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {t === 'todos' ? 'Todos' : (TYPE_BADGES[t]?.label ?? t)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-black text-muted-foreground uppercase">Status:</span>
+              <div className="flex items-center rounded-2xl bg-violet-50 p-1 dark:bg-white/5">
+                {(
+                  [
+                    { id: 'todos', label: 'Todos' },
+                    { id: 'publicado', label: 'Publicado' },
+                    { id: 'oculto', label: 'Oculto' },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setAdminStatus(s.id)}
+                    className={cn(
+                      'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
+                      adminStatus === s.id
+                        ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {materials.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-violet-200 p-4 text-center text-xs text-muted-foreground dark:border-white/10">
           Nenhum material cadastrado ainda — crie o primeiro com "Novo Material".
         </p>
+      ) : hasActiveFilters && filteredMaterials.length === 0 ? (
+        <EmptyState
+          icon={<Search className="h-5 w-5" />}
+          title="Nenhum material encontrado com esses filtros"
+          description="Tente outro termo de busca ou ajuste os filtros de tipo e status."
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={clearFilters}
+              className="rounded-full text-xs font-bold"
+            >
+              Limpar filtros
+            </Button>
+          }
+        />
       ) : (
         <ul className="divide-y divide-violet-100 dark:divide-white/10">
-          {materials.map((item) => {
+          {filteredMaterials.map((item) => {
             const badge = TYPE_BADGES[item.type] ?? TYPE_BADGES.PDF
             const isHidden = item.published === false
             const isBusy = togglingId === item.id
