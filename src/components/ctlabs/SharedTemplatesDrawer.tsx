@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +21,17 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { LayoutTemplate, Loader2, RefreshCw, Save, Trash2, Wand2 } from 'lucide-react'
+import {
+  Eye,
+  EyeOff,
+  LayoutTemplate,
+  Loader2,
+  RefreshCw,
+  Save,
+  Search,
+  Trash2,
+  Wand2,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import {
   type PortalTemplateRecord,
@@ -45,10 +55,52 @@ const SCOPE_LABEL: Record<SharedTemplateScope, string> = {
   shared: 'Compartilhado',
 }
 
+const HEX_RE = /^#[0-9a-fA-F]{3,8}$/
+
+/** Normaliza o config do template (string JSON ou objeto) em um record. */
+function parseTemplateConfig(tpl: PortalTemplateRecord): Record<string, unknown> {
+  if (typeof tpl.config === 'string') {
+    try {
+      return JSON.parse(tpl.config) as Record<string, unknown>
+    } catch {
+      return {}
+    }
+  }
+  if (tpl.config && typeof tpl.config === 'object') {
+    return tpl.config as Record<string, unknown>
+  }
+  return {}
+}
+
+interface TemplateTheme {
+  accent: string
+  heroTitle: string
+  heroDescription: string
+  heroBadge: string
+}
+
+function templateTheme(tpl: PortalTemplateRecord): TemplateTheme {
+  const cfg = parseTemplateConfig(tpl)
+  const pickHex = (v: unknown) => (typeof v === 'string' && HEX_RE.test(v) ? (v as string) : '')
+  const pickText = (v: unknown) => (typeof v === 'string' ? v : '')
+  return {
+    accent: pickHex(cfg.accent) || pickHex(cfg.accent_color),
+    heroTitle: pickText(cfg.hero_title),
+    heroDescription: pickText(cfg.hero_description),
+    heroBadge: pickText(cfg.hero_badge),
+  }
+}
+
+function templateUseCount(tpl: PortalTemplateRecord): number {
+  return typeof tpl.use_count === 'number' ? tpl.use_count : 0
+}
+
 /**
  * Drawer "Modelos avançados" para /typing-lab e Lab Aulas (mesmo padrão do
  * CtLabs): reusa o hook usePortalTemplates (coleção ctlabs_portal_templates,
  * filtro por scope) e grava a preferência local via usePortalTemplateApply.
+ * Inclui busca em tempo real, prévia do tema antes de aplicar (com
+ * confirmação) e badge de métrica de uso (use_count).
  */
 export function SharedTemplatesDrawer({
   open,
@@ -60,17 +112,49 @@ export function SharedTemplatesDrawer({
     usePortalTemplates(scope)
   const { applyTemplate, getStored } = usePortalTemplateApply(scope)
   const [name, setName] = useState('')
+  const [search, setSearch] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [applyTarget, setApplyTarget] = useState<PortalTemplateRecord | null>(null)
+  const [previewTpl, setPreviewTpl] = useState<PortalTemplateRecord | null>(null)
   const [current, setCurrent] = useState<PortalTemplateRecord | null>(null)
 
   useEffect(() => {
     if (open) setCurrent(getStored())
   }, [open, getStored])
 
-  const handleApply = (template: PortalTemplateRecord) => {
-    applyTemplate(template, onApplyConfig)
-    setCurrent(template)
+  const normalizedSearch = search.trim().toLowerCase()
+  const filtered = useMemo(() => {
+    if (!normalizedSearch) return shared
+    return shared.filter((tpl) => {
+      const theme = templateTheme(tpl)
+      const haystack = [
+        tpl.name,
+        SCOPE_LABEL[(tpl.scope as SharedTemplateScope) || scope] || tpl.scope,
+        theme.heroTitle,
+        theme.heroDescription,
+        theme.heroBadge,
+      ]
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(normalizedSearch)
+    })
+  }, [shared, normalizedSearch, scope])
+
+  const handleApplyConfirmed = async () => {
+    if (!applyTarget) return
+    const tpl = applyTarget
+    setApplyTarget(null)
+    setPreviewTpl(null)
+    applyTemplate(tpl, onApplyConfig)
+    setCurrent(tpl)
+    // Métrica de uso: incrementa use_count no backend e recarrega a galeria.
+    try {
+      await pbIncrementUseCount(tpl)
+    } catch {
+      /* contador é best-effort — aplicação local já aconteceu */
+    }
+    void refresh()
   }
 
   const handleSaveCurrent = async () => {
@@ -96,6 +180,7 @@ export function SharedTemplatesDrawer({
     if (!deleteId) return
     try {
       await deleteTemplate(deleteId)
+      if (previewTpl?.id === deleteId) setPreviewTpl(null)
       toast.success('Modelo removido da galeria.')
     } catch {
       toast.error('Não foi possível remover o modelo.')
@@ -103,6 +188,8 @@ export function SharedTemplatesDrawer({
       setDeleteId(null)
     }
   }
+
+  const previewTheme = previewTpl ? templateTheme(previewTpl) : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -113,8 +200,8 @@ export function SharedTemplatesDrawer({
             Modelos avançados — {SCOPE_LABEL[scope]}
           </DialogTitle>
           <DialogDescription>
-            Galeria única sincronizada via backend (coleção ctlabs_portal_templates). Aplicar um
-            modelo troca o tema do portal e a escolha fica salva neste dispositivo.
+            Galeria única sincronizada via backend (coleção ctlabs_portal_templates). Prévie o tema
+            antes de aplicar — a escolha fica salva neste dispositivo.
           </DialogDescription>
         </DialogHeader>
 
@@ -128,7 +215,84 @@ export function SharedTemplatesDrawer({
           </div>
         )}
 
-        <ScrollArea className="max-h-[46vh] pr-2">
+        {/* Busca em tempo real por nome/descrição/escopo */}
+        <div className="grid gap-1.5">
+          <Label htmlFor="shared-template-search" className="sr-only">
+            Buscar modelos
+          </Label>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
+            <Input
+              id="shared-template-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar modelos por nome ou descrição…"
+              autoComplete="off"
+              className="pl-9"
+            />
+          </div>
+        </div>
+
+        {/* Prévia do tema do template selecionado */}
+        {previewTpl && previewTheme && (
+          <div className="rounded-xl border border-violet-200 dark:border-violet-900 overflow-hidden">
+            <div
+              className="p-4"
+              style={{
+                background: previewTheme.accent
+                  ? `linear-gradient(135deg, ${previewTheme.accent}, ${previewTheme.accent}22)`
+                  : undefined,
+              }}
+            >
+              <div className="bg-white/80 dark:bg-neutral-900/80 rounded-lg p-3 border border-neutral-200 dark:border-neutral-800">
+                {previewTheme.heroBadge && (
+                  <span
+                    className="inline-block text-[10px] font-black uppercase tracking-wide rounded-full px-2 py-0.5 mb-1.5 text-white"
+                    style={{ background: previewTheme.accent || '#8b5cf6' }}
+                  >
+                    {previewTheme.heroBadge}
+                  </span>
+                )}
+                <p className="text-sm font-black text-neutral-900 dark:text-white">
+                  {previewTheme.heroTitle || previewTpl.name}
+                </p>
+                {previewTheme.heroDescription && (
+                  <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-0.5">
+                    {previewTheme.heroDescription}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800">
+              <span className="text-[11px] text-neutral-500 flex items-center gap-1.5">
+                {previewTheme.accent ? (
+                  <>
+                    <span
+                      className="inline-block w-3 h-3 rounded-full border border-neutral-300 dark:border-neutral-700"
+                      style={{ background: previewTheme.accent }}
+                      aria-hidden="true"
+                    />
+                    Accent {previewTheme.accent}
+                  </>
+                ) : (
+                  'Accent padrão do portal'
+                )}
+                {' · '}
+                {templateUseCount(previewTpl)} aplicações
+              </span>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setPreviewTpl(null)}>
+                  Fechar prévia
+                </Button>
+                <Button type="button" size="sm" onClick={() => setApplyTarget(previewTpl)}>
+                  Aplicar modelo
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <ScrollArea className="max-h-[38vh] pr-2">
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 py-8 text-sm text-neutral-500">
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -142,9 +306,13 @@ export function SharedTemplatesDrawer({
             <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 p-6 text-center text-xs text-neutral-500">
               Nenhum modelo nesta galeria ainda. Salve o tema atual em um modelo para reutilizá-lo.
             </div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 p-6 text-center text-xs text-neutral-500">
+              Nenhum modelo encontrado para "{search.trim()}".
+            </div>
           ) : (
             <ul className="space-y-2">
-              {shared.map((tpl) => (
+              {filtered.map((tpl) => (
                 <li
                   key={tpl.id}
                   className="flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3"
@@ -153,11 +321,34 @@ export function SharedTemplatesDrawer({
                     <p className="text-sm font-bold text-neutral-900 dark:text-white truncate">
                       {tpl.name}
                     </p>
-                    <p className="text-xs text-neutral-500">
-                      {SCOPE_LABEL[(tpl.scope as SharedTemplateScope) || scope] || tpl.scope}
-                    </p>
+                    <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                      <Badge variant="outline" className="text-[10px]">
+                        {SCOPE_LABEL[(tpl.scope as SharedTemplateScope) || scope] || tpl.scope}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] border-violet-200 dark:border-violet-900 text-violet-700 dark:text-violet-300"
+                      >
+                        usado {templateUseCount(tpl)}×
+                      </Badge>
+                    </div>
                   </div>
-                  <Button type="button" size="sm" onClick={() => handleApply(tpl)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={`Prévia do modelo ${tpl.name}`}
+                    className="h-8 w-8 shrink-0"
+                    onClick={() => setPreviewTpl(tpl)}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => setApplyTarget(tpl)}
+                  >
                     Aplicar
                   </Button>
                   <Button
@@ -165,7 +356,7 @@ export function SharedTemplatesDrawer({
                     variant="ghost"
                     size="icon"
                     aria-label={`Excluir modelo ${tpl.name}`}
-                    className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
+                    className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 shrink-0"
                     onClick={() => setDeleteId(tpl.id)}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -203,6 +394,33 @@ export function SharedTemplatesDrawer({
           </Button>
         </div>
 
+        {/* Confirmação de aplicação do modelo */}
+        <AlertDialog
+          open={applyTarget !== null}
+          onOpenChange={(open) => !open && setApplyTarget(null)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Aplicar o modelo "{applyTarget?.name}"?</AlertDialogTitle>
+              <AlertDialogDescription>
+                O tema atual do portal (accent e textos do hero) será substituído pelo tema do
+                modelo. A escolha fica salva neste dispositivo e o uso do modelo é contabilizado.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault()
+                  void handleApplyConfirmed()
+                }}
+              >
+                Aplicar
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
         <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -229,6 +447,15 @@ export function SharedTemplatesDrawer({
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Incrementa o contador de uso do template no backend (use_count + 1). */
+async function pbIncrementUseCount(tpl: PortalTemplateRecord): Promise<void> {
+  const pb = (await import('@/lib/pocketbase/client')).default
+  const current = templateUseCount(tpl)
+  await pb
+    .collection('ctlabs_portal_templates')
+    .update(tpl.id, { use_count: current + 1 }, { requestKey: null })
 }
 
 /** Coleta o tema visual atual do portal (accent + overrides de hero) para salvar como modelo. */

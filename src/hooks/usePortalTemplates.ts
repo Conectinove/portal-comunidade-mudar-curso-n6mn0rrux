@@ -22,6 +22,7 @@ export interface PortalTemplateRecord {
   scope: string
   is_public: boolean
   config: Record<string, unknown> | string | null
+  use_count?: number
   created?: string
   updated?: string
   [key: string]: unknown

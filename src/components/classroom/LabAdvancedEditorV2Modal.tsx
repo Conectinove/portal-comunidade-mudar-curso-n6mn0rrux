@@ -50,12 +50,14 @@ import {
   FileCode,
   Replace,
 } from 'lucide-react'
+import { LayoutTemplate } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { saveLabPracticeMaterial, LabPracticeMaterialRecord } from '@/services/labConfig'
+import { SharedTemplatesDrawer } from '@/components/ctlabs/SharedTemplatesDrawer'
 import { listLessonTemplates, LessonTemplateRecord } from '@/services/templatesService'
 import type { LessonQuizConfig, LessonLabConfig } from '@/types/community'
 import { WORD_TEMPLATES, WordTemplate } from '@/data/wordTemplates'
@@ -349,6 +351,9 @@ export function LabAdvancedEditorV2Modal({
     'ABNT2',
     'Velocidade',
   ])
+
+  // Modelos avançados compartilhados (drawer, escopo lab-aulas)
+  const [showSharedTemplates, setShowSharedTemplates] = useState(false)
 
   // Modais auxiliares
   const [showTemplatesGallery, setShowTemplatesGallery] = useState(false)
@@ -926,6 +931,9 @@ ${paragraphs}
       case 'Lab Aulas':
         setShowLabAulasModal(true)
         break
+      case 'Modelos avançados':
+        setShowSharedTemplates(true)
+        break
       case 'Notas':
         insertText('\n📝 *Notas do Instrutor:* Avaliar fluência e taxa de erros nesta lição.\n')
         toast.info('Bloco de Notas do Instrutor inserido.')
@@ -1060,6 +1068,7 @@ ${paragraphs}
     'Tags',
     'Modelos',
     'Lab Aulas',
+    'Modelos avançados',
     'Notas',
   ]
 
@@ -1396,6 +1405,7 @@ ${paragraphs}
                   {b === 'Tags' && <span>🏷️</span>}
                   {b === 'Modelos' && <span>📐</span>}
                   {b === 'Lab Aulas' && <span>🎓</span>}
+                  {b === 'Modelos avançados' && <LayoutTemplate className="w-3.5 h-3.5" />}
                   {b === 'Notas' && <span>📝</span>}
                   <span>{b}</span>
                 </button>
@@ -1961,6 +1971,34 @@ ${paragraphs}
         onClose={() => setShowLabAulasModal(false)}
         initialConfig={labConfig}
         onSave={(cfg) => setLabConfig(cfg)}
+      />
+
+      {/* 4b. Drawer "Modelos avançados" — galeria compartilhada (escopo lab-aulas) */}
+      <SharedTemplatesDrawer
+        open={showSharedTemplates}
+        onOpenChange={setShowSharedTemplates}
+        scope="lab-aulas"
+        onApplyConfig={(config) => {
+          // O tema do Lab Aulas é o labConfig: aplica accent/títulos vindo do template
+          const hero = config as {
+            hero_title?: string
+            hero_description?: string
+            hero_badge?: string
+            accent?: string
+            accent_color?: string
+          }
+          setLabConfig(
+            (prev) =>
+              ({
+                ...(prev || {}),
+                title: hero.hero_title || prev?.title || 'Lab Aulas',
+                description: hero.hero_description || prev?.description,
+                enabled: prev?.enabled ?? true,
+              }) as LessonLabConfig,
+          )
+          // A preferência local (portal_template_pref:lab-aulas) já é gravada
+          // pelo applyTemplate do próprio drawer — aqui só o estado do editor.
+        }}
       />
 
       {/* 5. Modal Gerenciador de Links */}

@@ -88,7 +88,6 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
   const [formOpen, setFormOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<CatalogCourseRecord | null>(null)
-  const [duplicateTarget, setDuplicateTarget] = useState<CatalogCourseRecord | null>(null)
 
   const startCreate = () => {
     setForm(EMPTY_FORM)
@@ -99,6 +98,19 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
   const startEdit = (course: CatalogCourseRecord) => {
     setForm(courseToForm(course))
     setEditingId(course.id)
+    setFormOpen(true)
+  }
+
+  // Duplicar NÃO persiste imediatamente: abre o modal de edição com os dados
+  // clonados (título "(cópia)", slug sugerido novo) e só grava ao salvar.
+  const startDuplicate = (course: CatalogCourseRecord) => {
+    setForm({
+      ...courseToForm(course),
+      title: `${course.title || 'Curso'} (cópia)`,
+      slug: `${course.slug || 'curso'}-copia`,
+      is_destaque_home: false,
+    })
+    setEditingId(null)
     setFormOpen(true)
   }
 
@@ -121,10 +133,11 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
         const ok = window.confirm(`${err.message}\n\nUsar o slug "${err.candidateSlug}"?`)
         if (ok) {
           try {
-            await admin.update(editingId!, {
-              ...form,
-              slug: err.candidateSlug,
-            })
+            if (editingId) {
+              await admin.update(editingId, { ...form, slug: err.candidateSlug })
+            } else {
+              await admin.create({ ...form, slug: err.candidateSlug })
+            }
             setFormOpen(false)
             setEditingId(null)
           } catch {
@@ -136,31 +149,6 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
       }
     } finally {
       setIsSaving(false)
-    }
-  }
-
-  const confirmDuplicate = async () => {
-    if (!duplicateTarget) return
-    try {
-      await admin.duplicate(duplicateTarget)
-    } catch (err) {
-      if (err instanceof SlugConflictError) {
-        const ok = window.confirm(`${err.message}\n\nDuplicar com o slug "${err.candidateSlug}"?`)
-        if (ok) {
-          try {
-            await admin.duplicate(duplicateTarget, {
-              force: true,
-              candidateSlug: err.candidateSlug,
-            })
-          } catch {
-            toast.error('Não foi possível duplicar o curso.')
-          }
-        }
-      } else {
-        toast.error('Não foi possível duplicar o curso.')
-      }
-    } finally {
-      setDuplicateTarget(null)
     }
   }
 
@@ -323,7 +311,7 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
                     variant="ghost"
                     size="icon"
                     aria-label={`Duplicar ${course.title}`}
-                    onClick={() => setDuplicateTarget(course)}
+                    onClick={() => startDuplicate(course)}
                     className="h-7 w-7"
                   >
                     <Copy className="w-3.5 h-3.5" />
@@ -464,33 +452,6 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
               }}
             >
               Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Confirmação de duplicação */}
-      <AlertDialog
-        open={duplicateTarget !== null}
-        onOpenChange={(open) => !open && setDuplicateTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Duplicar curso?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Uma cópia de "{duplicateTarget?.title}" será criada com o sufixo "(cópia)" e um novo
-              slug. Se o slug já existir, você poderá confirmar um alternativo.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault()
-                void confirmDuplicate()
-              }}
-            >
-              Duplicar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
