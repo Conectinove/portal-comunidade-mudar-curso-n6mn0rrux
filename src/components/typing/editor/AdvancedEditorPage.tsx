@@ -479,18 +479,11 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     boardConnectorsRef.current = boardConnectors
   }, [boardConnectors])
 
-  // Realtime só fica ativo com o quadro aberto E a permissão resolvida; uma
-  // mudança de boardCanEdit (dono alternou "Pode editar"/"Só ver" ao vivo)
-  // recria a assinatura para o novo estado do gate.
-  // Deps deliberadamente restritas: os handlers fecham sobre refs (espelhos),
-  // nunca sobre state — ver boardElementsRef/boardConnectorsRef.
-  useEffect(() => {
-    if (!boardOpen) return
-    return () => {
-      boardRealtimeUnsubRef.current?.()
-      boardRealtimeUnsubRef.current = null
-    }
-  }, [boardOpen, boardCanEdit])
+  // NOTA: não há efeito de cleanup em [boardOpen, boardCanEdit] aqui — um
+  // cleanup com boardCanEdit nas deps desinscrevia o realtime quando a
+  // permissão mudava sem re-subscrever (o efeito principal depende só de
+  // boardOpen), matando a colaboração. O cleanup correto já vive no próprio
+  // efeito de subscrição abaixo (deps [boardOpen]).
 
   // ?board=1: abre o Dialog do quadro automaticamente ao montar a página.
   useEffect(() => {
@@ -545,13 +538,17 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       if (!mounted || !state) return
       const els = (state as { boardElements?: BoardElement[] }).boardElements
       const conns = (state as { boardConnectors?: BoardConnector[] }).boardConnectors
-      if (Array.isArray(els)) {
-        // Estado vindo do backend: NÃO dispara o autosave (evita re-salvar
-        // exatamente o que acabou de ser lido).
-        boardSuppressSaveRef.current = true
+      const hasEls = Array.isArray(els)
+      const hasConns = Array.isArray(conns)
+      if (!hasEls && !hasConns) return
+      // Estado vindo do backend: NÃO dispara o autosave (evita re-salvar
+      // exatamente o que acabou de ser lido). A flag só é setada quando um
+      // array é aplicado de fato — estado vazio não engole a edição local.
+      boardSuppressSaveRef.current = true
+      if (hasEls) {
         setBoardElements(els)
       }
-      if (Array.isArray(conns)) setBoardConnectors(conns)
+      if (hasConns) setBoardConnectors(conns)
     })
 
     let unsub: (() => void) | null = null
@@ -565,14 +562,19 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           boardElements?: BoardElement[]
           boardConnectors?: BoardConnector[]
         }
+        const els = Array.isArray(remote.boardElements) ? remote.boardElements : null
+        const conns = Array.isArray(remote.boardConnectors) ? remote.boardConnectors : null
+        // Sem array para aplicar: não toca na flag de suppress — um estado
+        // remoto vazio NÃO pode engolir a edição local seguinte.
+        if (!els && !conns) return
         boardSuppressSaveRef.current = true
-        if (Array.isArray(remote.boardElements)) {
-          setBoardElements(remote.boardElements)
-          boardElementsRef.current = remote.boardElements
+        if (els) {
+          setBoardElements(els)
+          boardElementsRef.current = els
         }
-        if (Array.isArray(remote.boardConnectors)) {
-          setBoardConnectors(remote.boardConnectors)
-          boardConnectorsRef.current = remote.boardConnectors
+        if (conns) {
+          setBoardConnectors(conns)
+          boardConnectorsRef.current = conns
         }
       },
       onPeerActivity: () => {
