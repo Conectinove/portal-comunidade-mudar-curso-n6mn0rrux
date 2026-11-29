@@ -471,7 +471,7 @@ export function InfiniteBoard({
           <EmptyState
             icon={<Maximize2 className="w-8 h-8 text-violet-500" />}
             title="Quadro vazio"
-            desc="Aplique um template da galeria ou adicione cards para começar."
+            description="Aplique um template da galeria ou adicione cards para começar."
             className="pointer-events-auto max-w-sm bg-white/80 dark:bg-neutral-900/80 rounded-2xl shadow-sm"
           />
         </div>

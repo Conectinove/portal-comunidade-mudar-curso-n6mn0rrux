@@ -90,6 +90,7 @@ import { CODE_TEMPLATES, type CodeTemplate } from './lib/codeTemplates'
 import { getSpaceModelPreset, type SpaceModelPreset } from './lib/spaceModelPresets'
 import { SpaceToolsBar } from './SpaceToolsBar'
 import type { BoardConnector, BoardElement } from './board/InfiniteBoard'
+import { ADVANCED_BOARD_ID, listMyBoardShares } from '@/services/boardShareService'
 import { isMasterAdmin, normalizeUserRole } from '@/lib/roles'
 import {
   EditorCollabManager,
@@ -290,6 +291,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [boardElements, setBoardElements] = useState<BoardElement[]>([])
   const [boardConnectors, setBoardConnectors] = useState<BoardConnector[]>([])
+  const [boardSharedWithMe, setBoardSharedWithMe] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [formatState, setFormatState] = useState<Record<string, boolean>>({})
@@ -438,6 +440,21 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       }
     })()
 
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  // Selo "Compartilhado com você": busca board_shares do usuário atual para o quadro.
+  useEffect(() => {
+    let mounted = true
+    listMyBoardShares(ADVANCED_BOARD_ID)
+      .then((shares) => {
+        if (mounted) setBoardSharedWithMe(shares.length > 0)
+      })
+      .catch(() => {
+        /* coleção indisponível ou sem permissão — segue sem selo */
+      })
     return () => {
       mounted = false
     }
@@ -1984,6 +2001,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 setBoardElements(elements)
                 setBoardConnectors(connectors)
               }}
+              boardSharedWithMe={boardSharedWithMe}
             />
 
             {/* Importar (toolbar) */}

@@ -44,6 +44,7 @@ import { generateMindMapAi } from './lib/mindMapAi'
 import LabCanvasPage from '@/pages/LabCanvasPage'
 import { InfiniteBoard, type BoardConnector, type BoardElement } from './board/InfiniteBoard'
 import { BoardTemplateGallery } from './board/BoardTemplateGallery'
+import { BoardActionsBar } from './board/BoardActionsBar'
 
 interface SpaceToolsBarProps {
   spaceId: string
@@ -69,6 +70,8 @@ interface SpaceToolsBarProps {
     connectors: BoardConnector[],
     title: string,
   ) => void
+  /** Selo "Compartilhado com você" — existe board_shares para o usuário atual. */
+  boardSharedWithMe?: boolean
 }
 
 const MIND_MAP_SEARCH_MIN = 4
@@ -89,6 +92,7 @@ export function SpaceToolsBar({
   boardConnectors = [],
   onBoardChange,
   onApplyBoardTemplate,
+  boardSharedWithMe = false,
 }: SpaceToolsBarProps) {
   const [modelsOpen, setModelsOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -514,6 +518,17 @@ export function SpaceToolsBar({
               onChangeElements={onBoardChange}
               className="h-full w-full"
             />
+            <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-xl border border-neutral-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
+              <BoardActionsBar
+                elements={boardElements}
+                connectors={boardConnectors}
+                readOnly={false}
+                sharedWithMe={boardSharedWithMe}
+                onApplyAiLayout={(elements, connectors, title) =>
+                  onApplyBoardTemplate?.(elements, connectors, title)
+                }
+              />
+            </div>
           </div>
         </DialogContent>
       </Dialog>

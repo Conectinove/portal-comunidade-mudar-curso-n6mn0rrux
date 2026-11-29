@@ -360,7 +360,7 @@ export function BoardTemplateGallery({
                   <EmptyState
                     icon={<LayoutTemplate className="w-8 h-8 text-violet-500" />}
                     title="Nenhum template salvo ainda"
-                    desc="Monte um quadro e salve como template para reutilizar depois."
+                    description="Monte um quadro e salve como template para reutilizar depois."
                     className="mt-8"
                   />
                 )
@@ -390,7 +390,7 @@ export function BoardTemplateGallery({
                 <EmptyState
                   icon={<Search className="w-8 h-8 text-neutral-400" />}
                   title="Nada encontrado"
-                  desc={`Nenhum template para "${query}" nesta categoria.`}
+                  description={`Nenhum template para "${query}" nesta categoria.`}
                   className="mt-8"
                 />
               )}
