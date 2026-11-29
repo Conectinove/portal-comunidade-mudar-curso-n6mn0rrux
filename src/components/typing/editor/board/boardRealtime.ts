@@ -16,6 +16,11 @@ export interface BoardRealtimeOptions {
   onRemoteState: (stateJson: Record<string, unknown>, updatedBy: string) => void
   /** Chamado quando um OUTRO editor grava o quadro (presença p/ indicador). */
   onPeerActivity?: () => void
+  /**
+   * Alerta de ALTERAÇÃO do quadro por peer: chamado além de onPeerActivity
+   * com o nome do autor da mudança (expandido do relation `user`).
+   */
+  onRemoteChange?: (changedByName: string, changedById: string) => void
 }
 
 interface CanvasStateRecord {
@@ -24,6 +29,13 @@ interface CanvasStateRecord {
   course_id: string
   state_json: Record<string, unknown> | null
   updated: string
+  expand?: { user?: { id: string; name?: string; username?: string; email?: string } }
+}
+
+function peerDisplayName(record: CanvasStateRecord): string {
+  const u = record.expand?.user
+  if (!u) return 'outro participante'
+  return u.name || u.username || u.email || 'outro participante'
 }
 
 export interface BoardRealtimeHandle {
@@ -74,6 +86,7 @@ export async function subscribeToBoardState(
         // Ignora eco da própria gravação (o autosave já atualizou o estado local).
         if (rec.user === me) return
         options.onPeerActivity?.()
+        options.onRemoteChange?.(peerDisplayName(rec), rec.user)
         const json = rec.state_json
         if (json && typeof json === 'object') {
           options.onRemoteState(json, rec.user)

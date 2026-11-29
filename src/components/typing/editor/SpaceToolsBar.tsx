@@ -77,6 +77,8 @@ interface SpaceToolsBarProps {
   boardCanEdit?: boolean
   /** Indicador "Colaborando em tempo real" — outro editor gravou há poucos segundos. */
   boardPeerActive?: boolean
+  /** Nome do peer que alterou o quadro por último (alerta de alteração). */
+  boardLastChangeName?: string | null
 }
 
 const MIND_MAP_SEARCH_MIN = 4
@@ -100,6 +102,7 @@ export function SpaceToolsBar({
   boardSharedWithMe = false,
   boardCanEdit = true,
   boardPeerActive = false,
+  boardLastChangeName = null,
 }: SpaceToolsBarProps) {
   const [modelsOpen, setModelsOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -520,19 +523,26 @@ export function SpaceToolsBar({
           </DialogHeader>
           <div className="relative h-[calc(88dvh-3rem)]">
             {/* Indicador de colaboração em tempo real */}
-            {boardPeerActive && (
-              <div
-                className="absolute left-3 top-3 z-20 flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/95 px-2.5 py-1 text-[11px] font-bold text-emerald-700 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
-                role="status"
-                aria-live="polite"
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                </span>
-                Colaborando em tempo real
-              </div>
-            )}
+            <div
+              className="absolute left-3 top-3 z-20 flex flex-col items-start gap-1"
+              role="status"
+              aria-live="polite"
+            >
+              {boardPeerActive && (
+                <div className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/95 px-2.5 py-1 text-[11px] font-bold text-emerald-700 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
+                  Colaborando em tempo real
+                </div>
+              )}
+              {boardPeerActive && boardLastChangeName && (
+                <div className="flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50/95 px-2.5 py-1 text-[11px] font-bold text-violet-700 shadow-sm dark:border-violet-800 dark:bg-violet-950/80 dark:text-violet-300">
+                  O quadro foi alterado por {boardLastChangeName}
+                </div>
+              )}
+            </div>
             <InfiniteBoard
               elements={boardElements}
               connectors={boardConnectors}

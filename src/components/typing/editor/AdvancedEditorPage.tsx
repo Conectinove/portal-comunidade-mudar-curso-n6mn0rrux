@@ -96,6 +96,7 @@ import { getSpaceModelPreset, type SpaceModelPreset } from './lib/spaceModelPres
 import { SpaceToolsBar } from './SpaceToolsBar'
 import type { BoardConnector, BoardElement } from './board/InfiniteBoard'
 import { ADVANCED_BOARD_ID, listMyBoardShares } from '@/services/boardShareService'
+import { notifyBoardChange } from '@/services/boardNotificationService'
 import {
   fetchLatestBoardState,
   resolveBoardPermission,
@@ -307,6 +308,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   // Colaboração em tempo real no quadro (board_shares + lab_canvas_states).
   const [boardCanEdit, setBoardCanEdit] = useState(true)
   const [boardPeerActive, setBoardPeerActive] = useState(false)
+  const [boardLastChangeName, setBoardLastChangeName] = useState<string | null>(null)
   const boardRealtimeUnsubRef = useRef<(() => void) | null>(null)
   const boardDebounceRef = useRef<number | null>(null)
   const boardPeerTimerRef = useRef<number | null>(null)
@@ -584,6 +586,24 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           boardPeerTimerRef.current = null
           setBoardPeerActive(false)
         }, 6000)
+      },
+      onRemoteChange: (changedByName) => {
+        // Alerta de ALTERAÇÃO por peer: toast discreto (indicador já acende via
+        // onPeerActivity) + notification persistente na coleção notifications
+        // quando o quadro está compartilhado comigo.
+        setBoardLastChangeName(changedByName)
+        toast('O quadro foi alterado', {
+          description: `O quadro foi alterado por ${changedByName}`,
+        })
+        if (boardSharedWithMe) {
+          const meId = pb.authStore.record?.id
+          if (meId) {
+            void notifyBoardChange({
+              recipientUserIds: [meId],
+              boardName: 'Quadro colaborativo',
+            })
+          }
+        }
       },
     }).then((handle) => {
       if (!mounted) {
@@ -2188,6 +2208,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
               boardSharedWithMe={boardSharedWithMe}
               boardCanEdit={boardCanEdit}
               boardPeerActive={boardPeerActive}
+              boardLastChangeName={boardLastChangeName}
             />
 
             {/* Importar (toolbar) */}
