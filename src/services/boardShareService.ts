@@ -70,6 +70,14 @@ export async function createBoardShare(
   sharedWithId: string,
   permission: 'view' | 'edit',
 ): Promise<void> {
+  // Idempotência: se o compartilhamento já existe para este quadro + usuário,
+  // não cria de novo (evita share E notificação duplicados no sino).
+  const existing = await pb.collection(COLLECTION).getList(1, 1, {
+    filter: `board_id = "${boardId}" && shared_with = "${sharedWithId}"`,
+    requestKey: null,
+  })
+  if (existing.items.length > 0) return
+
   await pb.collection(COLLECTION).create({
     board_id: boardId,
     board_owner: pb.authStore.model?.id,
@@ -84,13 +92,22 @@ export async function createBoardShare(
   const me = pb.authStore.model as { name?: string; username?: string } | null
   const ownerName = me?.name || me?.username || 'Alguém'
   try {
+    const body =
+      permission === 'edit'
+        ? `${ownerName} compartilhou um quadro com você — você PODE EDITAR em tempo real.`
+        : `${ownerName} compartilhou um quadro com você (somente visualização).`
+    // Idempotência da notificação: chave = destinatário + tipo + corpo exato
+    // (corpo codifica dono + permissão). Evita sino duplicado em re-share ou
+    // duplo clique, sem bloquear avisos de OUTROS quadros/donos.
+    const dup = await pb.collection('notifications').getList(1, 1, {
+      filter: `user = "${sharedWithId}" && type = "board_share" && body = "${body.replace(/"/g, '\\"')}"`,
+      requestKey: null,
+    })
+    if (dup.items.length > 0) return
     await pb.collection('notifications').create({
       user: sharedWithId,
       title: '🧩 Quadro compartilhado com você',
-      body:
-        permission === 'edit'
-          ? `${ownerName} compartilhou um quadro com você — você PODE EDITAR em tempo real.`
-          : `${ownerName} compartilhou um quadro com você (somente visualização).`,
+      body,
       link: '/typing-lab/editor-avancado',
       type: 'board_share',
       read: false,

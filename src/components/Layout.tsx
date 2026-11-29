@@ -57,6 +57,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useAuth } from '@/contexts/AuthContext'
+import { useToast } from '@/hooks/use-toast'
 import { RoleBadge } from '@/components/common/RoleBadge'
 import { getUserPermissions } from '@/lib/roles'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -206,6 +207,10 @@ function matchesPath(pathname: string, path: string, exact?: boolean) {
 
 export default function Layout() {
   const { user, loading, logout } = useAuth()
+  const { toast } = useToast()
+  // Filtro server-side do subscribe: o usuário logado só recebe as PRÓPRIAS
+  // notificações (recipient = auth id). Memoizado para o effect não re-subscrever.
+  const notificationFilter = useMemo(() => (user?.id ? `user = "${user.id}"` : ''), [user?.id])
   const location = useLocation()
   const navigate = useNavigate()
   const { isDark: dark, toggleTheme } = usePortalTheme()
@@ -270,6 +275,11 @@ export default function Layout() {
       if (event.action === 'create' && event.record.user === user?.id) {
         const title = event.record.title || ''
         const body = event.record.body || ''
+        // Toast in-app imediato (além do Web Push) — compartilhamento de quadro e demais avisos.
+        toast({
+          title: title || 'Nova notificação',
+          description: body || 'Você recebeu um novo aviso na Comunidade MudarCurso.',
+        })
         let targetUrl = '/comunidade'
 
         if (title.includes('Pedido de Conexão') || title.includes('Amizade')) {
@@ -298,6 +308,8 @@ export default function Layout() {
       }
     },
     Boolean(user),
+    // Filtro server-side: chegam somente notificações do próprio usuário.
+    notificationFilter || undefined,
   )
 
   // Realtime para novos eventos criados na comunidade -> disparar push
