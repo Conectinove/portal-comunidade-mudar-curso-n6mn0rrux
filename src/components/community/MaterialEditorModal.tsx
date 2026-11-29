@@ -102,7 +102,7 @@ export function MaterialEditorModal({
 
   const handleSave = async () => {
     if (!draft.title.trim()) {
-      toast.error('Informe um título para o material.')
+      toast({ title: 'Informe um título para o material.', variant: 'destructive' })
       return
     }
     setSaving(true)
@@ -111,12 +111,21 @@ export function MaterialEditorModal({
         editing && editing.id !== 'local-temp'
           ? await updateMaterial(editing.id, draft)
           : await createMaterial(draft)
-      toast.success(editing ? 'Material atualizado com sucesso!' : 'Material criado com sucesso!')
+      toast({
+        title: editing ? 'Material atualizado!' : 'Material criado!',
+        description: editing
+          ? 'As alterações foram salvas com sucesso.'
+          : 'O novo material já está disponível no portal.',
+      })
       onSaved(saved, editing ? 'update' : 'create')
       onClose()
     } catch (err) {
       console.error(err)
-      toast.error('Não foi possível salvar o material. Verifique os campos e tente novamente.')
+      toast({
+        title: 'Erro ao salvar',
+        description: 'Não foi possível salvar o material. Verifique os campos e tente novamente.',
+        variant: 'destructive',
+      })
     } finally {
       setSaving(false)
     }
@@ -127,12 +136,12 @@ export function MaterialEditorModal({
     setDeleting(true)
     try {
       await deleteMaterial(editing.id)
-      toast.success('Material excluído.')
+      toast({ title: 'Material excluído.' })
       onSaved(editing, 'delete')
       onClose()
     } catch (err) {
       console.error(err)
-      toast.error('Não foi possível excluir o material.')
+      toast({ title: 'Não foi possível excluir o material.', variant: 'destructive' })
     } finally {
       setDeleting(false)
     }

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T18:28:46.911Z",
+  "generatedAt": "2026-11-29T18:32:51.304Z",
   "collections": [
     {
       "name": "users",
@@ -2647,11 +2647,11 @@
       "name": "study_materials",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
-        "update": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin' || @request.auth.role = 'professor')",
-        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin_master' || @request.auth.role = 'admin')"
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\" && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "update": "@request.auth.id != \"\" && (@request.auth.role = 'admin_master' || @request.auth.role = 'professor')",
+        "delete": "@request.auth.id != \"\" && @request.auth.role = 'admin_master'"
       },
       "fields": [
         {
