@@ -29,9 +29,33 @@ export interface BoardRealtimeHandle {
 }
 
 /**
+ * Busca o state_json mais recente gravado para o quadro (course_id) por
+ * QUALQUER usuário — usado ao abrir o quadro para sincronizar com o peer.
+ */
+export async function fetchLatestBoardState(
+  courseId: string,
+): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await pb.collection('lab_canvas_states').getList<CanvasStateRecord>(1, 1, {
+      filter: `course_id = "${courseId}"`,
+      sort: '-updated',
+      requestKey: null,
+    })
+    const json = res.items[0]?.state_json
+    return json && typeof json === 'object' ? json : null
+  } catch (err) {
+    console.warn('[boardRealtime] Falha ao buscar estado mais recente do quadro:', err)
+    return null
+  }
+}
+
+/**
  * Subscreve a coleção lab_canvas_states e dispara onRemoteState quando o
  * registro do quadro (course_id) muda por outro usuário. Debounce leve é
  * feito pelo chamador; aqui apenas filtramos o eco próprio.
+ *
+ * Se ainda NÃO existe registro para o quadro, cai para subscribe na coleção
+ * inteira (filtro client-side) e troca para o registro assim que ele nascer.
  */
 export async function subscribeToBoardState(
   options: BoardRealtimeOptions,
@@ -48,7 +72,24 @@ export async function subscribeToBoardState(
       requestKey: null,
     })
     const record = res.items[0]
-    if (!record) return null
+    if (!record) {
+      // Quadro ainda sem registro: observa a coleção inteira até o primeiro
+      // gravar (frequência baixa de coleções lab_*; fallback aceitável).
+      const fallbackUnsub = await pb
+        .collection('lab_canvas_states')
+        .subscribe<CanvasStateRecord>('*', (e) => {
+          if (e.action !== 'update' && e.action !== 'create') return
+          const rec = e.record as unknown as CanvasStateRecord
+          if (rec.course_id !== options.courseId) return
+          if (rec.user === me) return
+          options.onPeerActivity?.()
+          const json = rec.state_json
+          if (json && typeof json === 'object') {
+            options.onRemoteState(json, rec.user)
+          }
+        })
+      return { unsubscribe: fallbackUnsub }
+    }
 
     const unsubscribe = await pb
       .collection('lab_canvas_states')

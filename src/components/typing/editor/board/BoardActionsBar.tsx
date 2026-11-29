@@ -29,6 +29,8 @@ interface BoardActionsBarProps {
   readOnly: boolean
   /** Selo "Compartilhado com você" (existe board_shares para o usuário atual). */
   sharedWithMe: boolean
+  /** Identificador do quadro salvo no item do Segundo Cérebro (reabre o quadro). */
+  boardId: string
   onApplyAiLayout: (elements: BoardElement[], connectors: BoardConnector[], title: string) => void
 }
 
@@ -60,6 +62,7 @@ export function BoardActionsBar({
   connectors,
   readOnly,
   sharedWithMe,
+  boardId,
   onApplyAiLayout,
 }: BoardActionsBarProps) {
   const [aiOpen, setAiOpen] = useState(false)
@@ -140,6 +143,7 @@ export function BoardActionsBar({
       modifiedAt: 'Agora',
       source: 'projeto',
       contentHtml: `<ul>${items}</ul>`,
+      boardId,
     })
     toast.success('Quadro salvo no Segundo Cérebro! 🧠')
   }

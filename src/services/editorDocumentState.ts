@@ -24,10 +24,15 @@ export interface EditorDocumentState {
   >
   codeFiles?: { html: string; css: string; js: string }
   presentationSlides?: any[]
+  /** Quadro profissional do Editor Avançado (sincronizado em tempo real). */
+  boardElements?: unknown[]
+  boardConnectors?: unknown[]
   updatedAt: string
 }
 
 export const EDITOR_DOC_COURSE_ID = 'editor-avancado-v2'
+/** course_id que identifica o registro do quadro compartilhado em lab_canvas_states. */
+export const ADVANCED_BOARD_COURSE_ID = 'advanced-board-v1'
 
 const LOCAL_KEY = 'mudarcurso_editor_v2_state'
 

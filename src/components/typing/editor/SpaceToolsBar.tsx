@@ -42,6 +42,7 @@ import {
 } from './lib/spaceModelPresets'
 import { generateMindMapAi } from './lib/mindMapAi'
 import LabCanvasPage from '@/pages/LabCanvasPage'
+import { ADVANCED_BOARD_ID } from '@/services/boardShareService'
 import { InfiniteBoard, type BoardConnector, type BoardElement } from './board/InfiniteBoard'
 import { BoardTemplateGallery } from './board/BoardTemplateGallery'
 import { BoardActionsBar } from './board/BoardActionsBar'
@@ -72,6 +73,10 @@ interface SpaceToolsBarProps {
   ) => void
   /** Selo "Compartilhado com você" — existe board_shares para o usuário atual. */
   boardSharedWithMe?: boolean
+  /** Permissão de edição do quadro (resolveBoardPermission) — false trava o quadro. */
+  boardCanEdit?: boolean
+  /** Indicador "Colaborando em tempo real" — outro editor gravou há poucos segundos. */
+  boardPeerActive?: boolean
 }
 
 const MIND_MAP_SEARCH_MIN = 4
@@ -93,6 +98,8 @@ export function SpaceToolsBar({
   onBoardChange,
   onApplyBoardTemplate,
   boardSharedWithMe = false,
+  boardCanEdit = true,
+  boardPeerActive = false,
 }: SpaceToolsBarProps) {
   const [modelsOpen, setModelsOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -512,18 +519,34 @@ export function SpaceToolsBar({
             </DialogDescription>
           </DialogHeader>
           <div className="relative h-[calc(88dvh-3rem)]">
+            {/* Indicador de colaboração em tempo real */}
+            {boardPeerActive && (
+              <div
+                className="absolute left-3 top-3 z-20 flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/95 px-2.5 py-1 text-[11px] font-bold text-emerald-700 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
+                role="status"
+                aria-live="polite"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
+                Colaborando em tempo real
+              </div>
+            )}
             <InfiniteBoard
               elements={boardElements}
               connectors={boardConnectors}
-              onChangeElements={onBoardChange}
+              onChangeElements={boardCanEdit ? onBoardChange : undefined}
+              readOnly={!boardCanEdit}
               className="h-full w-full"
             />
             <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-xl border border-neutral-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
               <BoardActionsBar
                 elements={boardElements}
                 connectors={boardConnectors}
-                readOnly={false}
+                readOnly={!boardCanEdit}
                 sharedWithMe={boardSharedWithMe}
+                boardId={ADVANCED_BOARD_ID}
                 onApplyAiLayout={(elements, connectors, title) =>
                   onApplyBoardTemplate?.(elements, connectors, title)
                 }

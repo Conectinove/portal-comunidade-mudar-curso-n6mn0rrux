@@ -4,7 +4,8 @@
 // com ação de abrir em modal simples (conteúdo HTML renderizado como texto).
 
 import { useEffect, useMemo, useState } from 'react'
-import { Brain } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Brain, Maximize2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -50,6 +51,16 @@ export function SecondBrainSection() {
   const [items, setItems] = useState<MagicAuthorBrainItem[]>([])
   const [loaded, setLoaded] = useState(false)
   const [openItem, setOpenItem] = useState<MagicAuthorBrainItem | null>(null)
+  const navigate = useNavigate()
+
+  /** Itens vindos do quadro profissional: clicar reabre o Editor Avançado com o quadro. */
+  const openBoardItem = (item: MagicAuthorBrainItem) => {
+    if (!item.boardId) return
+    setOpenItem(null)
+    // O Editor Avançado abre o Dialog do quadro quando encontra este parâmetro.
+    navigate('/typing-lab/editor-avancado?board=1')
+    toast.success('Abrindo o quadro profissional…')
+  }
 
   useEffect(() => {
     const saved = loadBrainItems().filter((i) => i.type === 'md')
@@ -104,17 +115,25 @@ export function SecondBrainSection() {
                   </p>
                   <p className="mt-1 text-[11px] text-neutral-400">{formatDate(item.createdAt)}</p>
                 </div>
-                <Badge variant="outline" className="hidden sm:inline-flex">
-                  {item.type}
-                </Badge>
+                {item.boardId && (
+                  <Badge
+                    variant="outline"
+                    className="hidden items-center gap-1 border-amber-200 text-amber-700 sm:inline-flex dark:border-amber-800 dark:text-amber-300"
+                  >
+                    <Maximize2 className="h-3 w-3" aria-hidden />
+                    Quadro
+                  </Badge>
+                )}
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => setOpenItem(item)}
-                  aria-label={`Abrir "${item.title}"`}
+                  onClick={() => (item.boardId ? openBoardItem(item) : setOpenItem(item))}
+                  aria-label={
+                    item.boardId ? `Reabrir o quadro "${item.title}"` : `Abrir "${item.title}"`
+                  }
                 >
-                  Abrir
+                  {item.boardId ? 'Abrir quadro' : 'Abrir'}
                 </Button>
               </li>
             ))}
@@ -142,7 +161,17 @@ export function SecondBrainSection() {
                 : 'Este item não tem conteúdo de texto salvo.'}
             </p>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {openItem?.boardId && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openBoardItem(openItem)}
+              >
+                Reabrir quadro
+              </Button>
+            )}
             <Button
               type="button"
               variant="destructive"

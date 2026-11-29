@@ -25,6 +25,8 @@ export interface MagicAuthorBrainItem {
   lessonId?: string
   moduleId?: string
   courseSlug?: string
+  /** Identificador do quadro profissional de origem (reabre /typing-lab/editor-avancado). */
+  boardId?: string
   contentHtml?: string
   blocks?: MagicAuthorBlock[]
   icon?: string

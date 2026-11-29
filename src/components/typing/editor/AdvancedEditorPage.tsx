@@ -91,6 +91,11 @@ import { getSpaceModelPreset, type SpaceModelPreset } from './lib/spaceModelPres
 import { SpaceToolsBar } from './SpaceToolsBar'
 import type { BoardConnector, BoardElement } from './board/InfiniteBoard'
 import { ADVANCED_BOARD_ID, listMyBoardShares } from '@/services/boardShareService'
+import {
+  fetchLatestBoardState,
+  resolveBoardPermission,
+  subscribeToBoardState,
+} from './board/boardRealtime'
 import { isMasterAdmin, normalizeUserRole } from '@/lib/roles'
 import {
   EditorCollabManager,
@@ -292,6 +297,13 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [boardElements, setBoardElements] = useState<BoardElement[]>([])
   const [boardConnectors, setBoardConnectors] = useState<BoardConnector[]>([])
   const [boardSharedWithMe, setBoardSharedWithMe] = useState(false)
+  // Colaboração em tempo real no quadro (board_shares + lab_canvas_states).
+  const [boardCanEdit, setBoardCanEdit] = useState(true)
+  const [boardPeerActive, setBoardPeerActive] = useState(false)
+  const boardRealtimeUnsubRef = useRef<(() => void) | null>(null)
+  const boardDebounceRef = useRef<number | null>(null)
+  const boardPeerTimerRef = useRef<number | null>(null)
+  const boardSaveStateRef = useRef<(() => void) | null>(null)
   const [showImport, setShowImport] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [formatState, setFormatState] = useState<Record<string, boolean>>({})
@@ -459,6 +471,101 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
       mounted = false
     }
   }, [])
+
+  // ── Colaboração em tempo real no quadro ──
+  // Resolve a permissão (dono → edit; convidado só-ver → view; can_edit → edit)
+  // e, com o Dialog do quadro ABERTO, subscreve lab_canvas_states: mudanças de
+  // OUTRO usuário chegam via onRemoteState (debounce → persistDoc), e o
+  // indicador "Colaborando em tempo real" acende por 6s a cada onPeerActivity.
+  useEffect(() => {
+    let mounted = true
+    resolveBoardPermission(ADVANCED_BOARD_ID)
+      .then((perm) => {
+        if (mounted) {
+          setBoardCanEdit(perm.canEdit)
+          setBoardSharedWithMe(perm.sharedWithMe)
+        }
+      })
+      .catch(() => {
+        /* segue com canEdit=true (dono) */
+      })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!boardOpen) return
+
+    // Sincroniza com o estado mais recente gravado por outro peer ao abrir.
+    let mounted = true
+    void fetchLatestBoardState(ADVANCED_BOARD_ID).then((state) => {
+      if (!mounted || !state) return
+      const els = (state as { boardElements?: BoardElement[] }).boardElements
+      const conns = (state as { boardConnectors?: BoardConnector[] }).boardConnectors
+      if (Array.isArray(els) && els.length > 0) setBoardElements(els)
+      if (Array.isArray(conns)) setBoardConnectors(conns)
+    })
+
+    let unsub: (() => void) | null = null
+    void subscribeToBoardState({
+      courseId: ADVANCED_BOARD_ID,
+      onRemoteState: () => {
+        // Reaplica o estado remoto via persistDoc: o autosave já grava o state
+        // completo (boardElements/boardConnectors) em lab_canvas_states; aqui
+        // basta debouncar um re-save para propagar merges leves de presença.
+        if (boardDebounceRef.current) window.clearTimeout(boardDebounceRef.current)
+        boardDebounceRef.current = window.setTimeout(() => {
+          boardDebounceRef.current = null
+          void saveEditorDocumentState({
+            html: canvasRef.current?.innerHTML || '',
+            title: docTitle,
+            templateId: selectedModelId,
+            fontFamily,
+            fontSize,
+            activeSpace,
+            excelGrid,
+            codeFiles,
+            presentationSlides,
+            boardElements: boardElementsRef.current,
+            boardConnectors: boardConnectorsRef.current,
+          } as never)
+        }, 600)
+      },
+      onPeerActivity: () => {
+        setBoardPeerActive(true)
+        if (boardPeerTimerRef.current) window.clearTimeout(boardPeerTimerRef.current)
+        boardPeerTimerRef.current = window.setTimeout(() => {
+          boardPeerTimerRef.current = null
+          setBoardPeerActive(false)
+        }, 6000)
+      },
+    }).then((handle) => {
+      if (!mounted) {
+        handle?.unsubscribe()
+        return
+      }
+      unsub = handle?.unsubscribe ?? null
+      boardRealtimeUnsubRef.current = unsub
+    })
+
+    return () => {
+      mounted = false
+      unsub?.()
+      boardRealtimeUnsubRef.current = null
+      if (boardDebounceRef.current) {
+        window.clearTimeout(boardDebounceRef.current)
+        boardDebounceRef.current = null
+      }
+      if (boardPeerTimerRef.current) {
+        window.clearTimeout(boardPeerTimerRef.current)
+        boardPeerTimerRef.current = null
+      }
+      setBoardPeerActive(false)
+    }
+    // Assinatura por sessão do Dialog: recriada só quando boardOpen muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardOpen])
 
   // Persistência do documento: salva local imediatamente e no backend via debounce
   const persistDoc = useCallback(async () => {
