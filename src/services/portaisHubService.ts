@@ -190,41 +190,67 @@ export async function savePortaisHubConfig(newConfig: PortaisHubConfig): Promise
   }
 
   const jsonString = JSON.stringify(payloadToSave)
+  const description =
+    'Configurações de layout, textos e cards de embed do Hub de Portais (/portais)'
 
+  const doUpdate = (id: string) =>
+    pb
+      .collection('app_settings')
+      .update(id, { value_text: jsonString, description }, { requestKey: null })
+
+  const doCreate = () =>
+    pb
+      .collection('app_settings')
+      .create({ key: SETTING_KEY, value_text: jsonString, description }, { requestKey: null })
+
+  // Localiza o registro existente; 404 = ainda não existe (caminho CREATE).
+  let existingId: string | null = null
   try {
     const existing = await pb
       .collection('app_settings')
       .getFirstListItem(`key = "${SETTING_KEY}"`, { requestKey: null })
+    existingId = existing?.id ?? null
+  } catch (lookupErr: any) {
+    if (lookupErr?.status !== 404) {
+      console.warn('[portaisHubService] Lookup de portais_hub_config falhou:', lookupErr)
+    }
+  }
 
-    await pb.collection('app_settings').update(
-      existing.id,
-      {
-        value_text: jsonString,
-        description:
-          'Configurações de layout, textos e cards de embed do Hub de Portais (/portais)',
-      },
-      { requestKey: null },
-    )
+  try {
+    if (existingId) {
+      await doUpdate(existingId)
+    } else {
+      await doCreate()
+    }
     return true
   } catch (err: any) {
-    if (err?.status === 404) {
+    // 400/401 no create/update: com token ausente/expirado a API rule da coleção
+    // recusa a escrita e o PocketBase responde 400 "Failed to create record.".
+    // Renova a sessão e tenta uma única vez antes de propagar o erro.
+    if (err?.status === 400 || err?.status === 401) {
       try {
-        await pb.collection('app_settings').create(
-          {
-            key: SETTING_KEY,
-            value_text: jsonString,
-            description:
-              'Configurações de layout, textos e cards de embed do Hub de Portais (/portais)',
-          },
-          { requestKey: null },
-        )
+        await pb.collection('users').authRefresh()
+        if (existingId) {
+          await doUpdate(existingId)
+        } else {
+          try {
+            await doCreate()
+          } catch (conflictErr: any) {
+            // Corrida com outro save: o índice único de key pode ter criado o
+            // registro no meio-tempo — localiza e atualiza.
+            const rec = await pb
+              .collection('app_settings')
+              .getFirstListItem(`key = "${SETTING_KEY}"`, { requestKey: null })
+            await doUpdate(rec.id)
+          }
+        }
         return true
-      } catch (createErr) {
-        console.error('[portaisHubService] Erro ao criar portais_hub_config:', createErr)
-        throw createErr
+      } catch (retryErr) {
+        console.error('[portaisHubService] Save falhou mesmo após renovar sessão:', retryErr)
+        throw retryErr
       }
     }
-    console.error('[portaisHubService] Erro ao atualizar portais_hub_config:', err)
+    console.error('[portaisHubService] Erro ao salvar portais_hub_config:', err)
     throw err
   }
 }
