@@ -41,6 +41,7 @@ import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBadgesShowcaseCard'
 import { StudentRecentActivitySection } from '@/components/community/StudentRecentActivitySection'
 import { SecondBrainSection } from '@/components/profile/SecondBrainSection'
+import { ConnectorsSection } from '@/components/profile/ConnectorsSection'
 import { StudentCoursesProgressSection } from '@/components/community/StudentCoursesProgressSection'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
@@ -403,6 +404,9 @@ export default function Perfil() {
 
       {/* Segundo Cérebro — itens salvos no MagicAuthor (localStorage) */}
       {activeTab === 'perfil' && <SecondBrainSection />}
+
+      {/* Conectores — cada usuário conecta a PRÓPRIA conta (Gmail, Drive…) */}
+      {activeTab === 'perfil' && <ConnectorsSection />}
 
       {activeTab === 'portfolio' ? (
         <PortfolioEditorTab user={user} isPremium={isPremium} isAdmin={isAdminMaster} />
