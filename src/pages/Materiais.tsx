@@ -41,6 +41,8 @@ import {
   generateMateriaisHtml,
 } from '@/lib/materiaisExport'
 
+import { MaterialsAdminSection } from '@/components/community/MaterialsAdminSection'
+import { MaterialViewerBody } from '@/components/community/MaterialViewer'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -55,6 +57,7 @@ import { EmptyState, LoadingState, PageHeader, Surface } from '@/components/comm
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { fileUrl, incrementMaterialDownload, listStudyMaterials } from '@/services/community'
+import { getUserPermissions } from '@/lib/roles'
 import type { StudyMaterialRecord, StudyMaterialTrack, StudyMaterialType } from '@/types/community'
 
 const TRACK_LIST: { id: string; label: string; emoji: string }[] = [
@@ -102,7 +105,11 @@ const trackColors: Record<string, { bg: string; text: string; badge: string }> =
 
 export default function Materiais() {
   const { user } = useAuth()
-  const isAdmin = user?.role === 'admin'
+  const permissions = useMemo(() => getUserPermissions(user), [user])
+  const canCreateContent = permissions.canCreateContent
+  // "isAdmin" aqui passa a ser o gate canCreateContent (admin_master/professor),
+  // mesmo critério dos outros portais — o papel 'admin' não existe no projeto.
+  const isAdmin = canCreateContent
 
   const [materials, setMaterials] = useState<StudyMaterialRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -207,12 +214,27 @@ export default function Materiais() {
         type: selectedType,
         search: searchQuery,
       })
-      setMaterials(data)
+      // Alunos/visitantes só veem publicados; admin vê tudo (com badge "Oculto").
+      const visible = canCreateContent ? data : data.filter((m) => m.published !== false)
+      setMaterials(visible)
     } catch {
       toast.error('Não foi possível carregar os materiais de apoio.')
     } finally {
       setLoading(false)
     }
+  }
+
+  // Admin: merge local (sem refetch global) — mesmo padrão dos comentários/portais.
+  const handleAdminChanged = (rec: StudyMaterialRecord, mode: 'create' | 'update' | 'delete') => {
+    if (mode === 'delete') {
+      setMaterials((prev) => prev.filter((m) => m.id !== rec.id))
+      return
+    }
+    setMaterials((prev) => {
+      const exists = prev.some((m) => m.id === rec.id)
+      if (!exists) return [rec, ...prev]
+      return prev.map((m) => (m.id === rec.id ? rec : m))
+    })
   }
 
   useEffect(() => {
@@ -300,7 +322,7 @@ export default function Materiais() {
               <GraduationCap className="mr-1.5 h-4 w-4" />
               Portal Método Conectinove
             </Button>
-            {isAdmin && !isEmbed && (
+            {canCreateContent && !isEmbed && (
               <Button
                 asChild
                 variant="outline"
@@ -445,6 +467,28 @@ export default function Materiais() {
               >
                 💡 Resumos
               </button>
+              <button
+                onClick={() => setSelectedType('Embed')}
+                className={cn(
+                  'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
+                  selectedType === 'Embed'
+                    ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                🎬 Embeds
+              </button>
+              <button
+                onClick={() => setSelectedType('HTML')}
+                className={cn(
+                  'rounded-xl px-3 py-1.5 text-xs font-extrabold transition',
+                  selectedType === 'HTML'
+                    ? 'bg-white text-violet-700 shadow-sm dark:bg-card dark:text-violet-300'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                🧩 HTML
+              </button>
             </div>
           </div>
         </div>
@@ -548,8 +592,19 @@ export default function Materiais() {
                       {item.track}
                     </span>
                     <span className="flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground shadow-2xs dark:bg-white/10">
-                      {item.type === 'PDF' ? '📄 PDF' : '💡 Resumo'}
+                      {item.type === 'PDF'
+                        ? '📄 PDF'
+                        : item.type === 'Resumo'
+                          ? '💡 Resumo'
+                          : item.type === 'Embed'
+                            ? '🎬 Embed'
+                            : '🧩 HTML'}
                     </span>
+                    {canCreateContent && item.published === false && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                        Oculto
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="mt-3 text-base font-black leading-snug text-foreground group-hover:text-violet-600 transition">
@@ -571,8 +626,8 @@ export default function Materiais() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    {/* Botão de Visualização para PDF ou Resumo */}
-                    {item.type === 'PDF' && (
+                    {/* Visualizar: PDF inline, Embed em iframe, HTML sandboxed */}
+                    {(item.type === 'PDF' || item.type === 'Embed' || item.type === 'HTML') && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -673,13 +728,9 @@ export default function Materiais() {
                     </div>
                   </object>
                 </div>
-              ) : previewMaterial.external_url ? (
-                <div className="w-full h-full flex flex-col">
-                  <iframe
-                    src={previewMaterial.external_url}
-                    title={previewMaterial.title}
-                    className="w-full h-full border-0 bg-white"
-                  />
+              ) : previewMaterial.type === 'Embed' || previewMaterial.type === 'HTML' ? (
+                <div className="w-full h-full">
+                  <MaterialViewerBody material={previewMaterial} />
                 </div>
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-white space-y-4">
@@ -754,6 +805,13 @@ export default function Materiais() {
             </div>
           </DialogContent>
         </Dialog>
+      )}
+
+      {/* =====================================================
+          PAINEL DO ADMIN (só para canCreateContent — admin_master/professor)
+          ===================================================== */}
+      {canCreateContent && !isEmbed && (
+        <MaterialsAdminSection materials={materials} onChanged={handleAdminChanged} />
       )}
 
       {/* Banner Informativo Planner 360 */}

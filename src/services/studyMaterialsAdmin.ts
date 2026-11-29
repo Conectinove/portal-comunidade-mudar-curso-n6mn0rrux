@@ -1,5 +1,5 @@
 import { pocketbase } from '@/lib/pocketbase/client'
-import type { StudyMaterial } from '@/types/community'
+import type { StudyMaterialRecord } from '@/types/community'
 
 /**
  * Admin service para study_materials (Admin Master / Professor).
@@ -28,7 +28,7 @@ const assertRealId = (id: string) => {
 
 const buildFormData = (
   payload: Partial<StudyMaterialAdminPayload>,
-  existing?: StudyMaterial,
+  existing?: StudyMaterialRecord,
 ): FormData => {
   const fd = new FormData()
   fd.append('title', payload.title ?? existing?.title ?? '')
@@ -44,7 +44,7 @@ const buildFormData = (
 
 export const createStudyMaterial = async (
   payload: StudyMaterialAdminPayload,
-): Promise<StudyMaterial> => {
+): Promise<StudyMaterialRecord> => {
   const user = pocketbase.authStore.record
   const fd = buildFormData(payload)
   fd.append('downloads_count', '0')
@@ -53,19 +53,19 @@ export const createStudyMaterial = async (
   return (await pocketbase.send('/api/collections/study_materials/records', {
     method: 'POST',
     body: fd,
-  })) as StudyMaterial
+  })) as StudyMaterialRecord
 }
 
 export const updateStudyMaterial = async (
   id: string,
   payload: Partial<StudyMaterialAdminPayload>,
-): Promise<StudyMaterial> => {
+): Promise<StudyMaterialRecord> => {
   assertRealId(id)
   const fd = buildFormData(payload)
   return (await pocketbase.send(`/api/collections/study_materials/records/${id}`, {
     method: 'PATCH',
     body: fd,
-  })) as StudyMaterial
+  })) as StudyMaterialRecord
 }
 
 export const deleteStudyMaterial = async (id: string): Promise<void> => {
@@ -74,8 +74,8 @@ export const deleteStudyMaterial = async (id: string): Promise<void> => {
 }
 
 export const toggleStudyMaterialPublished = async (
-  material: StudyMaterial,
-): Promise<StudyMaterial> =>
+  material: StudyMaterialRecord,
+): Promise<StudyMaterialRecord> =>
   updateStudyMaterial(material.id, { published: material.published === false })
 
 /** Conta todos os materiais publicados (para o gate do portal). */
