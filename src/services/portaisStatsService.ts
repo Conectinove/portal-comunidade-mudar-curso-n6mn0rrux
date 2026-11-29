@@ -82,12 +82,14 @@ export async function fetchPortaisStats(hubConfig: PortaisHubConfig): Promise<Po
   const totalEventos = eventos.reduce((acc, e) => acc + e.count, 0)
   const totalLeads = leads.reduce((acc, l) => acc + l.count, 0)
 
+  // eventosPorTipo usa { type, label, count }; leadsPorStatus usa { status, label, count }:
+  // o reshape abaixo alinha com o consumo no PortaisStatsDashboard.
   return {
     totalRegistros: NATIVE_COUNT + totalEmbeds,
     totalEmbeds,
     totalEventos,
     totalLeads,
-    eventosPorTipo: eventos.map((e) => ({ ...e })),
+    eventosPorTipo: eventos.map((e) => ({ type: e.type, label: e.label, count: e.count })),
     leadsPorStatus: leads.map((l) => ({ status: l.type, label: l.label, count: l.count })),
   }
 }
