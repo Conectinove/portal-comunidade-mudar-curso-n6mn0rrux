@@ -1,14 +1,16 @@
 // src/components/typing/editor/board/boardRealtime.ts
 // Colaboração em tempo real no quadro profissional (Editor Avançado v2).
-// Fonte da verdade: lab_canvas_states (a MESMA coleção que o autosave do
-// documento já usa — editorDocumentState.ts), filtrada por course_id =
-// ADVANCED_BOARD_ID. Cada participante subscreve o registro do quadro e aplica
-// as mudanças dos OUTROS usuários (ignorando o eco das próprias gravações).
+// Fonte da verdade: lab_canvas_states com course_id = ADVANCED_BOARD_COURSE_ID
+// (a MESMA coleção do autosave do documento — editorDocumentState.ts).
+// Cada participante grava o PRÓPRIO registro (user + course_id) e subscreve a
+// coleção filtrando por course_id: a edição de um peer chega via onRemoteState
+// (que só APLICA o estado — nunca re-salva), ignorando o eco próprio.
 
 import pb from '@/lib/pocketbase/client'
+import { ADVANCED_BOARD_COURSE_ID } from '@/services/editorDocumentState'
 
 export interface BoardRealtimeOptions {
-  /** course_id que identifica o quadro compartilhado (ADVANCED_BOARD_ID). */
+  /** course_id que identifica o quadro compartilhado (padrão: ADVANCED_BOARD_COURSE_ID). */
   courseId: string
   /** Chamado quando OUTRO usuário gravou um novo state_json para o quadro. */
   onRemoteState: (stateJson: Record<string, unknown>, updatedBy: string) => void
@@ -33,7 +35,7 @@ export interface BoardRealtimeHandle {
  * QUALQUER usuário — usado ao abrir o quadro para sincronizar com o peer.
  */
 export async function fetchLatestBoardState(
-  courseId: string,
+  courseId: string = ADVANCED_BOARD_COURSE_ID,
 ): Promise<Record<string, unknown> | null> {
   try {
     const res = await pb.collection('lab_canvas_states').getList<CanvasStateRecord>(1, 1, {
@@ -50,12 +52,11 @@ export async function fetchLatestBoardState(
 }
 
 /**
- * Subscreve a coleção lab_canvas_states e dispara onRemoteState quando o
- * registro do quadro (course_id) muda por outro usuário. Debounce leve é
- * feito pelo chamador; aqui apenas filtramos o eco próprio.
- *
- * Se ainda NÃO existe registro para o quadro, cai para subscribe na coleção
- * inteira (filtro client-side) e troca para o registro assim que ele nascer.
+ * Subscreve a coleção lab_canvas_states e dispara onRemoteState quando
+ * QUALQUER registro do quadro (course_id) muda por outro usuário. Como cada
+ * participante grava o PRÓPRIO registro (user + course_id), o subscribe é na
+ * coleção inteira com filtro client-side — subscrever por id de um único
+ * registro esconderia as gravações dos demais peers.
  */
 export async function subscribeToBoardState(
   options: BoardRealtimeOptions,
@@ -64,43 +65,18 @@ export async function subscribeToBoardState(
   if (!me) return null
 
   try {
-    // Descobre o registro atual do quadro para subscrever por ID (mais barato
-    // que subscribe em coleção inteira).
-    const res = await pb.collection('lab_canvas_states').getList<CanvasStateRecord>(1, 1, {
-      filter: `course_id = "${options.courseId}"`,
-      sort: '-updated',
-      requestKey: null,
-    })
-    const record = res.items[0]
-    if (!record) {
-      // Quadro ainda sem registro: observa a coleção inteira até o primeiro
-      // gravar (frequência baixa de coleções lab_*; fallback aceitável).
-      const fallbackUnsub = await pb
-        .collection('lab_canvas_states')
-        .subscribe<CanvasStateRecord>('*', (e) => {
-          if (e.action !== 'update' && e.action !== 'create') return
-          const rec = e.record as unknown as CanvasStateRecord
-          if (rec.course_id !== options.courseId) return
-          if (rec.user === me) return
-          options.onPeerActivity?.()
-          const json = rec.state_json
-          if (json && typeof json === 'object') {
-            options.onRemoteState(json, rec.user)
-          }
-        })
-      return { unsubscribe: fallbackUnsub }
-    }
-
     const unsubscribe = await pb
       .collection('lab_canvas_states')
-      .subscribe<CanvasStateRecord>(record.id, (e) => {
-        if (e.action !== 'update') return
+      .subscribe<CanvasStateRecord>('*', (e) => {
+        if (e.action !== 'update' && e.action !== 'create') return
+        const rec = e.record as unknown as CanvasStateRecord
+        if (rec.course_id !== options.courseId) return
         // Ignora eco da própria gravação (o autosave já atualizou o estado local).
-        if (e.record.user === me) return
+        if (rec.user === me) return
         options.onPeerActivity?.()
-        const json = e.record.state_json
+        const json = rec.state_json
         if (json && typeof json === 'object') {
-          options.onRemoteState(json, e.record.user)
+          options.onRemoteState(json, rec.user)
         }
       })
 
@@ -113,8 +89,8 @@ export async function subscribeToBoardState(
 
 /**
  * Gate de permissão para o usuário atual num quadro compartilhado.
- * Dono (nenhum share necessário) → edit; convidado só-vê → view;
- * convidado com can_edit → edit.
+ * Dono (já gravou o quadro em lab_canvas_states) → edit; convidado só-vê →
+ * view; convidado com can_edit → edit.
  */
 export async function resolveBoardPermission(boardId: string): Promise<{
   isOwner: boolean
@@ -124,8 +100,9 @@ export async function resolveBoardPermission(boardId: string): Promise<{
   const me = pb.authStore.record?.id
   if (!me || !boardId) return { isOwner: true, canEdit: true, sharedWithMe: false }
   try {
+    // Dono = quem já tem registro do quadro compartilhado (course_id fixo).
     const res = await pb.collection('lab_canvas_states').getList(1, 1, {
-      filter: `course_id = "${boardId}" && user = "${me}"`,
+      filter: `course_id = "${ADVANCED_BOARD_COURSE_ID}" && user = "${me}"`,
       requestKey: null,
     })
     if (res.items.length > 0) return { isOwner: true, canEdit: true, sharedWithMe: false }

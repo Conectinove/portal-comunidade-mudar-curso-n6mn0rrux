@@ -66,7 +66,12 @@ import {
   readPlainDocument,
   exec,
 } from './lib/editorV2Utils'
-import { loadEditorDocumentState, saveEditorDocumentState } from '@/services/editorDocumentState'
+import {
+  ADVANCED_BOARD_COURSE_ID,
+  loadEditorDocumentState,
+  saveBoardDocumentState,
+  saveEditorDocumentState,
+} from '@/services/editorDocumentState'
 import { FindReplacePanel } from './FindReplacePanel'
 import { ImportDocumentPanel } from './ImportDocumentPanel'
 import { ModelSelectorModal } from './ModelSelectorModal'
@@ -305,7 +310,10 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const boardRealtimeUnsubRef = useRef<(() => void) | null>(null)
   const boardDebounceRef = useRef<number | null>(null)
   const boardPeerTimerRef = useRef<number | null>(null)
-  const boardSaveStateRef = useRef<(() => void) | null>(null)
+  // Suprime UM ciclo do autosave do quadro quando a mudança veio de um peer
+  // (evita o loop de eco: B recebe de A → B re-salva → A recebe de B → …).
+  const boardSuppressSaveRef = useRef(false)
+  const boardLoadedRef = useRef(false)
   // Refs espelhos do estado do quadro (legíveis em callbacks sem re-render,
   // ex.: autosave e handlers do realtime que fecham sobre valores antigos).
   const boardElementsRef = useRef<BoardElement[]>([])
@@ -471,6 +479,19 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     boardConnectorsRef.current = boardConnectors
   }, [boardConnectors])
 
+  // Realtime só fica ativo com o quadro aberto E a permissão resolvida; uma
+  // mudança de boardCanEdit (dono alternou "Pode editar"/"Só ver" ao vivo)
+  // recria a assinatura para o novo estado do gate.
+  // Deps deliberadamente restritas: os handlers fecham sobre refs (espelhos),
+  // nunca sobre state — ver boardElementsRef/boardConnectorsRef.
+  useEffect(() => {
+    if (!boardOpen) return
+    return () => {
+      boardRealtimeUnsubRef.current?.()
+      boardRealtimeUnsubRef.current = null
+    }
+  }, [boardOpen, boardCanEdit])
+
   // ?board=1: abre o Dialog do quadro automaticamente ao montar a página.
   useEffect(() => {
     if (searchParams.get('board') === '1') {
@@ -520,17 +541,22 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
 
     // Sincroniza com o estado mais recente gravado por outro peer ao abrir.
     let mounted = true
-    void fetchLatestBoardState(ADVANCED_BOARD_ID).then((state) => {
+    void fetchLatestBoardState(ADVANCED_BOARD_COURSE_ID).then((state) => {
       if (!mounted || !state) return
       const els = (state as { boardElements?: BoardElement[] }).boardElements
       const conns = (state as { boardConnectors?: BoardConnector[] }).boardConnectors
-      if (Array.isArray(els) && els.length > 0) setBoardElements(els)
+      if (Array.isArray(els)) {
+        // Estado vindo do backend: NÃO dispara o autosave (evita re-salvar
+        // exatamente o que acabou de ser lido).
+        boardSuppressSaveRef.current = true
+        setBoardElements(els)
+      }
       if (Array.isArray(conns)) setBoardConnectors(conns)
     })
 
     let unsub: (() => void) | null = null
     void subscribeToBoardState({
-      courseId: ADVANCED_BOARD_ID,
+      courseId: ADVANCED_BOARD_COURSE_ID,
       onRemoteState: (stateJson) => {
         // Aplica o ESTADO REMOTO do peer (nunca re-salva o estado local — o
         // re-save antigo sobrescrevia a edição do outro usuário). Cada peer
@@ -539,6 +565,7 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
           boardElements?: BoardElement[]
           boardConnectors?: BoardConnector[]
         }
+        boardSuppressSaveRef.current = true
         if (Array.isArray(remote.boardElements)) {
           setBoardElements(remote.boardElements)
           boardElementsRef.current = remote.boardElements
@@ -582,6 +609,38 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     // Assinatura por sessão do Dialog: recriada só quando boardOpen muda.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardOpen])
+
+  // ── Autosave do QUADRO compartilhado (lab_canvas_states, course_id fixo) ──
+  // É esse registro que os peers leem (fetchLatestBoardState) e escutam
+  // (subscribeToBoardState). Sem ele, a edição do colega nunca chega.
+  useEffect(() => {
+    if (!boardOpen || !boardCanEdit) return
+    // Primeira execução da sessão: só marca que o quadro carregou.
+    if (!boardLoadedRef.current) {
+      boardLoadedRef.current = true
+      return
+    }
+    // Mudança aplicada de um peer ou lida do backend: não re-salvar (echo).
+    if (boardSuppressSaveRef.current) {
+      boardSuppressSaveRef.current = false
+      return
+    }
+    if (boardDebounceRef.current) window.clearTimeout(boardDebounceRef.current)
+    boardDebounceRef.current = window.setTimeout(() => {
+      boardDebounceRef.current = null
+      void saveBoardDocumentState(
+        boardElementsRef.current,
+        boardConnectorsRef.current,
+        docTitle || undefined,
+      )
+    }, 800)
+    return () => {
+      if (boardDebounceRef.current) {
+        window.clearTimeout(boardDebounceRef.current)
+        boardDebounceRef.current = null
+      }
+    }
+  }, [boardElements, boardConnectors, boardOpen, boardCanEdit])
 
   // Persistência do documento: salva local imediatamente e no backend via debounce
   const persistDoc = useCallback(async () => {

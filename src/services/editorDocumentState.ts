@@ -142,3 +142,63 @@ export async function saveEditorDocumentState(
     return { savedToBackend: false, updatedAt, error: message }
   }
 }
+
+/**
+ * Grava o estado do QUADRO compartilhado em lab_canvas_states com
+ * course_id = ADVANCED_BOARD_COURSE_ID (registro por usuário + curso fixo).
+ * É esse registro que o boardRealtime (fetchLatestBoardState/subscribe)
+ * lê dos peers — sem ele a colaboração em tempo real não vê nada.
+ */
+export async function saveBoardDocumentState(
+  boardElements: unknown[],
+  boardConnectors: unknown[],
+  title?: string,
+): Promise<SaveEditorStateResult> {
+  const updatedAt = new Date().toISOString()
+  const uid = pb.authStore.record?.id
+
+  // Backup local leve (o quadro convive no state geral do documento).
+  try {
+    const prev = readLocal()
+    writeLocal({
+      ...(prev || {
+        html: '',
+        title: 'Documento sem título',
+        templateId: null,
+        fontFamily: 'Arial',
+        fontSize: '16px',
+      }),
+      boardElements,
+      boardConnectors,
+      updatedAt,
+    })
+  } catch {
+    /* ignore */
+  }
+
+  if (!uid) return { savedToBackend: false, updatedAt }
+
+  const payload = {
+    user: uid,
+    course_id: ADVANCED_BOARD_COURSE_ID,
+    name: title || 'Quadro compartilhado do Editor Avançado',
+    state_json: { boardElements, boardConnectors, updatedAt } as unknown as Record<string, unknown>,
+  }
+
+  try {
+    const existing = await pb.collection('lab_canvas_states').getList<CanvasStateRecord>(1, 1, {
+      filter: `user = "${uid}" && course_id = "${ADVANCED_BOARD_COURSE_ID}"`,
+      requestKey: null,
+    })
+    if (existing.items.length > 0) {
+      await pb.collection('lab_canvas_states').update(existing.items[0].id, payload)
+    } else {
+      await pb.collection('lab_canvas_states').create(payload)
+    }
+    return { savedToBackend: true, updatedAt }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erro desconhecido'
+    console.warn('[editorDocumentState] Falha ao gravar estado do quadro:', message)
+    return { savedToBackend: false, updatedAt, error: message }
+  }
+}
