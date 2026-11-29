@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Sparkles,
   Search,
@@ -29,6 +29,7 @@ import {
   SlidersHorizontal,
   Star,
   UserCheck,
+  Blocks,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -187,10 +188,13 @@ export function formatCourseLevelLabel(level: 'iniciante' | 'intermediario' | 'a
 
 export default function Catalogo() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const isAdminMaster = Boolean(
     user?.role === 'admin_master' || (pb.authStore?.record as any)?.role === 'admin_master',
   )
   const [isImporterOpen, setIsImporterOpen] = useState(false)
+  const isLogged = Boolean(user || pb.authStore?.record)
+  const openConectores = () => navigate('/perfil?aba=conectores')
 
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [lessonsCountMap, setLessonsCountMap] = useState<Record<string, number>>({})
@@ -695,6 +699,19 @@ export default function Catalogo() {
               <span>SERPRÓ 360</span>
               <ArrowRight className="h-3 w-3" />
             </Link>
+
+            {isLogged && (
+              <button
+                type="button"
+                onClick={openConectores}
+                aria-label="Abrir Apps Conectados no perfil"
+                title="Apps Conectados (Gmail, Google Drive, Slack e mais) — no seu perfil"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-violet-200 dark:border-violet-800 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition cursor-pointer"
+              >
+                <Blocks className="h-3.5 w-3.5 text-violet-500" />
+                <span className="hidden sm:inline">Apps Conectados</span>
+              </button>
+            )}
 
             {isAdminMaster && (
               <Button

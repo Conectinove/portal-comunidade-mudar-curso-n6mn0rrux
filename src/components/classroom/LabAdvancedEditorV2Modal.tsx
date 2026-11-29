@@ -103,6 +103,7 @@ export type BlockBarItem =
   | 'Tags'
   | 'Modelos'
   | 'Lab Aulas'
+  | 'Modelos avançados'
   | 'Notas'
 
 interface LabAdvancedEditorV2ModalProps {

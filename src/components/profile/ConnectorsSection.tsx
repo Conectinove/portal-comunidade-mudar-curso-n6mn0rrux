@@ -5,7 +5,7 @@
 // Cada usuário vê e gerencia só as suas próprias conexões.
 // 0.0.887: rodada de validação — typecheck/QA sem alteração funcional.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Blocks, PlugZap } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -251,16 +251,33 @@ function ConnectorRow({ connector }: { connector: ConnectorDef }) {
 }
 
 // Contexto simples: o hook é compartilhado entre as linhas via módulo (1 fetch).
+// O provider roda o hook INCONDICIONALMENTE (regra de hooks do oxlint) e publica
+// o resultado no módulo; as linhas leem o valor já pronto, sem chamar hooks.
 let sharedStates: ReturnType<typeof useConnectorStates> | null = null
-function useConnectorStatesShared() {
-  return sharedStates ?? useConnectorStates()
+function useConnectorStatesShared(): ReturnType<typeof useConnectorStates> {
+  if (!sharedStates) {
+    throw new Error('ConnectorsSection: useConnectorStates não inicializado')
+  }
+  return sharedStates
+}
+
+function ConnectorsStateProvider({ children }: { children: ReactNode }) {
+  const states = useConnectorStates()
+  sharedStates = states
+  return children
 }
 
 export function ConnectorsSection() {
-  const { statuses, loading, error, refresh } = useConnectorStates()
-  // Compartilha o estado carregado com as linhas (evita 1 request por app).
-  sharedStates = { statuses, loading, error, refresh }
+  // Provider roda o hook 1× e publica no módulo (as linhas evitam 1 request por app).
+  return (
+    <ConnectorsStateProvider>
+      <ConnectorsSectionInner />
+    </ConnectorsStateProvider>
+  )
+}
 
+function ConnectorsSectionInner() {
+  const { statuses, loading, error, refresh } = useConnectorStatesShared()
   const connectedCount = Object.values(statuses).filter((s) => s === 'connected').length
 
   return (

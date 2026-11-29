@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import { isMasterAdmin } from '@/lib/roles'
+import type { UserRecord } from '@/lib/roles'
 
 /**
  * Serviço admin do Catálogo de Cursos (hub /catalogo — portal CtLabs).
@@ -54,7 +55,7 @@ function slugify(value: string): string {
 }
 
 async function assertAdmin(): Promise<void> {
-  const user = pb.authStore.record as unknown as { role?: string; email?: string } | null
+  const user = pb.authStore.record as unknown as UserRecord | null
   if (!isMasterAdmin(user)) {
     throw new Error('Apenas Admin Master pode gerenciar o catálogo de cursos.')
   }

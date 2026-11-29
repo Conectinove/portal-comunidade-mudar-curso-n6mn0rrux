@@ -310,7 +310,7 @@ export function MaterialsAdminSection({
                       )}
                     >
                       {active && <Check className="h-3 w-3" aria-hidden="true" />}
-                      {t === 'todos' ? 'Todos' : (TYPE_BADGES[t]?.label ?? t)}
+                      {t === 'PDF' ? 'Todos' : (TYPE_BADGES[t]?.label ?? t)}
                     </button>
                   )
                 })}

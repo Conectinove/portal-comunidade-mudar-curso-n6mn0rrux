@@ -24,6 +24,7 @@ import {
   Lock,
   GraduationCap,
   Shirt,
+  Blocks,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -62,7 +63,9 @@ export const TRACKS_OF_INTEREST = [
 export default function Perfil() {
   const { user, refreshUser } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = searchParams.get('aba') === 'portfolio' ? 'portfolio' : 'perfil'
+  const abaParam = searchParams.get('aba')
+  const activeTab: 'perfil' | 'portfolio' | 'conectores' =
+    abaParam === 'portfolio' || abaParam === 'conectores' ? abaParam : 'perfil'
 
   const perms = getUserPermissions(user)
   const isPremium = perms.isPremium
@@ -368,8 +371,8 @@ export default function Perfil() {
         </div>
       )}
 
-      {/* Navegação por Abas: Perfil Cadastral vs Portfólio Profissional */}
-      <div className="flex items-center gap-2 border-b border-violet-100 dark:border-violet-900/40 pb-2">
+      {/* Navegação por Abas: Perfil Cadastral vs Portfólio Profissional vs Apps Conectados */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-violet-100 dark:border-violet-900/40 pb-2">
         <button
           type="button"
           onClick={() => setSearchParams({ aba: 'perfil' })}
@@ -400,17 +403,31 @@ export default function Perfil() {
             PRO
           </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setSearchParams({ aba: 'conectores' })}
+          className={cn(
+            'flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-black transition',
+            activeTab === 'conectores'
+              ? 'bg-gradient-to-r from-violet-600 to-pink-600 text-white shadow-xs'
+              : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
+          )}
+        >
+          <Blocks className="h-3.5 w-3.5" />
+          Apps Conectados
+        </button>
       </div>
 
       {/* Segundo Cérebro — itens salvos no MagicAuthor (localStorage) */}
       {activeTab === 'perfil' && <SecondBrainSection />}
 
       {/* Conectores — cada usuário conecta a PRÓPRIA conta (Gmail, Drive…) */}
-      {activeTab === 'perfil' && <ConnectorsSection />}
+      {(activeTab === 'perfil' || activeTab === 'conectores') && <ConnectorsSection />}
 
       {activeTab === 'portfolio' ? (
         <PortfolioEditorTab user={user} isPremium={isPremium} isAdmin={isAdminMaster} />
-      ) : (
+      ) : activeTab === 'conectores' ? null : (
         <>
           {/* Cartão de Resumo Superior com Gradiente Violeta / Rosa Oficial */}
           <div className="relative overflow-hidden rounded-[28px] border border-violet-200/80 bg-gradient-to-r from-violet-900 via-indigo-950 to-fuchsia-950 p-6 sm:p-8 text-white shadow-xl dark:border-violet-800/60">
