@@ -57,7 +57,7 @@ export async function createPortalComment(
   const me = pb.authStore.record?.id
   if (!me) throw new Error('Você precisa estar autenticado para comentar.')
   return pb.collection(COLLECTION).create<PortalCommentRecord>({
-    portal_item_id,
+    portal_item_id: portalItemId,
     author: me,
     content: content.trim().slice(0, 2000),
   })

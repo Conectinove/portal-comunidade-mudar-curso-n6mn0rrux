@@ -89,7 +89,6 @@ export const PortalItemCommentsModal: React.FC<PortalItemCommentsModalProps> = (
       await load()
     } catch (err) {
       console.warn('[PortalItemCommentsModal] Falha ao excluir comentário:', err)
-      ag
     }
   }
 

@@ -6,6 +6,7 @@ import {
   Sparkles,
   ShoppingBag,
   Megaphone,
+  MessageSquare,
   Video,
   BookOpen,
   DollarSign,
@@ -44,6 +45,9 @@ import { PortalEmbedViewerModal } from '@/components/portais/PortalEmbedViewerMo
 import { EdicaoAvancadaPortaisModal } from '@/components/portais/EdicaoAvancadaPortaisModal'
 import { PortalEmbedCardModal } from '@/components/portais/PortalEmbedCardModal'
 import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
+import { PortaisStatsDashboard } from '@/components/portais/PortaisStatsDashboard'
+import { PortalItemCommentsModal } from '@/components/portais/PortalItemCommentsModal'
+import { countPortalComments } from '@/services/portalCommentsService'
 
 interface PortalCardItem {
   id: string
@@ -552,6 +556,21 @@ export const Portais: React.FC = () => {
 
       {/* CONTEÚDO PRINCIPAL DO HUB ORGANIZADO EM SEÇÕES */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 space-y-14">
+        {/* SEÇÃO 0: DASHBOARD DE ESTATÍSTICAS (ADMIN MASTER) */}
+        {isAdminMaster && (
+          <section className="space-y-4" aria-label="Estatísticas dos portais">
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400">
+                <Layers className="w-4 h-4" />
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white">
+                Estatísticas dos Portais
+              </h2>
+            </div>
+            <PortaisStatsDashboard hubConfig={hubConfig} />
+          </section>
+        )}
+
         {/* SEÇÃO 1: PORTAIS DE VENDAS & CAMPANHAS ATIVAS */}
         {(selectedCategory === 'todos' || selectedCategory === 'vendas') &&
           vendasCards.length > 0 && (
@@ -848,6 +867,18 @@ const PortalCard: React.FC<PortalCardProps> = ({
   onDeleteEmbed,
 }) => {
   const IconComponent = card.icon
+  const [commentsCount, setCommentsCount] = useState(0)
+  const [isCommentsOpen, setIsCommentsOpen] = useState(false)
+
+  useEffect(() => {
+    let isMounted = true
+    countPortalComments(card.id).then((n) => {
+      if (isMounted) setCommentsCount(n)
+    })
+    return () => {
+      isMounted = false
+    }
+  }, [card.id])
 
   return (
     <div className="group relative rounded-3xl p-6 bg-white dark:bg-zinc-900/80 border border-zinc-200/90 dark:border-zinc-800/90 hover:border-violet-300 dark:hover:border-violet-700 transition-all duration-300 hover:shadow-xl dark:hover:shadow-2xl dark:hover:shadow-violet-950/20 flex flex-col justify-between overflow-hidden">
@@ -918,6 +949,15 @@ const PortalCard: React.FC<PortalCardProps> = ({
       <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 space-y-3">
         <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
           <span className="font-semibold text-zinc-700 dark:text-zinc-300">{card.stats}</span>
+          <button
+            type="button"
+            onClick={() => setIsCommentsOpen(true)}
+            aria-label={`Ver comentários de ${card.title}`}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-zinc-400 hover:text-violet-600 dark:hover:text-violet-400 transition-colors focus-visible:outline-2 focus-visible:outline-violet-500 rounded"
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            {commentsCount > 0 ? commentsCount : 'Comentar'}
+          </button>
           <span className="text-[11px] font-mono text-zinc-400">Acesso Imediato</span>
         </div>
 
@@ -968,6 +1008,14 @@ const PortalCard: React.FC<PortalCardProps> = ({
           )}
         </div>
       </div>
+
+      <PortalItemCommentsModal
+        open={isCommentsOpen}
+        onOpenChange={setIsCommentsOpen}
+        portalItemId={card.id}
+        portalItemTitle={card.title}
+        onCountChange={(_itemId, count) => setCommentsCount(count)}
+      />
     </div>
   )
 }
