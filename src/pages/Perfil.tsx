@@ -40,6 +40,7 @@ import { PortfolioEditorTab } from '@/components/community/PortfolioEditorTab'
 import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBadgesShowcaseCard'
 import { StudentRecentActivitySection } from '@/components/community/StudentRecentActivitySection'
+import { SecondBrainSection } from '@/components/profile/SecondBrainSection'
 import { StudentCoursesProgressSection } from '@/components/community/StudentCoursesProgressSection'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
@@ -399,6 +400,9 @@ export default function Perfil() {
           </span>
         </button>
       </div>
+
+      {/* Segundo Cérebro — itens salvos no MagicAuthor (localStorage) */}
+      {activeTab === 'perfil' && <SecondBrainSection />}
 
       {activeTab === 'portfolio' ? (
         <PortfolioEditorTab user={user} isPremium={isPremium} isAdmin={isAdminMaster} />
