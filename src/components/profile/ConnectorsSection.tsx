@@ -3,6 +3,7 @@
 // apps que o usuário pode conectar à PRÓPRIA conta (Gmail, Google Drive…).
 // Usa apenas os helpers injetados (src/lib/skipConnectors): nunca OAuth manual.
 // Cada usuário vê e gerencia só as suas próprias conexões.
+// 0.0.887: rodada de validação — typecheck/QA sem alteração funcional.
 
 import { useCallback, useEffect, useState } from 'react'
 import { Blocks, PlugZap } from 'lucide-react'
