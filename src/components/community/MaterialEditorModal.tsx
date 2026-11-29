@@ -27,7 +27,7 @@ import {
   updateStudyMaterial as updateMaterial,
 } from '@/services/studyMaterialsAdmin'
 import type { StudyMaterialAdminPayload } from '@/services/studyMaterialsAdmin'
-import type { StudyMaterialRecord } from '@/types/community'
+import type { StudyMaterialRecord, StudyMaterialType } from '@/types/community'
 
 const TRACK_OPTIONS = [
   'Português',
@@ -216,7 +216,7 @@ export function MaterialEditorModal({
 
             <div className="space-y-1.5">
               <Label htmlFor="material-type">Tipo de conteúdo</Label>
-              <Select value={draft.type} onValueChange={(v) => set('type', v)}>
+              <Select value={draft.type} onValueChange={(v) => set('type', v as StudyMaterialType)}>
                 <SelectTrigger id="material-type" className="w-full">
                   <SelectValue placeholder="Selecione o tipo" />
                 </SelectTrigger>

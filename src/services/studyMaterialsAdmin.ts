@@ -1,4 +1,4 @@
-import { pocketbase } from '@/lib/pocketbase/client'
+import pocketbase from '@/lib/pocketbase/client'
 import type { StudyMaterialRecord } from '@/types/community'
 
 /**
