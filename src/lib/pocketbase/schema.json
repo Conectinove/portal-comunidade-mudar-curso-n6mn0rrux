@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T18:52:03.156Z",
+  "generatedAt": "2026-11-29T18:58:11.377Z",
   "collections": [
     {
       "name": "users",
@@ -2685,7 +2685,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["PDF", "Resumo"]
+          "selectValues": ["PDF", "Resumo", "Embed", "HTML"]
         },
         {
           "name": "file",

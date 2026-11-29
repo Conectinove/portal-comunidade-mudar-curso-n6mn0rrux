@@ -26,6 +26,7 @@ import {
   deleteStudyMaterial as deleteMaterial,
   updateStudyMaterial as updateMaterial,
 } from '@/services/studyMaterialsAdmin'
+import type { StudyMaterialAdminPayload } from '@/services/studyMaterialsAdmin'
 import type { StudyMaterialRecord } from '@/types/community'
 
 const TRACK_OPTIONS = [
@@ -44,15 +45,20 @@ const TYPE_OPTIONS = [
   { value: 'HTML', label: '</> HTML / JS customizado' },
 ]
 
-export type MaterialEditorDraft = {
-  title: string
-  description: string
-  track: string
-  type: string
-  external_url: string
-  html_content: string
-  published: boolean
-  file: File | null
+/**
+ * Draft tipado alinhado ao StudyMaterialAdminPayload do serviço:
+ * só campos obrigatórios viram required; opcionais ficam `| undefined`
+ * para caber em Partial<StudyMaterialAdminPayload> sem TS2345.
+ */
+export type MaterialEditorDraft = Omit<
+  StudyMaterialAdminPayload,
+  'description' | 'external_url' | 'html_content' | 'published' | 'file'
+> & {
+  description?: string
+  external_url?: string
+  html_content?: string
+  published?: boolean
+  file?: File | null
 }
 
 const EMPTY_DRAFT: MaterialEditorDraft = {
@@ -74,8 +80,8 @@ function draftFromRecord(rec: StudyMaterialRecord | null): MaterialEditorDraft {
     track: rec.track || 'Geral',
     type: rec.type || 'PDF',
     external_url: rec.external_url || '',
-    html_content: (rec as { html_content?: string }).html_content || '',
-    published: (rec as { published?: boolean }).published !== false,
+    html_content: rec.html_content || '',
+    published: rec.published !== false,
     file: null,
   }
 }
