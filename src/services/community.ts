@@ -5218,6 +5218,15 @@ export async function listClassLessons(
   })
 }
 
+/** Lista TODAS as aulas de TODAS as turmas (para contagens agregadas na visão geral). */
+export async function listAllClassLessons(): Promise<
+  import('@/types/community').ClassLessonRecord[]
+> {
+  return pb.collection('class_lessons').getFullList({
+    sort: 'class,order',
+  })
+}
+
 export async function createClassLesson(data: {
   class: string
   title: string

@@ -59,6 +59,7 @@ import { downloadFinancialReportPdf } from '@/lib/financialPdf'
 import { CarneManagementModal } from '@/components/admin/CarneManagementModal'
 import { ModalEditarAula } from '@/components/admin/matriculas/ModalEditarAula'
 import { ModalEditarTurma } from '@/components/admin/matriculas/ModalEditarTurma'
+import { TurmasOverviewSection } from '@/components/admin/turmas/TurmasOverviewSection'
 import { RelatorioDesempenhoTurmaModal } from '@/components/admin/matriculas/RelatorioDesempenhoTurmaModal'
 import { RelatorioDesempenhoCursoModal } from '@/components/admin/matriculas/RelatorioDesempenhoCursoModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
@@ -1828,9 +1829,26 @@ export default function Gestao() {
         )}
 
         {/* ============================================================== */}
-        {/* ABA 1: GRADE DE AULAS & ALUNOS MATRICULADOS */}
+        {/* ABA 1: VISÃO GERAL DAS TURMAS + GRADE & ALUNOS DA TURMA ATIVA */}
         {/* ============================================================== */}
         <TabsContent value="turmas" className="space-y-6">
+          {perms.isAdminMaster && (
+            <TurmasOverviewSection
+              classes={classes}
+              courses={courses}
+              teachers={allUsers}
+              selectedClassId={selectedClassId}
+              onSelectClass={setSelectedClassId}
+              onEditClass={(cls) => {
+                setSelectedClassId(cls.id)
+                setEditClassModalOpen(true)
+              }}
+              onClassCreated={(created) => {
+                setClasses((prev) => [...prev, created])
+                setSelectedClassId(created.id)
+              }}
+            />
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Grade de Aulas */}
             <div className="lg:col-span-2 space-y-4">
