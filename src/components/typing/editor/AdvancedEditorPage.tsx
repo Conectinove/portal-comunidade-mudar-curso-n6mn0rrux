@@ -5,7 +5,7 @@
 // com o modelo de Currículo e rodapé com contadores ao vivo.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Sparkles,
   ExternalLink,
@@ -292,6 +292,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const [showSymbols, setShowSymbols] = useState(false)
   const [showFind, setShowFind] = useState(false)
   // ── Quadro profissional (InfiniteBoard + galeria de templates) ──
+  // ?board=1 (deep-link do botão "Abrir quadro" do Perfil) abre o Dialog ao montar.
+  const [searchParams] = useSearchParams()
   const [boardOpen, setBoardOpen] = useState(false)
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [boardElements, setBoardElements] = useState<BoardElement[]>([])
@@ -304,6 +306,10 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
   const boardDebounceRef = useRef<number | null>(null)
   const boardPeerTimerRef = useRef<number | null>(null)
   const boardSaveStateRef = useRef<(() => void) | null>(null)
+  // Refs espelhos do estado do quadro (legíveis em callbacks sem re-render,
+  // ex.: autosave e handlers do realtime que fecham sobre valores antigos).
+  const boardElementsRef = useRef<BoardElement[]>([])
+  const boardConnectorsRef = useRef<BoardConnector[]>([])
   const [showImport, setShowImport] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [formatState, setFormatState] = useState<Record<string, boolean>>({})
@@ -457,6 +463,21 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     }
   }, [])
 
+  // Mantém os refs espelhos sincronizados com os states do quadro.
+  useEffect(() => {
+    boardElementsRef.current = boardElements
+  }, [boardElements])
+  useEffect(() => {
+    boardConnectorsRef.current = boardConnectors
+  }, [boardConnectors])
+
+  // ?board=1: abre o Dialog do quadro automaticamente ao montar a página.
+  useEffect(() => {
+    if (searchParams.get('board') === '1') {
+      setBoardOpen(true)
+    }
+  }, [searchParams])
+
   // Selo "Compartilhado com você": busca board_shares do usuário atual para o quadro.
   useEffect(() => {
     let mounted = true
@@ -510,27 +531,22 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
     let unsub: (() => void) | null = null
     void subscribeToBoardState({
       courseId: ADVANCED_BOARD_ID,
-      onRemoteState: () => {
-        // Reaplica o estado remoto via persistDoc: o autosave já grava o state
-        // completo (boardElements/boardConnectors) em lab_canvas_states; aqui
-        // basta debouncar um re-save para propagar merges leves de presença.
-        if (boardDebounceRef.current) window.clearTimeout(boardDebounceRef.current)
-        boardDebounceRef.current = window.setTimeout(() => {
-          boardDebounceRef.current = null
-          void saveEditorDocumentState({
-            html: canvasRef.current?.innerHTML || '',
-            title: docTitle,
-            templateId: selectedModelId,
-            fontFamily,
-            fontSize,
-            activeSpace,
-            excelGrid,
-            codeFiles,
-            presentationSlides,
-            boardElements: boardElementsRef.current,
-            boardConnectors: boardConnectorsRef.current,
-          } as never)
-        }, 600)
+      onRemoteState: (stateJson) => {
+        // Aplica o ESTADO REMOTO do peer (nunca re-salva o estado local — o
+        // re-save antigo sobrescrevia a edição do outro usuário). Cada peer
+        // propaga as PRÓPRIAS edições pelo autosave em lab_canvas_states.
+        const remote = stateJson as {
+          boardElements?: BoardElement[]
+          boardConnectors?: BoardConnector[]
+        }
+        if (Array.isArray(remote.boardElements)) {
+          setBoardElements(remote.boardElements)
+          boardElementsRef.current = remote.boardElements
+        }
+        if (Array.isArray(remote.boardConnectors)) {
+          setBoardConnectors(remote.boardConnectors)
+          boardConnectorsRef.current = remote.boardConnectors
+        }
       },
       onPeerActivity: () => {
         setBoardPeerActive(true)
@@ -2109,6 +2125,8 @@ export function AdvancedEditorPage({ labSlug = 'digitacao' }: AdvancedEditorPage
                 setBoardConnectors(connectors)
               }}
               boardSharedWithMe={boardSharedWithMe}
+              boardCanEdit={boardCanEdit}
+              boardPeerActive={boardPeerActive}
             />
 
             {/* Importar (toolbar) */}
