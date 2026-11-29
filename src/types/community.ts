@@ -35,7 +35,7 @@ export type UserRecord = RecordModel & {
   topics?: string[]
 }
 
-export type StudyMaterialType = 'PDF' | 'Resumo'
+export type StudyMaterialType = 'PDF' | 'Resumo' | 'Embed' | 'HTML'
 export type StudyMaterialTrack =
   | 'Português'
   | 'Matemática'
@@ -56,6 +56,8 @@ export type StudyMaterialRecord = RecordModel & {
   downloads_count?: number
   uploaded_by?: string
   status?: 'ativo' | 'rascunho'
+  html_content?: string
+  published?: boolean
   lesson?: string
   expand?: {
     uploaded_by?: UserRecord
