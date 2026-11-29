@@ -17,7 +17,6 @@ export interface PortalLeadStatusInfo {
   label: string
   count: number
 }
-
 export interface PortaisStats {
   totalRegistros: number
   totalEmbeds: number
@@ -60,7 +59,7 @@ function aggregateByField(
   items: Array<Record<string, unknown>>,
   field: string,
   labelMap: Record<string, string>,
-): Array<{ type: string; label: string; count: number }> {
+): PortalEventTypeInfo[] {
   const counts = new Map<string, number>()
   for (const item of items) {
     const raw = item?.[field]
@@ -88,8 +87,8 @@ export async function fetchPortaisStats(hubConfig: PortaisHubConfig): Promise<Po
     totalEmbeds,
     totalEventos,
     totalLeads,
-    eventosPorTipo: eventos,
-    leadsPorStatus: leads,
+    eventosPorTipo: eventos.map((e) => ({ ...e })),
+    leadsPorStatus: leads.map((l) => ({ status: l.type, label: l.label, count: l.count })),
   }
 }
 
@@ -100,7 +99,7 @@ async function fetchAllAggregated(
   collection: string,
   field: string,
   labelMap: Record<string, string>,
-): Promise<Array<{ type: string; label: string; count: number }>> {
+): Promise<PortalEventTypeInfo[]> {
   const aggregated = new Map<string, number>()
   const perPage = 200
   try {

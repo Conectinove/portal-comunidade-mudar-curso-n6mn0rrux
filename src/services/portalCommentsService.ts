@@ -34,6 +34,33 @@ export async function listPortalComments(portalItemId: string): Promise<PortalCo
   return list.items
 }
 
+/**
+ * Contagem de comentários agrupada por registro em UMA chamada
+ * (uma listagem de até 500 comentários, agrupada no cliente — sem N+1 por card).
+ */
+export async function countPortalCommentsByItem(
+  portalItemIds: string[],
+): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {}
+  const ids = (portalItemIds || []).filter(Boolean)
+  if (ids.length === 0) return counts
+
+  try {
+    const filter = ids.map((id) => `portal_item_id = "${id.replace(/"/g, '')}"`).join(' || ')
+    const list = await pb.collection(COLLECTION).getList<PortalCommentRecord>(1, 500, {
+      filter,
+      sort: '-created',
+      requestKey: null,
+    })
+    for (const item of list.items) {
+      counts[item.portal_item_id] = (counts[item.portal_item_id] || 0) + 1
+    }
+  } catch (err) {
+    console.warn('[portalCommentsService] Falha ao carregar contagens de comentários:', err)
+  }
+  return counts
+}
+
 /** Contagem de comentários de um registro (para o selo no card). */
 export async function countPortalComments(portalItemId: string): Promise<number> {
   if (!portalItemId) return 0

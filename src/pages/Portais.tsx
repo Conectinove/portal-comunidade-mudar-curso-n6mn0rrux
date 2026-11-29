@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Compass,
@@ -47,7 +47,7 @@ import { PortalEmbedCardModal } from '@/components/portais/PortalEmbedCardModal'
 import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
 import { PortaisStatsDashboard } from '@/components/portais/PortaisStatsDashboard'
 import { PortalItemCommentsModal } from '@/components/portais/PortalItemCommentsModal'
-import { countPortalComments } from '@/services/portalCommentsService'
+import { countPortalCommentsByItem } from '@/services/portalCommentsService'
 
 interface PortalCardItem {
   id: string
@@ -183,6 +183,9 @@ export const Portais: React.FC = () => {
   const [hubConfig, setHubConfig] = useState<PortaisHubConfig>(DEFAULT_PORTAIS_HUB_CONFIG)
   const [isLoadingConfig, setIsLoadingConfig] = useState(true)
 
+  // Contagens de comentários por registro (agrupadas, sem N+1)
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
+
   // Modo de Edição Avançada (exclusivo para admin_master)
   const [isAdvancedEditMode, setIsAdvancedEditMode] = useState(false)
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false)
@@ -291,6 +294,22 @@ export const Portais: React.FC = () => {
     () => filteredCards.filter((c) => c.category === 'embed'),
     [filteredCards],
   )
+
+  // Contagem de comentários de TODOS os registros em uma única chamada
+  // (uma listagem paginada, agrupada no cliente — sem N+1 por card).
+  const handleCommentCountsLoad = (map: Record<string, number>) => {
+    setCommentCounts((prev) => ({ ...prev, ...map }))
+  }
+
+  useEffect(() => {
+    let isMounted = true
+    countPortalCommentsByItem(allCards.map((c) => c.id)).then((map) => {
+      if (isMounted) handleCommentCountsLoad(map)
+    })
+    return () => {
+      isMounted = false
+    }
+  }, [allCards, handleCommentCountsLoad])
 
   // Abertura de embed
   const handleOpenEmbed = (card: PortalCardItem) => {
@@ -602,6 +621,8 @@ export const Portais: React.FC = () => {
                     key={card.id}
                     card={card}
                     onOpenEmbed={handleOpenEmbed}
+                    commentsCount={commentCounts[card.id] ?? 0}
+                    onCommentsCountChange={handleCommentCountsLoad}
                     isAdvancedMode={isAdvancedEditMode && isAdminMaster}
                     onEditEmbed={(id) => {
                       const found = hubConfig.embedCards.find((c) => c.id === id)
@@ -682,6 +703,8 @@ export const Portais: React.FC = () => {
                       key={card.id}
                       card={card}
                       onOpenEmbed={handleOpenEmbed}
+                      commentsCount={commentCounts[card.id] ?? 0}
+                      onCommentsCountChange={handleCommentCountsLoad}
                       isAdvancedMode={isAdvancedEditMode && isAdminMaster}
                       onEditEmbed={(id) => {
                         const found = hubConfig.embedCards.find((c) => c.id === id)
@@ -729,6 +752,8 @@ export const Portais: React.FC = () => {
                     key={card.id}
                     card={card}
                     onOpenEmbed={handleOpenEmbed}
+                    commentsCount={commentCounts[card.id] ?? 0}
+                    onCommentsCountChange={handleCommentCountsLoad}
                     isAdvancedMode={isAdvancedEditMode && isAdminMaster}
                     onEditEmbed={(id) => {
                       const found = hubConfig.embedCards.find((c) => c.id === id)
@@ -854,6 +879,8 @@ export const Portais: React.FC = () => {
 interface PortalCardProps {
   card: PortalCardItem
   onOpenEmbed: (card: PortalCardItem) => void
+  commentsCount: number
+  onCommentsCountChange: (map: Record<string, number>) => void
   isAdvancedMode?: boolean
   onEditEmbed?: (id: string) => void
   onDeleteEmbed?: (id: string) => void
@@ -862,23 +889,14 @@ interface PortalCardProps {
 const PortalCard: React.FC<PortalCardProps> = ({
   card,
   onOpenEmbed,
+  commentsCount,
+  onCommentsCountChange,
   isAdvancedMode,
   onEditEmbed,
   onDeleteEmbed,
 }) => {
   const IconComponent = card.icon
-  const [commentsCount, setCommentsCount] = useState(0)
   const [isCommentsOpen, setIsCommentsOpen] = useState(false)
-
-  useEffect(() => {
-    let isMounted = true
-    countPortalComments(card.id).then((n) => {
-      if (isMounted) setCommentsCount(n)
-    })
-    return () => {
-      isMounted = false
-    }
-  }, [card.id])
 
   return (
     <div className="group relative rounded-3xl p-6 bg-white dark:bg-zinc-900/80 border border-zinc-200/90 dark:border-zinc-800/90 hover:border-violet-300 dark:hover:border-violet-700 transition-all duration-300 hover:shadow-xl dark:hover:shadow-2xl dark:hover:shadow-violet-950/20 flex flex-col justify-between overflow-hidden">
@@ -1014,7 +1032,7 @@ const PortalCard: React.FC<PortalCardProps> = ({
         onOpenChange={setIsCommentsOpen}
         portalItemId={card.id}
         portalItemTitle={card.title}
-        onCountChange={(_itemId, count) => setCommentsCount(count)}
+        onCountChange={(itemId, count) => onCommentsCountChange({ [itemId]: count })}
       />
     </div>
   )
