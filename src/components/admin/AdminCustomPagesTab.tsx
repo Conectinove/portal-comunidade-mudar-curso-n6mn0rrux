@@ -28,6 +28,9 @@ import {
   FileText,
   ExternalLink,
   Code2,
+  Clock,
+  Eye,
+  Blocks,
 } from 'lucide-react'
 import {
   type PortalCustomPage,
@@ -38,7 +41,11 @@ import {
   setPortalCustomPageStatus,
   deletePortalCustomPage,
   normalizePageSlug,
+  getEffectiveStatus,
+  normalizeBlocks,
+  type PortalCustomBlock,
 } from '@/services/portalCustomPagesService'
+import { PortalCustomBlocksEditor } from '@/components/portais/PortalCustomBlocksEditor'
 
 const PORTAL_OPTIONS = [
   { value: '', label: 'Todos os portais' },
@@ -51,6 +58,7 @@ const PORTAL_OPTIONS = [
 const STATUS_OPTIONS = [
   { value: '', label: 'Todos os status' },
   { value: 'published', label: 'Publicadas' },
+  { value: 'scheduled', label: 'Agendadas' },
   { value: 'draft', label: 'Rascunhos' },
 ]
 
@@ -58,12 +66,18 @@ const MODE_OPTIONS: { value: PortalCustomPageMode; label: string; hint: string }
   { value: 'embed', label: 'Embed / iframe', hint: 'URL de um site ou app incorporado' },
   { value: 'external', label: 'Link externo', hint: 'Abre o destino em nova aba' },
   { value: 'html_iframe', label: 'HTML com iframe', hint: 'Cole o HTML com <iframe src=…>' },
+  {
+    value: 'blocks',
+    label: 'Página por blocos',
+    hint: 'Monte com texto, título, imagem, botão, divisor e embed',
+  },
 ]
 
 const MODE_LABELS: Record<PortalCustomPageMode, string> = {
   embed: 'Embed / iframe',
   external: 'Link externo',
   html_iframe: 'HTML com iframe',
+  blocks: 'Página por blocos',
 }
 
 interface PageForm {
@@ -75,6 +89,30 @@ interface PageForm {
   description: string
   portal: string
   status: 'draft' | 'published'
+  scheduled_at: string
+  blocks: PortalCustomBlock[]
+}
+
+/** Converte a data do banco para o formato aceito por <input type="datetime-local">. */
+const toDatetimeLocal = (value?: string | null): string => {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** Badge de status efetivo (rascunho/agendada/publicada) reutilizado na lista. */
+const StatusBadge: React.FC<{ page: PortalCustomPage }> = ({ page }) => {
+  const eff = getEffectiveStatus(page)
+  const cls =
+    eff === 'published'
+      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold'
+      : eff === 'scheduled'
+        ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-bold'
+        : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold'
+  const label = eff === 'published' ? 'Publicada' : eff === 'scheduled' ? 'Agendada' : 'Rascunho'
+  return <Badge className={cls}>{label}</Badge>
 }
 
 const EMPTY_FORM: PageForm = {
@@ -86,6 +124,8 @@ const EMPTY_FORM: PageForm = {
   description: '',
   portal: 'portais',
   status: 'draft',
+  scheduled_at: '',
+  blocks: [],
 }
 
 /**
@@ -148,6 +188,8 @@ export const AdminCustomPagesTab: React.FC = () => {
       description: page.description || '',
       portal: page.portal || 'portais',
       status: page.status,
+      scheduled_at: toDatetimeLocal(page.scheduled_at),
+      blocks: normalizeBlocks(page.blocks),
     })
     setFormError(null)
     setEditorOpen(true)
@@ -163,7 +205,16 @@ export const AdminCustomPagesTab: React.FC = () => {
       setFormError('Informe o nome da página.')
       return
     }
-    if (form.mode !== 'external' && !form.source_url.trim() && !form.raw_html.trim()) {
+    if (form.mode === 'blocks' && form.blocks.length === 0) {
+      setFormError('Adicione pelo menos um bloco à página (ou escolha outro tipo de conteúdo).')
+      return
+    }
+    if (
+      form.mode !== 'blocks' &&
+      form.mode !== 'external' &&
+      !form.source_url.trim() &&
+      !form.raw_html.trim()
+    ) {
       setFormError('Informe o endereço de incorporação (URL) ou o HTML com iframe.')
       return
     }
@@ -183,6 +234,8 @@ export const AdminCustomPagesTab: React.FC = () => {
         description: form.description.trim(),
         portal: form.portal,
         status: form.status,
+        scheduled_at: form.scheduled_at ? new Date(form.scheduled_at).toISOString() : '',
+        blocks: form.mode === 'blocks' ? form.blocks : [],
       }
       if (editingId) {
         await updatePortalCustomPage(editingId, payload)
@@ -260,8 +313,9 @@ export const AdminCustomPagesTab: React.FC = () => {
     }
   }
 
-  const publishedCount = pages.filter((p) => p.status === 'published').length
-  const draftCount = pages.length - publishedCount
+  const publishedCount = pages.filter((p) => getEffectiveStatus(p) === 'published').length
+  const scheduledCount = pages.filter((p) => getEffectiveStatus(p) === 'scheduled').length
+  const draftCount = pages.length - publishedCount - scheduledCount
 
   const filtered = pages.filter((p) => {
     const query = search.toLowerCase().trim()
@@ -271,7 +325,9 @@ export const AdminCustomPagesTab: React.FC = () => {
       p.description.toLowerCase().includes(query) ||
       p.slug.toLowerCase().includes(query)
     const matchesPortal = !portalFilter || p.portal === portalFilter
-    const matchesStatus = !statusFilter || p.status === statusFilter
+    const matchesStatus =
+      !statusFilter ||
+      getEffectiveStatus(p) === (statusFilter as 'draft' | 'published' | 'scheduled')
     return matchesQuery && matchesPortal && matchesStatus
   })
 
@@ -284,7 +340,7 @@ export const AdminCustomPagesTab: React.FC = () => {
             Páginas Personalizadas
           </h3>
           <Badge className="bg-violet-600 text-white text-[10px] font-black">
-            {publishedCount} publicadas · {draftCount} rascunhos
+            {publishedCount} publicadas · {scheduledCount} agendadas · {draftCount} rascunhos
           </Badge>
         </div>
         <div className="flex items-center gap-2">
@@ -401,15 +457,20 @@ export const AdminCustomPagesTab: React.FC = () => {
                   <h4 className="text-sm font-black text-zinc-900 dark:text-zinc-100 truncate">
                     {page.name}
                   </h4>
-                  <Badge
-                    className={
-                      page.status === 'published'
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold'
-                        : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold'
-                    }
-                  >
-                    {page.status === 'published' ? 'Publicada' : 'Rascunho'}
-                  </Badge>
+                  <StatusBadge page={page} />
+                  {getEffectiveStatus(page) === 'scheduled' && page.scheduled_at && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 dark:text-sky-400">
+                      <Clock className="w-3 h-3" />
+                      {new Date(page.scheduled_at).toLocaleString('pt-BR', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-500">
+                    <Eye className="w-3 h-3" />
+                    {page.views} views · {page.unique_visitors} únicos
+                  </span>
                   <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
                     {MODE_LABELS[page.mode]}
                   </span>
@@ -554,7 +615,20 @@ export const AdminCustomPagesTab: React.FC = () => {
               </p>
             </div>
 
-            {form.mode !== 'html_iframe' && (
+            {form.mode === 'blocks' && (
+              <div className="space-y-2">
+                <Label className="text-xs font-bold flex items-center gap-1.5">
+                  <Blocks className="w-3.5 h-3.5 text-violet-600" />
+                  Blocos da página
+                </Label>
+                <PortalCustomBlocksEditor
+                  blocks={form.blocks}
+                  onChange={(blocks) => setForm((f) => ({ ...f, blocks }))}
+                />
+              </div>
+            )}
+
+            {form.mode !== 'html_iframe' && form.mode !== 'blocks' && (
               <div className="space-y-1.5">
                 <Label htmlFor="acp-url" className="text-xs font-bold">
                   {form.mode === 'external' ? 'Link externo' : 'URL de incorporação'}
@@ -645,6 +719,25 @@ export const AdminCustomPagesTab: React.FC = () => {
                 }
                 aria-label="Publicar página"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="acp-schedule" className="text-xs font-bold flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                Agendar publicação (opcional)
+              </Label>
+              <Input
+                id="acp-schedule"
+                type="datetime-local"
+                value={form.scheduled_at}
+                onChange={(e) => setForm((f) => ({ ...f, scheduled_at: e.target.value }))}
+                className="h-9 rounded-xl text-xs"
+              />
+              <p className="text-[10px] text-zinc-500">
+                {form.scheduled_at
+                  ? `Só aparece em /paginas/${slugPreview} a partir dessa data/hora.`
+                  : 'Sem agendamento: fica pública imediatamente ao publicar.'}
+              </p>
             </div>
 
             {formError && (

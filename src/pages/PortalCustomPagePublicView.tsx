@@ -37,11 +37,17 @@ export const PortalCustomPagePublicView: React.FC = () => {
       .finally(() => {
         if (isMounted) setIsLoading(false)
       })
-    return
     return () => {
       isMounted = false
     }
   }, [slug])
+
+  // Analytics de visualização (views + visitante único via localStorage).
+  // Dispara uma única vez por página carregada.
+  useEffect(() => {
+    if (!page?.id) return
+    trackPortalCustomPageView(page.id)
+  }, [page?.id])
 
   // SEO: título e meta description da página publicada
   useEffect(() => {
@@ -139,51 +145,47 @@ export const PortalCustomPagePublicView: React.FC = () => {
     )
   }
 
+  // Modo "blocks": página montada com blocos editáveis (texto, título, imagem,
+  // botão, divisor, embed). Fallback: HTML antigo continua funcionando nos
+  // modos embed / html_iframe (iframe em tela cheia logo abaixo).
+  if (page.mode === 'blocks') {
+    const hasBlocks = Array.isArray(page.blocks) && page.blocks.length > 0
+    return (
+      <div className="flex min-h-dvh flex-col bg-white dark:bg-zinc-950">
+        <ContextHeader page={page} />
+        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-10">
+          {hasBlocks ? (
+            <PortalCustomBlocksRenderer
+              blocks={page.blocks || []}
+              accentColor={page.accent_color || '#8b5cf6'}
+            />
+          ) : (
+            <EmptyState
+              className="max-w-md mx-auto mt-8"
+              icon={<FileQuestion className="h-5 w-5" />}
+              title="Página sem conteúdo ainda"
+              description="Esta página foi publicada sem blocos. O administrador pode montá-la no editor de blocos do portal."
+              action={
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="rounded-xl text-xs font-bold"
+                >
+                  <Link to="/portais">Voltar para os Portais</Link>
+                </Button>
+              }
+            />
+          )}
+        </main>
+      </div>
+    )
+  }
+
   // Modos embed / html_iframe: iframe em tela cheia com barra de contexto
   return (
     <div className="flex min-h-dvh flex-col bg-white dark:bg-zinc-950">
-      <header className="flex items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-950 px-4 py-2.5 text-white dark:border-zinc-800">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white"
-            style={{ backgroundColor: page.accent_color || '#8b5cf6' }}
-            aria-hidden="true"
-          >
-            <Globe className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-black leading-tight">{page.name}</p>
-            {page.description && (
-              <p className="truncate text-[10px] text-zinc-400 leading-tight">{page.description}</p>
-            )}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            asChild
-            size="sm"
-            variant="ghost"
-            className="h-7 px-2 text-[11px] font-bold text-zinc-300 hover:text-white hover:bg-zinc-800"
-          >
-            <Link to="/portais">
-              <ArrowLeft className="mr-1 h-3 w-3" />
-              Portais
-            </Link>
-          </Button>
-          <Button
-            asChild
-            size="sm"
-            variant="ghost"
-            className="h-7 w-7 p-0 text-zinc-400 hover:text-white hover:bg-zinc-800"
-            aria-label={`Abrir ${page.name} em nova aba`}
-            title="Abrir em nova aba"
-          >
-            <a href={embedUrl} target="_blank" rel="noopener noreferrer nofollow">
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          </Button>
-        </div>
-      </header>
+      <ContextHeader page={page} embedUrl={embedUrl} />
 
       {embedUrl ? (
         <iframe
@@ -211,5 +213,56 @@ export const PortalCustomPagePublicView: React.FC = () => {
     </div>
   )
 }
+
+/** Barra de contexto (nome + voltar) compartilhada pelos modos blocks/embed. */
+const ContextHeader: React.FC<{ page: PortalCustomPage; embedUrl?: string }> = ({
+  page,
+  embedUrl,
+}) => (
+  <header className="flex items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-950 px-4 py-2.5 text-white dark:border-zinc-800">
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white"
+        style={{ backgroundColor: page.accent_color || '#8b5cf6' }}
+        aria-hidden="true"
+      >
+        <Globe className="h-4 w-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-xs font-black leading-tight">{page.name}</p>
+        {page.description && (
+          <p className="truncate text-[10px] text-zinc-400 leading-tight">{page.description}</p>
+        )}
+      </div>
+    </div>
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Button
+        asChild
+        size="sm"
+        variant="ghost"
+        className="h-7 px-2 text-[11px] font-bold text-zinc-300 hover:text-white hover:bg-zinc-800"
+      >
+        <Link to="/portais">
+          <ArrowLeft className="mr-1 h-3 w-3" />
+          Portais
+        </Link>
+      </Button>
+      {embedUrl ? (
+        <Button
+          asChild
+          size="sm"
+          variant="ghost"
+          className="h-7 w-7 p-0 text-zinc-400 hover:text-white hover:bg-zinc-800"
+          aria-label={`Abrir ${page.name} em nova aba`}
+          title="Abrir em nova aba"
+        >
+          <a href={embedUrl} target="_blank" rel="noopener noreferrer nofollow">
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </Button>
+      ) : null}
+    </div>
+  </header>
+)
 
 export default PortalCustomPagePublicView

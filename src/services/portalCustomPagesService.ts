@@ -1,6 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 
-export type PortalCustomPageMode = 'embed' | 'external' | 'html_iframe'
+export type PortalCustomPageMode = 'embed' | 'external' | 'html_iframe' | 'blocks'
 export type PortalCustomPageStatus = 'draft' | 'published'
 
 /** Tipos de bloco editáveis das páginas personalizadas. */
