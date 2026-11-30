@@ -1818,7 +1818,7 @@ export default function TypingLabPage() {
 
   if (!isLoading && requireAuth && !user) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-neutral-950 via-neutral-900 to-neutral-950 text-white flex flex-col items-center justify-center p-6">
+      <div className="min-h-dvh bg-gradient-to-b from-neutral-950 via-neutral-900 to-neutral-950 text-white flex flex-col items-center justify-center p-6">
         <div className="max-w-xl w-full bg-neutral-900/90 border border-neutral-800 rounded-3xl p-8 md:p-10 space-y-8 shadow-2xl">
           <div className="space-y-3 text-center">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-400 text-xs font-bold uppercase tracking-wider">
@@ -1870,7 +1870,7 @@ export default function TypingLabPage() {
 
   return (
     <div
-      className={`min-h-screen bg-[#faf8ff] dark:bg-[#0f0e17] text-neutral-900 dark:text-neutral-100 flex flex-col ${isFullscreen ? 'p-0' : ''}`}
+      className={`min-h-dvh bg-[#faf8ff] dark:bg-[#0f0e17] text-neutral-900 dark:text-neutral-100 flex flex-col ${isFullscreen ? 'p-0' : ''}`}
     >
       {/* Barra de Topo */}
       <header className="border-b border-neutral-200 dark:border-neutral-800 bg-white/90 dark:bg-neutral-900/90 backdrop-blur sticky top-0 z-30 px-4 py-2.5 flex items-center justify-between">

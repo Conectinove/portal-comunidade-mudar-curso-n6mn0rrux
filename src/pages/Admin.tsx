@@ -47,6 +47,7 @@ import {
   Compass,
   Star,
   Globe,
+  LayoutGrid,
   TrendingUp,
   Bot,
   Bell,
@@ -84,6 +85,7 @@ const AdminMatriculasTab = lazyWithRetry(() =>
 )
 const HubComunicacaoPanel = lazyWithRetry(() => import('@/components/admin/HubComunicacaoPanel'))
 const AdminCustomPagesTab = lazyWithRetry(() => import('@/components/admin/AdminCustomPagesTab'))
+const AdminLinksCentralTab = lazyWithRetry(() => import('@/components/admin/AdminLinksCentralTab'))
 const AdminReguasAtendimentoTab = lazyWithRetry(
   () => import('@/components/admin/AdminReguasAtendimentoTab'),
 )
@@ -1302,6 +1304,13 @@ export default function Admin() {
             Páginas Personalizadas
           </TabsTrigger>
           <TabsTrigger
+            value="central-gerenciamento"
+            className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300 bg-violet-50/50"
+          >
+            <LayoutGrid className="h-3.5 w-3.5 text-violet-600" />
+            Central de Gerenciamento
+          </TabsTrigger>
+          <TabsTrigger
             value="home-page"
             className="rounded-xl font-black text-xs gap-1.5 text-violet-700 dark:text-violet-300 bg-violet-50/50"
           >
@@ -1568,6 +1577,13 @@ export default function Admin() {
         <TabsContent value="custom-pages" className="space-y-4">
           <Suspense fallback={<AdminTabFallback label="Páginas Personalizadas" />}>
             <AdminCustomPagesTab />
+          </Suspense>
+        </TabsContent>
+
+        {/* TAB: CENTRAL DE GERENCIAMENTO (MAPA DE TODAS AS PÁGINAS & LINKS DO PORTAL) */}
+        <TabsContent value="central-gerenciamento" className="space-y-4">
+          <Suspense fallback={<AdminTabFallback label="Central de Gerenciamento" />}>
+            <AdminLinksCentralTab onNavigateTab={setActiveTab} />
           </Suspense>
         </TabsContent>
 

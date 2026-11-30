@@ -42,6 +42,7 @@ import {
   getEffectiveStatus,
 } from '@/services/portalCustomPagesService'
 import { PortalCustomBlocksEditor } from '@/components/portais/PortalCustomBlocksEditor'
+import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 
 interface CustomPagesSectionProps {
   open: boolean
@@ -386,7 +387,9 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
       </div>
 
       {/* Lista */}
-      {filtered.length === 0 ? (
+      {isLoading ? (
+        <SkeletonCardRows rows={4} />
+      ) : filtered.length === 0 ? (
         <div className="p-8 text-center rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 space-y-2">
           <FileText className="w-8 h-8 mx-auto text-zinc-400" />
           <p className="text-sm font-bold text-zinc-700 dark:text-zinc-300">

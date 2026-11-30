@@ -85,7 +85,6 @@ const GROUPS: { title: string; entries: CentralEntry[] }[] = [
         icon: <LayoutTemplate className="h-4 w-4 text-fuchsia-500" />,
         tab: 'popups-lead-capture',
       },
-      etrie,
     ],
   },
   {

@@ -544,7 +544,7 @@ export default function CommunityChat() {
   const charsLeft = 1000 - inputText.length
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] max-w-7xl mx-auto w-full px-2 sm:px-4 py-2 sm:py-4">
+    <div className="flex flex-col h-[calc(100dvh-4rem)] max-w-7xl mx-auto w-full px-2 sm:px-4 py-2 sm:py-4">
       {/* Header do Chat */}
       <div className="flex items-center justify-between pb-3 border-b mb-3">
         <div className="flex items-center gap-2.5">

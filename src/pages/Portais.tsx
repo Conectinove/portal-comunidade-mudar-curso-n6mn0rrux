@@ -382,7 +382,7 @@ export const Portais: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-zinc-50 via-white to-zinc-50 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-zinc-100 pb-20">
+    <div className="min-h-dvh bg-gradient-to-b from-zinc-50 via-white to-zinc-50 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-zinc-100 pb-20">
       {/* BARRA FLUTUANTE DE EDIÇÃO AVANÇADA (EXCLUSIVA PARA ADMIN_MASTER) */}
       {isAdminMaster && (
         <aside
