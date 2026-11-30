@@ -8,7 +8,9 @@ import {
   type PortalCustomPage,
   getPublishedPortalCustomPageBySlug,
   getPortalCustomPageEmbedUrl,
+  trackPortalCustomPageView,
 } from '@/services/portalCustomPagesService'
+import { PortalCustomBlocksRenderer } from '@/components/portais/PortalCustomBlocksRenderer'
 
 /**
  * Visualização pública de uma página personalizada publicada pelo hub /portais
@@ -35,6 +37,7 @@ export const PortalCustomPagePublicView: React.FC = () => {
       .finally(() => {
         if (isMounted) setIsLoading(false)
       })
+    return
     return () => {
       isMounted = false
     }
