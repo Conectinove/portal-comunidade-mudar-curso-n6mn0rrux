@@ -2,11 +2,12 @@
 // Galeria de modelos dos módulos editor-aulas, textos-exercicios e conteudos-escola.
 // REUSA os presets já existentes de src/components/typing/editor/lib/ — NUNCA duplica
 // conteúdo: Excel (22), Word, Apresentações, Código, Documentos e Espaços criativos.
-// Ação de cada card: copiar o conteúdo do modelo para a área de transferência e
-// abrir o Editor Avançado v2.0, onde o preset é aplicado de verdade.
+// Ação de cada card: "Abrir editor" leva o conteúdo do modelo ao Editor Avançado v2.0
+// via typingLabBridge (sessionStorage), já carregado e editável; "Treinar" envia o texto
+// ao laboratório de digitação.
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Check, Copy, LayoutTemplate } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Check, Keyboard, LayoutTemplate } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -16,6 +17,7 @@ import { WORD_FULL_MODELS, type WordFullModel } from './editor/lib/wordFullModel
 import { CODE_TEMPLATES, type CodeTemplate } from './editor/lib/codeTemplates'
 import { PRESENTATION_MODELS, type PresentationDeck } from './editor/lib/presentationModels'
 import { EDITOR_V2_TEMPLATES, type EditorV2Template } from './editor/lib/editorV2Data'
+import { openModelInAdvancedEditor, sendTextToTypingLab } from '@/services/typingLabBridge'
 
 /** Texto copiável de um modelo Excel (grade com fórmulas preservadas). */
 function excelModelToText(m: ExcelFullModel): string {
@@ -122,17 +124,29 @@ function buildCards(): { group: string; cards: GalleryCard[] }[] {
 const INITIAL_VISIBLE = 8
 
 function ModelCard({ card }: { card: GalleryCard }) {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(card.text)
-      setCopied(true)
-      toast.success(`"${card.title}" copiado — cole no Editor Avançado.`)
-      window.setTimeout(() => setCopied(false), 2000)
-    } catch {
-      toast.error('Não foi possível copiar o modelo.')
-    }
+  const navigate = useNavigate()
+
+  const openInEditor = () => {
+    openModelInAdvancedEditor({
+      id: card.key,
+      tipo: card.category,
+      title: card.title,
+      text: card.text,
+    })
+    toast.success(`"${card.title}" carregado no Editor Avançado.`)
+    navigate('/typing-lab/editor-avancado')
   }
+
+  const trainInLab = () => {
+    sendTextToTypingLab({
+      title: card.title,
+      text: card.text,
+      source: `modelo ${card.category}`.trim(),
+    })
+    toast.success(`"${card.title}" pronto para treinar no lab.`)
+    navigate('/typing-lab')
+  }
+
   return (
     <PortalCard className="flex flex-col p-4">
       <div className="flex items-start gap-2.5">
@@ -151,20 +165,24 @@ function ModelCard({ card }: { card: GalleryCard }) {
         <Button
           type="button"
           size="sm"
-          variant={copied ? 'default' : 'outline'}
-          onClick={copy}
-          aria-label={`Copiar modelo ${card.title}`}
+          onClick={openInEditor}
+          aria-label={`Abrir modelo ${card.title} no Editor Avançado`}
           className="h-9 min-h-[36px] gap-1.5 rounded-xl text-xs font-bold"
         >
-          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-          {copied ? 'Copiado' : 'Copiar'}
-        </Button>
-        <Link
-          to="/typing-lab/editor-avancado"
-          className="text-xs font-bold text-violet-600 underline-offset-2 hover:underline dark:text-violet-400"
-        >
+          <LayoutTemplate className="h-3.5 w-3.5" />
           Abrir editor
-        </Link>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={trainInLab}
+          aria-label={`Treinar modelo ${card.title} no laboratório`}
+          className="h-9 min-h-[36px] gap-1.5 rounded-xl text-xs font-bold"
+        >
+          <Keyboard className="h-3.5 w-3.5" />
+          Treinar
+        </Button>
       </div>
     </PortalCard>
   )
@@ -201,7 +219,7 @@ function ModelGroup({ group, cards }: { group: string; cards: GalleryCard[] }) {
 
 export function LabModelsGallery({
   title = 'Galeria de modelos prontos',
-  description = 'Modelos reais do Editor Avançado v2.0 — copie e cole no laboratório para praticar.',
+  description = 'Modelos reais do Editor Avançado v2.0 — abra no editor para editar ou treine no laboratório.',
 }: {
   title?: string
   description?: string
@@ -210,22 +228,7 @@ export function LabModelsGallery({
   const total = groups.reduce((a, g) => a + g.cards.length, 0)
   return (
     <div className="space-y-5">
-      <SectionHeading
-        title={`${title} (${total})`}
-        description={description}
-        right={
-          <Link to="/typing-lab/editor-avancado" className="inline-block">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-9 min-h-[36px] gap-1.5 rounded-xl text-xs font-bold"
-            >
-              <LayoutTemplate className="h-3.5 w-3.5" />
-              Editor Avançado
-            </Button>
-          </Link>
-        }
-      />
+      <SectionHeading title={`${title} (${total})`} description={description} />
       {groups.map((g) => (
         <ModelGroup key={g.group} group={g.group} cards={g.cards} />
       ))}
