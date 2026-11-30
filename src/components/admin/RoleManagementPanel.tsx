@@ -25,6 +25,8 @@ import {
   type UserRole,
 } from '@/lib/roles'
 import { updateUserRoleAndStatus } from '@/services/community'
+import { ImportarUsuariosModal } from '@/components/admin/ImportarUsuariosModal'
+import { UserPlus } from 'lucide-react'
 import type { UserRecord } from '@/types/community'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -57,6 +59,9 @@ export function RoleManagementPanel({
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<'all' | UserRole>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'disabled'>('all')
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+
+  // Modal de importação avançada de usuários (CSV/XLSX)
+  const [importModalOpen, setImportModalOpen] = useState(false)
 
   // Confirmação para auto-rebaixamento de Admin Master
   const [selfDemoteDialog, setSelfDemoteDialog] = useState<{
@@ -201,6 +206,16 @@ export function RoleManagementPanel({
           </div>
 
           <div className="flex items-center gap-2">
+            {perms.isAdminMaster && (
+              <Button
+                size="sm"
+                onClick={() => setImportModalOpen(true)}
+                className="rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold gap-1.5"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Importar usuários
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -214,6 +229,14 @@ export function RoleManagementPanel({
           </div>
         </div>
       </Surface>
+
+      {perms.isAdminMaster && (
+        <ImportarUsuariosModal
+          open={importModalOpen}
+          onOpenChange={setImportModalOpen}
+          onImported={() => onUsersUpdated && void onUsersUpdated()}
+        />
+      )}
 
       {/* Cards de Contadores por Perfil */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
