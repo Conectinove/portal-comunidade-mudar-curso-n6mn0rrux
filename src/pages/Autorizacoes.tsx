@@ -5,7 +5,18 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { KeyRound, Copy, Check, Plus, ShieldAlert, RefreshCw, Bot } from 'lucide-react'
+import {
+  KeyRound,
+  Copy,
+  Check,
+  Plus,
+  ShieldAlert,
+  RefreshCw,
+  Bot,
+  Plug,
+  Sparkles,
+  Terminal,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
 import { useAuth } from '@/contexts/AuthContext'
@@ -14,6 +25,9 @@ import { AccessDenied } from '@/components/common/AccessDenied'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { McpConnectionTester } from '@/components/community/McpConnectionTester'
+import { ASSISTANT_CHAT_URL } from '@/lib/mcpTokensService'
+import { Link } from 'react-router-dom'
 import {
   Dialog,
   DialogContent,
