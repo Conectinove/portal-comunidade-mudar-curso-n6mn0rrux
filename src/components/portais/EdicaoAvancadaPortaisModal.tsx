@@ -114,7 +114,6 @@ export const EdicaoAvancadaPortaisModal: React.FC<EdicaoAvancadaPortaisModalProp
     if (open) {
       setActiveTab('geral')
       setEmbedForm(EMPTY_EMBED_FORM)
-      vtor
     }
   }, [open])
 

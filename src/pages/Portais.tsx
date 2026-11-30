@@ -807,21 +807,7 @@ export const Portais: React.FC = () => {
       />
 
       {/* MODAL 2: PAINEL DE EDIÇÃO AVANÇADA COMPLETO (ADMIN MASTER) */}
-      <EdicaoAvancadaPortaisModal
-        open={isConfigModalOpen}
-        onOpenChange={setIsConfigModalOpen}
-        config={hubConfig}
-        onSaveConfig={handleSaveConfig}
-        onPreviewEmbed={(card) => {
-          setActiveEmbedViewer({
-            open: true,
-            title: card.title,
-            url: card.url,
-            badge: card.badge,
-            description: card.description,
-          })
-        }}
-      />
+      <EdicaoAvancadaPortaisModal open={isConfigModalOpen} onOpenChange={setIsConfigModalOpen} />
 
       {/* MODAL 3: INCORPORAR NOVO CARD DE EMBED RÁPIDO (ADMIN MASTER) */}
       <PortalEmbedCardModal

@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Loader2, Save, RotateCcw, Globe } from 'lucide-react'
-import { pocketbase } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 /**
  * Aba Geral da Edição Avançada de Portais — configuração global do hub,
@@ -40,9 +40,7 @@ export default function GeralTab() {
     let active = true
     ;(async () => {
       try {
-        const rec = await pocketbase
-          .collection('portal_hub_config')
-          .getList(1, 1, { sort: '-updated' })
+        const rec = await pb.collection('portal_hub_config').getList(1, 1, { sort: '-updated' })
         const item = rec.items[0]
         if (item && active) {
           setState({
@@ -68,12 +66,12 @@ export default function GeralTab() {
   const handleSave = async () => {
     setIsSaving(true)
     try {
-      const rec = await pocketbase.collection('portal_hub_config').getList(1, 1)
+      const rec = await pb.collection('portal_hub_config').getList(1, 1)
       const existing = rec.items[0]
       if (existing) {
-        await pocketbase.collection('portal_hub_config').update(existing.id, state)
+        await pb.collection('portal_hub_config').update(existing.id, state)
       } else {
-        await pocketbase.collection('portal_hub_config').create(state)
+        await pb.collection('portal_hub_config').create(state)
       }
       toast({ title: 'Configuração geral salva!' })
     } catch (err: any) {

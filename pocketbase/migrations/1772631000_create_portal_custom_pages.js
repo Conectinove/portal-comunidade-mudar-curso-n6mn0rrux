@@ -7,9 +7,10 @@ migrate(
       name: 'portal_custom_pages',
       listRule: '',
       viewRule: '',
-      createRule: 'auth_record != null',
-      updateRule: 'auth_record != null',
-      deleteRule: 'auth_record != null',
+      // Gramática de regras do PocketBase: usa @request.auth.* (não "auth_record")
+      createRule: '@request.auth.id != ""',
+      updateRule: '@request.auth.id != ""',
+      deleteRule: '@request.auth.id != ""',
       fields: [
         {
           name: 'name',
@@ -83,11 +84,11 @@ migrate(
       ],
     })
 
-    // Slug único por portal para o endereçamento /:slug
-    collection.addIndex('idx_portal_custom_pages_slug_unique', {
-      unique: true,
-      columns_expr: 'slug',
-    })
+    // Slug único global para o endereçamento /:slug (SQL cru na sintaxe do PocketBase)
+    collection.addIndex(
+      'idx_portal_custom_pages_slug_unique',
+      'CREATE UNIQUE INDEX idx_portal_custom_pages_slug_unique ON portal_custom_pages (slug)',
+    )
 
     app.save(collection)
   },
