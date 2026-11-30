@@ -27,6 +27,7 @@ import {
   Eye,
   RefreshCw,
 } from 'lucide-react'
+import { EmptyState, ErrorState } from '@/components/design/PortalPrimitives'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -183,6 +184,7 @@ export const Portais: React.FC = () => {
   // Configurações persistidas
   const [hubConfig, setHubConfig] = useState<PortaisHubConfig>(DEFAULT_PORTAIS_HUB_CONFIG)
   const [isLoadingConfig, setIsLoadingConfig] = useState(true)
+  const [configError, setConfigError] = useState(false)
 
   // Contagens de comentários por registro (agrupadas, sem N+1)
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
@@ -223,9 +225,13 @@ export const Portais: React.FC = () => {
         const cfg = await getPortaisHubConfig()
         if (isMounted) {
           setHubConfig(cfg)
+          setConfigError(false)
         }
       } catch (err) {
         console.warn('Erro ao carregar portais_hub_config:', err)
+        // O serviço já cai no DEFAULT com localStorage; marca erro para o
+        // visitante poder tentar novamente se até o fallback falhar.
+        if (isMounted) setConfigError(true)
       } finally {
         if (isMounted) {
           setIsLoadingConfig(false)
@@ -583,6 +589,26 @@ export const Portais: React.FC = () => {
           </section>
         )}
 
+        {/* ERRO AO CARREGAR CONFIGURAÇÃO DO HUB */}
+        {!isLoadingConfig && configError && (
+          <section aria-label="Erro ao carregar o hub de portais">
+            <ErrorState
+              title="Não foi possível carregar o hub de portais"
+              description="Verifique sua conexão e tente novamente. Se persistir, contate o administrador do portal."
+              onRetry={() => {
+                setConfigError(false)
+                setIsLoadingConfig(true)
+                getPortaisHubConfig()
+                  .then((cfg) => {
+                    setHubConfig(cfg)
+                  })
+                  .catch(() => setConfigError(true))
+                  .finally(() => setIsLoadingConfig(false))
+              }}
+            />
+          </section>
+        )}
+
         {/* SEÇÃO 0: DASHBOARD DE ESTATÍSTICAS (ADMIN MASTER) */}
         {!isLoadingConfig && isAdminMaster && (
           <section className="space-y-4" aria-label="Estatísticas dos portais">
@@ -781,29 +807,26 @@ export const Portais: React.FC = () => {
           )}
 
         {/* NENHUM RESULTADO NA BUSCA */}
-        {!isLoadingConfig && filteredCards.length === 0 && (
-          <div className="p-12 text-center rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 space-y-3">
-            <Search className="w-10 h-10 mx-auto text-zinc-400" />
-            <h3 className="text-base font-bold text-zinc-800 dark:text-zinc-200">
-              Nenhum portal encontrado para &quot;{searchQuery}&quot;
-            </h3>
-            <p className="text-xs text-zinc-500 max-w-sm mx-auto">
-              Tente pesquisar com outro termo ou selecione a categoria &quot;Todos&quot; para exibir
-              a lista completa.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('')
-                setSelectedCategory('todos')
-              }}
-              className="text-xs font-bold rounded-xl mt-2"
-            >
-              Restaurar Lista Completa
-            </Button>
-          </div>
+        {!isLoadingConfig && !configError && filteredCards.length === 0 && (
+          <EmptyState
+            icon={<Search className="w-5 h-5" />}
+            title={`Nenhum portal encontrado para "${searchQuery}"`}
+            description='Tente pesquisar com outro termo ou selecione a categoria "Todos" para exibir a lista completa.'
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('')
+                  setSelectedCategory('todos')
+                }}
+                className="text-xs font-bold rounded-xl"
+              >
+                Restaurar Lista Completa
+              </Button>
+            }
+          />
         )}
       </main>
 
