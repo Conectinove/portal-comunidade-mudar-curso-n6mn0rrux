@@ -37,8 +37,12 @@ export interface GbFunction {
 
 type ApiError = { error?: string; message?: string }
 
-function msg(err: ApiError): string {
-  return err?.error || err?.message || 'Erro inesperado na Builder API do GoodBarber.'
+function msg(err: unknown): string {
+  if (typeof err === 'object' && err !== null) {
+    const e = err as ApiError
+    return e?.error || e?.message || 'Erro inesperado na Builder API do GoodBarber.'
+  }
+  return 'Erro inesperado na Builder API do GoodBarber.'
 }
 
 /* =========================================================
@@ -80,7 +84,7 @@ export function GbBuilderKeyField({ onChange }: { onChange?: () => void }) {
       setKey('')
       await load()
       onChange?.()
-    } catch (err: ApiError) {
+    } catch (err: unknown) {
       toast.error(msg(err))
     } finally {
       setSaving(false)
@@ -90,13 +94,15 @@ export function GbBuilderKeyField({ onChange }: { onChange?: () => void }) {
   const test = async () => {
     setTesting(true)
     try {
-      const res = await pb.send<{ success: boolean; skipped?: boolean; message?: string }>(
-        `${GB_BUILDER}/test`,
-        { method: 'POST' },
-      )
+      const res = await pb.send<{
+        success: boolean
+        skipped?: boolean
+        message?: string
+        error?: string
+      }>(`${GB_BUILDER}/test`, { method: 'POST' })
       if (res.success) toast.success(res.message || 'Conexão com a Builder API estabelecida!')
       else toast.error(res.error || 'Não foi possível validar a API key do Builder.')
-    } catch (err: ApiError) {
+    } catch (err: unknown) {
       toast.error(msg(err))
     } finally {
       setTesting(false)
@@ -106,13 +112,13 @@ export function GbBuilderKeyField({ onChange }: { onChange?: () => void }) {
   const testPublic = async () => {
     setTestingPublic(true)
     try {
-      const res = await pb.send<{ success: boolean; message?: string }>(
+      const res = await pb.send<{ success: boolean; message?: string; error?: string }>(
         `/backend/v1/goodbarber/test`,
         { method: 'POST' },
       )
       if (res.success) toast.success(res.message || 'Conexão com a Public API estabelecida!')
       else toast.error(res.error || 'Falha na Public API (token do back office).')
-    } catch (err: ApiError) {
+    } catch (err: unknown) {
       toast.error(msg(err))
     } finally {
       setTestingPublic(false)
@@ -271,7 +277,7 @@ export function GbAdvancedSettingsTab({ onKeyChanged }: { onKeyChanged?: () => v
       setFuncs(res.functions || [])
       setEdits({})
       setJsonEdits({})
-    } catch (err: ApiError) {
+    } catch (err: unknown) {
       setLoadError(msg(err))
       setFuncs([])
     } finally {
@@ -347,7 +353,7 @@ export function GbAdvancedSettingsTab({ onKeyChanged }: { onKeyChanged?: () => v
       toast.success(`"${key}" salvo no GoodBarber com sucesso!`)
       await load()
       onKeyChanged?.()
-    } catch (err: ApiError) {
+    } catch (err: unknown) {
       toast.error(msg(err))
     } finally {
       setSavingKeys((s) => s.filter((k) => k !== key))
