@@ -58,6 +58,8 @@ import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { saveLabPracticeMaterial, LabPracticeMaterialRecord } from '@/services/labConfig'
 import { SharedTemplatesDrawer } from '@/components/ctlabs/SharedTemplatesDrawer'
+import pb from '@/lib/pocketbase/client'
+import { getUserPermissions } from '@/lib/roles'
 import { listLessonTemplates, LessonTemplateRecord } from '@/services/templatesService'
 import type { LessonQuizConfig, LessonLabConfig } from '@/types/community'
 import { WORD_TEMPLATES, WordTemplate } from '@/data/wordTemplates'
@@ -355,6 +357,12 @@ export function LabAdvancedEditorV2Modal({
 
   // Modelos avançados compartilhados (drawer, escopo lab-aulas)
   const [showSharedTemplates, setShowSharedTemplates] = useState(false)
+
+  // Gate de duplicação de modelos: mesmo critério canônico canCreateContent
+  // (Admin Master, professor e aluno autorizado — ver src/lib/roles.ts).
+  const [authModel, setAuthModel] = useState(() => pb.authStore.model)
+  useEffect(() => pb.authStore.onChange(() => setAuthModel(pb.authStore.model)), [])
+  const canDuplicateTemplates = getUserPermissions(authModel as never).canCreateContent
 
   // Modais auxiliares
   const [showTemplatesGallery, setShowTemplatesGallery] = useState(false)
@@ -1979,6 +1987,7 @@ ${paragraphs}
         open={showSharedTemplates}
         onOpenChange={setShowSharedTemplates}
         scope="lab-aulas"
+        canDuplicate={canDuplicateTemplates}
         onApplyConfig={(config) => {
           // O tema do Lab Aulas é o labConfig: aplica accent/títulos vindo do template
           const hero = config as {

@@ -4285,6 +4285,7 @@ export default function TypingLabPage() {
         onOpenChange={setShowSharedTemplates}
         scope="typing-lab"
         onApplyConfig={handleApplySharedTemplate}
+        canDuplicate={canCreateContent}
       />
     </div>
   )

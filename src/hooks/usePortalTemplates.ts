@@ -154,7 +154,16 @@ export function usePortalTemplates(scope: SharedTemplateScope = 'ctlabs') {
     [templates, scope],
   )
 
-  return { templates, shared, isLoading, error, refresh, saveTemplate, deleteTemplate }
+  return {
+    templates,
+    shared,
+    isLoading,
+    error,
+    refresh,
+    saveTemplate,
+    deleteTemplate,
+    duplicateTemplate,
+  }
 }
 
 export function slugifyTemplate(value: string): string {

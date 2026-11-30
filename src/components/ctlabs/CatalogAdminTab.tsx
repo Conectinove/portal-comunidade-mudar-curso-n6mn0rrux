@@ -33,6 +33,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Star,
   Trash2,
 } from 'lucide-react'
@@ -88,6 +89,17 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
   const [formOpen, setFormOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<CatalogCourseRecord | null>(null)
+  // Busca avançada do catálogo: filtra por título e descrição (case-insensitive).
+  const [search, setSearch] = useState('')
+  const normalizedSearch = search.trim().toLowerCase()
+  const filteredCourses = useMemo(() => {
+    if (!normalizedSearch) return admin.courses
+    return admin.courses.filter(
+      (c) =>
+        (c.title || '').toLowerCase().includes(normalizedSearch) ||
+        (c.description || '').toLowerCase().includes(normalizedSearch),
+    )
+  }, [admin.courses, normalizedSearch])
 
   const startCreate = () => {
     setForm(EMPTY_FORM)
@@ -163,10 +175,13 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
     }
   }
 
-  const moveCourse = async (index: number, direction: -1 | 1) => {
+  // Reordenar sempre pela lista COMPLETA (a busca pode estar filtrando a
+  // exibição; o índice exibido não corresponde ao índice global).
+  const moveCourse = async (courseId: string, direction: -1 | 1) => {
     const ordered = [...admin.courses]
+    const index = ordered.findIndex((c) => c.id === courseId)
     const target = index + direction
-    if (target < 0 || target >= ordered.length) return
+    if (index < 0 || target < 0 || target >= ordered.length) return
     ;[ordered[index], ordered[target]] = [ordered[target], ordered[index]]
     await admin.reorder(ordered.map((c) => c.id))
   }
@@ -185,7 +200,7 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
     }
   }
 
-  const rows = useMemo(() => admin.courses, [admin.courses])
+  const rows = filteredCourses
 
   return (
     <div className="space-y-4">
@@ -212,6 +227,29 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
         </div>
       </div>
 
+      {/* Busca avançada + contagem de resultados */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
+          <Input
+            id="catalog-course-search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar curso por título ou descrição…"
+            className="pl-9"
+            type="search"
+            autoComplete="off"
+            aria-label="Buscar curso por título ou descrição"
+          />
+        </div>
+        <p
+          className="text-xs font-bold text-neutral-500 dark:text-neutral-400 shrink-0"
+          aria-live="polite"
+        >
+          {filteredCourses.length} de {admin.courses.length} cursos
+        </p>
+      </div>
+
       {admin.isLoading ? (
         <div className="flex items-center justify-center gap-2 py-10 text-sm text-neutral-500">
           <Loader2 className="w-4 h-4 animate-spin" />
@@ -221,13 +259,28 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
         <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
           {admin.error}
         </div>
-      ) : rows.length === 0 ? (
+      ) : admin.courses.length === 0 ? (
         <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 p-8 text-center text-sm text-neutral-500">
           Nenhum curso no catálogo ainda. Use "Inserir curso" para criar o primeiro.
         </div>
+      ) : filteredCourses.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 p-8 text-center space-y-3">
+          <p className="text-sm text-neutral-500">
+            Nenhum curso encontrado{normalizedSearch ? ` para "${search.trim()}"` : ''}.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSearch('')}
+            aria-label="Limpar busca do catálogo"
+          >
+            Limpar busca
+          </Button>
+        </div>
       ) : (
         <ul className="space-y-2">
-          {rows.map((course, index) => (
+          {filteredCourses.map((course, index) => (
             <li
               key={course.id}
               className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3 flex flex-col sm:flex-row sm:items-center gap-3"
@@ -239,7 +292,7 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
                   size="icon"
                   aria-label={`Mover ${course.title} para cima`}
                   disabled={index === 0}
-                  onClick={() => void moveCourse(index, -1)}
+                  onClick={() => void moveCourse(course.id, -1)}
                   className="h-7 w-7"
                 >
                   <ArrowUp className="w-3.5 h-3.5" />
@@ -250,7 +303,7 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
                   size="icon"
                   aria-label={`Mover ${course.title} para baixo`}
                   disabled={index === rows.length - 1}
-                  onClick={() => void moveCourse(index, 1)}
+                  onClick={() => void moveCourse(course.id, 1)}
                   className="h-7 w-7"
                 >
                   <ArrowDown className="w-3.5 h-3.5" />

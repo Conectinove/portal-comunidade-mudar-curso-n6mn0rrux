@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import {
+  Copy,
   Eye,
   EyeOff,
   LayoutTemplate,
@@ -46,6 +47,11 @@ interface SharedTemplatesDrawerProps {
   scope: SharedTemplateScope
   /** Aplica o config do tema no store correspondente do portal. */
   onApplyConfig: (config: Record<string, unknown>) => void
+  /**
+   * Gate de duplicação: quando verdadeiro (canCreateContent), mostra o botão
+   * "Duplicar" em cada modelo da galeria.
+   */
+  canDuplicate?: boolean
 }
 
 const SCOPE_LABEL: Record<SharedTemplateScope, string> = {
@@ -107,8 +113,9 @@ export function SharedTemplatesDrawer({
   onOpenChange,
   scope,
   onApplyConfig,
+  canDuplicate = false,
 }: SharedTemplatesDrawerProps) {
-  const { shared, isLoading, error, refresh, saveTemplate, deleteTemplate } =
+  const { shared, isLoading, error, refresh, saveTemplate, deleteTemplate, duplicateTemplate } =
     usePortalTemplates(scope)
   const { applyTemplate, getStored } = usePortalTemplateApply(scope)
   const [name, setName] = useState('')
@@ -186,6 +193,15 @@ export function SharedTemplatesDrawer({
       toast.error('Não foi possível remover o modelo.')
     } finally {
       setDeleteId(null)
+    }
+  }
+
+  const handleDuplicate = async (tpl: PortalTemplateRecord) => {
+    try {
+      const clone = await duplicateTemplate(tpl)
+      toast.success(`Modelo "${clone.name || tpl.name}" duplicado na galeria!`)
+    } catch {
+      toast.error('Não foi possível duplicar o modelo.')
     }
   }
 
@@ -343,6 +359,19 @@ export function SharedTemplatesDrawer({
                   >
                     <Eye className="w-3.5 h-3.5" />
                   </Button>
+                  {canDuplicate && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label={`Duplicar modelo ${tpl.name}`}
+                      title={`Duplicar "${tpl.name}" na galeria`}
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => void handleDuplicate(tpl)}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"
