@@ -27,7 +27,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react'
-import { Surface } from '@/components/design/PortalPrimitives'
+import { PortalCard as Surface } from '@/components/design/PortalPrimitives'
 import { listPortalCustomPages, type PortalCustomPage } from '@/services/portalCustomPagesService'
 
 interface AdminLinksCentralTabProps {
@@ -300,7 +300,7 @@ function CentralEntryButton({
 
   return (
     <a
-      href={entry.href}
+      href={entry.href ?? '/'}
       className="group block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
     >
       {inner}
