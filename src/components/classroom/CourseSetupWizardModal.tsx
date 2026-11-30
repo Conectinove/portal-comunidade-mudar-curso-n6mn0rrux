@@ -39,6 +39,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
 import type {
   CourseRecord,
   CourseLandingPageConfig,
@@ -279,8 +280,12 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   const [isIaMasterOpen, setIsIaMasterOpen] = useState(false)
 
   // ---------- Consistência nome × slug × descrição ----------
+  // Quando o modal é aberto com courseSlug (ex.: modal de aula), o slug é FIXO
+  // (decisão do usuário: 'microsoft-word') — não deriva do nome nem é editável.
+  const isSlugLocked = Boolean(courseSlug.trim())
   const slugSuggestion = slugifyTitle(title)
   const slugDiverged =
+    !isSlugLocked &&
     Boolean(title.trim()) &&
     Boolean(slugSuggestion) &&
     slug.trim() !== slugSuggestion &&
@@ -292,6 +297,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
     !titleKeys.some((k) => description.toLowerCase().includes(k))
 
   const applySlugSuggestion = () => {
+    if (isSlugLocked) return
     setSlug(slugSuggestion)
     setSlugManuallyEdited(false)
     toast({
@@ -334,7 +340,10 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
         if (courseRec && isMounted) {
           setTitle(courseRec.title || '')
-          setSlug(courseRec.slug || effectiveSlug)
+          // Slug fixo (microsoft-word): não sobrescrever com o slug do registro
+          if (!isSlugLocked) {
+            setSlug(courseRec.slug || effectiveSlug)
+          }
           setDescription(courseRec.description || '')
           setAccentColor(courseRec.accent_color || '#6366f1')
           setFontFamily(courseRec.font_family || 'Inter')
@@ -426,7 +435,10 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   const handleSave = async (publish = false) => {
     try {
       setIsSaving(true)
-      const effectiveSlug = slugifyTitle(slug.trim()) || slugifyTitle(title) || courseSlug
+      // Slug fixo (microsoft-word) quando o modal é aberto com courseSlug (modal de aula)
+      const effectiveSlug = isSlugLocked
+        ? courseSlug
+        : slugifyTitle(slug.trim()) || slugifyTitle(title) || courseSlug
 
       // 1. Atualizar ou criar registro em `courses`
       let courseRecord: CourseRecord | null = null
@@ -858,12 +870,23 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                       id="wizard-course-slug"
                       value={slug}
                       onChange={(e) => {
+                        if (isSlugLocked) return
                         setSlug(e.target.value)
                         setSlugManuallyEdited(true)
                       }}
                       placeholder="microsoft-word"
                       autoComplete="off"
-                      className="h-10 text-sm font-mono rounded-xl flex-1"
+                      readOnly={isSlugLocked}
+                      aria-readonly={isSlugLocked}
+                      title={
+                        isSlugLocked
+                          ? 'Slug fixo do curso (microsoft-word) — não editável neste modal'
+                          : undefined
+                      }
+                      className={cn(
+                        'h-10 text-sm font-mono rounded-xl flex-1',
+                        isSlugLocked && 'cursor-not-allowed opacity-70 bg-muted',
+                      )}
                     />
                   </div>
                 </div>

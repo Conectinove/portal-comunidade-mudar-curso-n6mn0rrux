@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import {
   Users,
   Search,
@@ -21,6 +21,8 @@ import {
   Clock,
   PieChart,
   CheckCircle2,
+  Bell,
+  X,
 } from 'lucide-react'
 import { Surface, EmptyState } from '@/components/community/CommunityUI'
 import {
@@ -186,6 +188,16 @@ export function FunilLeadsKanban({
   const [historyModalOpen, setHistoryModalOpen] = useState(false)
   const [matriculasDrawerOpen, setMatriculasDrawerOpen] = useState(false)
 
+  // Alerta de alterações no quadro feitas por OUTROS usuários (realtime crm_leads)
+  const [boardChangeAlert, setBoardChangeAlert] = useState<{ at: string; count: number } | null>(
+    null,
+  )
+  // IDs mutados nesta sessão/localmente — o echo do realtime não deve gerar alerta
+  const localMutatedIds = useRef<Set<string>>(new Set())
+  // Janela de silêncio logo após o carregamento via initialLeads (o pai recria leads)
+  const lastInitialLeadsSyncAt = useRef<number>(0)
+  const lastAlertToastAt = useRef<number>(0)
+
   // Sparklines de histórico (7 pontos) por métrica — some silenciosamente sem snapshots
   const { sparklineSeries } = useFunnelSparklines()
   const hasSparklineHistory =
@@ -205,6 +217,7 @@ export function FunilLeadsKanban({
   }
 
   useEffect(() => {
+    lastInitialLeadsSyncAt.current = Date.now()
     if (!initialLeads || initialLeads.length === 0) {
       void loadLeads()
     } else {
@@ -221,6 +234,20 @@ export function FunilLeadsKanban({
     pb.collection('crm_leads')
       .subscribe('*', (e) => {
         if (!active) return
+        // Aviso discreto quando a alteração veio de outro usuário:
+        // ignora o echo das mudanças feitas aqui e a sincronização inicial do pai.
+        const isOwnEcho = localMutatedIds.current.has(e.record.id)
+        const withinInitialSyncWindow = Date.now() - lastInitialLeadsSyncAt.current < 2000
+        if (!isOwnEcho && !withinInitialSyncWindow) {
+          const at = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+          setBoardChangeAlert((prev) => ({ at, count: (prev?.count || 0) + 1 }))
+          if (Date.now() - lastAlertToastAt.current > 15000) {
+            lastAlertToastAt.current = Date.now()
+            toast.info('O quadro de leads foi alterado por outro usuário.', {
+              description: 'Use "Recarregar" no alerta do funil para ver o estado mais recente.',
+            })
+          }
+        }
         if (e.action === 'create') {
           setLeads((prev) => [e.record as unknown as CrmLead, ...prev])
         } else if (e.action === 'update') {
@@ -278,6 +305,13 @@ export function FunilLeadsKanban({
     }
     return Array.from(set).sort()
   }, [leads])
+
+  // Auto-dispensa o alerta após 60s sem novas alterações
+  useEffect(() => {
+    if (!boardChangeAlert) return
+    const timer = setTimeout(() => setBoardChangeAlert(null), 60000)
+    return () => clearTimeout(timer)
+  }, [boardChangeAlert])
 
   // Verificação de se algum filtro está ativo
   const hasActiveFilters =
@@ -414,6 +448,10 @@ export function FunilLeadsKanban({
     const previousStatus = lead.status
     const dbStatus = toDbStatus(newStage)
 
+    // Marca como mutação local: o echo realtime deste update não dispara alerta
+    localMutatedIds.current.add(leadId)
+    setTimeout(() => localMutatedIds.current.delete(leadId), 5000)
+
     // Atualização otimista
     setLeads((prev) =>
       prev.map((l) =>
@@ -446,6 +484,45 @@ export function FunilLeadsKanban({
 
   return (
     <div className="space-y-6">
+      {/* 0. ALERTA DE ALTERAÇÃO NO QUADRO POR OUTRO USUÁRIO */}
+      {boardChangeAlert && (
+        <div
+          role="status"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/30"
+        >
+          <p className="text-xs font-semibold text-amber-800 dark:text-amber-200 flex items-center gap-2">
+            <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            O quadro de leads foi alterado por outro usuário às {boardChangeAlert.at} (
+            {boardChangeAlert.count} alteração(ões) recentes). O estado exibido já foi sincronizado
+            em tempo real.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void loadLeads()
+                setBoardChangeAlert(null)
+                toast.success('Quadro de leads recarregado com os dados mais recentes.')
+              }}
+              className="h-7 rounded-xl border-amber-300 text-[11px] font-black text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-200 dark:hover:bg-amber-900/40"
+            >
+              <RotateCcw className="h-3 w-3 mr-1" aria-hidden="true" />
+              Recarregar
+            </Button>
+            <button
+              type="button"
+              onClick={() => setBoardChangeAlert(null)}
+              aria-label="Dispensar alerta de alteração no quadro"
+              className="h-7 w-7 rounded-xl flex items-center justify-center text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/40 transition-colors focus-visible:outline-2 focus-visible:outline-amber-600"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Header do Funil / Kanban */}
       {showTitle && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
