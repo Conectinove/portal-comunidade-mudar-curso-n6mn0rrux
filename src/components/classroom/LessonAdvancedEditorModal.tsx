@@ -83,6 +83,7 @@ import { LessonMaterialsManager } from './LessonMaterialsManager'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
+import { isMasterAdmin } from '@/lib/roles'
 import {
   updateClassroomLessonFull,
   generateTurboLessonContent,
@@ -177,7 +178,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const [iaMasterModalOpen, setIaMasterModalOpen] = useState(false)
 
   const { user } = useAuth()
-  const isAdminMaster = user?.role === 'admin_master'
+  // Gate efetivo: Admin Master (inclui 'admin' legado e master hardcoded por email)
+  const isAdminMaster = isMasterAdmin(user)
 
   // Modais de Galeria, Prévia Aluno e Salvar como Modelo
   const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false)

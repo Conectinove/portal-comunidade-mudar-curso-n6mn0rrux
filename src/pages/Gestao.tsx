@@ -39,6 +39,7 @@ import {
   Upload,
   Plug,
   FolderSearch,
+  Smartphone,
 } from 'lucide-react'
 import { Store, Target, Globe } from 'lucide-react'
 import {
@@ -98,6 +99,7 @@ import { AdminCentralIntegracoesTab } from '@/components/admin/AdminCentralInteg
 import { AdminCampanhasDashboardTab } from '@/components/admin/AdminCampanhasDashboardTab'
 import { IntegracoesDashboardTab } from '@/components/admin/IntegracoesDashboardTab'
 import { BuscaMetricsTab } from '@/components/admin/BuscaMetricsTab'
+import { GoodBarberSettingsLoader } from '@/components/admin/GoodBarberSettingsLoader'
 import { MagicAuthorMetricsTab } from '@/components/admin/MagicAuthorMetricsTab'
 import { AdminEmailMarketingTab } from '@/components/admin/AdminEmailMarketingTab'
 import { AdminMetricasUsoTab } from '@/components/admin/AdminMetricasUsoTab'
@@ -303,6 +305,7 @@ export default function Gestao() {
         'google-ads-tracker',
         'facebook-ads-tracker',
         'relatorios-acesso',
+        'goodbarber',
       ]
     }
     if (isProfessor) {
@@ -1201,6 +1204,8 @@ export default function Gestao() {
       list.push({ label: 'Trilhas & Carreiras Consolidadas', active: true })
     } else if (activeTab === 'asaas') {
       list.push({ label: 'SERPRÓ & Cobrança Asaas', active: true })
+    } else if (activeTab === 'goodbarber') {
+      list.push({ label: 'GoodBarber (App Mobile)', active: true })
     } else if (activeTab === 'chat') {
       list.push({ label: 'Chat da Turma', active: true })
     } else {
@@ -1396,6 +1401,15 @@ export default function Gestao() {
             >
               <Globe className="h-4 w-4 text-blue-500 data-[state=active]:text-white" />
               Central de Integrações
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="goodbarber"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white shadow-xs"
+            >
+              <Smartphone className="h-4 w-4 text-blue-500 data-[state=active]:text-white" />
+              GoodBarber
             </TabsTrigger>
           )}
           {isAdminMaster && (
@@ -1732,6 +1746,15 @@ export default function Gestao() {
         {/* ============================================================== */}
         {/* ABA DASHBOARD CONVERSÃO & ROI POR CANAL */}
         {/* ============================================================== */}
+        {/* ============================================================== */}
+        {/* ABA GOODBARBER (ADMIN MASTER — INTEGRAÇÃO APP MOBILE) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="goodbarber" className="space-y-6">
+            {user ? <GoodBarberSettingsLoader user={user} /> : null}
+          </TabsContent>
+        )}
+
         {(isAdmin || isVendedor) && (
           <TabsContent value="metricas-uso" className="space-y-6">
             <AdminMetricasUsoTab />

@@ -44,6 +44,7 @@ import {
   Mail,
   Activity,
   Plug,
+  Smartphone,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -836,6 +837,14 @@ export const GESTAO_NAV_ITEMS: GestaoNavItem[] = [
     icon: Settings,
     isDirectLink: '/comunidade/configuracoes',
     description: 'Integrações Asaas, PocketBase, E-mails e parâmetros globais',
+  },
+  {
+    id: 'goodbarber',
+    label: 'GoodBarber',
+    category: 'configuracoes',
+    icon: Smartphone,
+    badgeColor: 'blue',
+    description: 'App mobile GoodBarber: token, prospects, grupos, push e estatísticas',
   },
 ]
 
