@@ -25,10 +25,13 @@ import {
   LayoutGrid,
   Rocket,
   FileText,
+  Clock,
+  Blocks,
 } from 'lucide-react'
 import {
   type PortalCustomPage,
   type PortalCustomPageMode,
+  type PortalCustomBlock,
   listPortalCustomPages,
   createPortalCustomPage,
   updatePortalCustomPage,
@@ -36,7 +39,9 @@ import {
   deletePortalCustomPage,
   extractIframeSrc,
   normalizePageSlug,
+  getEffectiveStatus,
 } from '@/services/portalCustomPagesService'
+import { PortalCustomBlocksEditor } from '@/components/portais/PortalCustomBlocksEditor'
 
 interface CustomPagesSectionProps {
   open: boolean
@@ -54,6 +59,7 @@ const PORTAL_OPTIONS = [
 const STATUS_OPTIONS = [
   { value: '', label: 'Todos os status' },
   { value: 'published', label: 'Publicadas' },
+  { value: 'scheduled', label: 'Agendadas' },
   { value: 'draft', label: 'Rascunhos' },
 ]
 
@@ -61,6 +67,29 @@ const MODE_LABELS: Record<PortalCustomPageMode, string> = {
   embed: 'Embed / iframe',
   external: 'Link externo',
   html_iframe: 'HTML com iframe',
+  blocks: 'Página por blocos',
+}
+
+/** Converte a data do banco para o formato aceito por <input type="datetime-local">. */
+const toDatetimeLocal = (value?: string | null): string => {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** Badge de status efetivo (rascunho/agendada/publicada), igual ao da aba Admin. */
+const StatusBadge: React.FC<{ page: PortalCustomPage }> = ({ page }) => {
+  const eff = getEffectiveStatus(page)
+  const cls =
+    eff === 'published'
+      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold'
+      : eff === 'scheduled'
+        ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[10px] font-bold'
+        : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold'
+  const label = eff === 'published' ? 'Publicada' : eff === 'scheduled' ? 'Agendada' : 'Rascunho'
+  return <Badge className={cls}>{label}</Badge>
 }
 
 /**
@@ -99,8 +128,9 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
     if (open) load()
   }, [open, load])
 
-  const publishedCount = pages.filter((p) => p.status === 'published').length
-  const draftCount = pages.length - publishedCount
+  const publishedCount = pages.filter((p) => getEffectiveStatus(p) === 'published').length
+  const scheduledCount = pages.filter((p) => getEffectiveStatus(p) === 'scheduled').length
+  const draftCount = pages.length - publishedCount - scheduledCount
 
   const filtered = pages.filter((p) => {
     const query = search.toLowerCase().trim()
@@ -108,10 +138,10 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
       !query ||
       p.name.toLowerCase().includes(query) ||
       p.description.toLowerCase().includes(query) ||
-      `/${p.slug}`.includes(query) ||
+      `/paginas/${p.slug}`.includes(query) ||
       p.slug.toLowerCase().includes(query)
     const matchesPortal = !portalFilter || p.portal === portalFilter
-    const matchesStatus = !statusFilter || p.status === statusFilter
+    const matchesStatus = !statusFilter || getEffectiveStatus(p) === statusFilter
     return matchesQuery && matchesPortal && matchesStatus
   })
 
@@ -129,6 +159,11 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
       icon: 'Globe',
       accent_color: '#8b5cf6',
       seo_description: '',
+      blocks: [],
+      scheduled_at: null,
+      views: 0,
+      unique_visitors: 0,
+      last_viewed_at: null,
     })
     setIsFormOpen(true)
   }
@@ -160,6 +195,15 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
       return
     }
 
+    if (editingPage.mode === 'blocks' && (!editingPage.blocks || editingPage.blocks.length === 0)) {
+      toast({
+        title: 'Blocos obrigatórios',
+        description: 'Adicione pelo menos um bloco à página (ou escolha outro modo).',
+        variant: 'destructive',
+      })
+      return
+    }
+
     // Modo embed/external exige URL https; html_iframe extrai o src do iframe
     let sourceUrl = editingPage.source_url.trim()
     if (editingPage.mode === 'html_iframe') {
@@ -173,7 +217,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
         return
       }
       sourceUrl = url
-    } else if (!/^https:\/\//i.test(sourceUrl)) {
+    } else if (editingPage.mode !== 'blocks' && !/^https:\/\//i.test(sourceUrl)) {
       toast({
         title: 'Link HTTPS obrigatório',
         description: 'O link deve iniciar com https:// para ser incorporado com segurança.',
@@ -192,6 +236,8 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
         seo_description: (editingPage.seo_description || editingPage.description)
           .trim()
           .substring(0, 300),
+        blocks: editingPage.mode === 'blocks' ? editingPage.blocks || [] : null,
+        scheduled_at: editingPage.scheduled_at || '',
       }
 
       if (editingPage.id) {
@@ -273,7 +319,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
             Páginas personalizadas
           </h4>
           <Badge className="bg-violet-600 text-white text-[10px] font-black">
-            {publishedCount} publicadas · {draftCount} rascunhos
+            {publishedCount} publicadas · {scheduledCount} agendadas · {draftCount} rascunhos
           </Badge>
         </div>
         <div className="flex items-center gap-2">
@@ -366,23 +412,30 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                   <h5 className="text-sm font-black text-zinc-900 dark:text-zinc-100 truncate">
                     {page.name}
                   </h5>
-                  <Badge
-                    className={
-                      page.status === 'published'
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold'
-                        : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold'
-                    }
-                  >
-                    {page.status === 'published' ? 'Publicada' : 'Rascunho'}
-                  </Badge>
+                  <StatusBadge page={page} />
                   <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
                     {MODE_LABELS[page.mode]}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <span className="font-mono font-bold text-violet-600 dark:text-violet-400">
-                    /{page.slug}
+                    /paginas/{page.slug}
                   </span>
+                  <span className="inline-flex items-center gap-0.5">
+                    <Eye className="w-3 h-3" />
+                    {page.views} views · {page.unique_visitors} únicos
+                  </span>
+                  {getEffectiveStatus(page) === 'scheduled' && page.scheduled_at && (
+                    <span className="inline-flex items-center gap-0.5 text-sky-600 dark:text-sky-400 font-bold">
+                      <Clock className="w-3 h-3" />
+                      {new Date(page.scheduled_at).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  )}
                   {page.portal && <span>· {page.portal}</span>}
                   {page.description && (
                     <span className="truncate max-w-md hidden md:inline">· {page.description}</span>
@@ -514,8 +567,24 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                   <option value="embed">Embed / iframe</option>
                   <option value="external">Link externo</option>
                   <option value="html_iframe">HTML com iframe</option>
+                  <option value="blocks">Página por blocos</option>
                 </select>
               </div>
+
+              {editingPage.mode === 'blocks' && (
+                <div className="space-y-1">
+                  <Label className="text-xs font-bold flex items-center gap-1.5">
+                    <Blocks className="w-3.5 h-3.5 text-violet-600" />
+                    Blocos da página
+                  </Label>
+                  <PortalCustomBlocksEditor
+                    blocks={editingPage.blocks || []}
+                    onChange={(blocks: PortalCustomBlock[]) =>
+                      setEditingPage({ ...editingPage, blocks })
+                    }
+                  />
+                </div>
+              )}
 
               {editingPage.mode === 'html_iframe' ? (
                 <div className="space-y-1">
@@ -535,7 +604,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                     executados.
                   </p>
                 </div>
-              ) : (
+              ) : editingPage.mode === 'blocks' ? null : (
                 <div className="space-y-1">
                   <Label htmlFor="custom-page-url" className="text-xs font-bold">
                     Link HTTPS
@@ -602,6 +671,33 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                     autoComplete="off"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label
+                  htmlFor="custom-page-schedule"
+                  className="text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  Agendar publicação (opcional)
+                </Label>
+                <Input
+                  id="custom-page-schedule"
+                  type="datetime-local"
+                  value={toDatetimeLocal(editingPage.scheduled_at)}
+                  onChange={(e) =>
+                    setEditingPage({
+                      ...editingPage,
+                      scheduled_at: e.target.value ? new Date(e.target.value).toISOString() : null,
+                    })
+                  }
+                  className="text-xs h-9"
+                />
+                <p className="text-[10px] text-zinc-500">
+                  {editingPage.scheduled_at
+                    ? `Só aparece em /paginas/${editingPage.slug || '…'} a partir dessa data/hora.`
+                    : 'Sem agendamento: fica pública imediatamente ao publicar.'}
+                </p>
               </div>
 
               <div className="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 text-[11px] text-violet-800 dark:text-violet-200 flex items-start gap-2">
