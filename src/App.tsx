@@ -208,6 +208,7 @@ function RouteTitleManager() {
 }
 
 import { initMenuLayout } from '@/services/portfolio'
+import pb from '@/lib/pocketbase/client'
 const PortfolioPublicView = lazy(() => import('@/pages/PortfolioPublicView'))
 const TypingLabPage = lazy(() => import('@/pages/TypingLab'))
 const LabCustomPageView = lazy(() => import('@/pages/LabCustomPageView'))
