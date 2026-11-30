@@ -643,6 +643,12 @@ export async function searchPosts(
     filterParts.push(`author = "${cleanAuthor}"`)
   }
 
+  // Filtro por TAG/SÉRIE (busca textual no campo keywords — tags existentes dos posts)
+  if (filters.tag && filters.tag.trim()) {
+    const cleanTag = filters.tag.trim().replace(/["'\\]/g, '')
+    filterParts.push(`keywords ~ "${cleanTag}"`)
+  }
+
   if (filters.communityId) {
     const cleanComm = filters.communityId.trim().replace(/["'\\]/g, '')
     filterParts.push(`community = "${cleanComm}"`)

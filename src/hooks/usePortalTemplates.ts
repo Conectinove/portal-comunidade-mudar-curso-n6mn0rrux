@@ -109,6 +109,46 @@ export function usePortalTemplates(scope: SharedTemplateScope = 'ctlabs') {
     [refresh],
   )
 
+  const duplicateTemplate = useCallback(
+    async (template: PortalTemplateRecord): Promise<PortalTemplateRecord> => {
+      const baseName = `${template.name || 'Modelo'} (cópia)`
+      // slug único para a cópia (reuso do slugifyTemplate do próprio hook)
+      const baseSlug = slugifyTemplate(baseName) || `modelo-${Date.now()}`
+      let slug = baseSlug
+      let attempt = 1
+      // índice único de slug na coleção: se conflitar, usa -copia, -copia-2, -3…
+      while (attempt < 50) {
+        try {
+          const found = await pb.collection('ctlabs_portal_templates').getList(1, 1, {
+            filter: `slug = "${slug}"`,
+            requestKey: null,
+          })
+          if (found.items.length === 0) break
+          slug = `${baseSlug}-${attempt + 1}`
+          attempt++
+        } catch {
+          // campo slug pode não existir na base — segue com o slug base
+          break
+        }
+      }
+
+      const payload: Record<string, unknown> = {
+        name: baseName,
+        scope: template.scope || scope,
+        is_public: false,
+        config: template.config ?? {},
+      }
+      if (template.slug || slug !== baseSlug) payload.slug = slug
+
+      const clone = await pb
+        .collection('ctlabs_portal_templates')
+        .create<PortalTemplateRecord>(payload, { requestKey: null })
+      await refresh()
+      return clone
+    },
+    [scope, refresh],
+  )
+
   const shared = useMemo(
     () => templates.filter((t) => t.scope === 'shared' || t.scope === scope),
     [templates, scope],

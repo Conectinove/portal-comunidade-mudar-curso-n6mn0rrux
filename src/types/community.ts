@@ -646,6 +646,7 @@ export type PostAiFilterType = 'all' | 'ai_generated' | 'original' | 'for_you' |
 export interface PostSearchFilters {
   query?: string
   authorId?: string
+  tag?: string
   communityId?: string
   period?: '24h' | '7d' | '30d' | 'all'
   sort?: 'recent' | 'relevant' | 'top_voted' | 'top_viewed'
