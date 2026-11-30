@@ -23,8 +23,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
-import { EmptyState } from '@/components/design/PortalPrimitives'
+import { SkeletonCardRows, EmptyState } from '@/components/design/PortalPrimitives'
+import {
+  GbAdvancedSettingsTab,
+  GbBuilderKeyField,
+} from '@/components/admin/GoodBarberAdvancedSettingsTab'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import type { UserRecord } from '@/lib/roles'
@@ -84,7 +87,7 @@ interface GbStats {
   sessions: { total: number; avg_session_time: number }
 }
 
-type TabKey = 'configuracao' | 'prospects' | 'grupos' | 'push' | 'estatisticas'
+type TabKey = 'configuracao' | 'config_avancada' | 'prospects' | 'grupos' | 'push' | 'estatisticas'
 
 export function GoodBarberAdminSection({
   user,
@@ -99,6 +102,7 @@ export function GoodBarberAdminSection({
     <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="w-full">
       <TabsList className="flex flex-wrap h-auto gap-1">
         <TabsTrigger value="configuracao">Configuração</TabsTrigger>
+        <TabsTrigger value="config_avancada">Configurações avançadas</TabsTrigger>
         <TabsTrigger value="prospects">Prospects</TabsTrigger>
         <TabsTrigger value="grupos">Grupos</TabsTrigger>
         <TabsTrigger value="push">Push</TabsTrigger>
@@ -107,6 +111,9 @@ export function GoodBarberAdminSection({
 
       <TabsContent value="configuracao" className="mt-4">
         <ConfigTab webzineId={webzineId} />
+      </TabsContent>
+      <TabsContent value="config_avancada" className="mt-4">
+        <GbAdvancedSettingsTab />
       </TabsContent>
       <TabsContent value="prospects" className="mt-4">
         <ProspectsTab webzineId={webzineId} />
@@ -146,11 +153,18 @@ function ConfigTab({ webzineId }: { webzineId: string }) {
             </p>
           </div>
         </div>
+        <div className="rounded-lg border p-4 space-y-3">
+          <GbBuilderKeyField />
+        </div>
         <ul className="text-sm text-muted-foreground list-disc list-inside space-y-1">
           <li>Prospects: captura de leads do app GoodBarber (lista paginada e nota interna).</li>
           <li>Grupos: comunidades criadas no app.</li>
           <li>Push: envio de notificação para todos os usuários ou por grupos.</li>
           <li>Estatísticas: downloads, page views e sessões dos últimos 30 dias.</li>
+          <li>
+            Configurações avançadas: aparência, layout e navegação do app (gbsettings) via Builder
+            API "My App" — aba ao lado.
+          </li>
         </ul>
       </CardContent>
     </Card>
