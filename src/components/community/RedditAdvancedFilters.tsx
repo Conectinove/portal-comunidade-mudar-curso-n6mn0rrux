@@ -30,6 +30,7 @@ export interface RedditAdvancedFiltersProps {
   onChange: (next: PostSearchFilters) => void
   onReset: () => void
   availableAuthors?: Array<{ id: string; name: string }>
+  availableTags?: string[]
   className?: string
 }
 
@@ -38,6 +39,7 @@ export function RedditAdvancedFilters({
   onChange,
   onReset,
   availableAuthors = [],
+  availableTags = [],
   className = '',
 }: RedditAdvancedFiltersProps) {
   const [authorInput, setAuthorInput] = useState(filters.authorId || '')
@@ -49,6 +51,7 @@ export function RedditAdvancedFilters({
   const hasActiveFilters = Boolean(
     (filters.period && filters.period !== 'all') ||
     filters.authorId ||
+    Boolean(filters.tag && filters.tag.trim()) ||
     (filters.sort && filters.sort !== 'recent') ||
     filters.mediaOnly ||
     (filters.aiFilter && filters.aiFilter !== 'all') ||
@@ -81,6 +84,18 @@ export function RedditAdvancedFilters({
         setAuthorInput('')
         const next = { ...filters }
         delete next.authorId
+        onChange(next)
+      },
+    })
+  }
+
+  if (filters.tag && filters.tag.trim()) {
+    activeChips.push({
+      key: 'tag',
+      label: `Tag/Série: ${filters.tag.trim()}`,
+      onRemove: () => {
+        const next = { ...filters }
+        delete next.tag
         onChange(next)
       },
     })
@@ -520,6 +535,51 @@ export function RedditAdvancedFilters({
                     className="text-xs font-bold py-1.5 rounded-xl cursor-pointer truncate"
                   >
                     {author.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          {/* Filtro por Tag/Série (keywords dos posts) */}
+          {availableTags.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={`h-11 sm:h-8 rounded-full text-xs font-bold gap-1 px-2.5 shrink-0 ${
+                    filters.tag
+                      ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'
+                      : 'text-muted-foreground hover:bg-muted/60'
+                  }`}
+                >
+                  <Tag className="h-3 w-3 text-violet-500" />
+                  <span>{filters.tag ? filters.tag : 'Tag/Série'}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="max-h-60 overflow-y-auto rounded-2xl p-1.5 shadow-lg w-52"
+              >
+                <DropdownMenuItem
+                  onClick={() => {
+                    const next = { ...filters }
+                    delete next.tag
+                    onChange(next)
+                  }}
+                  className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+                >
+                  Todas as tags
+                </DropdownMenuItem>
+                {availableTags.map((tag) => (
+                  <DropdownMenuItem
+                    key={tag}
+                    onClick={() => onChange({ ...filters, tag })}
+                    className="text-xs font-bold py-1.5 rounded-xl cursor-pointer truncate"
+                  >
+                    {tag}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

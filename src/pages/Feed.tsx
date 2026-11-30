@@ -337,11 +337,31 @@ export default function Feed() {
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
   }, [posts])
 
+  // Tags/séries disponíveis inferidas do campo keywords dos posts carregados
+  const availableTags = useMemo(() => {
+    const set = new Set<string>()
+    posts.forEach((p) => {
+      const raw = (p as unknown as { keywords?: string }).keywords
+      if (!raw) {
+        return
+      }
+      raw
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2 && t.length <= 40)
+        .forEach((t) => set.add(t))
+    })
+    return Array.from(set)
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+      .slice(0, 30)
+  }, [posts])
+
   // Checagem se há filtros ativos
   const hasActiveFilters = Boolean(
     (searchFilters.query && searchFilters.query.trim()) ||
     (searchFilters.period && searchFilters.period !== 'all') ||
     searchFilters.authorId ||
+    (searchFilters.tag && searchFilters.tag.trim()) ||
     (searchFilters.sort && searchFilters.sort !== 'recent') ||
     searchFilters.mediaOnly ||
     searchFilters.hasInteractions ||
@@ -349,6 +369,16 @@ export default function Feed() {
     (searchFilters.aiFilter && searchFilters.aiFilter !== 'all') ||
     Boolean(searchFilters.aiTopic && searchFilters.aiTopic.trim()),
   )
+
+  // Termos da busca ativa para destaque (highlight amarelo) nos cards
+  const searchHighlightTerms = useMemo(() => {
+    if (!hasActiveFilters) return undefined
+    const terms: string[] = []
+    const q = (searchFilters.query || '').trim()
+    if (q) terms.push(q, ...q.split(/\s+/))
+    if (searchFilters.tag && searchFilters.tag.trim()) terms.push(searchFilters.tag.trim())
+    return Array.from(new Set(terms.filter((t) => t.length >= 2)))
+  }, [hasActiveFilters, searchFilters.query, searchFilters.tag])
 
   const activeTypeChip =
     searchFilters.typeChip && searchFilters.typeChip !== 'all' ? searchFilters.typeChip : null
@@ -1002,6 +1032,7 @@ export default function Feed() {
                   })
                 }}
                 availableAuthors={availableAuthors}
+                availableTags={availableTags}
               />
 
               {/* Inserção Rápida de Post no Feed — Exclusivo Admin Master */}
@@ -1155,7 +1186,11 @@ export default function Feed() {
               {/* Contagem de resultados + Limpar filtros — reflete os filtros ativos em tempo real */}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-muted-foreground" role="status">
-                  {loading ? 'Carregando...' : `${sortedPosts.length} posts`}
+                  {loading
+                    ? 'Carregando...'
+                    : hasActiveFilters
+                      ? `${sortedPosts.length} ${sortedPosts.length === 1 ? 'resultado' : 'resultados'}`
+                      : `${sortedPosts.length} posts`}
                 </span>
                 {hasActiveFilters && (
                   <Button
@@ -1483,6 +1518,7 @@ export default function Feed() {
                           }))
                         }}
                         onActionAttempt={(act, feat) => handleInterceptGuestAction(act, feat)}
+                        highlightTerms={hasActiveFilters ? searchHighlightTerms : undefined}
                         isJoined={isJoined}
                         onToggleJoin={() => {
                           if (isVisitante) {

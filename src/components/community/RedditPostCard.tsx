@@ -91,6 +91,31 @@ import type { RecordModel } from 'pocketbase'
 import type { CommentRecord, PostRecord, PostBlockItem } from '@/types/community'
 import { InteractiveBlockRenderer } from '@/components/community/InteractiveBlockRenderer'
 
+function HighlightedText({ text, terms }: { text: string; terms?: string[] }) {
+  const cleaned = (terms || []).map((t) => t.trim()).filter((t) => t.length >= 2)
+  if (cleaned.length === 0 || !text) return <>{text}</>
+  const escaped = cleaned.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const regex = new RegExp(`(${escaped.join('|')})`, 'gi')
+  const lowerSet = new Set(cleaned.map((t) => t.toLowerCase()))
+  const parts = text.split(regex)
+  return (
+    <>
+      {parts.map((part, i) =>
+        part && lowerSet.has(part.toLowerCase()) ? (
+          <mark
+            key={i}
+            className="rounded-sm bg-yellow-200 px-0.5 text-inherit dark:bg-yellow-500/40 dark:text-yellow-50"
+          >
+            {part}
+          </mark>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  )
+}
+
 function relativeTime(value: string) {
   const diff = Math.max(0, Date.now() - new Date(value).getTime())
   const minutes = Math.floor(diff / 60000)
@@ -110,6 +135,8 @@ export interface RedditPostCardProps {
   isSaved?: boolean
   isHiddenByUser?: boolean
   isFollowing?: boolean
+  /** Termos da busca ativa para destaque (highlight amarelo) em título e corpo */
+  highlightTerms?: string[]
   onChange: (updated: PostRecord) => void
   onDelete?: (postId: string) => void
   onEdit?: (post: PostRecord) => void
@@ -130,6 +157,7 @@ function RedditPostCardComponent({
   isSaved: initialSaved = false,
   isHiddenByUser: initialHidden = false,
   isFollowing: initialFollowing = false,
+  highlightTerms,
   onChange,
   onDelete,
   onEdit,
@@ -1094,7 +1122,7 @@ function RedditPostCardComponent({
         {isCentralMirror && centralViewUrl ? (
           <Link to={centralViewUrl} className="group/title block mt-2">
             <h3 className="text-[15px] sm:text-lg font-black leading-snug text-foreground group-hover/title:text-violet-600 dark:group-hover/title:text-violet-400 transition-colors flex items-center gap-1.5">
-              <span>{displayTitle}</span>
+              <HighlightedText text={displayTitle} terms={highlightTerms} />
               <ExternalLink className="h-3.5 w-3.5 opacity-60 inline" />
             </h3>
           </Link>
@@ -1105,7 +1133,7 @@ function RedditPostCardComponent({
               compact ? 'text-[15px]' : 'sm:text-lg',
             )}
           >
-            {displayTitle}
+            <HighlightedText text={displayTitle} terms={highlightTerms} />
           </h3>
         )}
 
@@ -1120,7 +1148,7 @@ function RedditPostCardComponent({
                   (compact ? 'line-clamp-4 sm:line-clamp-3' : 'line-clamp-6 sm:line-clamp-none'),
               )}
             >
-              {displayBody}
+              <HighlightedText text={displayBody} terms={highlightTerms} />
             </p>
             {displayBody.length > 220 && (
               <button
