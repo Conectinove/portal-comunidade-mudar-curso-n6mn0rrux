@@ -1,3 +1,10 @@
+/**
+ * Wizard de Configuração do Curso (3 etapas):
+ * 1. Nome do Curso (título, slug & visual)  2. Configuração (certificado, carteirinha & onboarding)
+ * 3. Landing Page Avançada (hero, destaques, formulário, enquete & FAQ)
+ * Cada seção da landing tem controle próprio de gerar/regenerar copy com IA
+ * (CourseWizardAi, reusando o endpoint turbo-ai do portal), gated por canCreateContent.
+ */
 import React, { useState, useEffect } from 'react'
 import {
   X,
@@ -6,7 +13,6 @@ import {
   ChevronLeft,
   Sparkles,
   BookOpen,
-  Settings,
   Globe,
   Award,
   CreditCard,
@@ -20,12 +26,10 @@ import {
   Save,
   CheckCircle2,
   ExternalLink,
-  Layers,
-  Palette,
-  AlignLeft,
   Info,
   Wand2,
   Edit3,
+  AlertTriangle,
 } from 'lucide-react'
 import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
 import { Button } from '@/components/ui/button'
@@ -37,7 +41,6 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
 import type {
   CourseRecord,
-  CourseCustomizationRecord,
   CourseLandingPageConfig,
   CourseOnboardingConfig,
   CourseCertificateTemplate,
@@ -45,12 +48,19 @@ import type {
   MagicAuthorBlock,
   CourseLandingFormField,
 } from '@/types/community'
+import { getCourseCustomization, saveCourseCustomization } from '@/services/community'
+import { useAuth } from '@/contexts/AuthContext'
+import { canCreateContent } from '@/lib/embedPermissions'
 import {
-  getCourseCustomization,
-  saveCourseCustomization,
-  getCourseCertificateTemplate,
-  getCourseIdCardTemplate,
-} from '@/services/community'
+  WizardAiButton,
+  generateWizardSectionCopy,
+  parseHighlights,
+  slugifyTitle,
+  titleKeywords,
+  deriveDefaultDescription,
+  stripMarkdown,
+  type WizardAiSection,
+} from './CourseWizardAi'
 import pb from '@/lib/pocketbase/client'
 
 export interface CourseSetupWizardModalProps {
@@ -60,6 +70,8 @@ export interface CourseSetupWizardModalProps {
   initialCourse?: CourseRecord | null
   onClose: () => void
   onSaved?: (course: CourseRecord) => void
+  /** Quem pode criar conteúdo vê os controles de IA por seção (padrão: detectado do usuário logado). */
+  canUseAi?: boolean
 }
 
 const TRACK_PRESETS = [
@@ -100,14 +112,20 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   initialCourse,
   onClose,
   onSaved,
+  canUseAi,
 }) => {
+  const { user } = useAuth()
+  const canAi = canUseAi ?? canCreateContent(user?.role)
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1)
   const [isLoading, setIsLoading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [stepError, setStepError] = useState<string | null>(null)
 
   // Etapa 1: Nome do Curso e Identidade
   const [title, setTitle] = useState('')
   const [slug, setSlug] = useState(courseSlug)
+  // Slug digitado/ajustado à mão deixa de acompanhar o nome automaticamente
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(courseSlug))
   const [description, setDescription] = useState('')
   const [accentColor, setAccentColor] = useState('#6366f1')
   const [fontFamily, setFontFamily] = useState('Inter')
@@ -257,11 +275,42 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   // Blocos MagicAuthor opcionais na landing
   const [magicBlocks, setMagicBlocks] = useState<MagicAuthorBlock[]>([])
 
-  // Modal IA Master e Edição Avançada
+  // Modal IA Master (gerador global da etapa 3)
   const [isIaMasterOpen, setIsIaMasterOpen] = useState(false)
-  const [advancedEditActive, setAdvancedEditActive] = useState(true)
 
-  // Carregar dados existentes
+  // ---------- Consistência nome × slug × descrição ----------
+  const slugSuggestion = slugifyTitle(title)
+  const slugDiverged =
+    Boolean(title.trim()) &&
+    Boolean(slugSuggestion) &&
+    slug.trim() !== slugSuggestion &&
+    currentStep === 1
+  const titleKeys = titleKeywords(title)
+  const descDiverged =
+    titleKeys.length > 0 &&
+    description.trim().length > 20 &&
+    !titleKeys.some((k) => description.toLowerCase().includes(k))
+
+  const applySlugSuggestion = () => {
+    setSlug(slugSuggestion)
+    setSlugManuallyEdited(false)
+    toast({
+      title: 'Slug alinhado ao nome do curso',
+      description: `Agora a rota é /cursos/${slugSuggestion}.`,
+    })
+  }
+
+  const applyDerivedDescription = () => {
+    setDescription(deriveDefaultDescription(title.trim()))
+    toast({
+      title: 'Descrição atualizada a partir do nome do curso',
+      description: 'Revise o texto — você pode editá-lo livremente ou gerar novamente com IA.',
+    })
+  }
+
+  // ---------- IA por seção (Etapa 3 e campos de texto das etapas 1 e 2) ----------
+  const aiCtx = { courseTitle: title || 'Curso Prático', description }
+  // ---------- Carregar dados existentes ----------
   useEffect(() => {
     if (!open) return
     let isMounted = true
@@ -279,7 +328,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
               .collection('courses')
               .getFirstListItem<CourseRecord>(`slug = "${effectiveSlug}"`, { requestKey: null })
           } catch {
-            /* tenta listar */
+            /* tenta customização abaixo */
           }
         }
 
@@ -325,17 +374,17 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
           if (custom.landing_page_config) {
             const lp = custom.landing_page_config
-            if (lp.hero_title) setLandingHeroTitle(lp.hero_title)
-            if (lp.hero_subtitle) setLandingHeroSubtitle(lp.hero_subtitle)
-            if (lp.cta_text) setLandingCtaText(lp.cta_text)
-            if (lp.price_display) setLandingPriceDisplay(lp.price_display)
+            if (lp.hero_title) setLandingHeroTitle(stripMarkdown(lp.hero_title))
+            if (lp.hero_subtitle) setLandingHeroSubtitle(stripMarkdown(lp.hero_subtitle))
+            if (lp.cta_text) setLandingCtaText(stripMarkdown(lp.cta_text))
+            if (lp.price_display) setLandingPriceDisplay(stripMarkdown(lp.price_display))
             if (Array.isArray(lp.highlights) && lp.highlights.length > 0) {
-              setLandingHighlights(lp.highlights)
+              setLandingHighlights(lp.highlights.map((h) => stripMarkdown(h)))
             }
             if (lp.form_config) {
               setFormEnabled(lp.form_config.enabled ?? true)
               if (lp.form_config.title) setFormTitle(lp.form_config.title)
-              if (lp.form_config.description) setFormDesc(lp.form_config.description)
+              if (lp.form_config.description) setFormDesc(stripMarkdown(lp.form_config.description))
               if (lp.form_config.button_text) setFormButtonText(lp.form_config.button_text)
               if (Array.isArray(lp.form_config.fields) && lp.form_config.fields.length > 0) {
                 setFormFields(lp.form_config.fields)
@@ -368,15 +417,16 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
     return () => {
       isMounted = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, courseSlug, initialCourse])
 
   if (!open) return null
 
-  // Salvar persistindo tudo
+  // ---------- Salvar persistindo tudo ----------
   const handleSave = async (publish = false) => {
     try {
       setIsSaving(true)
-      const effectiveSlug = slug.trim() || courseSlug || 'microsoft-word'
+      const effectiveSlug = slugifyTitle(slug.trim()) || slugifyTitle(title) || courseSlug
 
       // 1. Atualizar ou criar registro em `courses`
       let courseRecord: CourseRecord | null = null
@@ -384,6 +434,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
         if (resolvedCourseId) {
           courseRecord = await pb.collection('courses').update<CourseRecord>(resolvedCourseId, {
             title: title.trim(),
+            slug: effectiveSlug,
             description: description.trim(),
             accent_color: accentColor,
             font_family: fontFamily,
@@ -399,6 +450,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
           if (found?.id) {
             courseRecord = await pb.collection('courses').update<CourseRecord>(found.id, {
               title: title.trim(),
+              slug: effectiveSlug,
               description: description.trim(),
               accent_color: accentColor,
               font_family: fontFamily,
@@ -408,7 +460,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
             setResolvedCourseId(found.id)
           } else {
             courseRecord = await pb.collection('courses').create<CourseRecord>({
-              title: title.trim() || 'Microsoft Word',
+              title: title.trim() || 'Curso Prático',
               slug: effectiveSlug,
               description: description.trim(),
               accent_color: accentColor,
@@ -424,12 +476,12 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
         console.warn('Aviso ao persistir tabela courses:', courseErr)
       }
 
-      // 2. Montar objetos de templates e configs
+      // 2. Montar objetos de templates e configs (copy sempre limpa, sem markdown cru)
       const certTemplate: Partial<CourseCertificateTemplate> = {
         titleText: certTitleText,
         instituteName: certInstituteName,
         programSubtitle: `Formação Profissional em ${title.trim()} · Professor IA Treinado`,
-        completionText: certCompletionText,
+        completionText: stripMarkdown(certCompletionText),
         durationHours: Number(certCargaHoraria) || 10,
         colorPreset: certColorPreset,
         showQrCode: true,
@@ -440,7 +492,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
       const idcardTemplate: Partial<CourseIdCardTemplate> = {
         programName: idcardProgramName,
-        instituteSubtitle: idcardSubtitle,
+        instituteSubtitle: stripMarkdown(idcardSubtitle),
         matriculaPrefix: idcardMatriculaPrefix.trim().toUpperCase(),
         turmaName: idcardTurmaName,
         colorPreset: idcardColorPreset,
@@ -453,32 +505,36 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
       }
 
       const onboardingConfig: CourseOnboardingConfig = {
-        welcome_title: onboardingWelcomeTitle,
-        welcome_text: onboardingWelcomeText,
-        steps: onboardingSteps,
+        welcome_title: stripMarkdown(onboardingWelcomeTitle),
+        welcome_text: stripMarkdown(onboardingWelcomeText),
+        steps: onboardingSteps.map((st) => ({
+          ...st,
+          title: stripMarkdown(st.title),
+          desc: stripMarkdown(st.desc),
+        })),
       }
 
       const landingPageConfig: CourseLandingPageConfig = {
-        hero_title: landingHeroTitle,
-        hero_subtitle: landingHeroSubtitle,
-        cta_text: landingCtaText,
-        price_display: landingPriceDisplay,
+        hero_title: stripMarkdown(landingHeroTitle),
+        hero_subtitle: stripMarkdown(landingHeroSubtitle),
+        cta_text: stripMarkdown(landingCtaText),
+        price_display: stripMarkdown(landingPriceDisplay),
         theme_mode: 'moderno',
-        highlights: landingHighlights,
+        highlights: landingHighlights.map((h) => stripMarkdown(h)),
         form_config: {
           enabled: formEnabled,
           title: formTitle,
-          description: formDesc,
+          description: stripMarkdown(formDesc),
           button_text: formButtonText,
           fields: formFields,
         },
         poll_config: {
           enabled: pollEnabled,
           title: pollTitle,
-          question: pollQuestion,
+          question: stripMarkdown(pollQuestion),
           choices: pollChoices,
         },
-        faq_items: faqItems,
+        faq_items: faqItems.map((f) => ({ q: stripMarkdown(f.q), a: stripMarkdown(f.a) })),
         blocks: magicBlocks,
       }
 
@@ -492,8 +548,12 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
       })
 
       toast({
-        title: publish ? 'Curso publicado com sucesso!' : 'Configurações salvas como rascunho!',
-        description: `O curso ${title} foi atualizado com persistência real em courses e course_customizations.`,
+        title: publish
+          ? 'Curso publicado com sucesso!'
+          : `Etapa ${currentStep} salva como rascunho!`,
+        description: publish
+          ? `O curso ${title} ficou ativo e a landing pública /cursos/${effectiveSlug} já mostra os textos editados.`
+          : 'Tudo da etapa foi persistido de verdade (courses + course_customizations).',
       })
 
       if (courseRecord && onSaved) {
@@ -509,6 +569,80 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
     } finally {
       setIsSaving(false)
     }
+  }
+
+  // ---------- Validação por etapa ----------
+  const validateStep = (step: 1 | 2 | 3): string | null => {
+    if (step === 1) {
+      if (!title.trim()) {
+        return 'Informe o Nome Oficial do Curso antes de avançar.'
+      }
+      const cleanSlug = slugifyTitle(slug)
+      if (!cleanSlug) {
+        return 'Informe o Slug da Rota do Curso (ex.: microsoft-word).'
+      }
+      if (slug.trim() !== cleanSlug) {
+        return 'O slug só pode ter letras minúsculas, números e hífens (ex.: microsoft-word).'
+      }
+      if (cleanSlug.length > 60) {
+        return 'O slug está muito longo (máximo de 60 caracteres).'
+      }
+    }
+    if (step === 2) {
+      if (!Number.isFinite(Number(certCargaHoraria)) || Number(certCargaHoraria) <= 0) {
+        return 'Informe uma Carga Horária válida (em horas) para o certificado.'
+      }
+      if (!certCompletionText.trim()) {
+        return 'Escreva o Texto de Conclusão Personalizado do certificado.'
+      }
+      if (!idcardMatriculaPrefix.trim()) {
+        return 'Defina o Prefixo de Matrícula da Carteirinha Digital (ex.: MC-WORD).'
+      }
+    }
+    if (step === 3) {
+      if (!landingHeroTitle.trim()) {
+        return 'O Título Principal da Landing é obrigatório.'
+      }
+      if (/[#>*]{2,}|^\s*>/m.test(landingHeroSubtitle)) {
+        return 'O Subtítulo Explicativo contém markdown cru (###, ** ou >). Gere a copy com IA ou limpe o texto.'
+      }
+      if (!landingCtaText.trim()) {
+        return 'Defina o Texto do Botão Principal (CTA) da landing.'
+      }
+      if (faqItems.some((f) => !f.q.trim() || !f.a.trim())) {
+        return 'Todas as perguntas do FAQ precisam de pergunta e resposta preenchidas.'
+      }
+    }
+    return null
+  }
+
+  /** Avançar etapa com validação (e salvar rascunho da etapa anterior). */
+  const handleAdvance = async () => {
+    const error = validateStep(currentStep)
+    if (error) {
+      setStepError(error)
+      toast({ variant: 'destructive', title: 'Etapa incompleta', description: error })
+      return
+    }
+    setStepError(null)
+    await handleSave(false)
+    setCurrentStep((prev) => Math.min(3, prev + 1) as 1 | 2 | 3)
+  }
+
+  /** Publicar: valida as 3 etapas, marca ✓ no progresso e persiste ativo. */
+  const handlePublish = async () => {
+    for (const step of [1, 2, 3] as const) {
+      const error = validateStep(step)
+      if (error) {
+        setStepError(error)
+        setCurrentStep(step)
+        toast({ variant: 'destructive', title: `Etapa ${step} incompleta`, description: error })
+        return
+      }
+    }
+    setStepError(null)
+    await handleSave(true)
+    setCurrentStep(3)
   }
 
   return (
@@ -536,6 +670,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Fechar wizard"
             className="p-2 text-neutral-400 hover:text-neutral-700 dark:hover:text-white rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
           >
             <X className="w-5 h-5" />
@@ -565,14 +700,16 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 icon: Globe,
               },
             ].map((st) => {
-              const Icon = st.icon
               const isCurrent = currentStep === st.step
               const isDone = currentStep > st.step
               return (
                 <button
                   key={st.step}
                   type="button"
-                  onClick={() => setCurrentStep(st.step as 1 | 2 | 3)}
+                  onClick={() => {
+                    setStepError(null)
+                    setCurrentStep(st.step as 1 | 2 | 3)
+                  }}
                   className={`flex items-center gap-2.5 p-2 rounded-xl text-left transition-all ${
                     isCurrent
                       ? 'bg-violet-600 text-white shadow-md shadow-violet-500/20 font-bold'
@@ -614,6 +751,19 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
         {/* Content Body */}
         <div className="p-6 overflow-y-auto flex-1 space-y-6">
+          {isLoading && (
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              Carregando configurações do curso…
+            </p>
+          )}
+
+          {stepError && (
+            <div className="flex items-start gap-2 p-3 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              <p className="text-xs font-semibold leading-relaxed">{stepError}</p>
+            </div>
+          )}
+
           {/* =========================================================
               ETAPA 1: NOME DO CURSO & IDENTIDADE VISUAL
               ========================================================= */}
@@ -672,55 +822,116 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
               {/* Campos Principais */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                  <Label
+                    htmlFor="wizard-course-title"
+                    className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                  >
                     Nome Oficial do Curso *
                   </Label>
                   <Input
+                    id="wizard-course-title"
                     value={title}
                     onChange={(e) => {
-                      setTitle(e.target.value)
-                      if (!slug || slug === 'microsoft-word') {
-                        setSlug(
-                          e.target.value
-                            .toLowerCase()
-                            .normalize('NFD')
-                            .replace(/[\u0300-\u036f]/g, '')
-                            .replace(/[^a-z0-9]+/g, '-')
-                            .replace(/(^-|-$)/g, ''),
-                        )
+                      const nextTitle = e.target.value
+                      setTitle(nextTitle)
+                      // Deriva o slug do nome automaticamente (a menos que o slug tenha sido editado à mão)
+                      if (!slugManuallyEdited) {
+                        setSlug(slugifyTitle(nextTitle))
                       }
                     }}
                     placeholder="Ex: Microsoft Word"
+                    autoComplete="off"
                     className="h-10 text-sm font-semibold rounded-xl"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                  <Label
+                    htmlFor="wizard-course-slug"
+                    className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                  >
                     Slug da Rota do Curso *
                   </Label>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-neutral-400">/cursos/</span>
                     <Input
+                      id="wizard-course-slug"
                       value={slug}
-                      onChange={(e) => setSlug(e.target.value)}
+                      onChange={(e) => {
+                        setSlug(e.target.value)
+                        setSlugManuallyEdited(true)
+                      }}
                       placeholder="microsoft-word"
+                      autoComplete="off"
                       className="h-10 text-sm font-mono rounded-xl flex-1"
                     />
                   </div>
                 </div>
               </div>
 
+              {/* Aviso de divergência nome × slug */}
+              {slugDiverged && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200">
+                  <p className="text-xs leading-relaxed flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                    O slug atual <strong className="font-mono">{slug}</strong> não corresponde ao
+                    nome do curso. Sugerimos <strong className="font-mono">{slugSuggestion}</strong>
+                    .
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={applySlugSuggestion}
+                    className="h-7 text-[11px] rounded-lg font-bold bg-amber-600 hover:bg-amber-700 text-white shrink-0"
+                  >
+                    Usar slug sugerido
+                  </Button>
+                </div>
+              )}
+
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                  Descrição Curta do Curso
-                </Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor="wizard-course-desc"
+                    className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                  >
+                    Descrição Curta do Curso
+                  </Label>
+                  {canAi && (
+                    <WizardAiButton
+                      compact
+                      section="description"
+                      ctx={aiCtx}
+                      onApply={setDescription}
+                      label="Descrição do curso"
+                    />
+                  )}
+                </div>
                 <Textarea
+                  id="wizard-course-desc"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Ex: Domine o Microsoft Word do zero ao avançado: navegação, edição, estilos, mala direta, formulários e macros VBA com Professor IA Treinado."
                   className="rounded-xl min-h-[85px] text-xs leading-relaxed"
                 />
+                {/* Aviso de divergência nome × descrição */}
+                {descDiverged && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200">
+                    <p className="text-xs leading-relaxed flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                      A descrição atual parece falar de outro curso (não menciona{' '}
+                      <strong>{titleKeys.join(', ')}</strong>).
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={applyDerivedDescription}
+                      className="h-7 text-[11px] rounded-lg font-bold bg-amber-600 hover:bg-amber-700 text-white shrink-0"
+                    >
+                      Derivar do nome
+                    </Button>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -731,6 +942,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
+                      aria-label="Cor de destaque do curso"
                       value={accentColor}
                       onChange={(e) => setAccentColor(e.target.value)}
                       className="w-10 h-10 rounded-xl cursor-pointer border border-neutral-300 dark:border-neutral-700 p-0.5"
@@ -744,10 +956,14 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                  <Label
+                    htmlFor="wizard-font"
+                    className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                  >
                     Família Tipográfica
                   </Label>
                   <select
+                    id="wizard-font"
                     value={fontFamily}
                     onChange={(e) => setFontFamily(e.target.value)}
                     className="w-full h-10 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-3 text-xs font-medium"
@@ -761,13 +977,18 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                  <Label
+                    htmlFor="wizard-cover"
+                    className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                  >
                     URL da Capa Oficial
                   </Label>
                   <Input
+                    id="wizard-cover"
                     value={courseCover}
                     onChange={(e) => setCourseCover(e.target.value)}
                     placeholder="https://img.usecurling.com/p/1280/720?q=..."
+                    type="url"
                     className="h-10 text-xs rounded-xl"
                   />
                 </div>
@@ -781,7 +1002,11 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                     style={{ backgroundColor: accentColor }}
                   >
                     {courseCover ? (
-                      <img src={courseCover} alt="Capa" className="w-full h-full object-cover" />
+                      <img
+                        src={courseCover}
+                        alt="Capa do curso"
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
                       title.slice(0, 2).toUpperCase() || 'CW'
                     )}
@@ -839,10 +1064,14 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                    <Label
+                      htmlFor="cert-horas"
+                      className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                    >
                       Carga Horária (Horas)
                     </Label>
                     <Input
+                      id="cert-horas"
                       type="number"
                       min={1}
                       max={360}
@@ -853,10 +1082,14 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                    <Label
+                      htmlFor="cert-titulo"
+                      className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                    >
                       Título do Documento
                     </Label>
                     <Input
+                      id="cert-titulo"
                       value={certTitleText}
                       onChange={(e) => setCertTitleText(e.target.value)}
                       className="h-9 text-xs rounded-xl"
@@ -864,10 +1097,14 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                    <Label
+                      htmlFor="cert-preset"
+                      className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                    >
                       Preset de Cores
                     </Label>
                     <select
+                      id="cert-preset"
                       value={certColorPreset}
                       onChange={(e) => setCertColorPreset(e.target.value as any)}
                       className="w-full h-9 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2.5 text-xs font-medium"
@@ -881,10 +1118,25 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                    Texto de Conclusão Personalizado
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label
+                      htmlFor="cert-texto"
+                      className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                    >
+                      Texto de Conclusão Personalizado
+                    </Label>
+                    {canAi && (
+                      <WizardAiButton
+                        compact
+                        section="cert_text"
+                        ctx={aiCtx}
+                        onApply={setCertCompletionText}
+                        label="Texto do certificado"
+                      />
+                    )}
+                  </div>
                   <Textarea
+                    id="cert-texto"
                     value={certCompletionText}
                     onChange={(e) => setCertCompletionText(e.target.value)}
                     className="rounded-xl min-h-[60px] text-xs leading-relaxed"
@@ -908,10 +1160,14 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                    <Label
+                      htmlFor="idc-prefixo"
+                      className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                    >
                       Prefixo de Matrícula
                     </Label>
                     <Input
+                      id="idc-prefixo"
                       value={idcardMatriculaPrefix}
                       onChange={(e) => setIdcardMatriculaPrefix(e.target.value.toUpperCase())}
                       placeholder="MC-WORD"
@@ -920,10 +1176,14 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                    <Label
+                      htmlFor="idc-turma"
+                      className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                    >
                       Nome da Turma
                     </Label>
                     <Input
+                      id="idc-turma"
                       value={idcardTurmaName}
                       onChange={(e) => setIdcardTurmaName(e.target.value)}
                       placeholder="Turma Word 2026 - Oficial"
@@ -932,10 +1192,14 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                    <Label
+                      htmlFor="idc-subtitulo"
+                      className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                    >
                       Subtítulo Institucional
                     </Label>
                     <Input
+                      id="idc-subtitulo"
                       value={idcardSubtitle}
                       onChange={(e) => setIdcardSubtitle(e.target.value)}
                       placeholder="Microsoft Word · Aluno Oficial"
@@ -978,20 +1242,39 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                    <Label
+                      htmlFor="onb-titulo"
+                      className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                    >
                       Título de Boas-Vindas
                     </Label>
                     <Input
+                      id="onb-titulo"
                       value={onboardingWelcomeTitle}
                       onChange={(e) => setOnboardingWelcomeTitle(e.target.value)}
                       className="h-9 text-xs rounded-xl"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                      Mensagem de Abertura
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label
+                        htmlFor="onb-mensagem"
+                        className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                      >
+                        Mensagem de Abertura
+                      </Label>
+                      {canAi && (
+                        <WizardAiButton
+                          compact
+                          section="onboarding_welcome"
+                          ctx={aiCtx}
+                          onApply={setOnboardingWelcomeText}
+                          label="Mensagem de boas-vindas"
+                        />
+                      )}
+                    </div>
                     <Input
+                      id="onb-mensagem"
                       value={onboardingWelcomeText}
                       onChange={(e) => setOnboardingWelcomeText(e.target.value)}
                       className="h-9 text-xs rounded-xl"
@@ -1018,6 +1301,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                             setOnboardingSteps(next)
                           }}
                           placeholder="Título do passo"
+                          aria-label={`Título do passo ${idx + 1}`}
                           className="h-8 text-xs font-bold rounded-lg"
                         />
                         <Input
@@ -1028,6 +1312,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                             setOnboardingSteps(next)
                           }}
                           placeholder="Descrição do passo"
+                          aria-label={`Descrição do passo ${idx + 1}`}
                           className="h-8 text-xs rounded-lg"
                         />
                       </div>
@@ -1037,6 +1322,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                           onClick={() => {
                             setOnboardingSteps((prev) => prev.filter((_, i) => i !== idx))
                           }}
+                          aria-label={`Remover passo ${idx + 1}`}
                           className="text-neutral-400 hover:text-red-600 p-1 rounded-lg"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1050,7 +1336,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
           )}
 
           {/* =========================================================
-              ETAPA 3: LANDING PAGE AVANÇADA (Formulários + Enquete + MagicAuthor)
+              ETAPA 3: LANDING PAGE AVANÇADA (Formulários + Enquete + IA por seção)
               ========================================================= */}
           {currentStep === 3 && (
             <div className="space-y-6 animate-in fade-in-50 duration-150">
@@ -1059,13 +1345,13 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 <div className="text-xs text-neutral-700 dark:text-violet-200 leading-relaxed">
                   <strong>Etapa 3 de 3:</strong> Construa a landing page profissional do curso com
                   opção de <strong>Formulário de Inscrição/Captação</strong> (salva em
-                  checkout_leads),
-                  <strong>Enquete Interativa</strong> (vota em poll_votes) e{' '}
-                  <strong>Destaques & FAQ</strong>.
+                  checkout_leads), <strong>Enquete Interativa</strong> (vota em poll_votes) e{' '}
+                  <strong>Destaques & FAQ</strong>. Cada seção tem seu próprio botão de gerar copy
+                  com IA (texto puro, sem markdown).
                 </div>
               </div>
 
-              {/* Barra de Edição Avançada & IA Master */}
+              {/* Barra de Edição Avançada & IA Master global */}
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/20">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-white/20 backdrop-blur-sm">
@@ -1081,13 +1367,13 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                       </Badge>
                     </div>
                     <p className="text-xs text-violet-100">
-                      Gere copies de alta conversão por IA, edite inline e personalize cada seção do
-                      curso.
+                      Gere copies de alta conversão por IA em cada seção abaixo, edite inline e
+                      personalize tudo do curso.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                {canAi && (
                   <Button
                     type="button"
                     onClick={() => setIsIaMasterOpen(true)}
@@ -1096,7 +1382,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                     <Wand2 className="w-3.5 h-3.5" />
                     Gerar Copy com IA Master
                   </Button>
-                </div>
+                )}
               </div>
 
               {/* Seção Hero */}
@@ -1118,10 +1404,25 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                      Título Principal da Landing
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label
+                        htmlFor="lp-hero-title"
+                        className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                      >
+                        Título Principal da Landing
+                      </Label>
+                      {canAi && (
+                        <WizardAiButton
+                          compact
+                          section="hero_title"
+                          ctx={aiCtx}
+                          onApply={setLandingHeroTitle}
+                          label="Título da landing"
+                        />
+                      )}
+                    </div>
                     <Input
+                      id="lp-hero-title"
                       value={landingHeroTitle}
                       onChange={(e) => setLandingHeroTitle(e.target.value)}
                       className="h-9 text-xs rounded-xl"
@@ -1129,10 +1430,25 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                      Texto do Botão Principal (CTA)
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label
+                        htmlFor="lp-cta"
+                        className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                      >
+                        Texto do Botão Principal (CTA)
+                      </Label>
+                      {canAi && (
+                        <WizardAiButton
+                          compact
+                          section="cta_text"
+                          ctx={aiCtx}
+                          onApply={setLandingCtaText}
+                          label="Texto do botão CTA"
+                        />
+                      )}
+                    </div>
                     <Input
+                      id="lp-cta"
                       value={landingCtaText}
                       onChange={(e) => setLandingCtaText(e.target.value)}
                       className="h-9 text-xs rounded-xl"
@@ -1142,10 +1458,25 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                      Subtítulo Explicativo
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label
+                        htmlFor="lp-hero-sub"
+                        className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                      >
+                        Subtítulo Explicativo
+                      </Label>
+                      {canAi && (
+                        <WizardAiButton
+                          compact
+                          section="hero_subtitle"
+                          ctx={aiCtx}
+                          onApply={setLandingHeroSubtitle}
+                          label="Subtítulo explicativo"
+                        />
+                      )}
+                    </div>
                     <Textarea
+                      id="lp-hero-sub"
                       value={landingHeroSubtitle}
                       onChange={(e) => setLandingHeroSubtitle(e.target.value)}
                       className="rounded-xl min-h-[60px] text-xs leading-relaxed"
@@ -1153,10 +1484,25 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                      Texto de Preço / Oferta
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label
+                        htmlFor="lp-preco"
+                        className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                      >
+                        Texto de Preço / Oferta
+                      </Label>
+                      {canAi && (
+                        <WizardAiButton
+                          compact
+                          section="price_display"
+                          ctx={aiCtx}
+                          onApply={setLandingPriceDisplay}
+                          label="Texto de preço/oferta"
+                        />
+                      )}
+                    </div>
                     <Input
+                      id="lp-preco"
                       value={landingPriceDisplay}
                       onChange={(e) => setLandingPriceDisplay(e.target.value)}
                       placeholder="100% Gratuito na Comunidade"
@@ -1170,9 +1516,19 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
                 {/* Destaques / Benefícios */}
                 <div className="space-y-2 pt-2">
-                  <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                    Destaques do Curso (Checklist visual da Landing)
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                      Destaques do Curso (Checklist visual da Landing)
+                    </Label>
+                    {canAi && (
+                      <WizardAiButton
+                        section="highlights"
+                        ctx={aiCtx}
+                        onApply={(t) => setLandingHighlights(parseHighlights(t))}
+                        label="Gerar destaques com IA"
+                      />
+                    )}
+                  </div>
                   <div className="space-y-1.5">
                     {landingHighlights.map((hl, idx) => (
                       <div
@@ -1188,6 +1544,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                           onClick={() =>
                             setLandingHighlights((prev) => prev.filter((_, i) => i !== idx))
                           }
+                          aria-label={`Remover destaque ${idx + 1}`}
                           className="text-neutral-400 hover:text-red-500"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1201,6 +1558,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                       value={newHighlightInput}
                       onChange={(e) => setNewHighlightInput(e.target.value)}
                       placeholder="Adicionar novo benefício de destaque..."
+                      aria-label="Novo benefício de destaque"
                       className="h-8 text-xs rounded-lg flex-1"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && newHighlightInput.trim()) {
@@ -1257,20 +1615,28 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   <div className="space-y-3 pt-2">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                        <Label
+                          htmlFor="form-titulo"
+                          className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                        >
                           Título do Formulário
                         </Label>
                         <Input
+                          id="form-titulo"
                           value={formTitle}
                           onChange={(e) => setFormTitle(e.target.value)}
                           className="h-8 text-xs rounded-lg"
                         />
                       </div>
                       <div className="space-y-1 sm:col-span-2">
-                        <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                        <Label
+                          htmlFor="form-botao"
+                          className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                        >
                           Texto do Botão de Envio
                         </Label>
                         <Input
+                          id="form-botao"
                           value={formButtonText}
                           onChange={(e) => setFormButtonText(e.target.value)}
                           className="h-8 text-xs rounded-lg"
@@ -1307,6 +1673,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                                   onClick={() =>
                                     setFormFields((prev) => prev.filter((_, i) => i !== fIdx))
                                   }
+                                  aria-label={`Remover campo ${f.label}`}
                                   className="text-neutral-400 hover:text-red-500 p-1"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1374,20 +1741,39 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                   <div className="space-y-3 pt-2">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                        <Label
+                          htmlFor="poll-titulo"
+                          className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                        >
                           Título da Enquete
                         </Label>
                         <Input
+                          id="poll-titulo"
                           value={pollTitle}
                           onChange={(e) => setPollTitle(e.target.value)}
                           className="h-8 text-xs rounded-lg"
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
-                          Pergunta da Turma
-                        </Label>
+                        <div className="flex items-center justify-between gap-2">
+                          <Label
+                            htmlFor="poll-pergunta"
+                            className="text-xs font-bold text-neutral-700 dark:text-neutral-300"
+                          >
+                            Pergunta da Turma
+                          </Label>
+                          {canAi && (
+                            <WizardAiButton
+                              compact
+                              section="poll_question"
+                              ctx={aiCtx}
+                              onApply={setPollQuestion}
+                              label="Pergunta da enquete"
+                            />
+                          )}
+                        </div>
                         <Input
+                          id="poll-pergunta"
                           value={pollQuestion}
                           onChange={(e) => setPollQuestion(e.target.value)}
                           className="h-8 text-xs rounded-lg font-bold"
@@ -1412,6 +1798,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                                 next[cIdx] = { ...next[cIdx], text: e.target.value }
                                 setPollChoices(next)
                               }}
+                              aria-label={`Opção de voto ${cIdx + 1}`}
                               className="h-8 text-xs rounded-lg flex-1"
                             />
                             {pollChoices.length > 2 && (
@@ -1420,6 +1807,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                                 onClick={() =>
                                   setPollChoices((prev) => prev.filter((_, i) => i !== cIdx))
                                 }
+                                aria-label={`Remover opção de voto ${cIdx + 1}`}
                                 className="text-neutral-400 hover:text-red-500 p-1"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1487,7 +1875,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                       key={idx}
                       className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl border border-neutral-200 dark:border-neutral-700 space-y-2 text-xs"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
                         <Input
                           value={faq.q}
                           onChange={(e) => {
@@ -1496,11 +1884,27 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                             setFaqItems(next)
                           }}
                           placeholder="Pergunta"
+                          aria-label={`Pergunta do FAQ ${idx + 1}`}
                           className="h-8 text-xs font-bold rounded-lg flex-1"
                         />
+                        {canAi && (
+                          <WizardAiButton
+                            compact
+                            section="faq_answer"
+                            ctx={aiCtx}
+                            questionHint={faq.q}
+                            onApply={(t) => {
+                              const next = [...faqItems]
+                              next[idx] = { ...next[idx], a: t }
+                              setFaqItems(next)
+                            }}
+                            label={`Resposta do FAQ ${idx + 1}`}
+                          />
+                        )}
                         <button
                           type="button"
                           onClick={() => setFaqItems((prev) => prev.filter((_, i) => i !== idx))}
+                          aria-label={`Remover FAQ ${idx + 1}`}
                           className="text-neutral-400 hover:text-red-500 p-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1514,6 +1918,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                           setFaqItems(next)
                         }}
                         placeholder="Resposta"
+                        aria-label={`Resposta do FAQ ${idx + 1}`}
                         className="rounded-lg min-h-[50px] text-xs"
                       />
                     </div>
@@ -1532,7 +1937,10 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setCurrentStep((prev) => (prev - 1) as 1 | 2 | 3)}
+                onClick={() => {
+                  setStepError(null)
+                  setCurrentStep((prev) => (prev - 1) as 1 | 2 | 3)
+                }}
                 className="rounded-xl text-xs font-bold"
               >
                 <ChevronLeft className="w-4 h-4 mr-1" />
@@ -1568,7 +1976,8 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setCurrentStep((prev) => (prev + 1) as 1 | 2 | 3)}
+                disabled={isSaving}
+                onClick={handleAdvance}
                 className="rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-500/20"
               >
                 <span>Avançar</span>
@@ -1579,7 +1988,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 type="button"
                 size="sm"
                 disabled={isSaving}
-                onClick={() => handleSave(true)}
+                onClick={handlePublish}
                 className="rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white shadow-md shadow-pink-500/20"
               >
                 <CheckCircle2 className="w-4 h-4 mr-1.5" />
@@ -1590,7 +1999,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
         </div>
       </div>
 
-      {/* Modal IA Master com Preview Editável */}
+      {/* Modal IA Master com Preview Editável (gerador global da landing) */}
       <IaMasterAssistantModal
         open={isIaMasterOpen}
         onOpenChange={setIsIaMasterOpen}
@@ -1600,9 +2009,10 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
         title="IA Master · Gerador de Página de Vendas"
         description="Gere uma copy irresistível para a landing page do curso. Você pode editar o texto antes de aplicar."
         onApply={(refined) => {
-          // Extrair possíveis partes ou aplicar no subtítulo / destaques
-          const lines = refined.split('\n').filter((l) => l.trim().length > 0)
-          const firstLine = lines[0] ? lines[0].replace(/^[#*🚀👉✨]+\s*/, '').trim() : ''
+          // Toda copy que entra passa por limpeza de markdown (texto puro)
+          const clean = stripMarkdown(refined)
+          const lines = clean.split('\n').filter((l) => l.trim().length > 0)
+          const firstLine = lines[0] ? lines[0].trim() : ''
           if (firstLine && firstLine.length < 80) {
             setLandingHeroTitle(firstLine)
           }
