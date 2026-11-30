@@ -48,20 +48,13 @@ function readCentralDirectory(data: Uint8Array): Map<string, ZipEntry> {
 }
 
 async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+  const copy = new Uint8Array(compressed.byteLength)
+  copy.set(compressed)
+  const stream = new Blob([copy.buffer])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
   const buffer = await new Response(stream).arrayBuffer()
   return new Uint8Array(buffer)
-}
-
-async function readZipFile(data: Uint8Array, entry: ZipEntry): Promise<string | null> {
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
-  const lho = entry.localHeaderOffset
-  if (lho + 30 > data.length || view.getUint32(lho, true) !== 0x04034b50) return null
-  const nameLen = view.getUint16(lho + 26, true)
-  const extraLen = view.getUint16(lho + 28, true)
-  const dataStart = lho + 30 + nameLen + extraLen
-  const slice = data.subarray(dataStart, dataStart + entry.compressedSize_alternative)
-  return null
 }
 
 function decodeText(bytes: Uint8Array): string {

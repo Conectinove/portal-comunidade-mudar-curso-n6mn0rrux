@@ -98,8 +98,14 @@ export function ImportarUsuariosModal({
         const text = await file.text()
         matrix = parseCsv(text)
       } else if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
-        const buffer = await file.arrayBuffer()
-        matrix = await parseXlsx(buffer)
+        const buffer = new Uint8Array(await file.arrayBuffer())
+        const result = await parseXlsx(buffer)
+        if (result.error) {
+          setFileError(result.error)
+          setParsing(false)
+          return
+        }
+        matrix = result.matrix
       } else {
         setFileError('Formato não suportado. Envie um arquivo CSV ou XLSX.')
         setParsing(false)
