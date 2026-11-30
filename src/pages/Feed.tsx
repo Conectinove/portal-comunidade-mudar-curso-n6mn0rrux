@@ -104,8 +104,7 @@ export default function Feed() {
   const [savedPosts, setSavedPosts] = useState<PostRecord[]>([])
   const [loadingSaved, setLoadingSaved] = useState(false)
 
-  // Filtros de busca avançados
-  const [searchQuery, setSearchQuery] = useState('')
+  // Filtros de busca avançados (o valor da busca vive em searchFilters.query)
   const [activeAiInterpretation, setActiveAiInterpretation] = useState<FeedAiInterpretation | null>(
     null,
   )
@@ -1205,7 +1204,6 @@ export default function Feed() {
                         mediaOnly: false,
                         typeChip: 'all',
                       })
-                      setSearchQuery('')
                       setSortBy('melhores')
                     }}
                     className="h-9 min-h-[44px] rounded-full text-xs font-black text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:text-violet-400 dark:hover:bg-white/5 gap-1.5"
@@ -1458,7 +1456,6 @@ export default function Feed() {
                       <Button
                         type="button"
                         onClick={() => {
-                          setSearchQuery('')
                           setSearchFilters({
                             query: '',
                             period: 'all',

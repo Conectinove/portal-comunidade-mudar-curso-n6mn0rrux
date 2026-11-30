@@ -487,10 +487,10 @@ Header: Authorization: Bearer SEU_TOKEN`}
           </TabsContent>
           <TabsContent value="vscode" className="mt-3 space-y-2 text-xs text-muted-foreground">
             <p>
-              Adicione ao <code className="font-mono">.vscode/mcp.json</code>:
+              Adicione ao arquivo <code className="font-mono">.vscode/mcp.json</code> na raiz do
+              projeto:
             </p>
-            .vscode/mcp.json
-            <pre className="overflow-x-auto rounded-xl bg-violet-50/60 p-3 font-mono text[11px] text-foreground dark:bg-violet-950/30">
+            <pre className="overflow-x-auto rounded-xl bg-violet-50/60 p-3 font-mono text-[11px] text-foreground dark:bg-violet-950/30">
               {`{
   "servers": {
     "mudar-curso": {
@@ -510,9 +510,9 @@ Header: Authorization: Bearer SEU_TOKEN`}
               Em Configurações → Developer → Edit Config, edite
               <code className="mx-1 font-mono">claude_desktop_config.json</code>:
             </p>
-            <pre className="overflow-x-auto rounded-xl bg-violet-50/60 p-3 font-mono text[11px] text-foreground dark:bg-violet-950/30">
+            <pre className="overflow-x-auto rounded-xl bg-violet-50/60 p-3 font-mono text-[11px] text-foreground dark:bg-violet-950/30">
               {`{
-  "mcpServers": {
+   "mcpServers": {
     "mudar-curso": {
       "url": "${MCP_SERVER_URL}",
       "headers": {
@@ -557,8 +557,15 @@ Header: Authorization: Bearer SEU_TOKEN`}
             <Button variant="outline" onClick={() => setCreating(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleCreate} disabled={!newName.trim()}>
-              Criar token
+            <Button onClick={handleCreate} disabled={!newName.trim() || creating}>
+              {creating ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  Criando…
+                </>
+              ) : (
+                'Criar token'
+              )}
             </Button>
           </div>
         </DialogContent>

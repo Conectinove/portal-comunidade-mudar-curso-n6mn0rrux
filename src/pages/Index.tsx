@@ -10,7 +10,6 @@ import {
   ChevronRight,
   CircleCheck,
   Compass,
-  Download,
   FileDown,
   FileText,
   Flame,
@@ -24,8 +23,6 @@ import {
   MessageSquareText,
   Palette,
   PartyPopper,
-  Settings2,
-  Share2,
   ShieldCheck,
   Sliders,
   SlidersHorizontal,
@@ -41,7 +38,6 @@ import {
   Pencil,
   LoaderCircle,
   Newspaper,
-  Keyboard,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'

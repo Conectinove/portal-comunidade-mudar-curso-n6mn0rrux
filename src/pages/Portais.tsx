@@ -48,6 +48,7 @@ import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantMod
 import { PortaisStatsDashboard } from '@/components/portais/PortaisStatsDashboard'
 import { PortalItemCommentsModal } from '@/components/portais/PortalItemCommentsModal'
 import { countPortalCommentsByItem } from '@/services/portalCommentsService'
+import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 
 interface PortalCardItem {
   id: string
@@ -575,8 +576,15 @@ export const Portais: React.FC = () => {
 
       {/* CONTEÚDO PRINCIPAL DO HUB ORGANIZADO EM SEÇÕES */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 space-y-14">
+        {/* SKELETON ENQUANTO A CONFIGURAÇÃO DO HUB CARREGA */}
+        {isLoadingConfig && (
+          <section aria-label="Carregando configuração do hub de portais" className="space-y-4">
+            <SkeletonCardRows rows={6} />
+          </section>
+        )}
+
         {/* SEÇÃO 0: DASHBOARD DE ESTATÍSTICAS (ADMIN MASTER) */}
-        {isAdminMaster && (
+        {!isLoadingConfig && isAdminMaster && (
           <section className="space-y-4" aria-label="Estatísticas dos portais">
             <div className="flex items-center gap-2">
               <span className="p-1.5 rounded-lg bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400">
@@ -591,7 +599,8 @@ export const Portais: React.FC = () => {
         )}
 
         {/* SEÇÃO 1: PORTAIS DE VENDAS & CAMPANHAS ATIVAS */}
-        {(selectedCategory === 'todos' || selectedCategory === 'vendas') &&
+        {!isLoadingConfig &&
+          (selectedCategory === 'todos' || selectedCategory === 'vendas') &&
           vendasCards.length > 0 && (
             <section className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-zinc-200/70 dark:border-zinc-800 pb-3">
@@ -639,7 +648,8 @@ export const Portais: React.FC = () => {
           )}
 
         {/* SEÇÃO 2: PÁGINAS INCORPORADAS (EMBED) */}
-        {(selectedCategory === 'todos' || selectedCategory === 'embed') &&
+        {!isLoadingConfig &&
+          (selectedCategory === 'todos' || selectedCategory === 'embed') &&
           (embedsCards.length > 0 || (isAdminMaster && isAdvancedEditMode)) && (
             <section className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-zinc-200/70 dark:border-zinc-800 pb-3">
@@ -722,7 +732,8 @@ export const Portais: React.FC = () => {
           )}
 
         {/* SEÇÃO 3: EXPLORAR CATÁLOGO & COMUNIDADE */}
-        {(selectedCategory === 'todos' || selectedCategory === 'catalogo') &&
+        {!isLoadingConfig &&
+          (selectedCategory === 'todos' || selectedCategory === 'catalogo') &&
           catalogoCards.length > 0 && (
             <section className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-zinc-200/70 dark:border-zinc-800 pb-3">
@@ -770,7 +781,7 @@ export const Portais: React.FC = () => {
           )}
 
         {/* NENHUM RESULTADO NA BUSCA */}
-        {filteredCards.length === 0 && (
+        {!isLoadingConfig && filteredCards.length === 0 && (
           <div className="p-12 text-center rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 space-y-3">
             <Search className="w-10 h-10 mx-auto text-zinc-400" />
             <h3 className="text-base font-bold text-zinc-800 dark:text-zinc-200">

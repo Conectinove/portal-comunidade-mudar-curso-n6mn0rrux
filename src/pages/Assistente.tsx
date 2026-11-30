@@ -101,8 +101,10 @@ export default function Assistente() {
           ),
       })
       const nextConversation = response.headers.get('X-Conversation-Id') || result.conversation_id
-      setConversationId(nextConversation)
-      sessionStorage.setItem('assistente-conversa', nextConversation)
+      if (nextConversation) {
+        setConversationId(nextConversation)
+        sessionStorage.setItem('assistente-conversa', nextConversation)
+      }
       const saved = await saveAssistantMessage(result.content)
       setMessages((items) => items.map((item) => (item.id === assistantId ? saved : item)))
     } catch (error) {
