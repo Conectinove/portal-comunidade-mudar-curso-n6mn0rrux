@@ -65,6 +65,32 @@ export const mcpTokensService = {
 /** URL pública do servidor MCP do portal — sempre a mesma base do backend PocketBase em uso. */
 export const MCP_SERVER_URL = `${pocketbase.baseUrl}/backend/v1/mcp`
 
+/** Endpoint de chat do assistente nativo do portal (Donna) — hook assistant_chat.js. */
+export const ASSISTANT_CHAT_URL = `${pocketbase.baseUrl}/backend/v1/assistant/chat`
+
+/** Metadados do conector MCP — todos derivam da MESMA MCP_SERVER_URL (nada hardcoded). */
+export const MCP_SERVER_NAME = 'mudar-curso'
+export const MCP_SERVER_DISPLAY_NAME = 'Mudar Curso'
+export const MCP_TRANSPORT = 'http'
+export const MCP_PROTOCOL_VERSION = '2025-06-18'
+
+/** Exemplo de configuração JSON do conector (ChatGPT/Claude Desktop). */
+export const MCP_CONNECTOR_EXAMPLE = {
+  name: MCP_SERVER_DISPLAY_NAME,
+  transport: MCP_TRANSPORT,
+  url: MCP_SERVER_URL,
+  description: 'Ações e dados da plataforma Mudar Curso via MCP.',
+}
+
+/** Bloco de variáveis de ambiente pronto para copiar. */
+export const MCP_ENV_EXAMPLE = [
+  `MCP_SERVER_URL=${MCP_SERVER_URL}`,
+  `MCP_SERVER_NAME=${MCP_SERVER_NAME}`,
+  `MCP_SERVER_DISPLAY_NAME="${MCP_SERVER_DISPLAY_NAME}"`,
+  `MCP_TRANSPORT=${MCP_TRANSPORT}`,
+  `MCP_PROTOCOL_VERSION=${MCP_PROTOCOL_VERSION}`,
+].join('\n')
+
 /** Catálogo das ferramentas expostas pelo servidor MCP (para a UI). */
 export interface McpToolInfo {
   name: string

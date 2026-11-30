@@ -25,9 +25,8 @@ import { AccessDenied } from '@/components/common/AccessDenied'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { McpConnectionTester } from '@/components/community/McpConnectionTester'
-import { ASSISTANT_CHAT_URL } from '@/lib/mcpTokensService'
-import { Link } from 'react-router-dom'
 import {
   Dialog,
   DialogContent,
@@ -37,7 +36,16 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { mcpTokensService, MCP_SERVER_URL, MCP_TOOLS } from '@/lib/mcpTokensService'
+import {
+  mcpTokensService,
+  MCP_CONNECTOR_EXAMPLE,
+  MCP_ENV_EXAMPLE,
+  MCP_PROTOCOL_VERSION,
+  MCP_SERVER_NAME,
+  MCP_SERVER_URL,
+  MCP_TOOLS,
+  MCP_TRANSPORT,
+} from '@/lib/mcpTokensService'
 import type { McpTokenCreated, McpTokenItem } from '@/lib/mcpTokensService'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 
@@ -161,17 +169,130 @@ export default function Autorizacoes() {
         </p>
       </div>
 
-      {/* Servidor MCP */}
+      {/* Conecte um assistente de IA a este app */}
       <section className="rounded-2xl border border-violet-100 bg-card p-5 dark:border-violet-900/50">
-        <h2 className="text-base font-black text-foreground">Servidor MCP</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Endereço do servidor MCP do Mudar Curso — use este endpoint no seu assistente.
-        </p>
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <code className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-violet-100 bg-violet-50/60 px-3 py-2 text-xs font-bold text-foreground dark:border-violet-900/50 dark:bg-violet-950/30">
-            {MCP_SERVER_URL}
-          </code>
-          <CopyButton text={MCP_SERVER_URL} label="Copiar" />
+        <div className="flex items-start gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-md">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-black text-foreground">
+              Conecte um assistente de IA a este app
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Cole o endereço abaixo dentro do ChatGPT ou do Claude e o assistente poderá agir
+              dentro desta plataforma em seu nome — igual a um plugin oficial.
+            </p>
+          </div>
+        </div>
+
+        {/* Endereço do servidor MCP */}
+        <div className="mt-4 space-y-1.5">
+          <Label htmlFor="mcp-server-url" className="text-xs font-bold text-foreground">
+            Endereço do servidor MCP
+          </Label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Input
+              id="mcp-server-url"
+              readOnly
+              value={MCP_SERVER_URL}
+              className="min-w-0 flex-1 overflow-x-auto font-mono text-xs font-bold"
+              aria-describedby="mcp-server-url-help"
+            />
+            <CopyButton text={MCP_SERVER_URL} label="Copiar" />
+          </div>
+          <p id="mcp-server-url-help" className="text-[11px] text-muted-foreground">
+            {MCP_SERVER_NAME} · transporte {MCP_TRANSPORT} · protocolo MCP {MCP_PROTOCOL_VERSION}
+          </p>
+        </div>
+
+        <McpConnectionTester createdToken={created?.token ?? null} />
+
+        {/* Passo a passo */}
+        <Tabs defaultValue="chatgpt" className="mt-5">
+          <TabsList className="flex-wrap">
+            <TabsTrigger value="chatgpt" className="gap-1.5">
+              <Terminal className="h-3.5 w-3.5" /> ChatGPT
+            </TabsTrigger>
+            <TabsTrigger value="claude" className="gap-1.5">
+              <Bot className="h-3.5 w-3.5" /> Claude
+            </TabsTrigger>
+            <TabsTrigger value="json" className="gap-1.5">
+              <Plug className="h-3.5 w-3.5" /> Configuração JSON
+            </TabsTrigger>
+            <TabsTrigger value="env" className="gap-1.5">
+              <KeyRound className="h-3.5 w-3.5" /> Variáveis de ambiente
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="chatgpt" className="mt-3 space-y-2 text-xs text-muted-foreground">
+            <p className="font-bold text-foreground">Passo a passo no ChatGPT:</p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>
+                Ative o modo Desenvolvedor: Configurações → Aplicativos e Conectores → Avançado →
+                Modo de desenvolvedor.
+              </li>
+              <li>
+                Volte em Aplicativos e Conectores, clique em <strong>+ sources</strong> e depois em{' '}
+                <strong>Connect more</strong>.
+              </li>
+              <li>
+                Nomeie o conector (ex.: <code className="font-mono">Mudar Curso</code>), cole o
+                endereço acima e autorize.
+              </li>
+            </ol>
+            <p>
+              Depois de autorizar, o ChatGPT consegue usar as ferramentas listadas na seção “O que
+              um assistente pode fazer”.
+            </p>
+          </TabsContent>
+          <TabsContent value="claude" className="mt-3 space-y-2 text-xs text-muted-foreground">
+            <p className="font-bold text-foreground">Passo a passo no Claude:</p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>
+                Ative o modo Desenvolvedor: Configurações → Desenvolvedor → Modo de desenvolvedor.
+              </li>
+              <li>
+                Em Conectores, clique em <strong>+ sources</strong> e depois em{' '}
+                <strong>Connect more</strong>.
+              </li>
+              <li>
+                Nomeie o conector (ex.: <code className="font-mono">Mudar Curso</code>), escolha o
+                transporte HTTP, cole o endereço acima e autorize.
+              </li>
+            </ol>
+            <p>Claude pede um token: gere um aqui mesmo, na seção Tokens abaixo.</p>
+          </TabsContent>
+          <TabsContent value="json" className="mt-3 space-y-2 text-xs text-muted-foreground">
+            <p>Configuração equivalente do conector (por exemplo, no Claude Desktop):</p>
+            <pre className="overflow-x-auto rounded-xl bg-violet-50/60 p-3 font-mono text-[11px] text-foreground dark:bg-violet-950/30">
+              {JSON.stringify(MCP_CONNECTOR_EXAMPLE, null, 2)}
+            </pre>
+          </TabsContent>
+          <TabsContent value="env" className="mt-3 space-y-2 text-xs text-muted-foreground">
+            <p>Variáveis de ambiente para ferramentas de linha de comando e CI:</p>
+            <pre className="overflow-x-auto rounded-xl bg-violet-50/60 p-3 font-mono text-[11px] text-foreground dark:bg-violet-950/30">
+              {MCP_ENV_EXAMPLE}
+            </pre>
+          </TabsContent>
+        </Tabs>
+
+        {/* Solução de problemas */}
+        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900/40 dark:bg-amber-950/20">
+          <h3 className="text-xs font-black text-foreground">Solução de problemas</h3>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">
+            <li>
+              <strong className="text-foreground">CORS ao testar do navegador:</strong> é esperado —
+              o browser bloqueia o handshake direto; o ChatGPT e o Claude não passam por CORS.
+            </li>
+            <li>
+              <strong className="text-foreground">401 sem token:</strong> servidor no ar e pedindo
+              autenticação — gere um token na seção Tokens desta página.
+            </li>
+            <li>
+              <strong className="text-foreground">Token inválido após revogar:</strong> recrie o
+              token e reconecte o conector no assistente.
+            </li>
+          </ul>
         </div>
       </section>
 
