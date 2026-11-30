@@ -299,12 +299,12 @@ function CentralEntryButton({
   }
 
   return (
-    <a
-      href={entry.href ?? '/'}
+    <Link
+      to={entry.href ?? '/'}
       className="group block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
     >
       {inner}
-    </a>
+    </Link>
   )
 }
 
