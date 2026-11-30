@@ -196,7 +196,10 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
 
       if (editingPage.id) {
         await updatePortalCustomPage(editingPage.id, payload)
-        toast({ title: 'Página atualizada!', description: `/${slug} foi salva com sucesso.` })
+        toast({
+          title: 'Página atualizada!',
+          description: `/paginas/${slug} foi salva com sucesso.`,
+        })
       } else {
         await createPortalCustomPage({ ...payload, status: 'draft' })
         toast({
@@ -212,7 +215,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
       toast({
         title: isConflict ? 'Endereço já em uso' : 'Erro ao salvar página',
         description: isConflict
-          ? `O endereço /${slug} já está ocupado por outra página. Escolha outro.`
+          ? `O endereço /paginas/${slug} já está ocupado por outra página. Escolha outro.`
           : err?.message || 'Falha ao persistir a página personalizada.',
         variant: 'destructive',
       })
@@ -229,7 +232,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
         title: nextStatus === 'published' ? 'Página publicada!' : 'Página despublicada',
         description:
           nextStatus === 'published'
-            ? `A página agora está acessível em /${page.slug}`
+            ? `A página agora está acessível em /paginas/${page.slug}`
             : 'A página voltou para rascunho e não é mais acessível publicamente.',
       })
       await load()
@@ -246,7 +249,10 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
     if (!window.confirm(`Excluir definitivamente a página "${page.name}" (/${page.slug})?`)) return
     try {
       await deletePortalCustomPage(page.id)
-      toast({ title: 'Página excluída', description: `/${page.slug} foi removida do portal.` })
+      toast({
+        title: 'Página excluída',
+        description: `/paginas/${page.slug} foi removida do portal.`,
+      })
       await load()
     } catch (err: any) {
       toast({
@@ -407,7 +413,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                   </Button>
                 )}
                 <a
-                  href={`/${page.slug}`}
+                  href={`/paginas/${page.slug}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center h-8 px-2 text-[11px] font-bold text-violet-700 dark:text-violet-300 hover:underline"
@@ -602,7 +608,8 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                 <Rocket className="w-3.5 h-3.5 mt-0.5 shrink-0 text-violet-600" />
                 <span>
                   A página nasce como <strong>rascunho</strong>. Use o toggle na lista para publicar
-                  e torná-la acessível em <code className="font-mono">/{editingPage.slug}</code>.
+                  e torná-la acessível em{' '}
+                  <code className="font-mono">/paginas/{editingPage.slug}</code>.
                 </span>
               </div>
             </div>

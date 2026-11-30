@@ -111,6 +111,7 @@ function RouteTitleManager() {
     else if (path.startsWith('/portfolio/')) defaultTitle = `Portfólio Profissional · ${brand}`
     else if (path.startsWith('/p/') || path.startsWith('/comunidade/post/'))
       defaultTitle = `Artigo · ${brand}`
+    else if (path.startsWith('/paginas/')) defaultTitle = `Página · ${brand}`
     else if (path.startsWith('/validar-contrato') || path.startsWith('/contrato/validar'))
       defaultTitle = `Validação de Contrato · ${brand}`
     else if (path.startsWith('/assinar-contrato') || path.startsWith('/contrato/assinar'))
@@ -226,6 +227,7 @@ const CentralPostsList = lazy(() => import('@/pages/CentralPostsList'))
 const CentralPostAdvancedEditor = lazy(() => import('@/pages/CentralPostAdvancedEditor'))
 const CentralPostPublicView = lazy(() => import('@/pages/CentralPostPublicView'))
 const CentralPlaceholderPage = lazy(() => import('@/pages/CentralPlaceholderPage'))
+const PortalCustomPagePublicView = lazy(() => import('@/pages/PortalCustomPagePublicView'))
 const ConsultorPage = lazy(() => import('@/pages/Consultor'))
 const StudentOnboarding = lazy(() => import('@/pages/StudentOnboarding'))
 const StudentPortal = lazy(() => import('@/pages/StudentPortal'))
@@ -295,6 +297,8 @@ export default function App() {
                 <Route path="/pesquisa/:id" element={<PesquisaPublicaView />} />
                 <Route path="/resultados" element={<ResultadosSociosPublicPage />} />
                 <Route path="/p/:slug" element={<PostPublicView />} />
+                {/* Página personalizada publicada pelo hub /portais (coleção portal_custom_pages) */}
+                <Route path="/paginas/:slug" element={<PortalCustomPagePublicView />} />
                 <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
                 <Route path="/typing-lab" element={<TypingLabPage />} />
                 <Route path="/typing-lab/inicio-rapido" element={<LabQuickStartPage />} />

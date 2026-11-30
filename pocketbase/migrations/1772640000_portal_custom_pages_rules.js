@@ -22,6 +22,10 @@ migrate(
       collection = new Collection({
         type: 'base',
         name: 'portal_custom_pages',
+        // Índice único de slug na gramática aceita pelo PocketBase (array `indexes`).
+        indexes: [
+          'CREATE UNIQUE INDEX idx_portal_custom_pages_slug_unique ON portal_custom_pages (slug)',
+        ],
         listRule: PUBLIC_READ,
         viewRule: PUBLIC_READ,
         createRule: ADMIN_WRITE,
@@ -54,10 +58,6 @@ migrate(
           { name: 'created_by', type: 'text', max: 40 },
         ],
       })
-      collection.addIndex(
-        'idx_portal_custom_pages_slug_unique',
-        'CREATE UNIQUE INDEX idx_portal_custom_pages_slug_unique ON portal_custom_pages (slug)',
-      )
     } else {
       collection.listRule = PUBLIC_READ
       collection.viewRule = PUBLIC_READ

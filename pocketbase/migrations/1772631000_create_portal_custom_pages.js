@@ -5,6 +5,11 @@ migrate(
     const collection = new Collection({
       type: 'base',
       name: 'portal_custom_pages',
+      // Índice único de slug na gramática aceita pelo PocketBase (array `indexes`,
+      // mesmo padrão das migrações 0001/0005/0007).
+      indexes: [
+        'CREATE UNIQUE INDEX idx_portal_custom_pages_slug_unique ON portal_custom_pages (slug)',
+      ],
       listRule: '',
       viewRule: '',
       // Gramática de regras do PocketBase: usa @request.auth.* (não "auth_record")
@@ -83,12 +88,6 @@ migrate(
         },
       ],
     })
-
-    // Slug único global para o endereçamento /:slug (SQL cru na sintaxe do PocketBase)
-    collection.addIndex(
-      'idx_portal_custom_pages_slug_unique',
-      'CREATE UNIQUE INDEX idx_portal_custom_pages_slug_unique ON portal_custom_pages (slug)',
-    )
 
     app.save(collection)
   },
