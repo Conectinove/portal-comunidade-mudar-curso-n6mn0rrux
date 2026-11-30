@@ -72,6 +72,7 @@ import {
   ClassRankingItem,
   SpeedDataPoint,
 } from '@/services/labTypingSessions'
+import { consumeTypingPracticePayload } from '@/services/typingLabBridge'
 import {
   LabAdvancedEditorV2Modal,
   TEMPLATES_GALLERY,
@@ -921,10 +922,19 @@ export default function TypingLabPage() {
         setSelectedModule(targetMat.program_name || 'Manifesto & Movimento')
         setSelectedLevel(targetMat.level || 'iniciante')
         setTargetText(targetMat.content)
-      } else {
-        const fallbackText =
-          'Transformar paixão em negócio vivo. Menos promessa, mais prática. Valor que aparece no mundo e volta como renda.'
-        setTargetText(fallbackText)
+      }
+
+      // Ponte (typingLabBridge): conteúdo vindo da galeria de modelos, da
+      // importação de arquivos ou do Editor Avançado tem prioridade sobre o
+      // material padrão do lab. O payload é consumido uma única vez.
+      const bridgePayload = consumeTypingPracticePayload()
+      if (bridgePayload?.text) {
+        setTargetText(bridgePayload.text)
+        setSelectedCategory('Ponte de Conteúdo')
+        setSelectedModule(bridgePayload.source || 'Editor Avançado')
+        setSelectedLevel('iniciante')
+        setSelectedMaterialId('')
+        toast.success(`"${bridgePayload.title}" carregado para treinar no lab!`)
       }
     } catch (err) {
       console.warn('Erro ao carregar dados do laboratório de digitação:', err)
@@ -1457,6 +1467,11 @@ export default function TypingLabPage() {
           )
         : 100
 
+    // Critério pedagógico: a atividade só conta como CONCLUÍDA com >= 75% de
+    // precisão — abaixo disso, sem XP e sem badge. Os rankings e as medalhas por
+    // sessão continuam usando duration_seconds >= 5 && correct_chars > 0 (intacto).
+    const metAccuracyGate = finalAccuracy >= 75
+
     const isPb = finalWpm > bestWpm && finalWpm > 0
 
     if (isPb) {
@@ -1471,7 +1486,7 @@ export default function TypingLabPage() {
     // Registra estatísticas de erros nas teclas calcanhares de Aquiles
     const finalTopKeys = mechanics.finalizeSessionMistakes()
 
-    const rawXp = (reason === 'concluido' ? 35 : 15) + (isPb ? 25 : 0)
+    const rawXp = metAccuracyGate ? (reason === 'concluido' ? 35 : 15) + (isPb ? 25 : 0) : 0
     const xpMultiplier = mechanics.comboEnabled ? mechanics.comboMultiplier.multiplier : 1.0
     const xpEarned = Math.round(rawXp * xpMultiplier)
     setUserXp((prev) => {
@@ -1483,7 +1498,9 @@ export default function TypingLabPage() {
       }
       return next
     })
-    setCompletedSessions((prev) => prev + 1)
+    if (metAccuracyGate) {
+      setCompletedSessions((prev) => prev + 1)
+    }
 
     // Nome da Lição / Módulo
     const lessonTitle = currentMaterial?.title || 'Manifesto — Por que existimos'
@@ -1511,7 +1528,7 @@ export default function TypingLabPage() {
         correctChars: Math.max(0, finalTyped.length - totalErrors),
         totalChars: targetText.length,
         durationSeconds: effectiveSecs,
-        completed: reason === 'concluido',
+        completed: reason === 'concluido' && metAccuracyGate,
         speedTimeline,
         typedText: finalTyped,
         xpEarned,
@@ -1565,7 +1582,12 @@ export default function TypingLabPage() {
         reason,
       })
 
-      if (reason === 'tempo_esgotado') {
+      if (reason !== 'tempo_esgotado' && !metAccuracyGate) {
+        toast.warning(
+          `Precisão abaixo de 75% (${finalAccuracy}%) — a atividade NÃO conta como concluída (sem XP). Revise o texto e tente de novo!`,
+          { duration: 6000 },
+        )
+      } else if (reason === 'tempo_esgotado') {
         toast.info(`⏰ Tempo esgotado! (${sessionDurationSeconds}s). Resultado processado.`)
       } else if (isPb) {
         toast.success(`🎉 NOVO RECORDE PESSOAL: ${finalWpm} WPM! (+${xpEarned} XP)`)
@@ -1596,20 +1618,23 @@ export default function TypingLabPage() {
       }
 
       // Avalia e concede badges de digitação imediatamente ("Digitador Veloz", "Mestre do Teclado", etc.)
+      // Apenas quando o critério de 75% de precisão foi atingido.
       try {
-        const newlyAwarded = await evaluateAndAwardBadges(
-          {
-            typing_sessions: (completedSessions || 0) + 1,
-            xp_total: userXp + xpEarned,
-          },
-          user?.id,
-        )
-        if (newlyAwarded.length > 0) {
-          newlyAwarded.forEach((badgeRec: any) => {
-            const bName =
-              badgeRec.expand?.badge?.nome || badgeRec.expand?.badge?.label || 'Nova Conquista'
-            toast.success(`🏅 Badge Desbloqueado: ${bName}! Parabéns pela dedicação no Lab!`)
-          })
+        if (metAccuracyGate) {
+          const newlyAwarded = await evaluateAndAwardBadges(
+            {
+              typing_sessions: (completedSessions || 0) + 1,
+              xp_total: userXp + xpEarned,
+            },
+            user?.id,
+          )
+          if (newlyAwarded.length > 0) {
+            newlyAwarded.forEach((badgeRec: any) => {
+              const bName =
+                badgeRec.expand?.badge?.nome || badgeRec.expand?.badge?.label || 'Nova Conquista'
+              toast.success(`🏅 Badge Desbloqueado: ${bName}! Parabéns pela dedicação no Lab!`)
+            })
+          }
         }
       } catch (badgeErr) {
         console.warn('Erro ao avaliar badges pós-sessão:', badgeErr)
