@@ -306,9 +306,10 @@ export default function StudentPortal() {
             .collection('certificates')
             .getList(1, 1, { filter: `user="${userId}"` })
             .catch(() => null),
+          // learning_tracks não tem campo "order" — ordenar por created (400 se 'order')
           pb
             .collection('learning_tracks')
-            .getList(1, 10, { sort: 'order' })
+            .getList(1, 10, { sort: '-created', requestKey: null })
             .catch(() => null),
           fetchUpcomingEvents(userId, 4).catch(() => ({ events: [], errors: [] })),
           fetchOfficialCourses(4).catch(() => ({ courses: [], errors: [] })),

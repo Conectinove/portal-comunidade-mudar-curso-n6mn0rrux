@@ -57,7 +57,8 @@ const FULL_LIST_CAP = 250
 export async function listFeedEvents(): Promise<FeedEventItem[]> {
   try {
     const list = await pb.collection('events').getFullList<FeedEventItem>({
-      sort: '-date,-start_date,-created',
+      // `events` não tem campo start_date — ordenar só por campos reais
+      sort: '-date,-created',
       requestKey: null,
     })
     return list

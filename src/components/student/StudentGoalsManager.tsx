@@ -195,17 +195,19 @@ export function StudentGoalsManager() {
       const [perf, progressList, portfolioItems, lessonSubmissions] = await Promise.all([
         getStudentPerformance(user.id).catch(() => null),
         listUserLessonProgress().catch(() => []),
+        // portfolio_items não tem author/user — filtra via relation portfolio → portfolios.user
         pb
           .collection('portfolio_items')
           .getFullList({
-            filter: `author = "${user.id}" || user = "${user.id}"`,
+            filter: `portfolio.user = "${user.id}"`,
             requestKey: null,
           })
           .catch(() => []),
+        // campo real é `user` (lesson_submissions) — filtro `student` dava 400
         pb
           .collection('lesson_submissions')
           .getFullList({
-            filter: `student = "${user.id}" || user = "${user.id}"`,
+            filter: `user = "${user.id}"`,
             requestKey: null,
           })
           .catch(() => []),
