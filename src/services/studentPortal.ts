@@ -934,3 +934,122 @@ export async function listCourseStructureWithLessons(courseId?: string): Promise
     return { modules: [] }
   }
 }
+
+// 6. Onboarding Progress API (student_onboarding_progress — índice único por `user`)
+
+export interface StudentOnboardingProgress {
+  id: string
+  user?: string
+  watched_tutorials?: string[]
+  completed_missions?: string[]
+  claimed_xp_missions?: string[]
+  total_xp_earned?: number
+  guided_tour_done?: boolean
+  enrollment_type?: string
+  course_title?: string
+  step_timeline?: unknown[]
+  skipped?: boolean
+  completed?: boolean
+  completed_at?: string
+  [key: string]: any
+}
+
+export async function getStudentOnboardingProgress(
+  userId: string,
+): Promise<StudentOnboardingProgress> {
+  try {
+    return await pb
+      .collection('student_onboarding_progress')
+      .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
+  } catch (err: any) {
+    // 404 (sem registro) → cria com defaults. Upsert à prova de corrida:
+    // o índice único por `user` pode devolver 400 se outra chamada criar
+    // o registro entre o get e o create — nesse caso reencontra.
+    const isNotFound =
+      err?.status === 404 || /not found|doesn't exist|não existe/i.test(String(err?.message || err))
+    if (!isNotFound) throw err
+    const defaults: Partial<StudentOnboardingProgress> = {
+      user: userId,
+      watched_tutorials: [],
+      completed_missions: [],
+      claimed_xp_missions: [],
+      total_xp_earned: 0,
+      guided_tour_done: false,
+      skipped: false,
+      completed: false,
+      step_timeline: [],
+    }
+    try {
+      return await pb
+        .collection('student_onboarding_progress')
+        .create<StudentOnboardingProgress>(defaults)
+    } catch {
+      try {
+        return await pb
+          .collection('student_onboarding_progress')
+          .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
+      } catch (retryErr) {
+        console.warn('[studentPortal] getStudentOnboardingProgress erro:', retryErr)
+        throw retryErr
+      }
+    }
+  }
+}
+
+export async function updateStudentOnboardingProgress(
+  id: string,
+  data: Partial<StudentOnboardingProgress>,
+): Promise<StudentOnboardingProgress> {
+  return await pb
+    .collection('student_onboarding_progress')
+    .update<StudentOnboardingProgress>(id, data)
+}
+
+export async function creditUserXp(userId: string, amount: number): Promise<void> {
+  try {
+    const user = await pb
+      .collection('users')
+      .getOne<{ xp_total?: number; xp_month?: number }>(userId)
+    const xpTotal = (typeof user.xp_total === 'number' ? user.xp_total : 0) + amount
+    const xpMonth = (typeof user.xp_month === 'number' ? user.xp_month : 0) + amount
+    await pb.collection('users').update(userId, {
+      xp_total: xpTotal,
+      xp_month: xpMonth,
+    })
+  } catch (err) {
+    console.warn('[studentPortal] creditUserXp erro:', err)
+  }
+}
+
+// 7. Atalhos mestre: persiste a lista mestra de atalhos (update-first por
+// `user`, create em 404 — mesmo padrão upsert de updateStudentShortcuts)
+export async function saveMasterShortcuts(masterList: StudentShortcutItem[]): Promise<void> {
+  const userId = pb.authStore.model?.id as string | undefined
+  if (!userId) throw new Error('Usuário não autenticado para salvar atalhos.')
+  const payload = { user: userId, shortcuts: masterList }
+  try {
+    const existing = await pb
+      .collection('student_shortcuts')
+      .getFirstListItem<StudentShortcutsConfig>(`user="${userId}"`)
+    await pb.collection('student_shortcuts').update<StudentShortcutsConfig>(existing.id, {
+      ...payload,
+      widget_visibility: existing.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
+    })
+  } catch {
+    try {
+      await pb.collection('student_shortcuts').create<StudentShortcutsConfig>({
+        ...payload,
+        widget_visibility: DEFAULT_WIDGET_VISIBILITY,
+      })
+    } catch {
+      // Corrida de create (índice único por `user`): reencontra e atualiza.
+      const raced = await pb
+        .collection('student_shortcuts')
+        .getFirstListItem<StudentShortcutsConfig>(`user="${userId}"`)
+      await pb.collection('student_shortcuts').update<StudentShortcutsConfig>(raced.id, {
+        ...payload,
+        widget_visibility: raced.widget_visibility || DEFAULT_WIDGET_VISIBILITY,
+      })
+    }
+  }
+}
