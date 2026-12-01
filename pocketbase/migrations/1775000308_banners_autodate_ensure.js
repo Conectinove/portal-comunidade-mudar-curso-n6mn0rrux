@@ -1,7 +1,8 @@
 // Migração 1775000308 — garante os campos autodate created/updated na coleção
 // banners EXISTENTE (nunca deletar/recriar). As migrações anteriores
-// (1775000000-1775000307) foram marcadas como aplicadas mas a coleção nunca
-// chegou a persistir no live, então esta também cobre o caminho de criação.
+// (1775000304-1775000307) foram marcadas como aplicadas mas o autodate não
+// persistiu no live (sort=-created dá 400); esta versão revalida os campos
+// no caminho "coleção existe" e também cobre o caminho de criação.
 migrate(
   (app) => {
     let collection = null
