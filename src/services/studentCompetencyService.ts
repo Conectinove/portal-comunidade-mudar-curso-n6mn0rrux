@@ -162,18 +162,9 @@ export async function getStudentCompetencies(userId: string): Promise<StudentCom
       }
     }
 
-    // Busca avaliações extras se existirem
+    // Bônus por conquistas registradas (student_performance não existe no schema;
+    // bônus desativado com coleção inexistente — sem 404 no console)
     let extraBonus = 0
-    try {
-      const perfRecords = await pb.collection('student_performance').getList(1, 10, {
-        filter: `student = "${userId}"`,
-      })
-      if (perfRecords.items.length > 0) {
-        extraBonus = Math.min(25, perfRecords.items.length * 5)
-      }
-    } catch {
-      // Ignora erro
-    }
 
     const competencies: CompetencyScore[] = Object.entries(categoriesConfig).map(([key, cfg]) => {
       const completedCount = counts[key] || 0

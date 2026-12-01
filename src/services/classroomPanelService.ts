@@ -193,29 +193,38 @@ export const DEFAULT_CLASSROOM_PANEL_CONFIG: ClassroomPanelConfig = {
 const SETTINGS_KEY = 'classroom_panel_config'
 const LOCAL_CACHE_KEY = 'mc_classroom_panel_config'
 
+const safeParseConfig = (raw: string): ClassroomPanelConfig | null => {
+  try {
+    return JSON.parse(raw) as ClassroomPanelConfig
+  } catch {
+    return null
+  }
+}
+
 export async function getClassroomPanelConfig(): Promise<ClassroomPanelConfig> {
-  // 1. Tenta carregar do PocketBase (app_settings)
+  // 1. Tenta carregar do PocketBase (app_settings — campos reais: key, value_text)
   try {
     const record = await pb
       .collection('app_settings')
-      .getFirstListItem<{ id: string; name: string; value: ClassroomPanelConfig }>(
-        `name = "${SETTINGS_KEY}"`,
-      )
-    if (record && record.value && typeof record.value === 'object') {
+      .getFirstListItem<{ id: string; key: string; value_text: string }>(`key = "${SETTINGS_KEY}"`)
+    const parsedValue: ClassroomPanelConfig | null = record?.value_text
+      ? safeParseConfig(record.value_text)
+      : null
+    if (parsedValue && typeof parsedValue === 'object') {
       const merged: ClassroomPanelConfig = {
         ...DEFAULT_CLASSROOM_PANEL_CONFIG,
-        ...record.value,
+        ...parsedValue,
         tabs:
-          Array.isArray(record.value.tabs) && record.value.tabs.length > 0
-            ? record.value.tabs
+          Array.isArray(parsedValue.tabs) && parsedValue.tabs.length > 0
+            ? parsedValue.tabs
             : DEFAULT_CLASSROOM_PANEL_CONFIG.tabs,
         quickLinks:
-          Array.isArray(record.value.quickLinks) && record.value.quickLinks.length > 0
-            ? record.value.quickLinks
+          Array.isArray(parsedValue.quickLinks) && parsedValue.quickLinks.length > 0
+            ? parsedValue.quickLinks
             : DEFAULT_CLASSROOM_PANEL_CONFIG.quickLinks,
         programs:
-          Array.isArray(record.value.programs) && record.value.programs.length > 0
-            ? record.value.programs
+          Array.isArray(parsedValue.programs) && parsedValue.programs.length > 0
+            ? parsedValue.programs
             : DEFAULT_CLASSROOM_PANEL_CONFIG.programs,
       }
       try {
@@ -266,18 +275,19 @@ export async function saveClassroomPanelConfig(
   try {
     const existing = await pb
       .collection('app_settings')
-      .getFirstListItem(`name = "${SETTINGS_KEY}"`)
+      .getFirstListItem<{ id: string }>(`key = "${SETTINGS_KEY}"`)
 
     await pb.collection('app_settings').update(existing.id, {
-      value: config,
+      value_text: JSON.stringify(config),
     })
     return { success: true, persistedInCloud: true }
   } catch (err: any) {
     if (err?.status === 404) {
       try {
         await pb.collection('app_settings').create({
-          name: SETTINGS_KEY,
-          value: config,
+          key: SETTINGS_KEY,
+          value_text: JSON.stringify(config),
+          description: 'Configuração do painel da sala de aula virtual',
         })
         return { success: true, persistedInCloud: true }
       } catch (createErr) {
