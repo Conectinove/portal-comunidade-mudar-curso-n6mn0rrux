@@ -1,696 +1,21 @@
-  actionUrl?: string
-}
+import pb from '@/lib/pocketbase/client'
 
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionUrl?: string
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionUrl?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-=======
-  actionUrl?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-
-export interface StudentShortcutItem {
-=======
-export type EnrollmentType = 'pago' | 'bolsa' | 'isencao' | 'cortesia'
-
-export interface OnboardingTimelineStep {
-  id: string
-  title: string
-  description: string
-  durationMinutes?: number
-  completed: boolean
-  unlocked: boolean
-  actionUrl?: string
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-
-export interface StudentShortcutItem {
-=======
-  actionUrl?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionUrl?: string
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionUrl?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-=======
-  actionUrl?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionUrl?: string
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionUrl?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionUrl?: string
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-  actionUrl?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-=======
-  actionUrl?: string
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-=======
-}
-
-export interface StudentOnboardingProgress {
-  id: string
-=======
-  actionLabel?: string
-  icon?: string
-}
-
-export interface StudentOnboardingProgress {
-=======
-}
-
-export async function updateStudentShortcuts(
-
-export interface StudentOnboardingProgress {
-  id: string
-  user: string
-  guided_tour_done: boolean
-  watched_tutorials: string[]
-  completed_missions: string[]
-  claimed_xp_missions: string[]
-  total_xp_earned: number
-  skipped: boolean
-  completed: boolean
-  completed_at?: string
-  course_id?: string
-  course_title?: string
-  enrollment_type?: EnrollmentType
-  current_step_index?: number
-  step_timeline?: OnboardingTimelineStep[]
-  last_visited_at?: string
-  created?: string
-  updated?: string
-}
-
+// 1. Types
 export interface StudentShortcutItem {
   id: string
   title: string
-  path: string
+  url: string
   icon: string
-  color?: string
-  isExternal?: boolean
-  enabled: boolean
-  order: number
-}
-
-export interface StudentWidgetVisibility {
-  trilhas: boolean
-  proximas_aulas: boolean
-  certificados: boolean
-  assinatura: boolean
-  lembretes: boolean
-  atividade_vazia: boolean
-  widgets_order?: string[]
+  color: string
+  description?: string
 }
 
 export interface StudentShortcutsConfig {
   id: string
   user: string
   shortcuts: StudentShortcutItem[]
-  widget_visibility: StudentWidgetVisibility
+  widget_visibility: Record<string, boolean>
+  [key: string]: any
 }
 
 export interface StudentLessonReminder {
@@ -700,8 +25,7 @@ export interface StudentLessonReminder {
   scheduled_datetime: string
   channel: 'push' | 'email' | 'push_email'
   confirmed: boolean
-  notes?: string
-  created?: string
+  [key: string]: any
 }
 
 export interface TutorialProject {
@@ -711,64 +35,7 @@ export interface TutorialProject {
   scenes_count: number
   duration_seconds: number
   status: 'pronto' | 'em_edicao' | 'planejado'
-  scenes_data?: { order: number; title: string; script: string; duration_seconds: number }[]
-  video_url?: string
-  created?: string
-}
-
-export type PlaybookLessonStatus = 'pendente' | 'em_andamento' | 'concluido'
-
-export interface PlaybookLessonNote {
-  id: string
-  aula_id?: string // id de classroom_lessons se vinculada
-  titulo: string
-  status?: PlaybookLessonStatus
-  ideias_chave?: [string, string, string] | string[]
-  como_aplicar_7_dias?: string
-  exemplo_pratico?: string
-  anotacoes_livres?: string
-  data_conclusao?: string
-}
-
-export type PlaybookModuleStatus = 'pendente' | 'em_andamento' | 'concluido'
-export type PlaybookPriority = 'Baixa' | 'Media' | 'Alta' | 'baixa' | 'media' | 'alta'
-
-export interface PlaybookModuleNote {
-  id: string
-  modulo_numero: number
-  modulo_titulo: string
-  modulo_real_id?: string // vínculo opcional com course_modules
-  data?: string // dd/mm/aaaa
-  prioridade?: PlaybookPriority
-  status?: PlaybookModuleStatus
-  is_favorito?: boolean
-  // Campos de ideias-chave
-  ideias_chave?: [string, string, string] | string[]
-  como_aplicar_7_dias?: string
-  exemplo_pratico?: string
-  anotacoes_livres?: string
-  // Campos legados mantidos para compatibilidade retroativa
-  conceitos_chave?: string
-  insights_praticos?: string
-  acao_imediata?: string
-  // Nível por AULA
-  aulas?: PlaybookLessonNote[]
-}
-
-export interface PlaybookActionItem {
-  id: string
-  fase: string
-  dias: string
-  descricao: string
-  concluido: boolean
-}
-
-export interface PlaybookHabitItem {
-  id: string
-  habito: string
-  duracao_minutos: number
-  frequencia: string
-  gatilho: string
+  [key: string]: any
 }
 
 export type PlaybookArea =
@@ -782,508 +49,145 @@ export type PlaybookArea =
   | 'Marketing'
   | 'Outro'
 
+export interface PlaybookLessonNote {
+  id: string
+  aula_id?: string
+  titulo: string
+  status: 'pendente' | 'em_andamento' | 'concluido'
+  ideias_chave: string[]
+  como_aplicar_7_dias: string
+  exemplo_pratico: string
+  anotacoes_livres: string
+  data_conclusao?: string
+}
+
+export interface PlaybookModuleNote {
+  id: string
+  modulo_real_id?: string
+  modulo_numero: number
+  modulo_titulo: string
+  data: string
+  prioridade: 'Alta' | 'Media' | 'Baixa'
+  status: 'pendente' | 'em_andamento' | 'concluido'
+  is_favorito: boolean
+  ideias_chave: string[]
+  como_aplicar_7_dias: string
+  exemplo_pratico: string
+  anotacoes_livres: string
+  conceitos_chave: string
+  insights_praticos: string
+  acao_imediata: string
+  aulas: PlaybookLessonNote[]
+}
+
 export interface PlaybookInitialData {
   nome_projeto: string
+  nome_curso: string
+  data_inicio: string
+  carga_horaria: string
+  area: PlaybookArea
+  por_que_escolhi: string
+  minha_meta: string
   objetivo_principal: string
   publico_alvo: string
   dor_a_resolver: string
   proposta_valor: string
-  // Novos campos especificados
-  nome_curso?: string
-  data_inicio?: string
-  carga_horaria?: string
-  area?: PlaybookArea
-  por_que_escolhi?: string
-  minha_meta?: string
+}
+
+export interface PlaybookHabilidadesFerramentas {
+  tecnicas: string[]
+  comportamentais: string[]
+  ferramentas_digitais: string[]
+}
+
+export interface PlaybookPlanoAcaoItem {
+  id: string
+  fase: string
+  dias: string
+  descricao: string
+  concluido: boolean
+}
+
+export interface PlaybookMicroHabito {
+  id: string
+  habito: string
+  duracao_minutos: number
+  frequencia: string
+  gatilho: string
 }
 
 export interface StudentPlaybook {
   id: string
   user: string
   title: string
-  current_step: '1' | '2' | '3' | '4' | '5'
+  current_step: string
   dados_iniciais: PlaybookInitialData
   anotacoes_modulos: PlaybookModuleNote[]
-  habilidades_ferramentas: {
-    tecnicas: string[]
-    comportamentais: string[]
-    ferramentas_digitais: string[]
-  }
-  plano_acao_60_dias: PlaybookActionItem[]
-  micro_habitos: PlaybookHabitItem[]
+  habilidades_ferramentas: PlaybookHabilidadesFerramentas
+  plano_acao_60_dias: PlaybookPlanoAcaoItem[]
+  micro_habitos: PlaybookMicroHabito[]
   reflexao_final: string
   nota_importa: string
-  custom_sections?: { id: string; title: string; content: string }[]
   is_public?: boolean
   share_token?: string
   last_autosaved_at?: string
-  community_shares_count?: number
-  last_shared_at?: string
-  created?: string
-  updated?: string
+  [key: string]: any
 }
 
-// Default initial shortcuts matching user screenshots
+// 2. Shortcuts API
+
 export const DEFAULT_SHORTCUTS: StudentShortcutItem[] = [
   {
-    id: 'sala-de-aula',
+    id: 'sc-1',
     title: 'Sala de Aula',
-    path: '/aluno?tab=sala-do-aluno',
+    url: '/comunidade/sala-de-aula',
     icon: 'GraduationCap',
-    color: '#7c3aed',
-    isExternal: false,
-    enabled: true,
-    order: 1,
-  },
-  {
-    id: 'trilhas',
-    title: 'Trilhas',
-    path: '/aluno?tab=trilhas',
-    icon: 'Layers',
-    color: '#ec4899',
-    isExternal: false,
-    enabled: true,
-    order: 2,
-  },
-  {
-    id: 'certificados',
-    title: 'Certificados',
-    path: '/aluno?tab=certificados',
-    icon: 'Award',
-    color: '#f59e0b',
-    isExternal: false,
-    enabled: true,
-    order: 3,
-  },
-  {
-    id: 'playbook',
-    title: 'Playbook',
-    path: '/aluno?tab=playbook',
-    icon: 'BookOpen',
-    color: '#10b981',
-    isExternal: false,
-    enabled: true,
-    order: 4,
-  },
-  {
-    id: 'comunidade',
-    title: 'Comunidade',
-    path: '/comunidade',
-    icon: 'Users',
-    color: '#3b82f6',
-    isExternal: false,
-    enabled: true,
-    order: 5,
-  },
-  {
-    id: 'typing-lab',
-    title: 'Typing Lab',
-    path: '/typing-lab',
-    icon: 'Keyboard',
     color: '#8b5cf6',
-    isExternal: false,
-    enabled: true,
-    order: 6,
+    description: 'Acesse suas aulas e trilhas',
+  },
+  {
+    id: 'sc-2',
+    title: 'Simulados',
+    url: '/comunidade/simulado',
+    icon: 'Zap',
+    color: '#ec4899',
+    description: 'Pratique com quizzes',
+  },
+  {
+    id: 'sc-3',
+    title: 'Materiais',
+    url: '/comunidade/materiais',
+    icon: 'FileDown',
+    color: '#f59e0b',
+    description: 'Resumos e PDFs para download',
+  },
+  {
+    id: 'sc-4',
+    title: 'Ranking',
+    url: '/comunidade/ranking',
+    icon: 'Trophy',
+    color: '#10b981',
+    description: 'Veja sua posição no ranking',
   },
 ]
 
-export const DEFAULT_WIDGETS_ORDER = [
-  'atalhos',
-  'lembretes',
-  'metricas_topo',
-  'atividades_recentes',
-]
-
-export const DEFAULT_WIDGET_VISIBILITY: StudentWidgetVisibility = {
-  trilhas: true,
-  proximas_aulas: true,
-  certificados: true,
-  assinatura: true,
-  lembretes: true,
-  atividade_vazia: true,
-  widgets_order: DEFAULT_WIDGETS_ORDER,
+export const DEFAULT_WIDGET_VISIBILITY: Record<string, boolean> = {
+  shortcuts: true,
+  reminders: true,
+  tutorial_projects: true,
+  playbook: true,
+  orbit_performance: true,
 }
 
-// Passos padrão da timeline para novos matriculados (pagos ou bolsas)
-export const DEFAULT_TIMELINE_STEPS: OnboardingTimelineStep[] = [
-  {
-    id: 'step-1-boas-vindas',
-    title: 'Boas-vindas e Ativação da Matrícula',
-    description: 'Conheça sua metodologia, liberação do acesso e visão geral da plataforma.',
-    durationMinutes: 3,
-    completed: true,
-    unlocked: true,
-    actionUrl: '#boas-vindas',
-    actionLabel: 'Rever',
-    icon: 'Sparkles',
-  },
-  {
-    id: 'step-2-perfil',
-    title: 'Configuração do Perfil e Preferências',
-    description: 'Defina seu foco profissional, objetivos e foto para networking.',
-    durationMinutes: 4,
-    completed: false,
-    unlocked: true,
-    actionUrl: '/comunidade/perfil',
-    actionLabel: 'Configurar',
-    icon: 'User',
-  },
-  {
-    id: 'step-3-tutoriais',
-    title: 'Tutoriais Essenciais & Método MUDAR',
-    description: 'Aprenda a circular pelas salas de aula, dashboard e recursos inteligentes.',
-    durationMinutes: 10,
-    completed: false,
-    unlocked: true,
-    actionUrl: '#tutoriais',
-    actionLabel: 'Começar agora',
-    icon: 'BookOpen',
-  },
-  {
-    id: 'step-4-copiloto-ia',
-    title: 'Ativação do Copiloto de IA & Donna',
-    description: 'Descubra como tirar dúvidas instantâneas e gerar resumos inteligentes.',
-    durationMinutes: 5,
-    completed: false,
-    unlocked: false,
-    actionUrl: '/comunidade/assistente',
-    actionLabel: 'Explorar IA',
-    icon: 'Bot',
-  },
-  {
-    id: 'step-5-primeira-aula',
-    title: 'Decolagem: Primeira Aula e Playbook',
-    description: 'Inicie o primeiro módulo do seu curso e coloque a mão na massa.',
-    durationMinutes: 15,
-    completed: false,
-    unlocked: false,
-    actionUrl: '/comunidade/sala-de-aula',
-    actionLabel: 'Ir para Aula',
-    icon: 'GraduationCap',
-  },
-]
-
-// 1. Onboarding Progress API com Ativação Automática por Matrícula ou Bolsa
-export async function activateStudentOnboardingForEnrollment(
-  userId: string,
-  options?: {
-    courseId?: string
-    courseTitle?: string
-    enrollmentType?: EnrollmentType
-  },
-): Promise<StudentOnboardingProgress> {
-  const enrollmentType = options?.enrollmentType || 'pago'
-  const courseId = options?.courseId || ''
-  const courseTitle = options?.courseTitle || 'Comunidade MudarCurso'
-
-  try {
-    // Verificar se já existe progresso deste usuário
-    const existing = await pb
-      .collection('student_onboarding_progress')
-      .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
-
-    const updated = await pb
-      .collection('student_onboarding_progress')
-      .update<StudentOnboardingProgress>(existing.id, {
-        course_id: courseId || existing.course_id,
-        course_title: courseTitle || existing.course_title,
-        enrollment_type: enrollmentType,
-        skipped: false,
-        last_visited_at: new Date().toISOString(),
-      })
-    return updated
-  } catch {
-    // Cria novo registro com primeiros passos já ativados
-    const initial: Partial<StudentOnboardingProgress> = {
-      user: userId,
-      guided_tour_done: true,
-      watched_tutorials: [],
-      completed_missions: ['missao-1'],
-      claimed_xp_missions: ['missao-1'],
-      total_xp_earned: 100,
-      skipped: false,
-      completed: false,
-      course_id: courseId,
-      course_title: courseTitle,
-      enrollment_type: enrollmentType,
-      current_step_index: 0,
-      step_timeline: DEFAULT_TIMELINE_STEPS,
-      last_visited_at: new Date().toISOString(),
-    }
-
-    try {
-      return await pb
-        .collection('student_onboarding_progress')
-        .create<StudentOnboardingProgress>(initial)
-    } catch {
-      return {
-        id: 'local-temp',
-        user: userId,
-        guided_tour_done: true,
-        watched_tutorials: [],
-        completed_missions: ['missao-1'],
-        claimed_xp_missions: ['missao-1'],
-        total_xp_earned: 100,
-        skipped: false,
-        completed: false,
-        course_id: courseId,
-        course_title: courseTitle,
-        enrollment_type: enrollmentType,
-        current_step_index: 0,
-        step_timeline: DEFAULT_TIMELINE_STEPS,
-        last_visited_at: new Date().toISOString(),
-      }
-    }
-  }
-}
-
-export async function getStudentOnboardingProgress(
-  userId: string,
-): Promise<StudentOnboardingProgress> {
-  try {
-    const record = await pb
-      .collection('student_onboarding_progress')
-      .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
-
-    // Detecta se há tipo de matrícula já associado ou busca nos dados do usuário / matrículas
-    let enrollmentType: EnrollmentType = record.enrollment_type || 'pago'
-    let courseTitle = record.course_title
-    let courseId = record.course_id
-
-    // Se ainda não tem tipo de matrícula, tenta descobrir se é bolsista
-    if (!record.enrollment_type) {
-      try {
-        const userRec = await pb.collection('users').getOne(userId, { requestKey: null })
-        if (userRec.is_bolsista || userRec.bolsista || userRec.tipo_aluno === 'bolsista') {
-          enrollmentType = 'bolsa'
-        }
-      } catch {
-        /* ignora fallback */
-      }
-    }
-
-    const steps =
-      Array.isArray(record.step_timeline) && record.step_timeline.length > 0
-        ? record.step_timeline
-        : DEFAULT_TIMELINE_STEPS
-
-    return {
-      ...record,
-      course_id: courseId,
-      course_title: courseTitle,
-      enrollment_type: enrollmentType,
-      step_timeline: steps,
-      watched_tutorials: Array.isArray(record.watched_tutorials) ? record.watched_tutorials : [],
-      completed_missions: Array.isArray(record.completed_missions)
-        ? record.completed_missions
-        : ['missao-7'],
-      claimed_xp_missions: Array.isArray(record.claimed_xp_missions)
-        ? record.claimed_xp_missions
-        : ['missao-7'],
-      total_xp_earned: record.total_xp_earned || 100,
-    }
-  } catch (err: unknown) {
-    // Auto-ativação imediata ao entrar pela primeira vez
-    let enrollmentType: EnrollmentType = 'pago'
-    let courseTitle = 'Comunidade MudarCurso'
-    let courseId = ''
-
-    try {
-      const userRec = await pb.collection('users').getOne(userId, { requestKey: null })
-      if (userRec.is_bolsista || userRec.bolsista || userRec.tipo_aluno === 'bolsista') {
-        enrollmentType = 'bolsa'
-      }
-
-      // Tenta achar matrícula ativa recente para associar o curso real
-      const matriculas = await pb.collection('presencial_matriculas').getList(1, 1, {
-        filter: `student_user = "${userId}" || student_email = "${userRec.email}"`,
-        sort: '-created',
-        requestKey: null,
-      })
-      if (matriculas.items.length > 0) {
-        const mat = matriculas.items[0]
-        if (mat.course_name) courseTitle = mat.course_name
-        if (mat.course) courseId = mat.course
-        if (mat.is_bolsista || mat.status_financeiro === 'bolsa') enrollmentType = 'bolsa'
-      }
-    } catch {
-      /* ignora erro de checagem */
-    }
-
-    const initial: Partial<StudentOnboardingProgress> = {
-      user: userId,
-      guided_tour_done: true,
-      watched_tutorials: [],
-      completed_missions: ['missao-7'],
-      claimed_xp_missions: ['missao-7'],
-      total_xp_earned: 100,
-      skipped: false,
-      completed: false,
-      course_id: courseId,
-      course_title: courseTitle,
-      enrollment_type: enrollmentType,
-      current_step_index: 0,
-      step_timeline: DEFAULT_TIMELINE_STEPS,
-      last_visited_at: new Date().toISOString(),
-    }
-    try {
-      const created = await pb
-        .collection('student_onboarding_progress')
-        .create<StudentOnboardingProgress>(initial)
-      return created
-    } catch {
-      return {
-        id: 'local-temp',
-        user: userId,
-        guided_tour_done: true,
-        watched_tutorials: [],
-        completed_missions: ['missao-7'],
-        claimed_xp_missions: ['missao-7'],
-        total_xp_earned: 100,
-        skipped: false,
-        completed: false,
-        course_id: courseId,
-        course_title: courseTitle,
-        enrollment_type: enrollmentType,
-        current_step_index: 0,
-        step_timeline: DEFAULT_TIMELINE_STEPS,
-        last_visited_at: new Date().toISOString(),
-      }
-    }
-  }
-}
-
-export async function updateStudentOnboardingProgress(
-  id: string,
-  data: Partial<StudentOnboardingProgress>,
-): Promise<StudentOnboardingProgress> {
-  // Registro em modo local (id sentinela 'local-temp', fallback silencioso do
-  // getStudentOnboardingProgress): resolve o registro real do usuário — reencontra
-  // por `user` e atualiza APLICANDO os dados do patch (não descarta o save) —,
-  // ou cria o registro com os dados, em vez de descartar a atualização.
-  if (id === 'local-temp') {
-    const userId = data.user || pb.authStore.model?.id
-    if (!userId) {
-      throw new Error('Usuário não autenticado: não foi possível salvar o progresso do onboarding.')
-    }
-    try {
-      const existing = await pb
-        .collection('student_onboarding_progress')
-        .getFirstListItem<StudentOnboardingProgress>(`user="${userId}"`)
-      return await pb
-        .collection('student_onboarding_progress')
-        .update<StudentOnboardingProgress>(existing.id, data)
-    } catch {
-      /* registro ainda não existe: segue para criar */
-    }
-    return await pb.collection('student_onboarding_progress').create<StudentOnboardingProgress>({
-      ...data,
-      user: userId,
-    })
-  }
-  const updated = await pb
-    .collection('student_onboarding_progress')
-    .update<StudentOnboardingProgress>(id, data)
-  return updated
-}
-
-// Credit XP to user record if missions claim XP
-export async function creditUserXp(userId: string, xpAmount: number): Promise<void> {
-  try {
-    const userRec = await pb
-      .collection('users')
-      .getOne<{ xp_total: number; xp_month: number }>(userId)
-    const newTotal = (userRec.xp_total || 0) + xpAmount
-    const newMonth = (userRec.xp_month || 0) + xpAmount
-    await pb.collection('users').update(userId, {
-      xp_total: newTotal,
-      xp_month: newMonth,
-    })
-  } catch (err) {
-    console.warn('creditUserXp non-fatal:', err)
-  }
-}
-
-// 2. Shortcuts Config API
-// Obter catálogo mestre de atalhos administrado pelo Admin Master (app_settings)
-export async function getMasterShortcuts(): Promise<StudentShortcutItem[]> {
-  try {
-    const record = await pb
-      .collection('app_settings')
-      .getFirstListItem<{ value_text: string }>('key = "student_portal_master_shortcuts"')
-    if (record?.value_text) {
-      const parsed = JSON.parse(record.value_text)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed
-      }
-    }
-  } catch (err) {
-    console.warn('[studentPortal] Fallback para atalhos padrão:', err)
-  }
-  return DEFAULT_SHORTCUTS
-}
-
-// Salvar catálogo mestre de atalhos (Apenas Admin Master)
-export async function saveMasterShortcuts(shortcuts: StudentShortcutItem[]): Promise<boolean> {
-  try {
-    const existing = await pb
-      .collection('app_settings')
-      .getFirstListItem<{ id: string }>('key = "student_portal_master_shortcuts"')
-    await pb.collection('app_settings').update(existing.id, {
-      value_text: JSON.stringify(shortcuts),
-    })
-    return true
-  } catch {
-    try {
-      await pb.collection('app_settings').create({
-        key: 'student_portal_master_shortcuts',
-        value_text: JSON.stringify(shortcuts),
-        description: 'Catálogo Mestre de atalhos do Portal do Aluno gerenciado pelo Admin Master',
-      })
-      return true
-    } catch (e) {
-      console.error('[studentPortal] Erro ao salvar catálogo mestre:', e)
-      return false
-    }
-  }
-}
+// --- Endpoints / funções de atalhos (student_shortcuts) ---
 
 export async function getStudentShortcuts(userId: string): Promise<StudentShortcutsConfig> {
-  const masterList = await getMasterShortcuts()
-
+  const masterList = DEFAULT_SHORTCUTS
   try {
     const record = await pb
       .collection('student_shortcuts')
       .getFirstListItem<StudentShortcutsConfig>(`user="${userId}"`)
-
-    // Mesclar com atalhos mestres novos se houver algum que não está no registro do usuário
-    const userShortcuts = Array.isArray(record.shortcuts) ? record.shortcuts : []
-    const userShortcutIds = new Set(userShortcuts.map((s) => s.id))
-    const mergedShortcuts = [...userShortcuts]
-
-    masterList.forEach((masterSc) => {
-      if (!userShortcutIds.has(masterSc.id)) {
-        mergedShortcuts.push({
-          ...masterSc,
-          order: mergedShortcuts.length + 1,
-        })
-      }
-    })
-
-    const widgetVis: StudentWidgetVisibility = {
-      ...DEFAULT_WIDGET_VISIBILITY,
-      ...(record.widget_visibility || {}),
-      widgets_order:
-        record.widget_visibility?.widgets_order && record.widget_visibility.widgets_order.length > 0
-          ? record.widget_visibility.widgets_order
-          : DEFAULT_WIDGETS_ORDER,
-    }
-
-    return {
-      ...record,
-      shortcuts: mergedShortcuts.length > 0 ? mergedShortcuts : masterList,
-      widget_visibility: widgetVis,
-    }
+    return record
   } catch {
     const initial: Partial<StudentShortcutsConfig> = {
       user: userId,
@@ -1315,7 +219,6 @@ export async function getStudentShortcuts(userId: string): Promise<StudentShortc
     }
   }
 }
-=======
 
 export async function updateStudentShortcuts(
   id: string,
