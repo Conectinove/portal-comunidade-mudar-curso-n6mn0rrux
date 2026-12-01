@@ -206,7 +206,10 @@ export async function getClassroomPanelConfig(): Promise<ClassroomPanelConfig> {
   try {
     const record = await pb
       .collection('app_settings')
-      .getFirstListItem<{ id: string; key: string; value_text: string }>(`key = "${SETTINGS_KEY}"`)
+      .getFirstListItem<{ id: string; key: string; value_text: string }>(
+        `key = "${SETTINGS_KEY}"`,
+        { requestKey: null },
+      )
     const parsedValue: ClassroomPanelConfig | null = record?.value_text
       ? safeParseConfig(record.value_text)
       : null
@@ -275,7 +278,7 @@ export async function saveClassroomPanelConfig(
   try {
     const existing = await pb
       .collection('app_settings')
-      .getFirstListItem<{ id: string }>(`key = "${SETTINGS_KEY}"`)
+      .getFirstListItem<{ id: string }>(`key = "${SETTINGS_KEY}"`, { requestKey: null })
 
     await pb.collection('app_settings').update(existing.id, {
       value_text: JSON.stringify(config),
