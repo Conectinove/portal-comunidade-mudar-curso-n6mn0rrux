@@ -1053,3 +1053,13 @@ export async function saveMasterShortcuts(masterList: StudentShortcutItem[]): Pr
     }
   }
 }
+
+// 8. Ordem padrão de renderização dos widgets do portal do aluno (/aluno).
+// Consumida por src/pages/StudentPortal.tsx — os ids seguem exatamente a
+// sequência dos blocos renderizados por aquele componente.
+export const DEFAULT_WIDGETS_ORDER = [
+  'atalhos',
+  'lembretes',
+  'metricas_topo',
+  'atividades_recentes',
+] as const
