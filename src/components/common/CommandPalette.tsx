@@ -355,12 +355,12 @@ export function CommandPalette({
       },
       {
         id: 'route-metas',
-        title: 'Metas Mensais (Planner 360)',
-        subtitle: 'Planejamento de estudos e hábitos de alta performance',
+        title: 'Planner 360',
+        subtitle: 'Dashboard da comunidade: metas, desempenho e visão 360',
         category: 'Rotas do Portal',
         icon: Target,
-        keywords: ['objetivos', 'habitos', 'planejamento', 'estudos'],
-        action: () => navigate('/comunidade/metas'),
+        keywords: ['metas', 'objetivos', 'habitos', 'planejamento', 'estudos'],
+        action: () => navigate('/comunidade'),
       },
       {
         id: 'route-playbook',

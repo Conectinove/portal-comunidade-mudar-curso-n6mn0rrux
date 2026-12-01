@@ -35,6 +35,7 @@ import {
 import {
   type PortalCustomPage,
   type PortalCustomPageMode,
+  type PortalCustomPageCreateInput,
   listPortalCustomPages,
   createPortalCustomPage,
   updatePortalCustomPage,
@@ -225,7 +226,7 @@ export const AdminCustomPagesTab: React.FC = () => {
     setFormError(null)
     setIsSaving(true)
     try {
-      const payload = {
+      const payload: PortalCustomPageCreateInput = {
         name: form.name,
         slug: normalizePageSlug(form.slug || form.name),
         mode: form.mode,

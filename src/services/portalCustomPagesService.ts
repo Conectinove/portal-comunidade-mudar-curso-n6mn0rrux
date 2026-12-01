@@ -243,9 +243,18 @@ export async function trackPortalCustomPageView(pageId: string): Promise<void> {
   }
 }
 
+/** Payload aceito na criação: os essenciais são obrigatórios, o resto opcional. */
+export type PortalCustomPageCreateInput = Pick<
+  PortalCustomPage,
+  'name' | 'slug' | 'mode' | 'status'
+> &
+  Partial<
+    Omit<PortalCustomPage, 'id' | 'created' | 'updated' | 'name' | 'slug' | 'mode' | 'status'>
+  >
+
 /** Cria a página (status inicial rascunho ou publicado direto). */
 export async function createPortalCustomPage(
-  page: Omit<PortalCustomPage, 'id' | 'created' | 'updated'>,
+  page: PortalCustomPageCreateInput,
 ): Promise<PortalCustomPage> {
   const record = await pb.collection(COLLECTION).create(
     {

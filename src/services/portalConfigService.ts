@@ -387,8 +387,8 @@ export const DEFAULT_PORTAL_SECTIONS: PortalSectionVisibilityConfig[] = [
   },
   {
     id: 'metas',
-    title: 'Metas Mensais',
-    description: 'Acompanhamento de metas pessoais de estudo',
+    title: 'Planner 360',
+    description: 'Metas, desempenho e visão consolidada da comunidade',
     visible: true,
   },
   {

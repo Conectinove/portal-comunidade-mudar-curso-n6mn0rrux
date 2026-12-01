@@ -112,6 +112,22 @@ export const CONNECTOR_GROUPS: ConnectorGroup[] = [
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+/**
+ * Mensagem amigável para falhas ao listar conectores: o 502 do gateway
+ * (/api/skip/connectors) é intermitente e não é culpa do usuário — em vez do
+ * texto cru ("502 Server Error..."), mostramos um aviso claro com ação de retry.
+ */
+const friendlyListError = (error: unknown): string => {
+  const raw = errorText(error)
+  if (/\b5\d{2}\b|server error|bad gateway|502|503|504/i.test(raw)) {
+    return 'O serviço de conectores está momentaneamente indisponível (instabilidade temporária). Suas conexões salvas continuam seguras.'
+  }
+  if (/network|failed to fetch|connection/i.test(raw)) {
+    return 'Não foi possível falar com o serviço de conectores. Verifique sua conexão com a internet.'
+  }
+  return raw
+}
+
 /** Estado (conectado/não/expirado) de cada toolkit do usuário — 1 chamada só. */
 function useConnectorStates() {
   const [statuses, setStatuses] = useState<Record<string, ConnectorStatus>>({})
@@ -304,7 +320,7 @@ function ConnectorsSectionInner() {
         {!loading && error && (
           <ErrorState
             title="Não foi possível carregar os conectores"
-            description={error}
+            description={friendlyListError(error)}
             onRetry={() => void refresh()}
           />
         )}

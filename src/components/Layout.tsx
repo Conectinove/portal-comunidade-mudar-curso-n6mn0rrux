@@ -466,7 +466,7 @@ export default function Layout() {
         },
         { label: 'Painel de Indicações', icon: UserPlus, path: '/comunidade/indicacoes' },
         { label: 'Meus Certificados', icon: Award, path: '/comunidade/certificados' },
-        { label: 'Metas Mensais', icon: Target, path: '/comunidade/metas' },
+        { label: 'Planner 360', icon: Target, path: '/comunidade' },
         { label: 'Nova publicação', icon: MessageSquareText, path: '/comunidade/feed?criar=1' },
         { label: 'Registrar humor', icon: Compass, path: '/comunidade/humor?registrar=1' },
       ]
@@ -1068,9 +1068,9 @@ export default function Layout() {
                     <UserPlus />
                     Indicações (Ganhe XP)
                   </Link>
-                  <Link className="sheet-nav-item" to="/comunidade/metas">
+                  <Link className="sheet-nav-item" to="/comunidade">
                     <Target />
-                    Metas Mensais (Planner 360)
+                    Planner 360
                   </Link>
                   <Link className="sheet-nav-item" to="/comunidade/conquistas">
                     <BookOpenCheck />
@@ -1385,10 +1385,10 @@ export default function Layout() {
               <SheetTitle>Explore a Comunidade</SheetTitle>
             </SheetHeader>
             <div className="mt-5 grid grid-cols-2 gap-2">
-              {/* Links do Planner */}
-              <Link className="sheet-nav-item" to="/comunidade/metas">
+              {/* Link do Planner 360 (dashboard vive em /comunidade) */}
+              <Link className="sheet-nav-item" to="/comunidade">
                 <Target />
-                Metas Mensais (Planner 360)
+                Planner 360
               </Link>
               <a
                 className="sheet-nav-item"
@@ -1434,10 +1434,6 @@ export default function Layout() {
               <Link className="sheet-nav-item" to="/comunidade/certificados">
                 <Award />
                 Certificados
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/metas">
-                <Target />
-                Metas Mensais
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/ranking">
                 <Trophy />

@@ -228,10 +228,10 @@ const exploreTiles: ExploreTileItem[] = [
 
   // 3. Progresso
   {
-    title: 'Metas Mensais',
-    caption: 'Mapa de metas Planner 360',
+    title: 'Planner 360',
+    caption: 'Metas, desempenho e visão consolidada',
     icon: Target,
-    path: '/comunidade/metas',
+    path: '/comunidade',
     color: 'pink',
     category: 'progresso',
   },
