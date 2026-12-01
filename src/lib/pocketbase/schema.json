@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T03:59:52.063Z",
+  "generatedAt": "2026-12-01T04:32:35.225Z",
   "collections": [
     {
       "name": "users",
@@ -14584,9 +14584,9 @@
       "name": "central_post_events",
       "type": "base",
       "apiRules": {
-        "list": "",
-        "view": "",
-        "create": "",
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
         "update": "@request.auth.id != ''",
         "delete": "@request.auth.role = 'admin_master'"
       },

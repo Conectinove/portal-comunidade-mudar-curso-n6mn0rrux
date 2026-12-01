@@ -578,37 +578,90 @@ export async function calculateUserStreak(targetUserId?: string): Promise<number
   return streak
 }
 
+/**
+ * Enriquecimento em LOTE (fix 429): antes eram 2 consultas POR post
+ * (post_comments + post_likes com perPage=1) — com ~30 posts viravam 60+
+ * requisições instantâneas e o rate limit devolvia 429. Agora são no máximo
+ * 2 consultas por carregamento, com os IDs agrupados em memória.
+ */
+
+/** Divide os ids em grupos que cabem na URL do filtro (limite de query string). */
+function chunkIds(ids: string[], size = 60): string[][] {
+  const out: string[][] = []
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size))
+  return out
+}
+
+function orFilter(field: string, ids: string[]): string {
+  return `(${ids.map((id) => `${field} = "${id}"`).join(' || ')})`
+}
+
 async function enrichPosts(posts: PostRecord[]): Promise<PostRecord[]> {
   const userId = pb.authStore.record?.id
-  return Promise.all(
-    posts.map(async (post) => {
-      let commentsCount = 0
-      try {
-        const commResult = await pb
+  if (posts.length === 0) return posts
+
+  const postIds = posts.map((p) => p.id)
+
+  // 1. Contagem de comentários aprovados por post (1 consulta por lote de ids)
+  const commentsPerPost: Record<string, number> = {}
+  let usedLegacyComments = false
+  try {
+    const pages = await Promise.all(
+      chunkIds(postIds).map((ids) =>
+        pb
           .collection<CommentRecord>('post_comments')
-          .getList(1, 1, { filter: `post = "${post.id}" && status = 'aprovado'` })
-        commentsCount = commResult.totalItems
-      } catch {
-        try {
-          const legacyResult = await pb
-            .collection<CommentRecord>('comments')
-            .getList(1, 1, { filter: `post = "${post.id}"` })
-          commentsCount = legacyResult.totalItems
-        } catch {
-          commentsCount = 0
-        }
+          .getFullList({ filter: orFilter('post', ids), fields: 'post,status' }),
+      ),
+    )
+    for (const rec of pages.flat()) {
+      if (rec.status === 'aprovado') {
+        commentsPerPost[rec.post] = (commentsPerPost[rec.post] || 0) + 1
       }
+    }
+  } catch {
+    // Coleção legada `comments` (sem status) — mesma estratégia em lote
+    usedLegacyComments = true
+    try {
+      const pages = await Promise.all(
+        chunkIds(postIds).map((ids) =>
+          pb
+            .collection<CommentRecord>('comments')
+            .getFullList({ filter: orFilter('post', ids), fields: 'post' }),
+        ),
+      )
+      for (const rec of pages.flat()) {
+        commentsPerPost[rec.post] = (commentsPerPost[rec.post] || 0) + 1
+      }
+    } catch {
+      // segue com zeros
+    }
+  }
 
-      const likes = userId
-        ? await pb
-            .collection('post_likes')
-            .getList(1, 1, { filter: `post = "${post.id}" && user = "${userId}"` })
-            .catch(() => ({ totalItems: 0 }))
-        : { totalItems: 0 }
+  // 2. Curtidas do usuário na thread (1 consulta por lote de ids)
+  const likedSet = new Set<string>()
+  if (userId) {
+    try {
+      const pages = await Promise.all(
+        chunkIds(postIds).map((ids) =>
+          pb.collection('post_likes').getFullList({
+            filter: `user = "${userId}" && ${orFilter('post', ids)}`,
+            fields: 'post',
+          }),
+        ),
+      )
+      for (const rec of pages.flat()) {
+        if (rec.post) likedSet.add(rec.post)
+      }
+    } catch {
+      // sem curtidas conhecidas — mantém liked=false
+    }
+  }
 
-      return { ...post, comments_count: commentsCount, liked: likes.totalItems > 0 }
-    }),
-  )
+  return posts.map((post) => ({
+    ...post,
+    comments_count: commentsPerPost[post.id] || 0,
+    liked: likedSet.has(post.id),
+  }))
 }
 
 export async function listPosts(
