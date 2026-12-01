@@ -35,9 +35,6 @@ const toConnectorState = (value: unknown): ConnectorState => {
 
 /** Every toolkit enabled for this app, with this user's status. */
 export const listConnectors = async (): Promise<ConnectorState[]> => {
-  // Visitante anônimo: a API de conectores exige sessão — não chamar (evita 401
-  // no console antes do login; o estado vazio é o correto para quem não logou).
-  if (!pb.authStore.isValid) return []
   const res: unknown = await pb.send('/api/skip/connectors', { method: 'GET' })
   if (!isRecord(res) || !Array.isArray(res.connectors)) return unexpected('connector list')
   return res.connectors.map(toConnectorState)

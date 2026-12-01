@@ -143,20 +143,22 @@ export default function Assistente() {
         title="Donna Simpática 🌟"
         description="Sua orientadora de carreira e aprendizado. Descubra a trilha ideal para você!"
         action={
-          <span className="soft-badge">
+          <span className="soft-badge dark:border-violet-500/40 dark:bg-violet-500/15 dark:text-violet-200">
             <span className="mr-1 h-2 w-2 rounded-full bg-emerald-500" />
             Orientadora Online
           </span>
         }
       />
-      <Surface className="chat-shell">
-        <div className="chat-heading">
+      <Surface className="chat-shell border-violet-100 bg-white/90 shadow-[0_10px_30px_rgba(139,92,246,0.08)] transition-colors duration-200 dark:border-violet-500/20 dark:bg-slate-900/80 dark:shadow-[0_10px_30px_rgba(0,0,0,0.35)] motion-reduce:transition-none">
+        <div className="chat-heading rounded-t-2xl border-b border-violet-100 bg-gradient-to-r from-violet-50 via-pink-50 to-white transition-colors duration-200 dark:border-violet-500/20 dark:from-violet-950/50 dark:via-pink-950/30 dark:to-slate-900/60 motion-reduce:transition-none">
           <span className="assistant-icon !h-11 !w-11 !rounded-2xl !bg-gradient-to-br !from-violet-600 !to-pink-500 !text-white !shadow-[0_4px_14px_rgba(168,85,247,0.3)]">
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <h2>Donna Simpática 🌟</h2>
-            <p>Sua orientadora de carreira e aprendizado. Descubra a trilha ideal para você!</p>
+            <h2 className="text-slate-900 dark:text-violet-50">Donna Simpática 🌟</h2>
+            <p className="text-slate-600 dark:text-slate-300">
+              Sua orientadora de carreira e aprendizado. Descubra a trilha ideal para você!
+            </p>
           </div>
         </div>
         <div className="chat-messages">
@@ -180,7 +182,15 @@ export default function Assistente() {
             </div>
           ) : (
             messages.map((item) => (
-              <div key={item.id} className={`chat-message ${item.role}`}>
+              <div
+                key={item.id}
+                className={cn(
+                  'chat-message',
+                  item.role,
+                  item.role === 'user' && 'text-slate-900 dark:text-slate-50',
+                  item.role === 'assistant' && 'text-slate-800 dark:text-slate-100',
+                )}
+              >
                 <div
                   className={cn(
                     'chat-avatar',
