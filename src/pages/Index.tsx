@@ -20,6 +20,7 @@ import {
   Link2,
   Medal,
   MessageSquare,
+  Moon,
   MessageSquareText,
   Palette,
   PartyPopper,
@@ -28,6 +29,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
+  Sun,
   Swords,
   Target,
   TrendingUp,
@@ -45,6 +47,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePortalTheme } from '@/contexts/ThemeContext'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
@@ -86,7 +89,7 @@ import { OnboardingChecklistCard } from '@/components/community/OnboardingCheckl
 import { ContinueLearningCard } from '@/components/classroom/ContinueLearningCard'
 import { moodMeta } from '@/types/community'
 import { Confetti, MemberAvatar, MoodPicker, Surface } from '@/components/community/CommunityUI'
-import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { AnimatedCounter } from '@/components/community/AnimatedCounter'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
@@ -353,6 +356,10 @@ function levelLabel(level: number) {
   return 'INICIANTE'
 }
 
+function clampPct(value: number) {
+  return Math.max(4, Math.min(100, Math.round(value)))
+}
+
 function dateParts(value: string) {
   const date = new Date(value)
   return {
@@ -369,6 +376,7 @@ export default function Index() {
   const navigate = useNavigate()
   const perms = getUserPermissions(user)
   const isAdminMaster = perms.isAdminMaster
+  const { isDark, themeMode, toggleTheme } = usePortalTheme()
 
   usePageMeta({
     title: 'Comunidade MudarCurso — Hub Principal & Experiência Gamificada',
@@ -693,6 +701,28 @@ export default function Index() {
     }
   }
 
+  const orbitMetrics = [
+    {
+      label: 'XP do mês',
+      value: current?.xp_month || 0,
+      pct: clampPct(((current?.xp_month || 0) / 600) * 100),
+      color: '#8b5cf6',
+    },
+    {
+      label: 'Ofensiva (dias)',
+      value: effectiveStreak,
+      pct: clampPct((effectiveStreak / 21) * 100),
+      color: '#f59e0b',
+    },
+    {
+      label: 'Nível',
+      value: current?.level || 1,
+      pct: clampPct(progress),
+      color: '#ec4899',
+    },
+  ]
+  const hasOrbitData = (current?.xp_total || 0) > 0 || effectiveStreak > 0
+
   if (loading) {
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
@@ -736,6 +766,174 @@ export default function Index() {
 
         {/* Cabeçalho do perfil do aluno compartilhado */}
         <StudentProfileHeader user={current} rankingPosition={position} />
+
+        {/* Planner 360 — Resumo Consolidado de IA + Órbita de Desempenho + Modo Claro/Escuro */}
+        <div className="grid gap-4 lg:grid-cols-4">
+          <Surface
+            as="section"
+            className="relative overflow-hidden rounded-3xl border border-violet-200/70 bg-gradient-to-br from-violet-600 via-purple-600 to-pink-500 p-5 text-white shadow-lg shadow-violet-500/10 dark:border-violet-500/30 lg:col-span-2"
+          >
+            <div className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+            <div className="relative z-10 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15 backdrop-blur-md">
+                  <Sparkles className="h-4 w-4 text-amber-300" />
+                </span>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-violet-200">
+                    Inteligência da comunidade
+                  </p>
+                  <h2 className="text-base font-black leading-tight">Resumo Consolidado de IA</h2>
+                </div>
+              </div>
+              <p className="text-sm font-medium leading-relaxed text-violet-50/95">
+                Você está no <strong>nível {current?.level || 1}</strong> com{' '}
+                <strong>{current?.xp_total || 0} XP</strong> acumulados e uma ofensiva de{' '}
+                <strong>{effectiveStreak} dia(s)</strong>.{' '}
+                {completedMissions > 0
+                  ? `Você já concluiu ${completedMissions} missão(ões) nesta rodada.`
+                  : 'Há missões esperando por você no painel de missões.'}{' '}
+                Continue assim para subir no ranking mensal!
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-md">
+                  <Star className="mr-1 inline h-3 w-3 fill-amber-300 text-amber-300" />
+                  {current?.xp_month || 0} XP no mês
+                </span>
+                <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-md">
+                  <Flame className="mr-1 inline h-3 w-3 text-orange-300" />
+                  {effectiveStreak} dias de ofensiva
+                </span>
+                <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-md">
+                  <Trophy className="mr-1 inline h-3 w-3 text-amber-300" />#{position} no ranking
+                </span>
+                <Link
+                  to="/comunidade/assistente"
+                  className="ml-auto inline-flex items-center gap-1 rounded-full bg-white px-4 py-1.5 text-xs font-black text-violet-700 transition-colors hover:bg-violet-50"
+                >
+                  Falar com a Donna
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </Surface>
+
+          <Surface
+            as="section"
+            className="rounded-3xl border border-violet-100 bg-white/90 p-5 shadow-sm dark:border-violet-500/20 dark:bg-slate-900/80"
+          >
+            <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-violet-600 dark:text-violet-400">
+              <Compass className="h-3.5 w-3.5" />
+              Órbita de Desempenho
+            </p>
+            {hasOrbitData ? (
+              <div className="mt-3 flex items-center justify-center">
+                <svg
+                  viewBox="0 0 200 200"
+                  className="h-44 w-44"
+                  role="img"
+                  aria-label="Órbita de desempenho: XP, ofensiva e nível"
+                >
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="84"
+                    fill="none"
+                    strokeWidth="1.5"
+                    className="stroke-violet-200 dark:stroke-violet-500/30"
+                  />
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="62"
+                    fill="none"
+                    strokeWidth="1.5"
+                    className="stroke-violet-200 dark:stroke-violet-500/30"
+                  />
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="40"
+                    fill="none"
+                    strokeWidth="1.5"
+                    className="stroke-violet-200 dark:stroke-violet-500/30"
+                  />
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="4"
+                    className="fill-violet-400 dark:fill-violet-500"
+                  />
+                  {orbitMetrics.map((metric, index) => {
+                    const angle = (2 * Math.PI * metric.pct) / 100 - Math.PI / 2
+                    const radius = 84 - index * 22
+                    const cx = 100 + radius * Math.cos(angle)
+                    const cy = 100 + radius * Math.sin(angle)
+                    return (
+                      <g key={metric.label}>
+                        <circle cx={cx} cy={cy} r="7" fill={metric.color} opacity="0.25" />
+                        <circle cx={cx} cy={cy} r="4.5" fill={metric.color} />
+                      </g>
+                    )
+                  })}
+                </svg>
+              </div>
+            ) : (
+              <EmptyState
+                icon={<Target className="h-5 w-5" />}
+                title="Sem dados de desempenho ainda"
+                desc="Interaja com a comunidade para ver sua órbita de XP, ofensiva e nível."
+                className="py-6"
+              />
+            )}
+            <ul className="mt-3 space-y-1.5">
+              {orbitMetrics.map((metric) => (
+                <li
+                  key={metric.label}
+                  className="flex items-center justify-between text-xs font-bold"
+                >
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: metric.color }}
+                    />
+                    {metric.label}
+                  </span>
+                  <span className="text-slate-900 dark:text-slate-100">{metric.value}</span>
+                </li>
+              ))}
+            </ul>
+          </Surface>
+
+          <Surface
+            as="section"
+            className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-violet-100 bg-white/90 p-5 text-center shadow-sm dark:border-violet-500/20 dark:bg-slate-900/80"
+          >
+            <span className="soft-badge dark:border-violet-500/40 dark:bg-violet-500/15 dark:text-violet-200">
+              Aparência
+            </span>
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-[0_4px_14px_rgba(168,85,247,0.3)]">
+              {isDark ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+            </span>
+            <div>
+              <p className="text-sm font-black text-slate-900 dark:text-slate-50">
+                Modo {isDark ? 'Escuro' : 'Claro'}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Tema atual: {themeMode === 'system' ? 'Sistema' : isDark ? 'Escuro' : 'Claro'}
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={toggleTheme}
+              variant="outline"
+              className="gap-2 rounded-xl border-violet-300 bg-white font-black text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:bg-card dark:text-violet-300 dark:hover:bg-violet-950/40"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              Alternar Tema
+            </Button>
+          </Surface>
+        </div>
 
         {/* Card Destaque: Comunidade MudarCurso & Feed Aberto com Preview Real (se visível na config) */}
         {blockConfigMap.get('feed_banner')?.visible !== false && (
