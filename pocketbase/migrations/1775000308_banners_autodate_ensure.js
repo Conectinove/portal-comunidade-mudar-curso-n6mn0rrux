@@ -35,7 +35,13 @@ migrate(
             maxSelect: 1,
             required: true,
           },
-          { type: 'select', name: 'status', values: ['active', 'inactive'], maxSelect: 1, required: true },
+          {
+            type: 'select',
+            name: 'status',
+            values: ['active', 'inactive'],
+            maxSelect: 1,
+            required: true,
+          },
           { type: 'number', name: 'display_order', onlyInt: true },
         ],
       })

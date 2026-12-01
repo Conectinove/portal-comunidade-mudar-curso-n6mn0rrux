@@ -42,6 +42,8 @@ import {
   Palette,
   X,
   Columns2,
+  Focus,
+  FileUp,
   Square,
   ChevronUp,
   Share2,
@@ -73,6 +75,8 @@ import {
   SpeedDataPoint,
 } from '@/services/labTypingSessions'
 import { consumeTypingPracticePayload } from '@/services/typingLabBridge'
+import { ImportContentModal } from '@/components/typing/ImportContentModal'
+import type { ImportedDocument } from '@/services/documentImportService'
 import {
   LabAdvancedEditorV2Modal,
   TEMPLATES_GALLERY,
@@ -670,6 +674,16 @@ export default function TypingLabPage() {
   const [showConfigModal, setShowConfigModal] = useState<boolean>(false)
   const [showContentManagerModal, setShowContentManagerModal] = useState<boolean>(false)
   const [showAdvancedEditorModal, setShowAdvancedEditorModal] = useState<boolean>(false)
+
+  // MODO FOCO e DUAS TELAS (documento importado ao lado do campo de digitação)
+  const [focusMode, setFocusMode] = useState<boolean>(false)
+  const [splitMode, setSplitMode] = useState<boolean>(false)
+  const [importModalOpen, setImportModalOpen] = useState<boolean>(false)
+  const [importedDoc, setImportedDoc] = useState<{ title: string; text: string } | null>(null)
+  const [materialKind, setMaterialKind] = useState<'texto' | 'planilha' | 'canvas'>('texto')
+  const [sheetCells, setSheetCells] = useState<string[][]>([Array.from({ length: 4 }, () => '')])
+  const [activeCell, setActiveCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 })
+  const [canvasText, setCanvasText] = useState<string>('')
   const [showMasterEditModal, setShowMasterEditModal] = useState<boolean>(false)
   const [showAiStudioModal, setShowAiStudioModal] = useState<boolean>(false)
   const [showGoalModal, setShowGoalModal] = useState<boolean>(false)
@@ -728,6 +742,7 @@ export default function TypingLabPage() {
 
   // Referência do textarea invisível para foco contínuo
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
+  const focusInputRef = useRef<HTMLTextAreaElement | null>(null)
   const timerIntervalRef = useRef<any>(null)
   const countdownIntervalRef = useRef<any>(null)
 
@@ -803,6 +818,24 @@ export default function TypingLabPage() {
       window.removeEventListener('typing-lab:customization-updated', handleCustomizationUpdated)
     }
   }, [])
+
+  // Tecla Esc sai do Modo Foco (e fecha a vista de duas telas)
+  useEffect(() => {
+    if (!focusMode && !splitMode) return
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        if (focusMode) {
+          setFocusMode(false)
+          setTimeout(() => inputRef.current?.focus(), 50)
+        } else {
+          setSplitMode(false)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [focusMode, splitMode])
 
   // Função auxiliar para aplicar as preferências vindas do Admin Master
   const applyMasterLabConfig = useCallback((cfg: LabConfigRecord | null) => {
@@ -1797,6 +1830,100 @@ export default function TypingLabPage() {
       setLastPhysicalIsError(false)
     }
   }
+
+  // Exibição colorida caractere a caractere (treino normal, duas telas e Modo Foco)
+  const renderCharDisplay = () => {
+    return targetText.split('').map((char, index) => {
+      let charClass = 'text-neutral-400 dark:text-neutral-600'
+      const typedChar = typedText[index]
+
+      if (index < typedText.length) {
+        charClass =
+          typedChar === char
+            ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+            : 'text-red-500 bg-red-100 dark:bg-red-950/60 rounded px-0.5 font-bold'
+      } else if (index === typedText.length) {
+        charClass =
+          'text-violet-700 dark:text-violet-300 font-bold underline decoration-violet-600 decoration-4 underline-offset-4 bg-violet-100/70 dark:bg-violet-950/70 rounded px-0.5 shadow-xs'
+      }
+
+      return (
+        <span key={index} className={charClass}>
+          {char}
+        </span>
+      )
+    })
+  }
+
+  // DUAS TELAS: tipo de material conforme o documento importado
+  const detectMaterialKind = (text: string): 'texto' | 'planilha' | 'canvas' => {
+    const head = text.slice(0, 800)
+    // Heurística: linhas com 2+ separadores ; ou tab indicam planilha
+    if (/^[^\n]*[;\t][^\n]*[;\t]/m.test(head)) return 'planilha'
+    return 'texto'
+  }
+
+  const buildSheetFromText = (text: string) => {
+    const rows = text
+      .replace(/\r/g, '')
+      .split('\n')
+      .filter((l) => l.trim().length > 0)
+      .map((l) => l.split(/[;\t]/).map((c) => c.trim()))
+    setSheetCells(rows.length > 0 ? rows : [Array.from({ length: 4 }, () => '')])
+    setActiveCell({ r: 0, c: 0 })
+  }
+
+  const handleImportedDoc = (doc: ImportedDocument) => {
+    const kind = detectMaterialKind(doc.text)
+    setImportedDoc({ title: doc.title, text: doc.text })
+    setMaterialKind(kind)
+    setTargetText(doc.text)
+    if (kind === 'planilha') buildSheetFromText(doc.text)
+    setSplitMode(true)
+    setFocusMode(false)
+    resetPractice()
+    toast.success(`"${doc.title}" aberto em duas telas — material: ${kind}.`)
+  }
+
+  // Grade de células (planilha): Tab avança de célula, Enter desce linha
+  const handleCellChange = (r: number, c: number, val: string) => {
+    setSheetCells((prev) =>
+      prev.map((row, ri) => (ri === r ? row.map((cell, ci) => (ci === c ? val : cell)) : row)),
+    )
+  }
+
+  const handleCellKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, r: number, c: number) => {
+    if (e.key !== 'Tab' && e.key !== 'Enter') return
+    e.preventDefault()
+    const cols = sheetCells[0]?.length || 1
+    let nr = r
+    let nc = c
+    if (e.key === 'Enter') {
+      nr = e.shiftKey ? r - 1 : r + 1
+    } else {
+      nc = e.shiftKey ? c - 1 : c + 1
+      if (nc >= cols) {
+        nc = 0
+        nr = r + 1
+      }
+      if (nc < 0) {
+        nc = cols - 1
+        nr = r - 1
+      }
+    }
+    if (nr < 0) nr = 0
+    if (nr >= sheetCells.length) {
+      setSheetCells((prev) => [...prev, Array.from({ length: cols }, () => '')])
+    }
+    setActiveCell({ r: nr, c: nc })
+    setTimeout(() => {
+      const el = document.getElementById(`sheet-cell-${nr}-${nc}`) as HTMLInputElement | null
+      el?.focus()
+    }, 0)
+  }
+
+  // Nos modos adaptativos (planilha/canvas) o textarea contínuo fica oculto
+  const isAdaptiveField = splitMode && !!importedDoc && materialKind !== 'texto'
 
   // Formatação de Tempo (MM:SS)
   const formatTime = (secs: number) => {
@@ -3614,60 +3741,175 @@ export default function TypingLabPage() {
                     </div>
                   )}
 
-                  {/* Texto com caracteres coloridos e cursor sublinhado — Proteção contra cópia ativa */}
-                  <div
-                    onCopy={(e) => {
-                      e.preventDefault()
-                      toast.warning('Proteção ativa: a cópia do texto de prática está bloqueada.')
-                    }}
-                    onCut={(e) => e.preventDefault()}
-                    onContextMenu={(e) => e.preventDefault()}
-                    onDragStart={(e) => e.preventDefault()}
-                    style={{
-                      userSelect: 'none',
-                      WebkitUserSelect: 'none',
-                      MozUserSelect: 'none',
-                      msUserSelect: 'none',
-                    }}
-                    className="text-xl md:text-2xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300"
-                  >
-                    {targetText.split('').map((char, index) => {
-                      let charClass = 'text-neutral-400 dark:text-neutral-600'
-                      const typedChar = typedText[index]
+                  {/* DUAS TELAS: documento à esquerda, campo adaptativo à direita */}
+                  {splitMode && importedDoc ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                      <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 max-h-[440px] overflow-auto">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-3 border-b border-neutral-100 dark:border-neutral-800">
+                          <span className="text-xs font-black text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5">
+                            <BookOpen className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                            <span className="truncate max-w-[180px]">{importedDoc.title}</span>
+                          </span>
+                          <div
+                            className="flex items-center gap-1"
+                            role="group"
+                            aria-label="Tipo de material"
+                          >
+                            {(['texto', 'planilha', 'canvas'] as const).map((k) => (
+                              <button
+                                key={k}
+                                type="button"
+                                onClick={() => {
+                                  setMaterialKind(k)
+                                  if (k === 'planilha') buildSheetFromText(importedDoc.text)
+                                }}
+                                aria-pressed={materialKind === k}
+                                className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase transition ${
+                                  materialKind === k
+                                    ? 'bg-violet-600 text-white'
+                                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+                                }`}
+                              >
+                                {k}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <pre className="whitespace-pre-wrap font-mono text-[13px] leading-relaxed text-neutral-700 dark:text-neutral-300 m-0">
+                          {importedDoc.text}
+                        </pre>
+                      </div>
 
-                      if (index < typedText.length) {
-                        if (typedChar === char) {
-                          charClass = 'text-emerald-600 dark:text-emerald-400 font-medium'
-                        } else {
-                          charClass =
-                            'text-red-500 bg-red-100 dark:bg-red-950/60 rounded px-0.5 font-bold'
-                        }
-                      } else if (index === typedText.length) {
-                        // Cursor atual com sublinhado nítido e fundo roxo translúcido
-                        charClass =
-                          'text-violet-700 dark:text-violet-300 font-bold underline decoration-violet-600 decoration-4 underline-offset-4 bg-violet-100/70 dark:bg-violet-950/70 rounded px-0.5 shadow-xs'
-                      }
+                      <div className="space-y-2 min-w-0">
+                        {materialKind === 'planilha' ? (
+                          <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 overflow-auto max-h-[440px]">
+                            <table className="w-full border-collapse text-xs">
+                              <tbody>
+                                {sheetCells.map((row, r) => (
+                                  <tr key={r}>
+                                    {row.map((cell, c) => (
+                                      <td
+                                        key={c}
+                                        className={`border border-neutral-200 dark:border-neutral-800 p-0 ${
+                                          activeCell.r === r && activeCell.c === c
+                                            ? 'ring-2 ring-violet-500 ring-inset'
+                                            : ''
+                                        }`}
+                                      >
+                                        <input
+                                          id={`sheet-cell-${r}-${c}`}
+                                          value={cell}
+                                          onChange={(e) => handleCellChange(r, c, e.target.value)}
+                                          onKeyDown={(e) => handleCellKeyDown(e, r, c)}
+                                          onFocus={() => setActiveCell({ r, c })}
+                                          onClick={() => setActiveCell({ r, c })}
+                                          aria-label={`Célula linha ${r + 1}, coluna ${c + 1}`}
+                                          inputMode="text"
+                                          autoComplete="off"
+                                          className="w-full min-w-[96px] h-8 px-2 bg-transparent outline-none font-mono text-[12px]"
+                                        />
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                            <p className="px-3 py-2 text-[10px] text-neutral-500">
+                              Tab avança de célula · Enter desce linha · Shift inverte o sentido
+                            </p>
+                          </div>
+                        ) : materialKind === 'canvas' ? (
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="canvas-free-area"
+                              className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400"
+                            >
+                              Área livre de desenho/escrita (sem correção automática)
+                            </label>
+                            <textarea
+                              id="canvas-free-area"
+                              value={canvasText}
+                              onChange={(e) => setCanvasText(e.target.value)}
+                              rows={12}
+                              className="w-full rounded-2xl border border-dashed border-violet-300 dark:border-violet-700 bg-violet-50/40 dark:bg-violet-950/20 p-4 font-mono text-sm resize-y outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                              aria-label="Área livre do material canvas"
+                            />
+                          </div>
+                        ) : (
+                          <div className="text-lg md:text-xl font-mono leading-relaxed tracking-wide whitespace-pre-wrap text-neutral-700 dark:text-neutral-300">
+                            {renderCharDisplay()}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      onCopy={(e) => {
+                        e.preventDefault()
+                        toast.warning('Proteção ativa: a cópia do texto de prática está bloqueada.')
+                      }}
+                      onCut={(e) => e.preventDefault()}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onDragStart={(e) => e.preventDefault()}
+                      style={{
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
+                        MozUserSelect: 'none',
+                        msUserSelect: 'none',
+                      }}
+                      className="text-xl md:text-2xl font-mono leading-relaxed select-none tracking-wide text-neutral-700 dark:text-neutral-300"
+                    >
+                      {renderCharDisplay()}
+                    </div>
+                  )}
 
-                      return (
-                        <span key={index} className={charClass}>
-                          {char}
-                        </span>
-                      )
-                    })}
+                  {/* Textarea invisível para captura contínua (oculto nos modos adaptativos planilha/canvas) */}
+                  {!isAdaptiveField && (
+                    <textarea
+                      ref={inputRef}
+                      value={typedText}
+                      onChange={handleInputChange}
+                      onKeyDown={handleKeyDown}
+                      rows={1}
+                      autoFocus
+                      disabled={isPaused || countdown !== null || isFinished}
+                      className="opacity-0 absolute inset-0 cursor-text resize-none"
+                      aria-label="Área de digitação do exercício"
+                    />
+                  )}
+
+                  {/* Ações: Modo Foco e Importar documento (duas telas) */}
+                  <div className="absolute top-4 right-16 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setFocusMode(true)
+                        setTimeout(() => inputRef.current?.focus(), 80)
+                      }}
+                      className="min-h-[36px] px-2.5 text-neutral-400 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 p-2 rounded-xl transition flex items-center gap-1.5"
+                      title="Modo Foco (Esc sai)"
+                      aria-label="Ativar Modo Foco"
+                    >
+                      <Focus className="w-5 h-5" />
+                      <span className="hidden md:inline text-[11px] font-bold">Modo Foco</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setImportModalOpen(true)
+                      }}
+                      className="min-h-[36px] px-2.5 text-neutral-400 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 p-2 rounded-xl transition flex items-center gap-1.5"
+                      title="Importar documento para treinar em duas telas"
+                      aria-label="Importar documento para treinar em duas telas"
+                    >
+                      <FileUp className="w-5 h-5" />
+                      <span className="hidden md:inline text-[11px] font-bold">
+                        {importedDoc ? 'Duas telas' : 'Importar documento'}
+                      </span>
+                    </button>
                   </div>
-
-                  {/* Textarea invisível para captura contínua */}
-                  <textarea
-                    ref={inputRef}
-                    value={typedText}
-                    onChange={handleInputChange}
-                    onKeyDown={handleKeyDown}
-                    rows={1}
-                    autoFocus
-                    disabled={isPaused || countdown !== null || isFinished}
-                    className="opacity-0 absolute inset-0 cursor-text resize-none"
-                    aria-label="Área de digitação do exercício"
-                  />
 
                   {/* Botão de reset no canto superior direito */}
                   <button
@@ -3684,6 +3926,58 @@ export default function TypingLabPage() {
                   </button>
                 </div>
               )}
+
+              {/* MODO FOCO: overlay de digitação limpa (Esc sai) */}
+              {focusMode && (
+                <div
+                  className="fixed inset-0 z-[100] bg-white dark:bg-neutral-950 flex flex-col items-center justify-center p-6 md:p-10 overflow-auto"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Modo Foco de digitação"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setFocusMode(false)}
+                    className="absolute top-4 right-4 min-h-[44px] min-w-[44px] p-2 rounded-xl text-neutral-400 hover:text-violet-600 transition flex items-center justify-center"
+                    title="Sair do Modo Foco (Esc)"
+                    aria-label="Sair do Modo Foco (Esc)"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                  <div className="max-w-4xl w-full space-y-10 py-6">
+                    <div className="text-center text-[11px] font-black uppercase tracking-[0.25em] text-violet-600 dark:text-violet-400">
+                      Modo Foco · Digite o texto abaixo
+                    </div>
+                    <div
+                      onCopy={(e) => e.preventDefault()}
+                      className="text-2xl md:text-4xl font-mono leading-relaxed tracking-wide text-neutral-800 dark:text-neutral-200 text-center"
+                    >
+                      {renderCharDisplay()}
+                    </div>
+                    <textarea
+                      ref={focusInputRef}
+                      value={typedText}
+                      onChange={handleInputChange}
+                      onKeyDown={handleKeyDown}
+                      rows={1}
+                      autoFocus
+                      disabled={isPaused || countdown !== null || isFinished}
+                      className="opacity-0 fixed inset-0 cursor-text resize-none"
+                      aria-label="Área de digitação do Modo Foco"
+                    />
+                    <p className="text-center text-xs text-neutral-400">
+                      Pressione Esc para sair do Modo Foco
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* IMPORTAÇÃO DE DOCUMENTO (duas telas) */}
+              <ImportContentModal
+                open={importModalOpen}
+                onOpenChange={setImportModalOpen}
+                onTextExtracted={handleImportedDoc}
+              />
 
               {/* TECLADO VIRTUAL INTERATIVO (ABNT2 ou US configurado pelo Admin Master) */}
               {showKeyboard && (

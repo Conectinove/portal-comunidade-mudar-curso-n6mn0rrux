@@ -25,6 +25,8 @@ interface ImportContentModalProps {
   onOpenChange: (open: boolean) => void
   canSaveToLibrary?: boolean
   onSavedToLibrary?: () => void
+  /** TypingLab (duas telas): recebe o documento extraído e alimenta os dois lados. */
+  onTextExtracted?: (doc: ImportedDocument) => void
 }
 
 const ACCEPT = '.pdf,.html,.htm,.json,.pptx,.ppt,.txt,.md'
@@ -34,6 +36,7 @@ export function ImportContentModal({
   onOpenChange,
   canSaveToLibrary = false,
   onSavedToLibrary,
+  onTextExtracted,
 }: ImportContentModalProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [isExtracting, setIsExtracting] = useState(false)
@@ -57,6 +60,7 @@ export function ImportContentModal({
       setDoc(imported)
       setTitle(imported.title)
       setText(imported.text)
+      onTextExtracted?.(imported)
       toast.success(`Texto extraído do ${imported.format} (${imported.text.length} caracteres).`)
     } catch (err: any) {
       console.warn('[ImportContentModal] Erro na extração:', err)
