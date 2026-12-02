@@ -33,6 +33,8 @@ import {
 import { AdminPostsManagerModal } from '@/components/community/AdminPostsManagerModal'
 import { MemberAvatar } from '@/components/community/CommunityUI'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { CARD_BASE, SECTION_TITLE } from '@/lib/designTokens'
+import { cn } from '@/lib/utils'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
 import { EditPostModal } from '@/components/community/EditPostModal'
@@ -765,7 +767,7 @@ export default function Feed() {
               }}
               className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition ${
                 !isNewsTab && !isSavedTab && sortBy === 'melhores'
-                  ? 'bg-violet-600 text-white shadow-xs'
+                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#F472B6] text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -781,7 +783,7 @@ export default function Feed() {
               }}
               className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition flex items-center gap-1 ${
                 isPopularTab
-                  ? 'bg-violet-600 text-white shadow-xs'
+                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#F472B6] text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -799,7 +801,7 @@ export default function Feed() {
               }}
               className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition flex items-center gap-1 ${
                 isNewsTab
-                  ? 'bg-violet-600 text-white shadow-xs'
+                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#F472B6] text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -817,7 +819,7 @@ export default function Feed() {
               }}
               className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition flex items-center gap-1 ${
                 isSavedTab
-                  ? 'bg-violet-600 text-white shadow-xs'
+                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#F472B6] text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -838,7 +840,7 @@ export default function Feed() {
               }}
               className={`min-h-[44px] px-4 py-2 rounded-full shrink-0 transition ${
                 !isNewsTab && sortBy === 'recentes'
-                  ? 'bg-violet-600 text-white shadow-xs'
+                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#F472B6] text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -1036,7 +1038,12 @@ export default function Feed() {
 
               {/* Inserção Rápida de Post no Feed — Exclusivo Admin Master */}
               {isAdmin && (
-                <div className="rounded-3xl border border-violet-200/80 bg-white p-4 sm:p-5 shadow-xs transition hover:border-violet-300 dark:border-violet-900/50 dark:bg-[#1E1B4B]">
+                <div
+                  className={cn(
+                    CARD_BASE,
+                    'p-4 sm:p-5 hover:border-violet-300 dark:hover:border-violet-800',
+                  )}
+                >
                   <div className="flex items-center justify-between gap-2 pb-2.5">
                     <div className="flex items-center gap-2">
                       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-[#7C3AED] to-[#F472B6] text-white shadow-xs">
@@ -1172,7 +1179,7 @@ export default function Feed() {
                       className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-black transition ${
                         isActive
                           ? 'border-transparent bg-gradient-to-r from-[#7C3AED] to-[#F472B6] text-white shadow-sm'
-                          : 'border-violet-200 bg-white text-foreground/80 hover:border-[#7C3AED] hover:text-[#7C3AED] dark:border-white/10 dark:bg-[#1E1B4B] dark:text-white/80 dark:hover:border-white/25'
+                          : 'border-border/70 bg-card text-foreground/80 hover:border-[#7C3AED] hover:text-[#7C3AED] dark:border-white/10 dark:hover:border-white/25'
                       }`}
                     >
                       {chip.label}
@@ -1215,7 +1222,7 @@ export default function Feed() {
               </div>
 
               {/* Barra de Filtros Estilo Reddit: Ordenação ("Melhores / Mais novos / Mais votados") + Ícone de Visualização */}
-              <div className="flex items-center justify-between rounded-2xl border border-violet-100/90 bg-card px-4 py-2.5 shadow-2xs dark:border-[#2e285d] dark:bg-[#1E1B4B]">
+              <div className={cn(CARD_BASE, 'flex items-center justify-between px-4 py-2.5')}>
                 <div className="flex items-center gap-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -1349,7 +1356,12 @@ export default function Feed() {
 
               {/* Destaques da Semana / Fixados */}
               {highlights.length > 0 && (
-                <div className="rounded-2xl border border-pink-200/60 bg-gradient-to-r from-violet-500/10 via-pink-500/5 to-transparent p-3 sm:p-4 dark:border-pink-900/40">
+                <div
+                  className={cn(
+                    CARD_BASE,
+                    'bg-gradient-to-r from-violet-500/10 via-pink-500/5 to-transparent p-3 sm:p-4',
+                  )}
+                >
                   <div className="flex items-center justify-between pb-2">
                     <div className="flex items-center gap-2">
                       <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-tr from-violet-600 to-pink-500 text-white">
@@ -1377,7 +1389,7 @@ export default function Feed() {
                             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
                           }}
                           aria-label={`Ver publicação em alta: ${title}`}
-                          className="cursor-pointer text-left min-h-[44px] shrink-0 w-64 rounded-xl border border-violet-100 bg-white/80 p-2.5 text-xs shadow-2xs hover:border-[#7C3AED] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7C3AED] dark:border-white/5 dark:bg-[#1E1B4B]"
+                          className="cursor-pointer text-left min-h-[44px] shrink-0 w-64 rounded-xl border border-border/70 bg-card/80 p-2.5 text-xs shadow-2xs hover:border-[#7C3AED] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7C3AED] dark:bg-card/60"
                         >
                           <strong className="block text-foreground font-black line-clamp-1">
                             {title}

@@ -1,6 +1,7 @@
 import React from 'react'
-import { Bookmark, BookmarkX, Sparkles, ArrowRight, LoaderCircle, FolderHeart } from 'lucide-react'
+import { Bookmark, BookmarkX, Sparkles, ArrowRight, FolderHeart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
 import type { PostRecord } from '@/types/community'
 
@@ -37,87 +38,80 @@ export function SavedPostsView({
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="flex items-center gap-2 p-3 rounded-2xl bg-violet-50/50 border border-violet-100 dark:bg-[#1E1B4B]/30 dark:border-violet-900/40">
-          <LoaderCircle className="h-4 w-4 animate-spin text-violet-600" />
+        <div className="flex items-center gap-2 rounded-2xl border border-violet-100 bg-violet-50/50 p-3 dark:border-violet-900/40 dark:bg-violet-950/30">
+          <span
+            className="h-4 w-4 animate-spin rounded-full border-2 border-violet-600 border-t-transparent dark:border-violet-300 dark:border-t-transparent"
+            aria-hidden="true"
+          />
           <span className="text-xs font-bold text-violet-700 dark:text-violet-300">
             Carregando suas publicações salvas...
           </span>
         </div>
-        {[1, 2].map((i) => (
-          <div
-            key={i}
-            className="rounded-2xl border border-violet-100 bg-white p-4 dark:border-[#2e285d] dark:bg-[#1E1B4B] animate-pulse space-y-3"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-full bg-violet-100 dark:bg-white/10" />
-              <div className="space-y-1.5 flex-1">
-                <div className="h-3 w-32 rounded bg-violet-100 dark:bg-white/10" />
-                <div className="h-2.5 w-20 rounded bg-violet-50 dark:bg-white/5" />
-              </div>
-            </div>
-            <div className="h-4 w-3/4 rounded bg-violet-100 dark:bg-white/10" />
-          </div>
-        ))}
+        <SkeletonCardRows rows={2} />
       </div>
     )
   }
 
   if (isGuest) {
     return (
-      <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/30 p-10 text-center dark:border-violet-900/40 dark:bg-[#1E1B4B]/30 space-y-3">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-          <Bookmark className="h-7 w-7" />
-        </div>
-        <h3 className="text-base font-black text-foreground">Salve publicações para ler depois</h3>
-        <p className="mx-auto max-w-sm text-xs text-muted-foreground leading-relaxed">
-          Crie uma conta gratuita para favoritar posts do feed, salvar links importantes e
-          acompanhar discussões.
-        </p>
-        <Button
-          type="button"
-          onClick={() => {
-            if (onActionAttempt) {
-              onActionAttempt('acessar seus posts salvos', 'geral')
-            }
-          }}
-          className="rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-5 text-xs font-black text-white shadow-md hover:opacity-95 gap-1.5"
-        >
-          <Sparkles className="h-4 w-4" />
-          Criar conta grátis
-        </Button>
-      </div>
+      <EmptyState
+        className="p-10"
+        icon={
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+            <Bookmark className="h-5 w-5" />
+          </div>
+        }
+        title="Salve publicações para ler depois"
+        description="Crie uma conta gratuita para favoritar posts do feed, salvar links importantes e acompanhar discussões."
+        action={
+          <Button
+            type="button"
+            onClick={() => {
+              if (onActionAttempt) {
+                onActionAttempt('acessar seus posts salvos', 'geral')
+              }
+            }}
+            className="rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-5 text-xs font-black text-white shadow-md hover:opacity-95 gap-1.5"
+          >
+            <Sparkles className="h-4 w-4" />
+            Criar conta grátis
+          </Button>
+        }
+      />
     )
   }
 
   if (posts.length === 0) {
     return (
-      <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/30 p-10 text-center dark:border-violet-900/40 dark:bg-[#1E1B4B]/30 space-y-3">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
-          <FolderHeart className="h-7 w-7" />
-        </div>
-        <h3 className="text-base font-black text-foreground">Você ainda não salvou nenhum post</h3>
-        <p className="mx-auto max-w-sm text-xs text-muted-foreground leading-relaxed">
-          Quando encontrar um conteúdo interessante no Feed, clique no ícone de marcador
-          &quot;Salvar&quot; no card para guardá-lo aqui.
-        </p>
-        {onGoToFeed && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onGoToFeed}
-            className="rounded-full border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-white/10 dark:text-violet-300 dark:hover:bg-white/5 text-xs font-black gap-1.5"
-          >
-            Explorar o Feed
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        )}
-      </div>
+      <EmptyState
+        className="p-10"
+        icon={
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+            <FolderHeart className="h-5 w-5" />
+          </div>
+        }
+        title="Você ainda não salvou nenhum post"
+        description='Quando encontrar um conteúdo interessante no Feed, clique no ícone de marcador "Salvar" no card para guardá-lo aqui.'
+        action={
+          onGoToFeed ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onGoToFeed}
+              className="rounded-full border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5"
+            >
+              Explorar o Feed
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          ) : undefined
+        }
+      />
     )
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-2xl border border-violet-100 bg-white/80 p-3 sm:p-4 dark:border-violet-900/40 dark:bg-[#1E1B4B]">
+      <div className="flex items-center justify-between rounded-2xl border border-violet-100 bg-card/80 p-3 shadow-xs shadow-black/[0.03] sm:p-4 transition-colors duration-200 ease-out dark:border-violet-900/40 dark:bg-violet-950/20 dark:shadow-black/20">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
             <Bookmark className="h-4 w-4" />
