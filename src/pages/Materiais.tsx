@@ -207,13 +207,12 @@ export default function Materiais() {
     }
   }
 
+  // Carrega o acervo completo UMA vez: a contagem das pílulas de disciplina
+  // precisa ficar estável (contada sobre o acervo todo, não sobre a lista já
+  // filtrada), então disciplina/formato/busca são aplicados no cliente.
   const loadMaterials = async () => {
     try {
-      const data = await listStudyMaterials({
-        track: selectedTrack,
-        type: selectedType,
-        search: searchQuery,
-      })
+      const data = await listStudyMaterials()
       // Alunos/visitantes só veem publicados; admin vê tudo (com badge "Oculto").
       const visible = canCreateContent ? data : data.filter((m) => m.published !== false)
       setMaterials(visible)
@@ -239,7 +238,9 @@ export default function Materiais() {
 
   useEffect(() => {
     void loadMaterials()
-  }, [selectedTrack, selectedType, searchQuery])
+    // canCreateContent define se o acervo inclui os itens ocultos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canCreateContent])
 
   const handleDownload = async (item: StudyMaterialRecord) => {
     void incrementMaterialDownload(item.id)
@@ -264,6 +265,8 @@ export default function Materiais() {
     setPreviewMaterial(item)
   }
 
+  // Contagem por disciplina sobre o ACERVO COMPLETO (não sobre a lista filtrada),
+  // para as pílulas não zerarem quando uma disciplina está selecionada.
   const trackStats = useMemo(() => {
     const stats: Record<string, number> = {}
     for (const m of materials) {
@@ -271,6 +274,20 @@ export default function Materiais() {
     }
     return stats
   }, [materials])
+
+  // Filtro combinado (disciplina + formato + busca) aplicado no cliente sobre o acervo.
+  const filteredMaterials = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return materials.filter((m) => {
+      if (selectedTrack !== 'todas' && m.track !== selectedTrack) return false
+      if (selectedType !== 'todos' && m.type !== selectedType) return false
+      if (q) {
+        const haystack = `${m.title} ${m.description || ''}`.toLowerCase()
+        if (!haystack.includes(q)) return false
+      }
+      return true
+    })
+  }, [materials, selectedTrack, selectedType, searchQuery])
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -532,7 +549,7 @@ export default function Materiais() {
       {/* Grid de Materiais */}
       {loading ? (
         <LoadingState label="Carregando biblioteca de materiais…" />
-      ) : materials.length === 0 ? (
+      ) : filteredMaterials.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="h-6 w-6" />}
           title={
@@ -566,7 +583,7 @@ export default function Materiais() {
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {materials.map((item) => {
+          {filteredMaterials.map((item) => {
             const colors = trackColors[item.track] || {
               bg: 'from-violet-500/10 to-pink-500/10',
               text: 'text-violet-700 dark:text-violet-300',

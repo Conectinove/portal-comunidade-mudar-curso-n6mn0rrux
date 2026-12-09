@@ -41,6 +41,7 @@ import { PortfolioEditorTab } from '@/components/community/PortfolioEditorTab'
 import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBadgesShowcaseCard'
 import { StudentRecentActivitySection } from '@/components/community/StudentRecentActivitySection'
+import { StudentRewardsSection } from '@/components/community/StudentRewardsSection'
 import { SecondBrainSection } from '@/components/profile/SecondBrainSection'
 import { ConnectorsSection } from '@/components/profile/ConnectorsSection'
 import { StudentCoursesProgressSection } from '@/components/community/StudentCoursesProgressSection'
@@ -1062,6 +1063,9 @@ export default function Perfil() {
 
           {/* Seção 6: Histórico / Atividade Recente (Posts, Comentários, Aulas) */}
           <StudentRecentActivitySection userId={user?.id} />
+
+          {/* Seção 7: Recompensas — saldo de XP, prêmios disponíveis e histórico de resgates */}
+          <StudentRewardsSection userId={user?.id} />
         </>
       )}
 
