@@ -158,7 +158,9 @@ export async function shareAchievementToFeed(params: {
     // false, não true) — então aqui é ENVIADO true explicitamente para o post
     // de conquista aceitar comentários como qualquer post conversável.
     allow_comments: true,
-    visibility: 'publico',
+    // TS: PostVisibility aceita 'public' | 'members' | 'premium' — o campo live é
+    // texto livre, e 'public' é o valor tipado correspondente a 'publico'.
+    visibility: 'public',
   })
 
   // XP de publicação no feed — mesmo fluxo de createPost (falha silenciosa)
@@ -220,7 +222,8 @@ export async function shareXpToFeed(params: {
     content: `Minha jornada na comunidade Mudar Curso está a todo vapor: ${xpTotal.toLocaleString('pt-BR')} XP no total${weeklyXp > 0 ? ` (sendo ${weeklyXp.toLocaleString('pt-BR')} XP só nesta semana)` : ''}. Vamos juntos nessa caminhada de estudos! 📚✨`,
     keywords: 'xp,gamificacao,nivel,comunidade',
     allow_comments: true,
-    visibility: 'publico',
+    // Mesmo padrão acima: valor tipado PostVisibility ('public') em vez de 'publico'.
+    visibility: 'public',
   })
 
   // XP de publicação no feed — mesmo fluxo de createPost (falha silenciosa)
