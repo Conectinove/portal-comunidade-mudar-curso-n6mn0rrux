@@ -58,6 +58,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import { fileUrl, incrementMaterialDownload, listStudyMaterials } from '@/services/community'
 import { getUserPermissions } from '@/lib/roles'
+import pb from '@/lib/pocketbase/client'
 import type { StudyMaterialRecord, StudyMaterialTrack, StudyMaterialType } from '@/types/community'
 
 const TRACK_LIST: { id: string; label: string; emoji: string }[] = [
@@ -116,6 +117,8 @@ export default function Materiais() {
   const [selectedTrack, setSelectedTrack] = useState<string>('todas')
   const [selectedType, setSelectedType] = useState<string>('todos')
   const [searchQuery, setSearchQuery] = useState<string>('')
+  const [authors, setAuthors] = useState<{ id: string; name: string }[]>([])
+  const [selectedAuthor, setSelectedAuthor] = useState<string>('todos')
   const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialRecord | null>(null)
   const [conectinovePortalOpen, setConectinovePortalOpen] = useState(false)
   const [conectinoveIframeLoading, setConectinoveIframeLoading] = useState(true)
@@ -242,6 +245,23 @@ export default function Materiais() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canCreateContent])
 
+  // Filtro por professor (F1): a rota /backend/v1/material-authors devolve os
+  // autores distintos do acervo completo (uploaded_by → users, que não é
+  // legível no cliente). Carrega uma vez; falha é silenciosa (filtro fica vazio).
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await pb.send<{ authors?: { id: string; name: string }[] }>(
+          '/backend/v1/material-authors',
+          { method: 'GET' },
+        )
+        setAuthors(Array.isArray(res?.authors) ? res.authors : [])
+      } catch {
+        setAuthors([])
+      }
+    })()
+  }, [])
+
   const handleDownload = async (item: StudyMaterialRecord) => {
     void incrementMaterialDownload(item.id)
     setMaterials((prev) =>
@@ -275,19 +295,32 @@ export default function Materiais() {
     return stats
   }, [materials])
 
-  // Filtro combinado (disciplina + formato + busca) aplicado no cliente sobre o acervo.
+  // Filtro combinado (disciplina + professor + formato + busca) aplicado no cliente sobre o acervo.
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return materials.filter((m) => {
       if (selectedTrack !== 'todas' && m.track !== selectedTrack) return false
       if (selectedType !== 'todos' && m.type !== selectedType) return false
+      if (selectedAuthor !== 'todos' && (m.uploaded_by || '') !== selectedAuthor) return false
       if (q) {
         const haystack = `${m.title} ${m.description || ''}`.toLowerCase()
         if (!haystack.includes(q)) return false
       }
       return true
     })
-  }, [materials, selectedTrack, selectedType, searchQuery])
+  }, [materials, selectedTrack, selectedType, selectedAuthor, searchQuery])
+
+  // Contagem por professor sobre o ACERVO COMPLETO (mesmo padrão das pílulas
+  // de trilha), para o número não mudar quando outro filtro está ativo.
+  const authorStats = useMemo(() => {
+    const stats: Record<string, number> = {}
+    for (const m of materials) {
+      const uid = m.uploaded_by || ''
+      if (!uid) continue
+      stats[uid] = (stats[uid] || 0) + 1
+    }
+    return stats
+  }, [materials])
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -510,6 +543,42 @@ export default function Materiais() {
           </div>
         </div>
 
+        {/* Filtro por Professor */}
+        {authors.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="filtro-professor"
+              className="text-xs font-black text-muted-foreground uppercase"
+            >
+              Professor:
+            </label>
+            <select
+              id="filtro-professor"
+              value={selectedAuthor}
+              onChange={(e) => setSelectedAuthor(e.target.value)}
+              className="rounded-2xl border border-violet-200 bg-white px-3 py-2 text-xs font-extrabold text-foreground shadow-2xs outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400 dark:border-white/10 dark:bg-card"
+            >
+              <option value="todos">Todos os professores</option>
+              {authors.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({authorStats[a.id] || 0})
+                </option>
+              ))}
+            </select>
+            {selectedAuthor !== 'todos' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedAuthor('todos')}
+                className="h-7 rounded-full px-2 text-xs font-extrabold text-muted-foreground hover:text-foreground"
+              >
+                <X className="mr-1 h-3 w-3" />
+                Limpar professor
+              </Button>
+            )}
+          </div>
+        )}
+
         {/* Pílulas de Trilha */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 no-scrollbar">
           {TRACK_LIST.map((t) => {
@@ -566,6 +635,7 @@ export default function Materiais() {
                 onClick={() => {
                   setSelectedTrack('todas')
                   setSelectedType('todos')
+                  setSelectedAuthor('todos')
                   setSearchQuery('')
                 }}
                 className="rounded-full text-xs font-bold"

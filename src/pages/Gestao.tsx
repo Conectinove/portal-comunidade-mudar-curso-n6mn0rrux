@@ -65,6 +65,7 @@ import { RelatorioDesempenhoTurmaModal } from '@/components/admin/matriculas/Rel
 import { RelatorioDesempenhoCursoModal } from '@/components/admin/matriculas/RelatorioDesempenhoCursoModal'
 import { AdminOnboardingTab } from '@/components/admin/AdminOnboardingTab'
 import { GestaoDesafiosTab } from '@/components/admin/GestaoDesafiosTab'
+import { TelegramSettingsSection } from '@/components/admin/TelegramSettingsSection'
 import { GestaoRealtimeMetricsTab } from '@/components/admin/GestaoRealtimeMetricsTab'
 import { GestaoNewsPublisherTab } from '@/components/admin/GestaoNewsPublisherTab'
 import type { NewsItemRecord } from '@/lib/news'
@@ -318,6 +319,7 @@ export default function Gestao() {
         'facebook-ads-tracker',
         'relatorios-acesso',
         'goodbarber',
+        'telegram',
       ]
     }
     if (isProfessor) {
@@ -1755,6 +1757,15 @@ export default function Gestao() {
               Campanhas
             </TabsTrigger>
           )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="telegram"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-sky-500 data-[state=active]:to-cyan-500 data-[state=active]:text-white shadow-xs"
+            >
+              <Send className="h-4 w-4 text-sky-500 data-[state=active]:text-white" />
+              Telegram
+            </TabsTrigger>
+          )}
           {(isAdminMaster || isVendedor) && (
             <TabsTrigger
               value="marketing-ai-tools"
@@ -1798,6 +1809,15 @@ export default function Gestao() {
         {isAdminMaster && (
           <TabsContent value="goodbarber" className="space-y-6">
             {user ? <GoodBarberSettingsLoader user={user} /> : null}
+          </TabsContent>
+        )}
+
+        {/* ============================================================== */}
+        {/* ABA TELEGRAM (ADMIN MASTER — NOTIFICAÇÕES DO PORTAL) */}
+        {/* ============================================================== */}
+        {isAdminMaster && (
+          <TabsContent value="telegram" className="space-y-6">
+            <TelegramSettingsSection />
           </TabsContent>
         )}
 

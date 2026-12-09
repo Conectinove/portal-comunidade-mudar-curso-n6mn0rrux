@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
+import { XpHistoryBarChart } from '@/components/ranking/XpHistoryBarChart'
 import { TypingCommunityLeaderboardCard } from '@/components/typing/TypingCommunityLeaderboardCard'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageMeta } from '@/hooks/usePageMeta'
@@ -48,6 +49,15 @@ interface XpRankingPayload {
   current_user?: XpRankingItem | null
   current_user_rank?: number | null
   current_user_weekly?: number
+  history?: XpHistoryWeek[]
+  current_week_start?: string | null
+}
+
+// Semana ISO do histórico de XP vindo do hook (?history=1)
+interface XpHistoryWeek {
+  week_start: string
+  total: number
+  is_current: boolean
 }
 
 // Item do ranking de XP vindo do hook /backend/v1/xp-ranking
@@ -83,6 +93,7 @@ export default function Ranking() {
   const [xpRanking, setXpRanking] = useState<XpRankingItem[]>([])
   const [xpCurrentUser, setXpCurrentUser] = useState<XpRankingItem | null>(null)
   const [xpCurrentUserRank, setXpCurrentUserRank] = useState<number | null>(null)
+  const [xpHistory, setXpHistory] = useState<XpHistoryWeek[]>([])
   const [xpLoading, setXpLoading] = useState(false)
 
   // Dialog de visitante
@@ -153,17 +164,19 @@ export default function Ranking() {
         setXpRanking([])
         setXpCurrentUser(null)
         setXpCurrentUserRank(null)
+        setXpHistory([])
         setLoading(false)
         return
       }
       setXpLoading(true)
-      pb.send('/backend/v1/xp-ranking', {})
+      pb.send('/backend/v1/xp-ranking?history=1&weeks=8', {})
         .then((res: { data?: XpRankingPayload }) => {
           if (isCancelled) return
           const payload = res?.data
           setXpRanking(payload?.items ?? [])
           setXpCurrentUser(payload?.current_user ?? null)
           setXpCurrentUserRank(payload?.current_user_rank ?? null)
+          setXpHistory(Array.isArray(payload?.history) ? payload.history : [])
         })
         .catch(() => toast.error('Erro ao carregar o Ranking de XP.'))
         .finally(() => {
@@ -576,6 +589,9 @@ export default function Ranking() {
                 </Surface>
               </>
             )}
+
+            {/* Histórico de XP semanal (últimas 8 semanas) — semana atual destacada */}
+            <XpHistoryBarChart history={xpHistory} loading={xpLoading || loading} />
           </>
         ))}
 

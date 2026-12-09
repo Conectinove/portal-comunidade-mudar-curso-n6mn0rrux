@@ -154,6 +154,11 @@ export async function shareAchievementToFeed(params: {
     title: `Nova conquista: ${params.badgeName} 🏆`,
     content: `Acabei de conquistar a badge "${params.badgeName}" na comunidade Mudar Curso! 🎉`,
     keywords: 'conquista,badge,comunidade',
+    // Posts existentes no live têm allow_comments=false (default da coleção é
+    // false, não true) — então aqui é ENVIADO true explicitamente para o post
+    // de conquista aceitar comentários como qualquer post conversável.
+    allow_comments: true,
+    visibility: 'publico',
   })
 
   // XP de publicação no feed — mesmo fluxo de createPost (falha silenciosa)
