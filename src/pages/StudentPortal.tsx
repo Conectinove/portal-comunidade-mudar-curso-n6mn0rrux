@@ -1075,11 +1075,12 @@ export default function StudentPortal() {
             </Suspense>
           </div>
         ) : currentTab !== 'sala-do-aluno' ? (
-          /* Renderização Embutida dos Menus listados sem sair do /aluno */
+          /* Renderização Embutida dos Menus listados sem sair do /aluno
+             (trilha-adaptativa e avaliacoes compartilham o módulo de Simulados) */
           <div className="mt-8">
             <Suspense fallback={<TabSuspenseFallback />}>
               <StudentPortalEmbeddedSection
-                tabId={currentTab}
+                tabId={currentTab === 'trilha-adaptativa' ? 'avaliacoes' : currentTab}
                 studentId={user?.id}
                 studentName={user?.name}
                 studentEmail={user?.email}

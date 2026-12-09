@@ -391,14 +391,14 @@ export function AdminMetricasUsoTab() {
       </div>
 
       {/* Cards de Métricas Agregadas */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         <Card className="rounded-2xl border-violet-100 dark:border-violet-900/40 bg-card shadow-2xs">
           <CardHeader className="p-4 pb-2">
             <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
               <span>Usuários Totais</span>
               <Users className="h-4 w-4 text-violet-600" />
             </div>
-            <CardTitle className="text-2xl font-black tracking-tight text-foreground mt-1">
+            <CardTitle className="text-2xl font-black tracking-tight text-foreground mt-1 tabular-nums">
               {kpis.totalUsers}
             </CardTitle>
           </CardHeader>
@@ -416,7 +416,7 @@ export function AdminMetricasUsoTab() {
               <span>Posts na Comunidade</span>
               <FileText className="h-4 w-4 text-indigo-600" />
             </div>
-            <CardTitle className="text-2xl font-black tracking-tight text-foreground mt-1">
+            <CardTitle className="text-2xl font-black tracking-tight text-foreground mt-1 tabular-nums">
               {kpis.totalPosts}
             </CardTitle>
           </CardHeader>
@@ -434,7 +434,7 @@ export function AdminMetricasUsoTab() {
               <span>Mensagens de Chat</span>
               <MessageSquare className="h-4 w-4 text-purple-600" />
             </div>
-            <CardTitle className="text-2xl font-black tracking-tight text-foreground mt-1">
+            <CardTitle className="text-2xl font-black tracking-tight text-foreground mt-1 tabular-nums">
               {kpis.totalChatMessages}
             </CardTitle>
           </CardHeader>
@@ -682,12 +682,12 @@ export function AdminMetricasUsoTab() {
                           variant="outline"
                           className={`text-[9px] uppercase font-bold px-1.5 py-0 ${
                             action.type === 'post'
-                              ? 'text-indigo-600 border-indigo-200'
+                              ? 'text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-500/40'
                               : action.type === 'chat'
-                                ? 'text-purple-600 border-purple-200'
+                                ? 'text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-500/40'
                                 : action.type === 'typing'
-                                  ? 'text-pink-600 border-pink-200'
-                                  : 'text-amber-600 border-amber-200'
+                                  ? 'text-pink-600 dark:text-pink-400 border-pink-200 dark:border-pink-500/40'
+                                  : 'text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-500/40'
                           }`}
                         >
                           {action.type}

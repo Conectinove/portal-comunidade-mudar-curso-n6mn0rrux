@@ -1353,6 +1353,41 @@ export function GestaoUnifiedNav({
       return
     }
 
+    // Itens informativos/estruturais do menu que não têm aba própria:
+    // caem em telas reais existentes em vez de rebater para portal-vendas
+    const orphanFallbacks: Record<string, { tab: string; section?: string }> = {
+      'vendas-promocao': { tab: 'campanhas' },
+      'vendas-trial': { tab: 'funil', section: 'etapas' },
+      'venda-cursos': { tab: 'funil', section: 'conversao' },
+      'vendas-lancamento': { tab: 'marketing-ai-tools' },
+      'curso-web-design': { tab: 'importar-cursos' },
+      'vendas-subscribe': { tab: 'funil', section: 'conversao' },
+      'empreste-lucros': { tab: 'funil', section: 'conversao' },
+      dashboard: { tab: 'matriculas', section: 'dashboard' },
+      'jornada-aluno': { tab: 'jornada-acompanhamento' },
+      'boas-vindas': { tab: 'onboarding', section: 'boas-vindas' },
+      'leaderboard-global': { tab: 'desafios' },
+      'alertas-mobile': { tab: 'notificacoes' },
+      boletos: { tab: 'financeiro', section: 'boletos' },
+      recebimentos: { tab: 'financeiro', section: 'recebimentos' },
+      'parcelas-vencidas': { tab: 'financeiro', section: 'parcelas-vencidas' },
+      inadimplencia: { tab: 'financeiro', section: 'inadimplencia' },
+      cancelamentos: { tab: 'financeiro', section: 'cancelamentos' },
+      bolsistas: { tab: 'financeiro', section: 'bolsistas' },
+      'ia-automacao': { tab: 'hub-comunicacao' },
+      'api-docs': { tab: 'central-integracoes' },
+      'leads-analytics': { tab: 'origem-cadastros' },
+      'novo-relatorio': { tab: 'relatorios-acesso' },
+      'ux-audit': { tab: 'metricas-uso' },
+      'gerenciar-menus': { tab: 'portal-vendas', section: 'visao-geral' },
+      developer: { tab: 'integracoes' },
+    }
+    const fallback = orphanFallbacks[item.id]
+    if (fallback) {
+      onSelectTab(fallback.tab, fallback.section)
+      return
+    }
+
     onSelectTab(item.id)
   }
 

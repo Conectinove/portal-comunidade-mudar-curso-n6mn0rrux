@@ -215,7 +215,7 @@ const GROUPS: { title: string; entries: CentralEntry[] }[] = [
         label: 'GoodBarber (App Mobile)',
         description: 'Configuração, prospects, grupos e push do app',
         icon: <Smartphone className="h-4 w-4 text-violet-600" />,
-        href: '/gestao',
+        href: '/gestao?tab=goodbarber',
       },
       {
         key: 'conectores',

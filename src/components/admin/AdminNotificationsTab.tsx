@@ -162,6 +162,7 @@ export function AdminNotificationsTab() {
   useEffect(() => {
     void loadLogs()
   }, [filterChannel, filterStatus])
+  // (efeitos acima ficam antes de qualquer early-return de permissão)
 
   async function loadAllData() {
     await Promise.all([loadOverview(), loadPrefs(), loadLogs()])
@@ -264,10 +265,8 @@ export function AdminNotificationsTab() {
       <Card className="border-amber-500/30 bg-amber-500/5">
         <CardContent className="p-8 text-center space-y-3">
           <ShieldAlert className="h-12 w-12 text-amber-500 mx-auto" />
-          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-            Acesso Restrito ao Admin Master
-          </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <h3 className="text-lg font-bold text-foreground">Acesso Restrito ao Admin Master</h3>
+          <p className="text-sm text-muted-foreground max-w-md mx-auto">
             A central avançada de notificações multicanal (Portal, E-mail Marketing, WhatsApp Suri
             AI e CRM) está disponível exclusivamente para a governança master do portal.
           </p>
@@ -282,7 +281,7 @@ export function AdminNotificationsTab() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-violet-900/40 via-purple-900/30 to-indigo-950/40 border border-violet-500/20 backdrop-blur-sm">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-xl md:text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
               <Bell className="h-6 w-6 text-violet-400 animate-pulse" />
               Central de Notificações Multicanal
             </h2>
@@ -290,7 +289,7 @@ export function AdminNotificationsTab() {
               Exclusivo Admin Master
             </Badge>
           </div>
-          <p className="text-xs md:text-sm text-slate-600 dark:text-slate-300">
+          <p className="text-xs md:text-sm text-muted-foreground">
             Orquestração unificada de mensagens via Portal Comunidade, E-mail Marketing, WhatsApp
             (Suri AI) e Webhooks CRM com proteção estrita de PII.
           </p>

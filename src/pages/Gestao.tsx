@@ -277,7 +277,19 @@ export default function Gestao() {
         'pedagogico',
         'relatorio-submissoes',
         'notificacoes-email',
+        'notificacoes',
+        'metricas-engajamento',
+        'metricas-uso',
+        'email-marketing',
+        'hub-comunicacao',
+        'regua-atendimento',
+        'pesquisas-nps',
+        'funil-conversao',
         'central-integracoes',
+        'materiais',
+        'magic-author',
+        'quizzes',
+        'desempenho-alunos',
         'integracoes',
         'busca-metricas',
         'magicauthor-metricas',
@@ -1194,6 +1206,8 @@ export default function Gestao() {
       list.push({ label: 'E-mail Marketing & Mailchimp', active: true })
     } else if (activeTab === 'notificacoes') {
       list.push({ label: 'Central de Notificações Multicanal', active: true })
+    } else if (activeTab === 'notificacoes-email') {
+      list.push({ label: 'Notificações de E-mail', active: true })
     } else if (activeTab === 'metricas-engajamento') {
       list.push({ label: 'Métricas de Engajamento', active: true })
     } else if (activeTab === 'metricas-uso') {
@@ -1208,6 +1222,38 @@ export default function Gestao() {
       list.push({ label: 'GoodBarber (App Mobile)', active: true })
     } else if (activeTab === 'chat') {
       list.push({ label: 'Chat da Turma', active: true })
+    } else if (activeTab === 'hub-comunicacao') {
+      list.push({ label: 'Hub de Comunicação', active: true })
+    } else if (activeTab === 'regua-atendimento') {
+      list.push({ label: 'Régua de Atendimento', active: true })
+    } else if (activeTab === 'pesquisas-nps') {
+      list.push({ label: 'Pesquisas NPS & CSAT', active: true })
+    } else if (activeTab === 'materiais') {
+      list.push({ label: 'Materiais de Apoio', active: true })
+    } else if (activeTab === 'magic-author') {
+      list.push({ label: 'MagicAuthor (Criador de Aulas)', active: true })
+    } else if (activeTab === 'quizzes') {
+      list.push({ label: 'Simulados & Quizzes', active: true })
+    } else if (activeTab === 'desempenho-alunos') {
+      list.push({ label: 'Relatório de Desempenho dos Alunos', active: true })
+    } else if (activeTab === 'importar-cursos') {
+      list.push({ label: 'Importar Cursos (Pacote MUDAR)', active: true })
+    } else if (activeTab === 'magicauthor-metricas') {
+      list.push({ label: 'Uso do MagicAuthor', active: true })
+    } else if (activeTab === 'busca-metricas') {
+      list.push({ label: 'Métricas de Busca', active: true })
+    } else if (activeTab === 'integracoes') {
+      list.push({ label: 'Integrações (Diagnóstico)', active: true })
+    } else if (activeTab === 'central-integracoes') {
+      list.push({ label: 'Central de Integrações', active: true })
+    } else if (activeTab === 'google-ads-tracker') {
+      list.push({ label: 'Google Ads — Tracker', active: true })
+    } else if (activeTab === 'facebook-ads-tracker') {
+      list.push({ label: 'Facebook Ads — Tracker', active: true })
+    } else if (activeTab === 'relatorios-acesso') {
+      list.push({ label: 'Acesso aos Relatórios', active: true })
+    } else if (activeTab === 'jornada-acompanhamento') {
+      list.push({ label: 'Jornada & Acompanhamento', active: true })
     } else {
       list.push({ label: activeTab, active: true })
     }
