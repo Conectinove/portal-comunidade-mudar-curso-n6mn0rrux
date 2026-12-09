@@ -144,10 +144,13 @@ export async function shareAchievementToFeed(params: {
   const userId = pb.authStore.record?.id
   if (!userId) throw new Error('Faça login para compartilhar sua conquista.')
 
+  // post_type aceita apenas os valores do select live: regular | certificate | duel | playbook —
+  // 'achievement' daria 400. Conquista compartilhada vira um post regular publicado.
   const created = await pb.collection<PostRecord>('posts').create({
     author: userId,
-    post_type: 'achievement',
+    post_type: 'regular',
     status: 'publicado',
+    published_at: new Date().toISOString(),
     title: `Nova conquista: ${params.badgeName} 🏆`,
     content: `Acabei de conquistar a badge "${params.badgeName}" na comunidade Mudar Curso! 🎉`,
     keywords: 'conquista,badge,comunidade',

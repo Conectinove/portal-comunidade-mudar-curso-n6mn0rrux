@@ -25,6 +25,7 @@ import {
   GraduationCap,
   Shirt,
   Blocks,
+  ExternalLink,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -312,8 +313,20 @@ export default function Perfil() {
         title="Perfil do Usuário"
         description="Visualize e atualize suas informações pessoais, foto de perfil, estatísticas de gamificação, trilhas de interesse e portfólio profissional por curso."
         action={
-          isAdminMaster ? (
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {user?.id && (
+              <Button
+                asChild
+                variant="outline"
+                className="rounded-2xl border-violet-200/80 bg-white/80 text-xs font-black text-violet-800 hover:bg-violet-100/60 dark:border-violet-800 dark:bg-card dark:text-violet-300"
+              >
+                <Link to={`/comunidade/aluno/${user.id}`}>
+                  <ExternalLink className="mr-2 h-3.5 w-3.5" />
+                  Ver meu perfil público
+                </Link>
+              </Button>
+            )}
+            {isAdminMaster ? (
               <button
                 type="button"
                 onClick={() => setAdvancedMode((prev) => !prev)}
@@ -336,8 +349,8 @@ export default function Perfil() {
                   Master
                 </span>
               </button>
-            </div>
-          ) : undefined
+            ) : null}
+          </div>
         }
       />
 

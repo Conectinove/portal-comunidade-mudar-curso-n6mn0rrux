@@ -43,7 +43,10 @@ import {
   evaluateAndAwardBadges,
   type BadgeEvaluationContext,
 } from '@/services/badgeService'
+import { toast } from 'sonner'
+
 import type { BadgeRecord, UserBadgeRecord } from '@/types/community'
+import { shareAchievementToFeed } from '@/services/publicProfileService'
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   GraduationCap,
@@ -89,6 +92,26 @@ export function CommunityBadgesShowcaseCard({
   // Modal com detalhes do badge
   const [selectedBadge, setSelectedBadge] = useState<BadgeRecord | null>(null)
   const [selectedEarnedDate, setSelectedEarnedDate] = useState<string | null>(null)
+
+  // Compartilhar conquista no feed
+  const [sharingBadgeId, setSharingBadgeId] = useState<string | null>(null)
+  const handleShareBadge = async (badge: BadgeRecord) => {
+    if (!userId || sharingBadgeId) return
+    setSharingBadgeId(badge.id)
+    try {
+      await shareAchievementToFeed({
+        badgeId: badge.id,
+        badgeName: badge.nome || badge.label || badge.key || 'Conquista',
+      })
+      toast.success('Conquista compartilhada no Feed da comunidade! 🏆')
+      setSelectedBadge(null)
+    } catch (err) {
+      console.warn('Erro ao compartilhar conquista:', err)
+      toast.error('Não foi possível compartilhar a conquista. Tente novamente.')
+    } finally {
+      setSharingBadgeId(null)
+    }
+  }
 
   useEffect(() => {
     setEditingTitleText(title)
@@ -534,7 +557,27 @@ export function CommunityBadgesShowcaseCard({
                     </div>
                   )}
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex justify-end gap-2 pt-2">
+                    {userId && isEarned && (
+                      <Button
+                        type="button"
+                        onClick={() => void handleShareBadge(selectedBadge)}
+                        disabled={sharingBadgeId === selectedBadge.id}
+                        className="rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-pink-600 text-white hover:opacity-95"
+                      >
+                        {sharingBadgeId === selectedBadge.id ? (
+                          <>
+                            <LoaderCircle className="mr-2 h-3.5 w-3.5 animate-spin" />
+                            Compartilhando…
+                          </>
+                        ) : (
+                          <>
+                            <Share2 className="mr-2 h-3.5 w-3.5" />
+                            Compartilhar no Feed
+                          </>
+                        )}
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="outline"

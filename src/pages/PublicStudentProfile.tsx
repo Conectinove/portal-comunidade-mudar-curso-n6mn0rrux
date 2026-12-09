@@ -15,7 +15,7 @@ import {
   type PublicProfileBadge,
 } from '@/services/publicProfileService'
 import { EmptyState } from '@/components/design/PortalPrimitives'
-import { useAuth } from '@/hooks/useAuth'
+import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
 
 export default function PublicStudentProfile() {

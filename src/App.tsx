@@ -157,6 +157,8 @@ function RouteTitleManager() {
     else if (path === '/comunidade/conquistas') defaultTitle = `Conquistas & Badges · ${brand}`
     else if (path === '/comunidade/assistente') defaultTitle = `Donna Simpática (IA) · ${brand}`
     else if (path === '/comunidade/perfil') defaultTitle = `Meu Perfil · ${brand}`
+    else if (path.startsWith('/comunidade/aluno/'))
+      defaultTitle = `Perfil Público do Aluno · ${brand}`
     else if (path === '/comunidade/notificacoes') defaultTitle = `Tipos de Notificações · ${brand}`
     else if (path === '/comunidade/configuracoes')
       defaultTitle = `Configurações da Conta · ${brand}`
@@ -233,6 +235,7 @@ const ConsultorPage = lazy(() => import('@/pages/Consultor'))
 const StudentOnboarding = lazy(() => import('@/pages/StudentOnboarding'))
 const StudentPortal = lazy(() => import('@/pages/StudentPortal'))
 const StudentPlaybook = lazy(() => import('@/pages/StudentPlaybook'))
+const PublicStudentProfile = lazy(() => import('@/pages/PublicStudentProfile'))
 
 export default function App() {
   useEffect(() => {
@@ -381,6 +384,7 @@ export default function App() {
                   <Route path="/comunidade/humor" element={<Humor />} />
                   <Route path="/comunidade/membros" element={<Membros />} />
                   <Route path="/comunidade/perfil" element={<Perfil />} />
+                  <Route path="/comunidade/aluno/:id" element={<PublicStudentProfile />} />
                   <Route path="/comunidade/notificacoes" element={<Notificacoes />} />
                   <Route path="/comunidade/configuracoes" element={<Configuracoes />} />
                   <Route path="/comunidade/minha-conta" element={<MinhaConta />} />
