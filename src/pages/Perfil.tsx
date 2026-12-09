@@ -26,6 +26,7 @@ import {
   Shirt,
   Blocks,
   ExternalLink,
+  Share2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
@@ -39,6 +40,7 @@ import { useSearchParams } from 'react-router-dom'
 import { updateUserProfile } from '@/services/community'
 import { getUserPermissions, USER_ROLES, type UserRole } from '@/lib/roles'
 import { PortfolioEditorTab } from '@/components/community/PortfolioEditorTab'
+import { shareXpToFeed } from '@/services/publicProfileService'
 import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBadgesShowcaseCard'
 import { StudentRecentActivitySection } from '@/components/community/StudentRecentActivitySection'
@@ -114,6 +116,33 @@ export default function Perfil() {
   const [saving, setSaving] = useState(false)
   const [savingAvatarQuick, setSavingAvatarQuick] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  // Compartilhar XP no Feed (Frente 4)
+  const [sharingXp, setSharingXp] = useState(false)
+  const [shareXpFeedback, setShareXpFeedback] = useState<{ ok: boolean; msg: string } | null>(null)
+  const handleShareXp = async () => {
+    if (!user) return
+    setSharingXp(true)
+    setShareXpFeedback(null)
+    try {
+      await shareXpToFeed({
+        level: user.level || 1,
+        xpTotal: user.xp_total || 0,
+      })
+      setShareXpFeedback({
+        ok: true,
+        msg: 'Post publicado no Feed com comentários habilitados! 🎉',
+      })
+    } catch (err) {
+      console.warn('Erro ao compartilhar XP no Feed:', err)
+      setShareXpFeedback({
+        ok: false,
+        msg: 'Não foi possível publicar o post no Feed. Tente novamente.',
+      })
+    } finally {
+      setSharingXp(false)
+    }
+  }
 
   // Cálculo de progresso para o próximo nível (cada nível exige 200 XP na escala padrão)
   const currentLevel = user?.level || 1
@@ -581,6 +610,33 @@ export default function Perfil() {
                     value={levelProgressPct}
                     className="h-2 rounded-full bg-black/30 [&>div]:bg-gradient-to-r [&>div]:from-amber-400 [&>div]:to-pink-400"
                   />
+                </div>
+
+                {/* Compartilhar XP no Feed (Frente 4) */}
+                <div className="pt-3 max-w-xl space-y-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={sharingXp}
+                    onClick={handleShareXp}
+                    className="rounded-full bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs h-8 px-3.5 backdrop-blur-xs gap-1.5 shadow-sm border border-white/20"
+                  >
+                    <Share2
+                      className={cn('h-3.5 w-3.5 text-amber-300', sharingXp && 'animate-spin')}
+                    />
+                    {sharingXp ? 'Publicando…' : 'Compartilhar XP no Feed'}
+                  </Button>
+                  {shareXpFeedback && (
+                    <p
+                      role="status"
+                      className={cn(
+                        'text-[11px] font-bold',
+                        shareXpFeedback.ok ? 'text-emerald-300' : 'text-pink-300',
+                      )}
+                    >
+                      {shareXpFeedback.msg}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

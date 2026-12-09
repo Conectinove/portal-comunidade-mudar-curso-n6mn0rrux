@@ -119,6 +119,7 @@ export default function Materiais() {
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [authors, setAuthors] = useState<{ id: string; name: string }[]>([])
   const [selectedAuthor, setSelectedAuthor] = useState<string>('todos')
+  const [selectedPeriod, setSelectedPeriod] = useState<string>('todos')
   const [previewMaterial, setPreviewMaterial] = useState<StudyMaterialRecord | null>(null)
   const [conectinovePortalOpen, setConectinovePortalOpen] = useState(false)
   const [conectinoveIframeLoading, setConectinoveIframeLoading] = useState(true)
@@ -295,20 +296,40 @@ export default function Materiais() {
     return stats
   }, [materials])
 
-  // Filtro combinado (disciplina + professor + formato + busca) aplicado no cliente sobre o acervo.
+  // Filtro combinado (disciplina + professor + período + formato + busca) aplicado no cliente sobre o acervo.
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
+    // Janela de upload (campo created): o limite superior é "agora" no momento
+    // do cálculo, dentro do useMemo (recalculado a cada troca de filtro).
+    const now = Date.now()
+    const DAY_MS = 24 * 60 * 60 * 1000
+    let minTs: number | null = null
+    let maxTs: number | null = null
+    if (selectedPeriod === '7d') minTs = now - 7 * DAY_MS
+    else if (selectedPeriod === '30d') minTs = now - 30 * DAY_MS
+    else if (selectedPeriod === '90d') minTs = now - 90 * DAY_MS
+    else if (selectedPeriod === 'ano') {
+      minTs = new Date(now, 0, 1).getTime() // 1º de janeiro do ano corrente
+      maxTs = now
+    }
+
     return materials.filter((m) => {
       if (selectedTrack !== 'todas' && m.track !== selectedTrack) return false
       if (selectedType !== 'todos' && m.type !== selectedType) return false
       if (selectedAuthor !== 'todos' && (m.uploaded_by || '') !== selectedAuthor) return false
+      if (minTs !== null || maxTs !== null) {
+        const ts = m.created ? new Date(m.created).getTime() : NaN
+        if (Number.isNaN(ts)) return false
+        if (minTs !== null && ts < minTs) return false
+        if (maxTs !== null && ts > maxTs) return false
+      }
       if (q) {
         const haystack = `${m.title} ${m.description || ''}`.toLowerCase()
         if (!haystack.includes(q)) return false
       }
       return true
     })
-  }, [materials, selectedTrack, selectedType, selectedAuthor, searchQuery])
+  }, [materials, selectedTrack, selectedType, selectedAuthor, selectedPeriod, searchQuery])
 
   // Contagem por professor sobre o ACERVO COMPLETO (mesmo padrão das pílulas
   // de trilha), para o número não mudar quando outro filtro está ativo.
@@ -543,41 +564,73 @@ export default function Materiais() {
           </div>
         </div>
 
-        {/* Filtro por Professor */}
-        {authors.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <label
-              htmlFor="filtro-professor"
-              className="text-xs font-black text-muted-foreground uppercase"
-            >
-              Professor:
-            </label>
-            <select
-              id="filtro-professor"
-              value={selectedAuthor}
-              onChange={(e) => setSelectedAuthor(e.target.value)}
-              className="rounded-2xl border border-violet-200 bg-white px-3 py-2 text-xs font-extrabold text-foreground shadow-2xs outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400 dark:border-white/10 dark:bg-card"
-            >
-              <option value="todos">Todos os professores</option>
-              {authors.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} ({authorStats[a.id] || 0})
-                </option>
-              ))}
-            </select>
-            {selectedAuthor !== 'todos' && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedAuthor('todos')}
-                className="h-7 rounded-full px-2 text-xs font-extrabold text-muted-foreground hover:text-foreground"
+        {/* Filtros por Professor e Período de upload */}
+        <div className="flex flex-wrap items-center gap-2">
+          {authors.length > 0 && (
+            <>
+              <label
+                htmlFor="filtro-professor"
+                className="text-xs font-black text-muted-foreground uppercase"
               >
-                <X className="mr-1 h-3 w-3" />
-                Limpar professor
-              </Button>
-            )}
-          </div>
-        )}
+                Professor:
+              </label>
+              <select
+                id="filtro-professor"
+                value={selectedAuthor}
+                onChange={(e) => setSelectedAuthor(e.target.value)}
+                className="rounded-2xl border border-violet-200 bg-white px-3 py-2 text-xs font-extrabold text-foreground shadow-2xs outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400 dark:border-white/10 dark:bg-card"
+              >
+                <option value="todos">Todos os professores</option>
+                {authors.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({authorStats[a.id] || 0})
+                  </option>
+                ))}
+              </select>
+              {selectedAuthor !== 'todos' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedAuthor('todos')}
+                  className="h-7 rounded-full px-2 text-xs font-extrabold text-muted-foreground hover:text-foreground"
+                >
+                  <X className="mr-1 h-3 w-3" />
+                  Limpar professor
+                </Button>
+              )}
+            </>
+          )}
+
+          <label
+            htmlFor="filtro-periodo"
+            className="text-xs font-black text-muted-foreground uppercase"
+          >
+            Período:
+          </label>
+          <select
+            id="filtro-periodo"
+            value={selectedPeriod}
+            onChange={(e) => setSelectedPeriod(e.target.value)}
+            className="rounded-2xl border border-violet-200 bg-white px-3 py-2 text-xs font-extrabold text-foreground shadow-2xs outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400 dark:border-white/10 dark:bg-card"
+          >
+            <option value="todos">Todos os períodos</option>
+            <option value="7d">Últimos 7 dias</option>
+            <option value="30d">Últimos 30 dias</option>
+            <option value="90d">Últimos 90 dias</option>
+            <option value="ano">Este ano</option>
+          </select>
+          {selectedPeriod !== 'todos' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedPeriod('todos')}
+              className="h-7 rounded-full px-2 text-xs font-extrabold text-muted-foreground hover:text-foreground"
+            >
+              <X className="mr-1 h-3 w-3" />
+              Limpar período
+            </Button>
+          )}
+        </div>
 
         {/* Pílulas de Trilha */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 no-scrollbar">
@@ -636,6 +689,7 @@ export default function Materiais() {
                   setSelectedTrack('todas')
                   setSelectedType('todos')
                   setSelectedAuthor('todos')
+                  setSelectedPeriod('todos')
                   setSearchQuery('')
                 }}
                 className="rounded-full text-xs font-bold"

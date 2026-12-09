@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   AtSign,
   Check,
@@ -50,7 +50,6 @@ import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import { showPushNotification } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import {
-  createGroup,
   updateGroup,
   deleteGroup,
   deleteGroupMessage,
@@ -119,6 +118,8 @@ export default function Grupos() {
   // Campos do formulário de criação
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [topic, setTopic] = useState('')
+  const [maxMembers, setMaxMembers] = useState('')
   const [isPrivate, setIsPrivate] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [creating, setCreating] = useState(false)
@@ -664,29 +665,47 @@ export default function Grupos() {
     setCreating(true)
     setErrors({})
     try {
-      const saved = await createGroup(name.trim(), description.trim(), isPrivate)
+      const topicTrimmed = topic.trim()
+      const maxMembersParsed = Number.parseInt(maxMembers, 10)
+      const maxMembersValue =
+        Number.isFinite(maxMembersParsed) && maxMembersParsed >= 2 ? maxMembersParsed : 0
 
-      // Espelhar também em study_groups
-      try {
-        await pb.collection('study_groups').create(
-          {
-            name: name.trim(),
-            description: description.trim(),
-            topic: isPrivate ? 'Privado' : 'Estudo em Grupo',
-            created_by: user?.id,
-            member_ids: user?.id ? [user.id] : [],
-            is_public: !isPrivate,
-            status: 'active',
-          },
-          { requestKey: null },
-        )
-      } catch {
-        /* se der erro silencia */
+      // Coleção canônica study_groups: quem cria é o owner (created_by) e o
+      // primeiro membro automaticamente.
+      const created = await pb.collection('study_groups').create(
+        {
+          name: name.trim(),
+          description: description.trim(),
+          topic: topicTrimmed || (isPrivate ? 'Privado' : 'Estudo em Grupo'),
+          created_by: user?.id,
+          member_ids: user?.id ? [user.id] : [],
+          is_public: !isPrivate,
+          max_members: maxMembersValue,
+          status: 'active',
+        },
+        { requestKey: null },
+      )
+
+      // Mapear para o formato de exibição (mesmo padrão do fallback do loadData).
+      const saved: GroupRecord = {
+        id: created.id,
+        collectionId: created.collectionId || 'study_groups',
+        collectionName: created.collectionName || 'study_groups',
+        name: created.name,
+        description: created.description || '',
+        owner: created.created_by,
+        members: Array.isArray(created.member_ids) ? created.member_ids : [],
+        is_private: !created.is_public,
+        pinned_announcement: created.topic ? `Tópico: ${created.topic}` : '',
+        created: created.created,
+        updated: created.updated,
       }
 
       setGroups((items) => [saved, ...items])
       setName('')
       setDescription('')
+      setTopic('')
+      setMaxMembers('')
       setIsPrivate(false)
       setDialogOpen(false)
       toast.success(
@@ -749,6 +768,16 @@ export default function Grupos() {
     (inv) => inv.invitee === user?.id && inv.status === 'pending',
   )
 
+  // Meus grupos: dono ou membro (dono primeiro), sobre a lista mesclada.
+  const myGroups = useMemo(() => {
+    if (!user) return []
+    return groups
+      .filter((g) => g.owner === user.id || (g.members || []).includes(user.id))
+      .sort((a, b) => Number(b.owner === user.id) - Number(a.owner === user.id))
+  }, [groups, user])
+
+  const isPrivateGroup = (g: GroupRecord) => Boolean(g.is_private)
+
   if (!hasSectionAccess) {
     return (
       <div className="space-y-5">
@@ -773,7 +802,7 @@ export default function Grupos() {
         title="Grupos de Estudo"
         description="Encontre companhia, participe de grupos com chat interno em tempo real, tire dúvidas e crie grupos privados exclusivos."
         action={
-          canCreateGroup ? (
+          user ? (
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button className="gradient-button">
@@ -814,7 +843,28 @@ export default function Grupos() {
                     )}
                   </label>
 
-                  {/* Opção Público vs Privado */}
+                  <label className="field-label">
+                    <span>Disciplina / tema</span>
+                    <Input
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      placeholder="Ex.: Redação ENEM, Matemática, Concurseiros…"
+                      className="h-11 rounded-2xl"
+                    />
+                  </label>
+
+                  <label className="field-label">
+                    <span>Limite de membros (opcional)</span>
+                    <Input
+                      value={maxMembers}
+                      onChange={(e) => setMaxMembers(e.target.value.replace(/\D/g, ''))}
+                      inputMode="numeric"
+                      placeholder="Ex.: 20 — deixe vazio para sem limite"
+                      className="h-11 rounded-2xl"
+                    />
+                  </label>
+
+                  {/* Opção Público (entrada livre) vs Privado (por aprovação/convite) */}
                   <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 dark:border-violet-900/60 dark:bg-white/[0.03] space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
@@ -830,11 +880,13 @@ export default function Grupos() {
                         </span>
                         <div>
                           <strong className="block text-xs font-black">
-                            {isPrivate ? 'Grupo Privado (Apenas por Convite)' : 'Grupo Público'}
+                            {isPrivate
+                              ? 'Por aprovação (Apenas por Convite)'
+                              : 'Público (Entrada Livre)'}
                           </strong>
                           <small className="text-[11px] text-muted-foreground">
                             {isPrivate
-                              ? 'Apenas membros convidados pelo dono podem entrar e ver o conteúdo.'
+                              ? 'Apenas membros convidados/aprovados pelo dono podem entrar e ver o conteúdo.'
                               : 'Qualquer membro da comunidade pode entrar livremente.'}
                           </small>
                         </div>
@@ -921,6 +973,47 @@ export default function Grupos() {
                     </Button>
                   </div>
                 </Surface>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Meus grupos: destaque dos grupos em que o usuário é dono ou membro */}
+      {!loading && user && myGroups.length > 0 && (
+        <div className="rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-500/10 via-pink-500/10 to-amber-500/10 p-5 dark:border-violet-900/50">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-xs">
+              <UsersRound className="h-4 w-4" />
+            </span>
+            <h3 className="text-sm font-black text-foreground">Meus grupos ({myGroups.length})</h3>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {myGroups.map((group) => {
+              const isOwnerOfGroup = group.owner === user.id
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  onClick={() => setActiveChatGroup(group)}
+                  className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/80 px-3 py-1.5 text-xs font-extrabold text-foreground shadow-2xs transition hover:bg-violet-50 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+                  title={`Abrir chat do grupo ${group.name}`}
+                >
+                  {isPrivateGroup(group) ? (
+                    <Lock className="h-3 w-3 text-pink-500" />
+                  ) : (
+                    <Globe className="h-3 w-3 text-violet-500" />
+                  )}
+                  <span className="truncate max-w-45">{group.name}</span>
+                  {isOwnerOfGroup && (
+                    <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      Dono
+                    </span>
+                  )}
+                  <span className="text-[10px] font-bold text-muted-foreground">
+                    {group.members?.length || 0} membros
+                  </span>
+                </button>
               )
             })}
           </div>

@@ -176,3 +176,65 @@ export async function shareAchievementToFeed(params: {
 
   return created
 }
+
+/**
+ * Calcula o XP ganho nos últimos 7 dias (coleção xp_history, legível por
+ * autenticados: user/amount/type/created).
+ */
+export async function getWeeklyXp(userId: string): Promise<number> {
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+  try {
+    const rows = await pb.collection('xp_history').getFullList({
+      filter: `user = "${userId}" && created >= "${since}"`,
+      fields: 'amount',
+    })
+    return rows.reduce((acc, r) => acc + Number((r as { amount?: number }).amount ?? 0), 0)
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Compartilha o XP do usuário logado no feed: cria um post real na coleção
+ * `posts`, com o usuário como autor, comentários habilitados.
+ */
+export async function shareXpToFeed(params: {
+  level: number
+  xpTotal: number
+}): Promise<PostRecord> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new Error('Faça login para compartilhar seu XP.')
+
+  const weeklyXp = await getWeeklyXp(userId)
+  const level = Math.max(1, Number(params.level) || 1)
+  const xpTotal = Math.max(0, Number(params.xpTotal) || 0)
+
+  // Mesmo padrão do shareAchievementToFeed: post_type 'regular', status
+  // 'publicado' e allow_comments:true explícito (default da coleção é false).
+  const created = await pb.collection<PostRecord>('posts').create({
+    author: userId,
+    post_type: 'regular',
+    status: 'publicado',
+    published_at: new Date().toISOString(),
+    title: `Subi para o nível ${level} com ${xpTotal.toLocaleString('pt-BR')} XP! 🚀`,
+    content: `Minha jornada na comunidade Mudar Curso está a todo vapor: ${xpTotal.toLocaleString('pt-BR')} XP no total${weeklyXp > 0 ? ` (sendo ${weeklyXp.toLocaleString('pt-BR')} XP só nesta semana)` : ''}. Vamos juntos nessa caminhada de estudos! 📚✨`,
+    keywords: 'xp,gamificacao,nivel,comunidade',
+    allow_comments: true,
+    visibility: 'publico',
+  })
+
+  // XP de publicação no feed — mesmo fluxo de createPost (falha silenciosa)
+  try {
+    const { awardXp } = await import('@/services/xpService')
+    await awardXp({
+      userId,
+      actionType: 'feed_post',
+      description: 'Compartilhamento de XP no Feed',
+      referenceId: created.id,
+    })
+  } catch {
+    /* no-op */
+  }
+
+  return created
+}
