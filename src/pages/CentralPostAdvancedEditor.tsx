@@ -98,8 +98,8 @@ export default function CentralPostAdvancedEditor() {
   const { user } = useAuth()
   const permissions = getUserPermissions(user)
   // Edição avançada liberada para QUALQUER perfil que já pode editar conteúdo
-  // (autor/admin): o acesso à página continua restrito a quem já tem essa permissão.
-  const canUseAdvancedEditor = permissions.canCreateContent
+  // (autor/admin) e SEMPRE para o admin master, independente de canCreateContent.
+  const canUseAdvancedEditor = permissions.canCreateContent || permissions.isAdminMaster
 
   // Estados do Post
   const [loading, setLoading] = useState(true)
