@@ -26,6 +26,7 @@ export interface PublicCourseWithReviews {
   id: string
   title: string
   cover: string
+  instructor_name: string
   average: number
   total: number
   reviews: PublicCourseReview[]
@@ -115,6 +116,7 @@ export async function getPublicCourseReviews(): Promise<{ courses: PublicCourseW
       id: c.id,
       title: c.title || c.name || 'Curso',
       cover: c.course_cover || '',
+      instructor_name: c.instructor_name || '',
       average: list.length > 0 ? Math.round((sum / list.length) * 10) / 10 : 0,
       total: list.length,
       reviews: list,

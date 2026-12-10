@@ -36,6 +36,7 @@ import {
 import { listCourses } from '@/services/community'
 import type { CourseRecord } from '@/types/community'
 import { FeaturedTestimonialsSection } from '@/components/home/FeaturedTestimonialsSection'
+import { TopRatedCoursesSection } from '@/components/home/TopRatedCoursesSection'
 
 export default function HomePublica() {
   const [sections, setSections] = useState<HomePageSectionItem[]>([])
@@ -326,6 +327,9 @@ export default function HomePublica() {
             }
           })
         )}
+
+        {/* Frente 4 — Ranking de cursos por nota (só renderiza com avaliações reais). */}
+        <TopRatedCoursesSection />
 
         {/* Frente 2 — Depoimentos reais de avaliações aprovadas (course_reviews).
            A seção só renderiza quando existem avaliações com comentário. */}

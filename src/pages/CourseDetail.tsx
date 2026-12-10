@@ -25,9 +25,11 @@ import {
   Loader2,
   LogIn,
   Star,
+  GraduationCap,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { formatBRL } from '@/lib/utils'
+import { instructorSlug } from '@/services/publicInstructorProfile'
 import { CourseReviewsSection } from '@/components/course/CourseReviewsSection'
 import { WishlistButton } from '@/components/course/WishlistButton'
 
@@ -574,6 +576,15 @@ export default function CourseDetailPage() {
                 </p>
               )}
               <div className="mt-4 flex flex-wrap items-center gap-3">
+                {course.instructor_name && (
+                  <Link
+                    to={`/comunidade/instrutor/${instructorSlug(course.instructor_name)}`}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <GraduationCap className="h-4 w-4" aria-hidden="true" />
+                    Ver perfil do instrutor: {course.instructor_name}
+                  </Link>
+                )}
                 <Badge variant="secondary" className="gap-1">
                   <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                   {lessons.length} {lessons.length === 1 ? 'aula' : 'aulas'}

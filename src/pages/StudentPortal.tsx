@@ -231,6 +231,12 @@ function getGreeting(firstName: string) {
   }
 }
 
+/** Data/hora atual no formato brasileiro usado no modal de lembretes. */
+function formatDateTimeBR(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export default function StudentPortal() {
   const { user, loading: authLoading } = useAuth()
   const { toast } = useToast()
@@ -253,7 +259,7 @@ export default function StudentPortal() {
   // Modal Novo Lembrete
   const [reminderModalOpen, setReminderModalOpen] = useState(false)
   const [reminderTitle, setReminderTitle] = useState('')
-  const [reminderDateTime, setReminderDateTime] = useState('23/10/2026, 17:34')
+  const [reminderDateTime, setReminderDateTime] = useState(() => formatDateTimeBR(new Date()))
   const [reminderChannel, setReminderChannel] = useState<'push' | 'email' | 'push_email'>(
     'push_email',
   )
@@ -281,6 +287,8 @@ export default function StudentPortal() {
   // Próximos eventos + cursos oficiais (labPortalIntegration): null = carregando, [] = vazio real
   const [upcomingEvents, setUpcomingEvents] = useState<PortalUpcomingEvent[] | null>(null)
   const [officialCourses, setOfficialCourses] = useState<PortalOfficialCourse[] | null>(null)
+  // Notificações não lidas — contagem real (0 = sem badge, nunca número fictício)
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
 
   const canEditAdvanced = canAccessAdvancedEdition(user)
   const isAdminMaster = canEditAdvanced
@@ -300,7 +308,7 @@ export default function StudentPortal() {
         // encadeavam 2 round-trips extras após o Promise.all inicial).
         // Eventos + cursos oficiais (labPortalIntegration) entram no MESMO Promise.all:
         // cada consulta tem try/catch interno, falha vira [] sem derrubar o card.
-        const [sc, rem, pConf, perf, certs, trks, evts, ofCourses] = await Promise.all([
+        const [sc, rem, pConf, perf, certs, trks, evts, ofCourses, notifs] = await Promise.all([
           getStudentShortcuts(userId),
           listStudentReminders(userId),
           getStudentPortalConfig(),
@@ -316,6 +324,12 @@ export default function StudentPortal() {
             .catch(() => null),
           fetchUpcomingEvents(userId, 4).catch(() => ({ events: [], errors: [] })),
           fetchOfficialCourses(4).catch(() => ({ courses: [], errors: [] })),
+          // Contagem REAL de notificações não lidas (falha = 0 → sem badge falsa)
+          pb
+            .collection('notifications')
+            .getList(1, 1, { filter: `user="${userId}" && read=false`, requestKey: null })
+            .then((r) => r.totalItems)
+            .catch(() => 0),
         ])
 
         if (!isMounted) return
@@ -385,6 +399,7 @@ export default function StudentPortal() {
         if (isMounted) {
           setUpcomingEvents(evts.events)
           setOfficialCourses(ofCourses.courses)
+          setUnreadNotifications(Number(notifs) || 0)
         }
       } catch (err) {
         console.error('Erro ao carregar dados do aluno:', err)
@@ -652,6 +667,44 @@ export default function StudentPortal() {
     [studentTracks],
   )
 
+  /** Dica de estudo dinâmica: derivada dos dados reais do aluno; genérica rotacionada por dia quando não há dados. */
+  const studyTip = useMemo(() => {
+    const pending = studentPerformance
+      ? Math.max(
+          0,
+          (studentPerformance.totalLessonsCount || 0) -
+            (studentPerformance.completedLessonsCount || 0),
+        )
+      : 0
+    const streak = studentPerformance?.streak || 0
+    const tips: string[] = []
+    if (pending > 0)
+      tips.push(
+        `Você tem ${pending} aula(s) pendente(s) no cronograma. Reserve 20 minutos hoje para avançar!`,
+      )
+    if (streak > 0)
+      tips.push(
+        `Ofensiva de ${streak} dia(s) seguidos! Um estudo curto hoje mantém sua sequência ativa.`,
+      )
+    const nearDone = studentTracks
+      .filter((t) => t.progress >= 60 && t.progress < 100)
+      .sort((a, b) => b.progress - a.progress)[0]
+    if (nearDone)
+      tips.push(
+        `Você está a poucos passos de concluir "${nearDone.title}" (${nearDone.progress}%). Finalize hoje!`,
+      )
+    if (tips.length === 0) {
+      const generic = [
+        'Estudos curtos e frequentes retêm mais do que maratonas. Faça uma pausa breve a cada 25 minutos.',
+        'Revise por 5 minutos o conteúdo de ontem antes de começar — a retenção sobe bastante.',
+        'Explique em voz alta o que aprendeu hoje: ensinar é um dos jeitos mais rápidos de fixar.',
+        'Defina uma meta pequena e clara para a sessão de hoje — progresso constante vence intensidade.',
+      ]
+      tips.push(generic[new Date().getDate() % generic.length])
+    }
+    return tips[new Date().getDate() % tips.length]
+  }, [studentPerformance, studentTracks])
+
   if (loading) {
     return (
       <div
@@ -762,7 +815,7 @@ export default function StudentPortal() {
               <span>Dica de Estudo</span>
             </div>
             <p className="text-[11px] text-zinc-600 dark:text-zinc-400 mt-1 leading-snug">
-              20 minutos diários aumentam sua retenção em até 4x. Mantenha sua ofensiva!
+              {studyTip}
             </p>
           </div>
 
@@ -857,9 +910,11 @@ export default function StudentPortal() {
               className="relative flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-violet-400"
             >
               <Bell className="h-4 w-4" />
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-black text-white">
-                9+
-              </span>
+              {unreadNotifications > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-black text-white">
+                  {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                </span>
+              )}
             </Link>
           </div>
         </header>

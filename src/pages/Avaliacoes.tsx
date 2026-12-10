@@ -18,6 +18,7 @@ import {
   normalizeText,
   type PublicCourseWithReviews,
 } from '@/services/publicCourseReviews'
+import { instructorSlug } from '@/services/publicInstructorProfile'
 
 type SortMode = 'rating' | 'count'
 type RatingFilter = 'all' | '4.5' | '4' | '3'
@@ -60,6 +61,7 @@ export default function AvaliacoesPage() {
   const [sort, setSort] = useState<SortMode>('rating')
   const [query, setQuery] = useState('')
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('all')
+  const [instructorFilter, setInstructorFilter] = useState<string>('all')
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const load = async () => {
@@ -93,7 +95,10 @@ export default function AvaliacoesPage() {
   const visible = useMemo(() => {
     const q = normalizeText(query.trim())
     const minRating = RATING_FILTERS.find((f) => f.id === ratingFilter)?.min ?? 0
-    const base = minRating > 0 ? state.courses.filter((c) => c.average >= minRating) : state.courses
+    let base = minRating > 0 ? state.courses.filter((c) => c.average >= minRating) : state.courses
+    if (instructorFilter !== 'all') {
+      base = base.filter((c) => instructorSlug(c.instructor_name) === instructorFilter)
+    }
     const filtered = q ? base.filter((c) => normalizeText(c.title).includes(q)) : base
     const sorted = [...filtered]
     if (sort === 'rating') {
@@ -102,7 +107,21 @@ export default function AvaliacoesPage() {
       sorted.sort((a, b) => b.total - a.total || b.average - a.average)
     }
     return sorted
-  }, [state.courses, query, sort, ratingFilter])
+  }, [state.courses, query, sort, ratingFilter, instructorFilter])
+
+  // Instrutores reais dos cursos avaliados (derivado dos dados, sem lista manual)
+  const instructors = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const c of state.courses) {
+      const name = (c.instructor_name || '').trim()
+      if (!name) continue
+      const slug = instructorSlug(name)
+      if (slug && !map.has(slug)) map.set(slug, name)
+    }
+    return [...map.entries()]
+      .map(([slug, name]) => ({ slug, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  }, [state.courses])
 
   const expanded = expandedId ? visible.find((c) => c.id === expandedId) || null : null
   const { loading, error } = state
@@ -205,19 +224,52 @@ export default function AvaliacoesPage() {
             </Button>
           ))}
         </div>
+        {/* Frente 3 — filtro por instrutor (derivado dos cursos avaliados) */}
+        {instructors.length > 0 && (
+          <div
+            className="mt-3 flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Filtrar por instrutor"
+          >
+            <span className="text-xs font-semibold text-muted-foreground">Instrutor:</span>
+            <Button
+              type="button"
+              variant={instructorFilter === 'all' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 rounded-full px-3 text-[11px]"
+              onClick={() => setInstructorFilter('all')}
+              aria-pressed={instructorFilter === 'all'}
+            >
+              Todos
+            </Button>
+            {instructors.map((i) => (
+              <Button
+                key={i.slug}
+                type="button"
+                variant={instructorFilter === i.slug ? 'default' : 'outline'}
+                size="sm"
+                className="h-7 rounded-full px-3 text-[11px]"
+                onClick={() => setInstructorFilter(i.slug)}
+                aria-pressed={instructorFilter === i.slug}
+              >
+                {i.name}
+              </Button>
+            ))}
+          </div>
+        )}
       </PortalCard>
 
       {visible.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="h-5 w-5" />}
           title={
-            query.trim() || ratingFilter !== 'all'
+            query.trim() || ratingFilter !== 'all' || instructorFilter !== 'all'
               ? 'Nenhum curso com esse filtro'
               : 'Ainda não há avaliações aprovadas'
           }
           description={
-            query.trim() || ratingFilter !== 'all'
-              ? 'Tente uma nota mínima menor ou limpe a busca para ver todos os cursos avaliados.'
+            query.trim() || ratingFilter !== 'all' || instructorFilter !== 'all'
+              ? 'Tente uma nota mínima menor, outro instrutor ou limpe a busca para ver todos os cursos avaliados.'
               : 'Assim que as primeiras avaliações forem enviadas pelos alunos, elas aparecem aqui.'
           }
           action={
@@ -255,6 +307,15 @@ export default function AvaliacoesPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{c.title}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
+                      {c.instructor_name && (
+                        <Link
+                          to={`/comunidade/instrutor/${instructorSlug(c.instructor_name)}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          {c.instructor_name}
+                        </Link>
+                      )}
                       <Stars value={c.average} />
                       <span className="text-xs font-semibold">
                         {c.average > 0 ? c.average.toFixed(1).replace('.', ',') : '—'}
@@ -346,8 +407,8 @@ export default function AvaliacoesPage() {
       {/* Expandido filtrado fora da lista atual — mantém o painel acessível */}
       {expandedId && !expanded && (
         <p className="mt-3 text-center text-xs text-muted-foreground">
-          O curso selecionado está fora do filtro atual — limpe a busca ou o filtro de nota para
-          vê-lo novamente.
+          O curso selecionado está fora do filtro atual — limpe a busca ou os filtros para vê-lo
+          novamente.
         </p>
       )}
     </PageShell>
