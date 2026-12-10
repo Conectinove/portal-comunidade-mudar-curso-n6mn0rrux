@@ -113,6 +113,14 @@ export default function PremiumPage() {
 
   const finalValueLabel = couponApplied ? formatBRL(couponApplied.finalValue) : PREMIUM_PRICE_LABEL
 
+  // O Asaas normalmente devolve encodedImage com prefixo data URI; se vier só o
+  // base64 cru, prefixamos para o <img> renderizar o QR corretamente.
+  const pixImageSrc = pixImage
+    ? pixImage.startsWith('data:')
+      ? pixImage
+      : `data:image/png;base64,${pixImage}`
+    : ''
+
   useEffect(() => {
     if (!user) return
     setName((prev) => prev || user.name || '')
@@ -595,7 +603,7 @@ export default function PremiumPage() {
               </p>
               {pixImage ? (
                 <img
-                  src={pixImage}
+                  src={pixImageSrc}
                   alt="QR Code do PIX para pagamento da assinatura Premium"
                   width={192}
                   height={192}
