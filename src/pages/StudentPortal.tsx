@@ -57,7 +57,7 @@ import pb from '@/lib/pocketbase/client'
 import { canAccessAdvancedEdition } from '@/lib/roles'
 import { ContinueLearningCard } from '@/components/classroom/ContinueLearningCard'
 import { StudentCourseProgressSection } from '@/components/student/StudentCourseProgressSection'
-import { StudentCertificateAction } from '@/components/student/StudentCertificateAction'
+
 import { StudentWishlistSection } from '@/components/student/StudentWishlistSection'
 import {
   getStudentShortcuts,
@@ -1147,11 +1147,6 @@ export default function StudentPortal() {
             {/* Progresso por curso (% concluído por matrícula, via lesson_progress) */}
             <section className="animate-in fade-in duration-300">
               <StudentCourseProgressSection />
-            </section>
-
-            {/* Certificado de conclusão (quando o curso atinge 100%) */}
-            <section className="animate-in fade-in duration-300">
-              <StudentCertificateAction />
             </section>
 
             {/* Lista de desejos de cursos */}
