@@ -2096,7 +2096,9 @@ export default function Grupos() {
               </span>
               <div>
                 <span className="soft-badge text-[10px] font-black uppercase text-violet-700 dark:text-violet-300">
-                  Gestão Avançada · Admin Master
+                  {editingStudyGroup && editingGroup?.owner === user?.id
+                    ? 'Gestão Avançada · Dono do Grupo'
+                    : 'Gestão Avançada · Admin Master'}
                 </span>
                 <DialogTitle className="text-lg font-black text-foreground">
                   Editar Dados do Grupo
@@ -2104,7 +2106,7 @@ export default function Grupos() {
               </div>
             </div>
             <DialogDescription className="text-xs text-muted-foreground pt-1">
-              Altere nome, descrição e visibilidade pública/privada do grupo na comunidade.
+              Altere nome, descrição, disciplina, limite de membros e visibilidade do grupo.
             </DialogDescription>
           </DialogHeader>
 
@@ -2121,16 +2123,62 @@ export default function Grupos() {
             </div>
 
             <div>
-              <label className="text-xs font-black text-foreground mb-1 block">
+              <label
+                htmlFor="edit-group-description"
+                className="text-xs font-black text-foreground mb-1 block"
+              >
                 Descrição do Grupo
               </label>
               <Textarea
+                id="edit-group-description"
                 value={editGroupDescription}
                 onChange={(e) => setEditGroupDescription(e.target.value)}
                 rows={3}
                 placeholder="Objetivos e informações do grupo..."
                 className="rounded-2xl text-xs"
               />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="edit-group-topic"
+                  className="text-xs font-black text-foreground mb-1 block"
+                >
+                  Disciplina / tema
+                </label>
+                <Input
+                  id="edit-group-topic"
+                  value={editGroupTopic}
+                  onChange={(e) => setEditGroupTopic(e.target.value)}
+                  placeholder="Ex: Redação, Matemática…"
+                  className="h-10 rounded-2xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-group-max-members"
+                  className="text-xs font-black text-foreground mb-1 block"
+                >
+                  Limite de membros
+                </label>
+                <Input
+                  id="edit-group-max-members"
+                  type="number"
+                  inputMode="numeric"
+                  min={2}
+                  value={editGroupMaxMembers}
+                  onChange={(e) => setEditGroupMaxMembers(e.target.value)}
+                  placeholder="Sem limite"
+                  className="h-10 rounded-2xl text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  {editingGroup?.members?.length
+                    ? `O grupo já tem ${editingGroup.members.length} membro${editingGroup.members.length === 1 ? '' : 's'}. O limite de membros não pode ser menor que o número atual.`
+                    : 'Opcional — deixe vazio para sem limite (mínimo 2).'}
+                </p>
+              </div>
             </div>
 
             <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 dark:border-violet-900/60 dark:bg-white/[0.03] space-y-3">
