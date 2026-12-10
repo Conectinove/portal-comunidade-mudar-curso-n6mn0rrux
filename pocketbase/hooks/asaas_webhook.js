@@ -315,6 +315,58 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
               console.warn('[asaas-webhook] Erro ao remover Premium por inadimplência:', overdueErr)
             }
           }
+
+          // 3.2.1 E-mail transacional da assinatura premium (confirmação).
+          // Nunca quebra a promoção: todo o envio está em try/catch próprio.
+          if (isConfirmed && maps.length > 0 && premiumUserId) {
+            try {
+              let mailTo = customerEmail
+              let mailName = customerName
+              try {
+                const pu = $app.findRecordById('users', premiumUserId)
+                if (pu.getString('email')) mailTo = pu.getString('email')
+                if (pu.getString('name')) mailName = pu.getString('name')
+              } catch (_) {}
+
+              let subValue = 29.9
+              let subCoupon = null
+              try {
+                const md = JSON.parse(maps[0].getString('value_text') || '{}')
+                if (md.value) subValue = Number(md.value)
+                if (md.coupon) subCoupon = md.coupon
+              } catch (_) {}
+
+              const fmt = subValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })
+              const message = new MailerMessage()
+              message.setFrom({
+                address: $os.getenv('MAILER_FROM') || 'nao-responder@mudarcurso.com.br',
+              })
+              message.setTo([{ address: mailTo }])
+              message.setSubject('Bem-vindo ao Premium! Sua assinatura está ativa 🎉')
+              message.setHtml(
+                '<p>Olá' +
+                  (mailName ? ', ' + mailName : '') +
+                  '!</p>' +
+                  '<p>Recebemos seu pagamento e sua <strong>assinatura Premium da comunidade MudarCurso</strong> já está ativa.</p>' +
+                  '<p>• Plano: Premium mensal<br>' +
+                  '• Valor: R$ ' +
+                  fmt +
+                  '/mês' +
+                  (subCoupon ? '<br>• Cupom aplicado: ' + subCoupon.code : '') +
+                  '<br>' +
+                  '• Renovação automática: mensal</p>' +
+                  '<p>O que vem agora: aproveite conteúdos premium, IA avançada ilimitada e prioridade na comunidade!</p>' +
+                  '<p>Equipe MudarCurso</p>',
+              )
+              $app.newMailClient().send(message)
+              console.log('[asaas-webhook] E-mail de assinatura premium enviado para:', mailTo)
+            } catch (mailErr) {
+              console.warn(
+                '[asaas-webhook] Falha ao enviar e-mail premium (não bloqueia):',
+                mailErr,
+              )
+            }
+          }
         }
       }
     } catch (premMapErr) {

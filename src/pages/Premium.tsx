@@ -8,12 +8,17 @@ import {
   Headset,
   RefreshCw,
   Sparkles,
+  Tag,
   TrendingUp,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
-import { createPremiumSubscription } from '@/services/premiumPayments'
+import {
+  cancelPremiumSubscription,
+  createPremiumSubscription,
+  validateCoupon,
+} from '@/services/premiumPayments'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -29,6 +34,10 @@ import { PageHeader, Surface } from '@/components/community/CommunityUI'
 
 const PREMIUM_PRICE_BRL = 29.9 // R$ 29,90/mês — decisão do usuário
 const PREMIUM_PRICE_LABEL = 'R$ 29,90'
+
+function formatBRL(v: number): string {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
 
 const BENEFITS = [
   {
@@ -85,6 +94,19 @@ export default function PremiumPage() {
   const [cpf, setCpf] = useState('')
   const [method, setMethod] = useState<'pix' | 'cartao'>('pix')
   const [submitting, setSubmitting] = useState(false)
+  const [couponInput, setCouponInput] = useState('')
+  const [couponApplied, setCouponApplied] = useState<{
+    code: string
+    discountAmount: number
+    finalValue: number
+  } | null>(null)
+  const [couponLoading, setCouponLoading] = useState(false)
+  const [couponError, setCouponError] = useState<string | null>(null)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+
+  const finalValueLabel = couponApplied ? formatBRL(couponApplied.finalValue) : PREMIUM_PRICE_LABEL
 
   useEffect(() => {
     if (!user) return
@@ -114,6 +136,72 @@ export default function PremiumPage() {
     else setCpf(`${raw.slice(0, 3)}.${raw.slice(3, 6)}.${raw.slice(6, 9)}-${raw.slice(9)}`)
   }
 
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim()
+    if (!code) return
+    setCouponLoading(true)
+    setCouponError(null)
+    try {
+      const res = await validateCoupon(code, PREMIUM_PRICE_BRL)
+      if (
+        res.valid &&
+        typeof res.final_value === 'number' &&
+        typeof res.discount_amount === 'number'
+      ) {
+        setCouponApplied({
+          code: res.code || code,
+          discountAmount: res.discount_amount,
+          finalValue: res.final_value,
+        })
+        toast.success(`Cupom ${res.code || code} aplicado!`)
+      } else {
+        setCouponApplied(null)
+        const msg = res.message || 'Cupom inválido ou expirado.'
+        setCouponError(msg)
+        toast.error(msg)
+      }
+    } catch {
+      setCouponApplied(null)
+      setCouponError('Cupom inválido ou expirado.')
+      toast.error('Cupom inválido ou expirado.')
+    } finally {
+      setCouponLoading(false)
+    }
+  }
+
+  const handleRemoveCoupon = () => {
+    setCouponApplied(null)
+    setCouponInput('')
+    setCouponError(null)
+  }
+
+  const handleCancelSubscription = async () => {
+    setCancelling(true)
+    try {
+      const res = await cancelPremiumSubscription({})
+      if (res.success) {
+        toast.success(res.message || 'Assinatura cancelada com sucesso.')
+        setConfirmCancelOpen(false)
+        setCancelOpen(false)
+        // Atualiza o role no authStore; se a sessão não permitir, recarrega a página
+        await pb
+          .collection('users')
+          .authRefresh()
+          .catch(() => {
+            window.location.reload()
+          })
+        window.location.reload()
+      } else {
+        toast.error(res.message || 'Não foi possível cancelar a assinatura agora.')
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao cancelar a assinatura.'
+      toast.error(msg)
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault()
     const cleanCpf = cpf.replace(/\D/g, '')
@@ -128,6 +216,7 @@ export default function PremiumPage() {
         email: email.trim(),
         cpf: cleanCpf,
         method,
+        coupon: couponApplied?.code,
       })
       if (res.already_premium) {
         toast.success(res.message || 'Você já é Premium!')
@@ -138,6 +227,7 @@ export default function PremiumPage() {
         toast.success(res.message || 'Assinatura criada! Abrindo o pagamento no Asaas...')
         window.open(res.invoice_url, '_blank', 'noopener')
         setCheckoutOpen(false)
+        handleRemoveCoupon()
       } else {
         toast.warning(res.message || 'Não foi possível criar a assinatura agora.')
       }
@@ -185,14 +275,24 @@ export default function PremiumPage() {
           )}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             {premium ? (
-              <Button
-                size="lg"
-                disabled
-                className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 font-black shadow-md"
-              >
-                <Crown className="mr-2 h-4 w-4" />
-                Você já é Premium
-              </Button>
+              <>
+                <Button
+                  size="lg"
+                  disabled
+                  className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 font-black shadow-md"
+                >
+                  <Crown className="mr-2 h-4 w-4" />
+                  Você já é Premium
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => setCancelOpen(true)}
+                  className="rounded-full font-bold"
+                >
+                  Gerenciar assinatura
+                </Button>
+              </>
             ) : (
               <Button
                 size="lg"
@@ -393,6 +493,64 @@ export default function PremiumPage() {
                 </button>
               </div>
             </fieldset>
+            <div className="space-y-1.5">
+              <Label htmlFor="premium-coupon" className="text-xs font-bold text-muted-foreground">
+                Cupom de desconto (opcional)
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="premium-coupon"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="Ex.: PREMIUM10"
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  disabled={Boolean(couponApplied)}
+                  className="h-10 flex-1 rounded-xl text-xs"
+                />
+                {couponApplied ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-10 rounded-xl"
+                    onClick={handleRemoveCoupon}
+                  >
+                    Remover
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={couponLoading || !couponInput.trim()}
+                    onClick={handleApplyCoupon}
+                    className="h-10 rounded-xl"
+                  >
+                    {couponLoading ? 'Validando…' : 'Aplicar'}
+                  </Button>
+                )}
+              </div>
+              {couponError && (
+                <p className="text-[11px] font-bold text-destructive">{couponError}</p>
+              )}
+              {couponApplied && (
+                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 dark:border-emerald-900 dark:bg-emerald-950/40">
+                  <span className="flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                    <Tag className="h-3.5 w-3.5" />
+                    Cupom {couponApplied.code} aplicado
+                  </span>
+                  <span className="text-xs font-black text-emerald-700 dark:text-emerald-300">
+                    −{formatBRL(couponApplied.discountAmount)}
+                  </span>
+                </div>
+              )}
+              <p className="text-[11px] font-semibold text-muted-foreground">
+                Valor: <s>{PREMIUM_PRICE_LABEL}</s>{' '}
+                <strong className="text-foreground">{finalValueLabel}</strong>/mês
+              </p>
+            </div>
             <DialogFooter>
               <Button
                 type="submit"
@@ -407,12 +565,79 @@ export default function PremiumPage() {
                 ) : (
                   <>
                     <Crown className="h-4 w-4" />
-                    Assinar por {PREMIUM_PRICE_LABEL}/mês
+                    Assinar por {finalValueLabel}/mês
                   </>
                 )}
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Painel: gerenciar / cancelar assinatura */}
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black">
+              <Crown className="h-5 w-5 text-violet-600" />
+              Gerenciar assinatura
+            </DialogTitle>
+            <DialogDescription className="text-xs font-semibold">
+              Status: Premium ativo — assinatura mensal de {PREMIUM_PRICE_LABEL}/mês, cobrada
+              recorrentemente via Asaas.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-xl border bg-muted/40 p-3">
+            <p className="text-sm font-black">Premium ativo 👑</p>
+            <p className="mt-1 text-xs font-semibold text-muted-foreground">
+              Assinatura mensal • cobrança recorrente • materiais exclusivos, certificados
+              diferenciados e badge Premium liberados.
+            </p>
+          </div>
+          <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button
+              variant="destructive"
+              className="w-full"
+              onClick={() => setConfirmCancelOpen(true)}
+            >
+              Cancelar assinatura
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={() => setCancelOpen(false)}>
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmação de cancelamento */}
+      <Dialog open={confirmCancelOpen} onOpenChange={setConfirmCancelOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black">Cancelar assinatura Premium?</DialogTitle>
+            <DialogDescription className="text-xs font-semibold">
+              Ao confirmar, sua assinatura será cancelada no Asaas e você perderá o acesso Premium
+              (materiais exclusivos, certificados diferenciados e badge 👑). Essa ação não pode ser
+              desfeita.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button
+              variant="destructive"
+              disabled={cancelling}
+              className="w-full"
+              onClick={handleCancelSubscription}
+            >
+              {cancelling ? 'Cancelando…' : 'Sim, cancelar minha assinatura'}
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={cancelling}
+              className="w-full"
+              onClick={() => setConfirmCancelOpen(false)}
+            >
+              Manter assinatura
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

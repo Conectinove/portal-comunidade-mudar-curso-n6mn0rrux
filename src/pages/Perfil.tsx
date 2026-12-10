@@ -43,6 +43,7 @@ import { PortfolioEditorTab } from '@/components/community/PortfolioEditorTab'
 import { shareXpToFeed } from '@/services/publicProfileService'
 import { AvatarBuilderModal } from '@/components/community/AvatarBuilderModal'
 import { CommunityBadgesShowcaseCard } from '@/components/community/CommunityBadgesShowcaseCard'
+import PremiumStatusCard from '@/components/community/PremiumStatusCard'
 import { StudentRecentActivitySection } from '@/components/community/StudentRecentActivitySection'
 import { StudentRewardsSection } from '@/components/community/StudentRewardsSection'
 import { SecondBrainSection } from '@/components/profile/SecondBrainSection'
@@ -653,6 +654,9 @@ export default function Perfil() {
             <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-pink-500/20 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-violet-600/30 blur-3xl" />
           </div>
+
+          {/* Seção 0: Status da Assinatura Premium */}
+          <PremiumStatusCard user={user} />
 
           {/* Seção 1: Inserção e Gestão Direta de Foto de Perfil */}
           <Surface className="rounded-[24px] border border-violet-100/90 bg-white/90 p-5 sm:p-7 shadow-sm dark:border-violet-900/40 dark:bg-card/90 space-y-4">

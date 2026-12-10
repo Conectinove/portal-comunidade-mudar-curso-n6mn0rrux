@@ -51,6 +51,59 @@ routerAdd(
 
     const PREMIUM_PRICE = 29.9 // R$ 29,90/mês — decisão do usuário
 
+    // Cupom de desconto (coleção coupons, mesma usada no checkout de cursos).
+    // Cupom inválido/expirado bloqueia a criação da assinatura com erro claro em pt-BR.
+    const rawCoupon = (body.coupon || body.coupon_code || '').toString().trim().toUpperCase()
+    let couponApplied = null
+    let discountAmount = 0
+    let finalPrice = PREMIUM_PRICE
+    if (rawCoupon) {
+      let couponRec = null
+      try {
+        const foundCoupons = $app.findRecordsByFilter(
+          'coupons',
+          'code = "' + rawCoupon.replace(/"/g, '') + '"',
+          '-created',
+          1,
+          0,
+        )
+        if (foundCoupons.length > 0) couponRec = foundCoupons[0]
+      } catch (errCoupon) {
+        console.warn('[premium-sub] Erro ao validar cupom:', errCoupon)
+      }
+      if (!couponRec || !couponRec.getBool('active')) {
+        return e.json(200, {
+          success: false,
+          is_configured: true,
+          invalid_coupon: true,
+          message: 'Cupom inválido ou expirado.',
+        })
+      }
+      const discType = couponRec.getString('discount_type')
+      const discVal = Number(couponRec.get('discount_value')) || 0
+      if (discType === 'percentage' && discVal > 0) {
+        discountAmount = Math.round(((PREMIUM_PRICE * discVal) / 100) * 100) / 100
+      } else if (discVal > 0) {
+        discountAmount = Math.min(discVal, PREMIUM_PRICE)
+      }
+      if (discountAmount <= 0) {
+        return e.json(200, {
+          success: false,
+          is_configured: true,
+          invalid_coupon: true,
+          message: 'Cupom inválido ou expirado.',
+        })
+      }
+      finalPrice = Math.max(1, Math.round((PREMIUM_PRICE - discountAmount) * 100) / 100)
+      couponApplied = {
+        id: couponRec.id,
+        code: rawCoupon,
+        discount_type: discType,
+        discount_value: discVal,
+        discount_amount: discountAmount,
+      }
+    }
+
     // Leitura segura da chave Asaas (mesmo padrão do checkout de cursos)
     let asaasApiKey = ($os.getenv('ASAAS_API_KEY') || '').trim()
     let asaasEnv = ($os.getenv('ASAAS_ENV') || 'production').trim()
@@ -137,10 +190,12 @@ routerAdd(
           body: JSON.stringify({
             customer: asaasCustomerId,
             billingType: asaasBillingType,
-            value: PREMIUM_PRICE,
+            value: finalPrice,
             cycle: 'MONTHLY',
             nextDueDate: nextDueDate,
-            description: 'Assinatura Premium — Portal Comunidade MudarCurso',
+            description:
+              'Assinatura Premium — Portal Comunidade MudarCurso' +
+              (couponApplied ? ' (cupom ' + couponApplied.code + ')' : ''),
             postalService: false,
           }),
           timeout: 20,
@@ -200,6 +255,8 @@ routerAdd(
             user_id: authId,
             email: subscriberEmail,
             status: 'pending',
+            value: finalPrice,
+            coupon: couponApplied || undefined,
             created: new Date().toISOString(),
           }),
         )
@@ -226,7 +283,10 @@ routerAdd(
       subscription_id: asaasSubscriptionId,
       asaas_customer_id: asaasCustomerId,
       invoice_url: asaasInvoiceUrl,
-      value: PREMIUM_PRICE,
+      value: finalPrice,
+      original_value: PREMIUM_PRICE,
+      coupon_applied: couponApplied || undefined,
+      discount_amount: discountAmount > 0 ? discountAmount : undefined,
       cycle: 'MONTHLY',
       message: 'Assinatura criada com sucesso! Conclua o pagamento no Asaas para ativar o Premium.',
     })
