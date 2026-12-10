@@ -30,6 +30,7 @@ import {
   deleteCourseReview,
   type CourseReviewsSummary,
 } from '@/services/courseReviewsService'
+import { InstructorReplyDisplay, InstructorReplyForm } from '@/components/ratings/ReviewReplyBox'
 
 interface CourseReviewsSectionProps {
   courseId?: string
@@ -396,6 +397,24 @@ export const CourseReviewsSection: React.FC<CourseReviewsSectionProps> = ({
                     <p className="text-xs italic text-neutral-500">
                       O aluno avaliou sem deixar comentário em texto.
                     </p>
+                  )}
+
+                  {rev.instructor_reply && (
+                    <InstructorReplyDisplay reply={rev.instructor_reply} compact />
+                  )}
+                  {isAdmin && (
+                    <InstructorReplyForm
+                      reviewId={rev.id}
+                      currentReply={rev.instructor_reply || ''}
+                      onSaved={(reply) =>
+                        setSummary((prev) => ({
+                          ...prev,
+                          reviews: prev.reviews.map((x) =>
+                            x.id === rev.id ? { ...x, instructor_reply: reply } : x,
+                          ),
+                        }))
+                      }
+                    />
                   )}
 
                   <div className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-semibold pt-1">
