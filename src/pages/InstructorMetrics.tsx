@@ -18,7 +18,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { EmptyState } from '@/components/design/PortalPrimitives'
-import { fetchInstructorMetrics } from '@/services/instructorMetrics'
+import { Download } from 'lucide-react'
+import { exportStudentsCsv, fetchInstructorMetrics } from '@/services/instructorMetrics'
 import type { InstructorCourseMetrics } from '@/services/instructorMetrics'
 import { formatBRL } from '@/lib/utils'
 
@@ -132,20 +133,37 @@ export default function InstructorMetricsPanel() {
             Métricas dos seus cursos: alunos matriculados, receita paga e avaliações dos alunos.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={load}
-          disabled={loading}
-          className="rounded-full font-bold"
-        >
-          {loading ? (
-            <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          )}
-          Atualizar
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              exportStudentsCsv(
+                courses.flatMap((c) => c.students_list || []),
+                'alunos-geral',
+              )
+            }
+            disabled={loading || courses.length === 0}
+            className="rounded-full font-bold"
+          >
+            <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            Exportar CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={load}
+            disabled={loading}
+            className="rounded-full font-bold"
+          >
+            {loading ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            Atualizar
+          </Button>
+        </div>
       </div>
 
       {errorMsg ? (
@@ -212,6 +230,18 @@ export default function InstructorMetricsPanel() {
                           <Link to={`/curso/${c.course_id}`}>Ver curso</Link>
                         </Button>
                         <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!c.students_list || c.students_list.length === 0}
+                          onClick={() =>
+                            exportStudentsCsv(c.students_list || [], 'alunos-curso-' + c.slug)
+                          }
+                          className="rounded-full text-xs font-bold"
+                        >
+                          <Download className="mr-1 h-4 w-4" aria-hidden="true" />
+                          Exportar CSV
+                        </Button>
+                        <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => setExpanded((p) => ({ ...p, [c.course_id]: !isOpen }))}
@@ -265,7 +295,14 @@ export default function InstructorMetricsPanel() {
                           <ul className="divide-y text-sm font-semibold">
                             {c.students_list.map((s, i) => (
                               <li key={i} className="flex items-center justify-between py-1.5">
-                                <span className="truncate">{s.name}</span>
+                                <span className="truncate">
+                                  {s.name}
+                                  {s.email ? (
+                                    <span className="block text-[11px] font-medium text-muted-foreground">
+                                      {s.email}
+                                    </span>
+                                  ) : null}
+                                </span>
                                 <span className="ml-2 shrink-0 text-[11px] font-bold text-muted-foreground">
                                   {s.status === 'paga'
                                     ? 'paga'

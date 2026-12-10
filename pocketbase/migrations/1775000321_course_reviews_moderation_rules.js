@@ -18,12 +18,13 @@ migrate(
     const authorOrAdmin =
       "@request.auth.id != '' && (@request.auth.role = 'admin_master' || user = @request.auth.id)"
     let changed = false
+    // JSVM v0.23+: Collection não tem .set() — atribuição direta de propriedade.
     if (col.updateRule !== authorOrAdmin) {
-      col.set('updateRule', authorOrAdmin)
+      col.updateRule = authorOrAdmin
       changed = true
     }
     if (col.deleteRule !== authorOrAdmin) {
-      col.set('deleteRule', authorOrAdmin)
+      col.deleteRule = authorOrAdmin
       changed = true
     }
     if (changed) app.save(col)

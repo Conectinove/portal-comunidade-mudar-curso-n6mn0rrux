@@ -56,20 +56,23 @@ routerAdd(
       } catch (_) {}
       students = enrollmentRecords.length
 
-      // Nomes dos alunos matriculados (frente 3)
+      // Alunos matriculados (frente 3 + CSV: nome, e-mail, status e data)
       const studentList = []
-      for (const enr of enrollmentRecords.slice(0, 50)) {
+      for (const enr of enrollmentRecords.slice(0, 100)) {
         let name = ''
+        let email = ''
         try {
           const sid = enr.getString('student')
           if (sid) {
             const u = $app.findRecordById('users', sid)
             name = u.getString('name') || u.getString('username') || ''
+            email = u.getString('email') || ''
           }
         } catch (_) {}
         if (!name) name = 'Aluno'
         studentList.push({
           name: name,
+          email: email,
           status: enr.getString('payment_status') || '',
           created: enr.getString('created'),
         })
