@@ -247,6 +247,80 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
       console.warn('[asaas-webhook] Erro ao buscar course_payments:', cpErr)
     }
 
+    // 3.2 Assinatura Premium (R$ 29,90/mês) — ativa o Premium quando o pagamento
+    // da assinatura é confirmado. Mapeamento gravado em app_settings pelo hook
+    // asaas_premium_subscription.js (key = "premium_sub_" + subscriptionId).
+    try {
+      const subscriptionId = String(payment.subscription || payload.subscription || '')
+      if (subscriptionId) {
+        const mapKey = 'premium_sub_' + subscriptionId
+        const maps = $app.findRecordsByFilter(
+          'app_settings',
+          'key = "' + mapKey + '"',
+          'created',
+          1,
+          0,
+        )
+        if (maps.length > 0) {
+          let premiumUserId = ''
+          try {
+            const mapData = JSON.parse(maps[0].getString('value_text') || '{}')
+            premiumUserId = mapData.user_id || ''
+          } catch (_) {}
+
+          // Fallback: localizar o usuário pelo e-mail do pagador
+          if (!premiumUserId && customerEmail) {
+            const userMatch = $app.findRecordsByFilter(
+              'users',
+              'email = "' + customerEmail.replace(/"/g, '') + '"',
+              'created',
+              1,
+              0,
+            )
+            if (userMatch.length > 0) premiumUserId = userMatch[0].id
+          }
+
+          if (isConfirmed && premiumUserId) {
+            try {
+              const premiumUser = $app.findRecordById('users', premiumUserId)
+              if ((premiumUser.getString('role') || '') !== 'estudante_premium') {
+                premiumUser.set('role', 'estudante_premium')
+                $app.save(premiumUser)
+                console.log('[asaas-webhook] Premium ativado para usuário:', premiumUserId)
+              }
+              // Atualiza o mapeamento como ativo
+              maps[0].set(
+                'value_text',
+                JSON.stringify({
+                  user_id: premiumUserId,
+                  email: customerEmail,
+                  status: 'active',
+                  activated_at: new Date().toISOString(),
+                }),
+              )
+              $app.save(maps[0])
+            } catch (premErr) {
+              console.warn('[asaas-webhook] Erro ao ativar Premium:', premErr)
+            }
+          } else if (isOverdue && premiumUserId) {
+            try {
+              const premiumUser = $app.findRecordById('users', premiumUserId)
+              // Inadimplência da assinatura: rebaixa para estudante comum
+              if ((premiumUser.getString('role') || '') === 'estudante_premium') {
+                premiumUser.set('role', 'estudante')
+                $app.save(premiumUser)
+                console.log('[asaas-webhook] Premium removido por inadimplência:', premiumUserId)
+              }
+            } catch (overdueErr) {
+              console.warn('[asaas-webhook] Erro ao remover Premium por inadimplência:', overdueErr)
+            }
+          }
+        }
+      }
+    } catch (premMapErr) {
+      console.warn('[asaas-webhook] Erro ao processar assinatura premium:', premMapErr)
+    }
+
     // 4. Registrar novo evento específico de pagamento confirmado/atualizado em central_post_events
     try {
       const eventsCol = $app.findCollectionByNameOrId('central_post_events')

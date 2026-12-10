@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Award,
@@ -6,11 +6,17 @@ import {
   CheckCircle2,
   Crown,
   Headset,
-  MessageCircle,
+  RefreshCw,
   Sparkles,
   TrendingUp,
 } from 'lucide-react'
+import { toast } from 'sonner'
+import pb from '@/lib/pocketbase/client'
+import { useAuth } from '@/contexts/AuthContext'
+import { createPremiumSubscription } from '@/services/premiumPayments'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Dialog,
   DialogContent,
@@ -20,6 +26,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { PageHeader, Surface } from '@/components/community/CommunityUI'
+
+const PREMIUM_PRICE_BRL = 29.9 // R$ 29,90/mês — decisão do usuário
+const PREMIUM_PRICE_LABEL = 'R$ 29,90'
 
 const BENEFITS = [
   {
@@ -59,23 +68,86 @@ const BENEFITS = [
   },
 ]
 
-const STEPS = [
-  {
-    title: '1. Fale com a equipe',
-    text: 'Use o WhatsApp ou o e-mail oficial do curso (contatos divulgados pela equipe/suporte) e informe que deseja assinar o Premium.',
-  },
-  {
-    title: '2. Consulte os valores',
-    text: 'Consulte os valores com a equipe — não há pagamento automático dentro do portal. A equipe envia todas as instruções.',
-  },
-  {
-    title: '3. Ativação manual',
-    text: 'Após a confirmação, a equipe ativa seu plano manualmente. Em pouco tempo o badge 👑 Premium aparece no seu perfil.',
-  },
-]
+function isUserPremium(user: Record<string, unknown> | null | undefined): boolean {
+  if (!user) return false
+  if (user.role === 'estudante_premium') return true
+  return Boolean((user as { is_premium?: boolean }).is_premium)
+}
 
 export default function PremiumPage() {
-  const [modalOpen, setModalOpen] = useState(false)
+  const { user } = useAuth()
+  const isAuthenticated = Boolean(user && pb.authStore.isValid)
+  const premium = isUserPremium(user)
+
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [cpf, setCpf] = useState('')
+  const [method, setMethod] = useState<'pix' | 'cartao'>('pix')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    setName((prev) => prev || user.name || '')
+    setEmail((prev) => prev || user.email || '')
+    if (!cpf) {
+      const u = user as unknown as { cpf?: string }
+      if (u.cpf) setCpf(u.cpf)
+    }
+  }, [user, cpf])
+
+  // Redireciona para /login quando não autenticado tenta assinar
+  const handleSubscribeClick = () => {
+    if (!isAuthenticated) {
+      toast.info('Faça login para assinar o Premium.')
+      window.location.href = `/login?redirect=${encodeURIComponent('/comunidade/premium')}`
+      return
+    }
+    setCheckoutOpen(true)
+  }
+
+  const handleCpfChange = (val: string) => {
+    const raw = val.replace(/\D/g, '').slice(0, 11)
+    if (raw.length <= 3) setCpf(raw)
+    else if (raw.length <= 6) setCpf(`${raw.slice(0, 3)}.${raw.slice(3)}`)
+    else if (raw.length <= 9) setCpf(`${raw.slice(0, 3)}.${raw.slice(3, 6)}.${raw.slice(6)}`)
+    else setCpf(`${raw.slice(0, 3)}.${raw.slice(3, 6)}.${raw.slice(6, 9)}-${raw.slice(9)}`)
+  }
+
+  const handleSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const cleanCpf = cpf.replace(/\D/g, '')
+    if (cleanCpf.length !== 11) {
+      toast.error('Por favor, preencha um CPF válido com 11 dígitos.')
+      return
+    }
+    setSubmitting(true)
+    try {
+      const res = await createPremiumSubscription({
+        name: name.trim(),
+        email: email.trim(),
+        cpf: cleanCpf,
+        method,
+      })
+      if (res.already_premium) {
+        toast.success(res.message || 'Você já é Premium!')
+        setCheckoutOpen(false)
+        return
+      }
+      if (res.success && res.invoice_url) {
+        toast.success(res.message || 'Assinatura criada! Abrindo o pagamento no Asaas...')
+        window.open(res.invoice_url, '_blank', 'noopener')
+        setCheckoutOpen(false)
+      } else {
+        toast.warning(res.message || 'Não foi possível criar a assinatura agora.')
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao criar a assinatura.'
+      toast.error(msg)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -105,15 +177,32 @@ export default function PremiumPage() {
             Premium, emblema 👑 no perfil e no ranking, e suporte prioritário para você chegar mais
             longe, mais rápido.
           </p>
+          {premium && (
+            <span className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black uppercase tracking-wider text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Assinatura ativa
+            </span>
+          )}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            <Button
-              size="lg"
-              onClick={() => setModalOpen(true)}
-              className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 font-black shadow-md hover:from-violet-700 hover:to-fuchsia-700"
-            >
-              <Crown className="mr-2 h-4 w-4" />
-              Assinar Premium
-            </Button>
+            {premium ? (
+              <Button
+                size="lg"
+                disabled
+                className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 font-black shadow-md"
+              >
+                <Crown className="mr-2 h-4 w-4" />
+                Você já é Premium
+              </Button>
+            ) : (
+              <Button
+                size="lg"
+                onClick={handleSubscribeClick}
+                className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 font-black shadow-md hover:from-violet-700 hover:to-fuchsia-700"
+              >
+                <Crown className="mr-2 h-4 w-4" />
+                Assinar Premium
+              </Button>
+            )}
             <Button asChild variant="outline" size="lg" className="rounded-full font-bold">
               <Link to="/comunidade/materiais">Ver materiais</Link>
             </Button>
@@ -179,8 +268,14 @@ export default function PremiumPage() {
               <h4 className="text-lg font-black">
                 Premium <span aria-hidden>👑</span>
               </h4>
-              <p className="text-sm font-bold text-violet-600 dark:text-violet-400">
-                Consultar valores com a equipe
+              <div className="flex items-baseline gap-1.5">
+                <p className="text-2xl font-black text-violet-600 dark:text-violet-400">
+                  {PREMIUM_PRICE_LABEL}
+                </p>
+                <p className="text-xs font-bold text-muted-foreground">/mês</p>
+              </div>
+              <p className="text-[11px] font-semibold text-muted-foreground">
+                Cobrança recorrente mensal via Asaas — cancele quando quiser.
               </p>
             </div>
             <ul className="flex-1 space-y-2 text-xs font-semibold text-muted-foreground">
@@ -191,56 +286,133 @@ export default function PremiumPage() {
                 </li>
               ))}
             </ul>
-            <Button
-              onClick={() => setModalOpen(true)}
-              className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 font-black hover:from-violet-700 hover:to-fuchsia-700"
-            >
-              <Crown className="mr-2 h-4 w-4" />
-              Assinar Premium
-            </Button>
+            {premium ? (
+              <Button
+                disabled
+                className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 font-black"
+              >
+                <CheckCircle2 className="mr-2 h-4 w-4" />
+                Assinatura ativa
+              </Button>
+            ) : (
+              <Button
+                onClick={handleSubscribeClick}
+                className="rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 font-black hover:from-violet-700 hover:to-fuchsia-700"
+              >
+                <Crown className="mr-2 h-4 w-4" />
+                Assinar por {PREMIUM_PRICE_LABEL}/mês
+              </Button>
+            )}
           </Surface>
         </div>
       </section>
 
-      {/* Modal explicativo — ativação manual, sem gateway */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+      {/* Modal de checkout Asaas */}
+      <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-black">
               <Crown className="h-5 w-5 text-violet-600" />
-              Como assinar o Premium
+              Assinar Premium — {PREMIUM_PRICE_LABEL}/mês
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold">
-              A ativação do plano é manual, feita pela equipe Mudar Curso — nenhum pagamento é
-              processado dentro do portal.
+              Cobrança recorrente mensal de {PREMIUM_PRICE_LABEL} processada com segurança pelo
+              Asaas. Após o pagamento, seu acesso Premium é ativado automaticamente.
             </DialogDescription>
           </DialogHeader>
-          <ol className="space-y-3">
-            {STEPS.map((s) => (
-              <li key={s.title} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-100 text-[11px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
-                  {s.title.charAt(0)}
-                </span>
-                <div>
-                  <p className="text-sm font-black">{s.title.replace(/^\d+\.\s*/, '')}</p>
-                  <p className="mt-0.5 text-xs font-semibold text-muted-foreground">{s.text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            <MessageCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            Contato: use o WhatsApp e o e-mail de suporte oficiais do curso, divulgados pela equipe.
-            Os valores também são informados por lá ("Consultar valores com a equipe").
-          </div>
-          <DialogFooter>
-            <Button
-              onClick={() => setModalOpen(false)}
-              className="w-full rounded-full font-black sm:w-auto"
-            >
-              Entendi, quero falar com a equipe
-            </Button>
-          </DialogFooter>
+          <form onSubmit={handleSubscribe} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="premium-name" className="text-xs font-bold text-muted-foreground">
+                Nome Completo
+              </Label>
+              <Input
+                id="premium-name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                className="rounded-xl text-xs h-10"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="premium-email" className="text-xs font-bold text-muted-foreground">
+                E-mail
+              </Label>
+              <Input
+                id="premium-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                className="rounded-xl text-xs h-10"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="premium-cpf" className="text-xs font-bold text-muted-foreground">
+                CPF (exigido pelo Asaas)
+              </Label>
+              <Input
+                id="premium-cpf"
+                required
+                inputMode="numeric"
+                value={cpf}
+                onChange={(e) => handleCpfChange(e.target.value)}
+                placeholder="000.000.000-00"
+                className="rounded-xl text-xs h-10 font-mono"
+              />
+            </div>
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-bold text-muted-foreground">
+                Forma de pagamento
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMethod('pix')}
+                  aria-pressed={method === 'pix'}
+                  className={`rounded-xl border p-3 text-left text-xs font-bold transition-all ${
+                    method === 'pix'
+                      ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40'
+                      : 'border-border/80 hover:bg-muted/40'
+                  }`}
+                >
+                  PIX — liberação imediata
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMethod('cartao')}
+                  aria-pressed={method === 'cartao'}
+                  className={`rounded-xl border p-3 text-left text-xs font-bold transition-all ${
+                    method === 'cartao'
+                      ? 'border-violet-600 bg-violet-50/60 dark:bg-violet-950/40'
+                      : 'border-border/80 hover:bg-muted/40'
+                  }`}
+                >
+                  Cartão de crédito — recorrente
+                </button>
+              </div>
+            </fieldset>
+            <DialogFooter>
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="gradient-button w-full rounded-2xl h-11 text-sm font-black gap-2 shadow-lg"
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                    Criando assinatura no Asaas...
+                  </>
+                ) : (
+                  <>
+                    <Crown className="h-4 w-4" />
+                    Assinar por {PREMIUM_PRICE_LABEL}/mês
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
