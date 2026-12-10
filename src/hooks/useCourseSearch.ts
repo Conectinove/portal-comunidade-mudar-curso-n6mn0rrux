@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
 import pb from '@/lib/pocketbase/client'
 import { formatBRL } from '@/lib/utils'
-import type { CourseRecord } from '@/types/community'
+import type { CourseRecord, PostContentType } from '@/types/community'
 import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogModal'
+import {
+  courseMatchesContentTypes,
+  getCourseContentTypesFromLesson,
+  unionContentTypes,
+} from '@/lib/courseContentTypes'
 
 /** Faixas de preço do filtro — derivadas dos preços reais dos cursos carregados. */
 export interface PriceRange {
@@ -43,6 +48,58 @@ export function useCourseSearch(courses: CourseRecord[]) {
   const [category, setCategory] = useState('todas')
   const [priceRangeId, setPriceRangeId] = useState('todas')
   const [onlyRated, setOnlyRated] = useState(false)
+  // Chips de tipo de conteúdo (Tudo/Texto/Imagem/Vídeo/Enquete/Conquista/Curso) —
+  // mesmo padrão do feed. Filtro 100% client-side (a cláusula 'texto' do PocketBase
+  // era a fonte do 400 na 0.0.1013 — nunca filtrar server-side).
+  const [contentTypes, setContentTypes] = useState<PostContentType[]>([])
+  const [typesByCourse, setTypesByCourse] = useState<Record<string, PostContentType[]> | null>(null)
+
+  // Deriva os tipos de cada curso a partir das aulas (classroom_lessons), por course_id.
+  // 1 request por lote de 100 aulas; recalcula só quando a composição de cursos muda.
+  useEffect(() => {
+    const courseIds = courses.map((c) => c.id)
+    if (courseIds.length === 0) {
+      setTypesByCourse({})
+      return
+    }
+    let cancelled = false
+    const load = async () => {
+      const acc: Record<string, PostContentType[]> = {}
+      try {
+        let page = 1
+        for (;;) {
+          const batch = await pb
+            .collection('classroom_lessons')
+            .getList<Record<string, unknown>>(page, 100, {
+              filter: `course_id != ""`,
+              fields: 'id,course_id,video_url,video_file,embeds,quiz_config,content_blocks',
+              requestKey: null,
+            })
+          for (const lesson of batch.items) {
+            const cid = String((lesson as { course_id?: string }).course_id || '')
+            if (!cid || !courseIds.includes(cid)) continue
+            acc[cid] = unionContentTypes(acc[cid], getCourseContentTypesFromLesson(lesson))
+          }
+          if (batch.items.length < 100 || page >= (batch.totalPages || 1)) break
+          page += 1
+        }
+      } catch {
+        // Sem permissão de list ou rede instável: mapa fica parcial/vazio e os chips
+        // continuam passando tudo (courseMatchesContentTypes trata null/parcial).
+      }
+      if (!cancelled) setTypesByCourse(acc)
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    courses
+      .map((c) => c.id)
+      .sort()
+      .join(','),
+  ])
 
   const categories = Array.from(
     new Set(courses.map((c) => (c.category || '').trim()).filter(Boolean)),
@@ -67,17 +124,30 @@ export function useCourseSearch(courses: CourseRecord[]) {
     }
     // 4) Somente cursos avaliados (nota média > 0)
     if (onlyRated && !(typeof course.rating === 'number' && course.rating > 0)) return false
+    // 5) Chips de tipo de conteúdo — client-side sobre o mapa derivado das aulas
+    if (!courseMatchesContentTypes(course, contentTypes, typesByCourse)) return false
     return true
   })
 
   const hasActiveFilters =
-    query.trim() !== '' || category !== 'todas' || priceRangeId !== 'todas' || onlyRated
+    query.trim() !== '' ||
+    category !== 'todas' ||
+    priceRangeId !== 'todas' ||
+    onlyRated ||
+    contentTypes.length > 0
 
   const clearFilters = () => {
     setQuery('')
     setCategory('todas')
     setPriceRangeId('todas')
     setOnlyRated(false)
+    setContentTypes([])
+  }
+
+  const toggleContentType = (type: PostContentType) => {
+    setContentTypes((prev) =>
+      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
+    )
   }
 
   return {
@@ -89,6 +159,8 @@ export function useCourseSearch(courses: CourseRecord[]) {
     setPriceRangeId,
     onlyRated,
     setOnlyRated,
+    contentTypes,
+    toggleContentType,
     categories,
     priceRanges,
     filtered,

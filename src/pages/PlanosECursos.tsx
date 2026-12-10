@@ -24,6 +24,7 @@ import pb from '@/lib/pocketbase/client'
 import type { CourseRecord } from '@/types/community'
 import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogModal'
 import { useCourseSearch } from '@/hooks/useCourseSearch'
+import { FeedContentTypeFilter } from '@/components/feed/FeedContentTypeFilter'
 import { WishlistButton } from '@/components/course/WishlistButton'
 import { usePublicCourseReviews, getCourseRatingDisplay } from '@/services/publicCourseReviews'
 import { RatingBadge } from '@/components/ratings/RatingStars'
@@ -44,6 +45,8 @@ export default function PlanosECursos() {
     setCategory,
     priceRangeId,
     setPriceRangeId,
+    contentTypes,
+    toggleContentType,
     categories,
     priceRanges,
     filtered,
@@ -267,6 +270,16 @@ export default function PlanosECursos() {
             )}
           </div>
 
+          {/* Chips de tipo de conteúdo (mesma barra do feed) — filtro client-side */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-bold">Tipo de conteúdo</span>
+            <FeedContentTypeFilter
+              selected={contentTypes}
+              onToggle={toggleContentType}
+              onClear={clearFilters}
+            />
+          </div>
+
           <p className="text-xs font-semibold text-muted-foreground" aria-live="polite">
             {isLoading
               ? 'Carregando cursos…'
@@ -294,8 +307,16 @@ export default function PlanosECursos() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<SlidersHorizontal className="h-5 w-5" />}
-            title="Nenhum curso encontrado"
-            description="Tente outro termo de busca ou limpe os filtros para ver todos os cursos."
+            title={
+              contentTypes.length > 0
+                ? 'Nenhum curso com esse tipo de conteúdo'
+                : 'Nenhum curso encontrado'
+            }
+            description={
+              contentTypes.length > 0
+                ? 'Nenhuma aula deste(s) tipo(s) entre os cursos publicados. Limpe os filtros para ver todos os cursos.'
+                : 'Tente outro termo de busca ou limpe os filtros para ver todos os cursos.'
+            }
             action={
               <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
                 <X className="mr-1 h-3.5 w-3.5" /> Limpar filtros
