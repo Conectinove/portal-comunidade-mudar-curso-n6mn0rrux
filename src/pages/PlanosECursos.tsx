@@ -11,13 +11,20 @@ import {
   Sparkles,
   BookOpen,
   Users,
+  Search,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Surface } from '@/components/community/CommunityUI'
+import { EmptyState } from '@/components/design/PortalPrimitives'
 import pb from '@/lib/pocketbase/client'
 import type { CourseRecord } from '@/types/community'
 import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogModal'
+import { useCourseSearch } from '@/hooks/useCourseSearch'
 
 /**
  * Página "Planos e Cursos": plano Premium (R$ 29,90/mês — valor definido pelo usuário,
@@ -26,6 +33,19 @@ import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogM
 export default function PlanosECursos() {
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const {
+    query,
+    setQuery,
+    category,
+    setCategory,
+    priceRangeId,
+    setPriceRangeId,
+    categories,
+    priceRanges,
+    filtered,
+    hasActiveFilters,
+    clearFilters,
+  } = useCourseSearch(courses)
 
   useEffect(() => {
     let cancelled = false
@@ -175,6 +195,81 @@ export default function PlanosECursos() {
           </Button>
         </div>
 
+        {/* Busca + filtros (client-side sobre a lista publicada) */}
+        <div className="rounded-3xl border bg-card/70 p-4 shadow-xs space-y-3">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="busca-cursos"
+              type="search"
+              value={query}
+              onChange={(ev) => setQuery(ev.target.value)}
+              placeholder="Buscar curso por nome, descrição ou instrutor…"
+              className="pl-9 rounded-full"
+              aria-label="Buscar cursos por nome, descrição ou instrutor"
+            />
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="filtro-categoria" className="text-xs font-bold">
+                Categoria
+              </Label>
+              <select
+                id="filtro-categoria"
+                value={category}
+                onChange={(ev) => setCategory(ev.target.value)}
+                className="w-full rounded-full border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="todas">Todas as categorias</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="filtro-preco" className="text-xs font-bold">
+                Faixa de preço
+              </Label>
+              <select
+                id="filtro-preco"
+                value={priceRangeId}
+                onChange={(ev) => setPriceRangeId(ev.target.value)}
+                className="w-full rounded-full border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="todas">Todos os preços</option>
+                {priceRanges.map((range) => (
+                  <option key={range.id} value={range.id}>
+                    {range.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                className="rounded-full font-bold"
+              >
+                <X className="mr-1 h-3.5 w-3.5" /> Limpar filtros
+              </Button>
+            )}
+          </div>
+
+          <p className="text-xs font-semibold text-muted-foreground" aria-live="polite">
+            {isLoading
+              ? 'Carregando cursos…'
+              : `${filtered.length} ${filtered.length === 1 ? 'curso encontrado' : 'cursos encontrados'}`}
+          </p>
+        </div>
+
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -195,9 +290,20 @@ export default function PlanosECursos() {
               Volte em breve — novas formações entram no ar continuamente.
             </p>
           </Surface>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon={<SlidersHorizontal className="h-5 w-5" />}
+            title="Nenhum curso encontrado"
+            description="Tente outro termo de busca ou limpe os filtros para ver todos os cursos."
+            action={
+              <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                <X className="mr-1 h-3.5 w-3.5" /> Limpar filtros
+              </Button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-            {courses.map((course) => {
+            {filtered.map((course) => {
               const track = detectTrackForCourse(course)
               const accentColor = course.accent_color || track.accent
               const coverImage =

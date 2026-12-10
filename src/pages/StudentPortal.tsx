@@ -56,6 +56,7 @@ import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { canAccessAdvancedEdition } from '@/lib/roles'
 import { ContinueLearningCard } from '@/components/classroom/ContinueLearningCard'
+import { StudentCourseProgressSection } from '@/components/student/StudentCourseProgressSection'
 import {
   getStudentShortcuts,
   updateStudentShortcuts,
@@ -1139,6 +1140,11 @@ export default function StudentPortal() {
             {/* Card "Continuar de Onde Parou" NO TOPO DA ABA PRINCIPAL */}
             <section className="animate-in fade-in duration-300">
               <ContinueLearningCard />
+            </section>
+
+            {/* Progresso por curso (% concluído por matrícula, via lesson_progress) */}
+            <section className="animate-in fade-in duration-300">
+              <StudentCourseProgressSection />
             </section>
 
             {/* Bloco Dinâmico: Próximos Passos Recomendados */}

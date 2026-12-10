@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Share2, Award, Flame, Zap, BookOpen, Gift, ExternalLink } from 'lucide-react'
+import {
+  ArrowLeft,
+  Share2,
+  Award,
+  Flame,
+  Zap,
+  BookOpen,
+  Gift,
+  ExternalLink,
+  GraduationCap,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -235,6 +245,66 @@ export default function PublicStudentProfile() {
                         </a>
                       </Button>
                     ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Cursos matriculados */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <GraduationCap className="h-5 w-5 text-primary" /> Cursos
+              {data?.courses?.length ? (
+                <span className="ml-auto text-sm font-normal text-muted-foreground">
+                  {data.courses.length} {data.courses.length === 1 ? 'matrícula' : 'matrículas'}
+                </span>
+              ) : null}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="space-y-2">
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+              </div>
+            ) : !data?.courses?.length ? (
+              <EmptyState
+                icon={<GraduationCap className="h-8 w-8" />}
+                title="Nenhum curso matriculado"
+                desc="As matrículas em cursos do portal aparecem aqui."
+              />
+            ) : (
+              <ul className="divide-y rounded-xl border">
+                {data.courses.map((course) => (
+                  <li key={course.id} className="flex items-center gap-3 p-3">
+                    <GraduationCap className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to={`/curso/${course.course_id}`}
+                        className="truncate text-sm font-medium hover:underline"
+                      >
+                        {course.title}
+                      </Link>
+                    </div>
+                    <Badge
+                      variant={course.payment_status === 'paga' ? 'default' : 'secondary'}
+                      className={
+                        course.payment_status === 'cancelada'
+                          ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200'
+                          : course.payment_status === 'pendente'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                            : ''
+                      }
+                    >
+                      {course.payment_status === 'paga'
+                        ? 'Pagamento ok'
+                        : course.payment_status === 'cancelada'
+                          ? 'Cancelada'
+                          : 'Pagamento pendente'}
+                    </Badge>
                   </li>
                 ))}
               </ul>

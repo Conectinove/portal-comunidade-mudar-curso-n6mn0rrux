@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Star, Loader2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Star, Loader2, LogIn } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -35,7 +36,13 @@ function Stars({ value, className = '' }: { value: number; className?: string })
  * Persistência na coleção course_reviews (já existente no live, leitura pública,
  * escrita restrita ao próprio usuário logado).
  */
-export function CourseReviewsSection({ courseId }: { courseId: string }) {
+export function CourseReviewsSection({
+  courseId,
+  courseTitle = 'Curso MudarCurso',
+}: {
+  courseId: string
+  courseTitle?: string
+}) {
   const { toast } = useToast()
   const userId = pb.authStore.record?.id
   const userName = (pb.authStore.record as any)?.name || 'Aluno MudarCurso'
@@ -73,7 +80,7 @@ export function CourseReviewsSection({ courseId }: { courseId: string }) {
     try {
       await submitCourseReview({
         courseId,
-        courseTitle: 'Curso MudarCurso',
+        courseTitle,
         userId,
         userName,
         rating: myRating,
@@ -232,9 +239,18 @@ export function CourseReviewsSection({ courseId }: { courseId: string }) {
               </CardContent>
             </Card>
           ) : (
-            <p className="mt-4 text-xs text-muted-foreground">
-              Entre na sua conta para avaliar este curso.
-            </p>
+            <Card className="mt-4">
+              <CardContent className="pt-6 text-center space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Entre na sua conta para avaliar este curso e deixar sua opinião.
+                </p>
+                <Button asChild>
+                  <Link to="/login">
+                    <LogIn className="mr-2 h-4 w-4" aria-hidden="true" /> Entrar para avaliar
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
           )}
         </>
       )}

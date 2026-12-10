@@ -41,11 +41,20 @@ export interface PublicProfileRedemption {
   reward_name: string
 }
 
+export interface PublicProfileCourse {
+  id: string
+  created: string
+  course_id: string
+  title: string
+  payment_status: 'pendente' | 'paga' | 'cancelada' | string
+}
+
 export interface PublicStudentProfileData {
   profile: PublicProfileUser
   badges: PublicProfileBadge[]
   materials: PublicProfileMaterial[]
   redemptions: PublicProfileRedemption[]
+  courses?: PublicProfileCourse[]
 }
 
 /** Nível derivado do XP — prefere o campo `level` do user; cai para a régua 1 nível / 100 XP. */
@@ -130,7 +139,13 @@ export async function getPublicStudentProfile(userId: string): Promise<PublicStu
     reward_name: 'Recompensa',
   }))
 
-  return { profile, badges: badgeList, materials: materialList, redemptions: redemptionList }
+  return {
+    profile,
+    badges: badgeList,
+    materials: materialList,
+    redemptions: redemptionList,
+    courses: [],
+  }
 }
 
 /**

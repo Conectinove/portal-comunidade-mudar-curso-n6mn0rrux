@@ -15,9 +15,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Lock, BookOpen, Clock, ArrowLeft, CheckCircle2, Loader2, LogIn } from 'lucide-react'
+import { Lock, BookOpen, Clock, ArrowLeft, CheckCircle2, Loader2, LogIn, Star } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { formatBRL } from '@/lib/utils'
+import { CourseReviewsSection } from '@/components/course/CourseReviewsSection'
 
 type LessonItem = {
   id: string
@@ -529,6 +530,9 @@ export default function CourseDetailPage() {
           </Card>
         )}
       </section>
+
+      {/* Avaliações dos alunos (média em estrelas + lista; form só para logado) */}
+      <CourseReviewsSection courseId={course.id} courseTitle={course.title} />
 
       {/* Checkout */}
       {course && (

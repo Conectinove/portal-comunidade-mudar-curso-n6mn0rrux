@@ -97,6 +97,28 @@ routerAdd(
       })
     }
 
+    // Cursos do aluno: matrículas (enrollments) com join via course -> title.
+    // enrollments é owner-only no list do SDK, por isso a leitura acontece aqui no hook.
+    const enrollmentsRaw = safeList('enrollments', 'student = "' + id + '"', '-created', 50)
+    const courses = []
+    for (const en of enrollmentsRaw) {
+      let courseTitle = ''
+      try {
+        const c = $app.findRecordById('courses', en.course)
+        courseTitle = c.getString('title')
+      } catch (_) {
+        courseTitle = ''
+      }
+      if (!courseTitle) continue
+      courses.push({
+        id: en.id,
+        created: en.created,
+        course_id: en.course,
+        title: courseTitle,
+        payment_status: String(en.payment_status || 'pendente'),
+      })
+    }
+
     return e.json(200, {
       success: true,
       data: {
@@ -112,6 +134,7 @@ routerAdd(
         badges: badges,
         materials: materials,
         redemptions: redemptions,
+        courses: courses,
       },
     })
   },
