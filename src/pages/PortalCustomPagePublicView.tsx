@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Globe, FileQuestion, Home, ArrowLeft, ExternalLink, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SkeletonCardRows, EmptyState } from '@/components/design/PortalPrimitives'
@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import {
   type PortalCustomPage,
   getPublishedPortalCustomPageBySlug,
+  listPublishedPortalCustomPages,
   getPortalCustomPageEmbedUrl,
   trackPortalCustomPageView,
 } from '@/services/portalCustomPagesService'
@@ -14,11 +15,15 @@ import { PortalCustomBlocksRenderer } from '@/components/portais/PortalCustomBlo
 
 /**
  * Visualização pública de uma página personalizada publicada pelo hub /portais
- * (coleção portal_custom_pages). Rota: /paginas/:slug — acessível sem login;
- * a regra da coleção só devolve registros publicados para anônimos.
+ * (coleção portal_custom_pages). Rotas: /paginas/:slug e /minha-pagina —
+ * acessíveis sem login; a regra da coleção só devolve registros publicados
+ * para anônimos. Em /minha-pagina (sem :slug), abre a página publicada mais
+ * recente, ou a escolhida via ?slug=.
  */
 export const PortalCustomPagePublicView: React.FC = () => {
-  const { slug = '' } = useParams<{ slug: string }>()
+  const { slug: routeSlug = '' } = useParams<{ slug: string }>()
+  const [searchParams] = useSearchParams()
+  const slug = routeSlug || searchParams.get('slug') || ''
   const [page, setPage] = useState<PortalCustomPage | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -26,7 +31,10 @@ export const PortalCustomPagePublicView: React.FC = () => {
     let isMounted = true
     setIsLoading(true)
     setPage(null)
-    getPublishedPortalCustomPageBySlug(slug)
+    const load = slug
+      ? getPublishedPortalCustomPageBySlug(slug)
+      : listPublishedPortalCustomPages().then((pages) => pages[0] ?? null)
+    load
       .then((found) => {
         if (isMounted) setPage(found)
       })
@@ -87,7 +95,11 @@ export const PortalCustomPagePublicView: React.FC = () => {
           className="max-w-md w-full"
           icon={<FileQuestion className="h-5 w-5" />}
           title="Página não encontrada"
-          description={`O endereço /paginas/${slug} não existe ou a página não está publicada. Ela pode ter sido despublicada ou removida pelo administrador.`}
+          description={
+            slug
+              ? `O endereço /paginas/${slug} não existe ou a página não está publicada. Ela pode ter sido despublicada ou removida pelo administrador.`
+              : 'Nenhuma página importada está publicada no momento. Ela pode ter sido despublicada ou removida pelo administrador.'
+          }
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button asChild size="sm" className="rounded-xl text-xs font-bold">

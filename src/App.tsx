@@ -325,6 +325,8 @@ export default function App() {
                 <Route path="/p/:slug" element={<PostPublicView />} />
                 {/* Página personalizada publicada pelo hub /portais (coleção portal_custom_pages) */}
                 <Route path="/paginas/:slug" element={<PortalCustomPagePublicView />} />
+                {/* Atalho canônico /minha-pagina — mesma view pública (usa ?slug= para escolher a página) */}
+                <Route path="/minha-pagina" element={<PortalCustomPagePublicView />} />
                 <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
                 <Route path="/typing-lab" element={<TypingLabPage />} />
                 <Route path="/typing-lab/inicio-rapido" element={<LabQuickStartPage />} />
