@@ -1,6 +1,21 @@
 import pb from '@/lib/pocketbase/client'
 import type { CourseRecord } from '@/types/community'
 
+// Convenção do projeto: o frontend NUNCA usa fetch() com path relativo — o
+// pb.send() resolve a URL certa contra a base do PocketBase (o host estático
+// do frontend não faz proxy para o backend).
+interface AsaasCheckoutError {
+  message?: string
+}
+
+async function pbPost<T>(path: string, body: unknown): Promise<T> {
+  return pb.send<T>(path, { method: 'POST', body })
+}
+
+async function pbGet<T>(path: string): Promise<T> {
+  return pb.send<T>(path, { method: 'GET' })
+}
+
 export interface CoursePaymentRecord {
   id: string
   user: string
@@ -87,34 +102,19 @@ export interface CheckPaymentStatusResponse {
   message: string
 }
 
-const getBackendBase = (): string => {
-  return (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
-}
-
 /**
- * Cria ou solicita cobrança de R$ 497,00 no Asaas para o curso especificado
+ * Cria ou solicita cobrança no Asaas para o curso especificado
+ * (preço real da coleção courses, lido pelo hook no backend)
  */
 export async function createCourseCheckout(
   payload: CourseCheckoutPayload,
 ): Promise<CourseCheckoutResponse> {
-  const url = `${getBackendBase()}/backend/v1/asaas/checkout-course`
-  const token = pb.authStore.token
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(payload),
-  })
-
-  if (!res.ok) {
-    const errorBody = await res.json().catch(() => ({}))
-    throw new Error(errorBody.message || `Erro ${res.status} ao processar checkout`)
+  try {
+    return await pbPost<CourseCheckoutResponse>('/backend/v1/asaas/checkout-course', payload)
+  } catch (err) {
+    const e = err as AsaasCheckoutError
+    throw new Error(e?.message || 'Erro ao processar checkout')
   }
-
-  return (await res.json()) as CourseCheckoutResponse
 }
 
 /**
@@ -123,23 +123,13 @@ export async function createCourseCheckout(
 export async function checkCoursePaymentStatus(
   paymentId: string,
 ): Promise<CheckPaymentStatusResponse> {
-  const url = `${getBackendBase()}/backend/v1/asaas/check-payment/${encodeURIComponent(paymentId)}`
-  const token = pb.authStore.token
-
-  const res = await fetch(url, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  })
-
-  if (!res.ok) {
-    const errorBody = await res.json().catch(() => ({}))
-    throw new Error(errorBody.message || `Erro ${res.status} ao consultar status`)
+  const path = `/backend/v1/asaas/check-payment/${encodeURIComponent(paymentId)}`
+  try {
+    return await pbGet<CheckPaymentStatusResponse>(path)
+  } catch (err) {
+    const e = err as AsaasCheckoutError
+    throw new Error(e?.message || 'Erro ao consultar status')
   }
-
-  return (await res.json()) as CheckPaymentStatusResponse
 }
 
 /**

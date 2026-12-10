@@ -267,9 +267,7 @@ export default function PlanosECursos() {
                       </span>
                     </div>
                     <Button asChild size="sm" className="mt-2 w-full rounded-full font-black">
-                      <Link
-                        to={`/matricula/serpro?curso=${encodeURIComponent(course.slug || course.id)}`}
-                      >
+                      <Link to={`/curso/${course.id}`}>
                         {hasPrice ? 'Garantir vaga' : 'Começar grátis'}
                         <ArrowRight className="ml-1 h-3.5 w-3.5" />
                       </Link>

@@ -12,3 +12,12 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 // Add any other utility functions here
+
+/**
+ * Formats a numeric value as Brazilian currency (R$)
+ * @param value - Value in reais
+ * @returns Formatted currency string, e.g. "R$ 29,90"
+ */
+export function formatBRL(value: number) {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+}
