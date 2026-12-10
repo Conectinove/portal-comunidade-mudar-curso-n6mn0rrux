@@ -1,0 +1,545 @@
+import { useState, useEffect, useCallback } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Lock, BookOpen, Clock, ArrowLeft, CheckCircle2, Loader2, LogIn } from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
+import { formatBRL } from '@/lib/utils'
+
+type LessonItem = {
+  id: string
+  title: string
+  order: number
+  duration_minutes: number
+  track?: string
+  module_id?: string
+  index: number
+}
+
+type ModuleItem = {
+  id: string
+  title: string
+  order: number
+  badge_label?: string
+  icon?: string
+}
+
+// Grade pública do curso (módulos + aulas publicadas), via hook course_public_grade
+// (a coleção classroom_lessons exige autenticação — hook faz a leitura pública).
+async function fetchCourseGrade(courseIdOrSlug: string): Promise<{
+  course_id: string
+  title?: string
+  modules: ModuleItem[]
+  lessons: LessonItem[]
+}> {
+  return pb.send('/backend/v1/public/course-grade', {
+    method: 'GET',
+    query: { course: courseIdOrSlug },
+  })
+}
+
+function CheckoutCursoModal({
+  open,
+  onOpenChange,
+  courseId,
+  courseTitle,
+  price,
+}: {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  courseId: string
+  courseTitle: string
+  price: number
+}) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [cpf, setCpf] = useState('')
+  const [method, setMethod] = useState<'pix' | 'cartao'>('pix')
+  const [installments, setInstallments] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [paymentUrl, setPaymentUrl] = useState('')
+  const [pixPayload, setPixPayload] = useState('')
+
+  const handleSubmit = async () => {
+    setError('')
+    if (!name.trim() || !email.trim() || !cpf.trim()) {
+      setError('Preencha nome, e-mail e CPF.')
+      return
+    }
+    setLoading(true)
+    try {
+      // Fluxo Asaas de cursos (já existente desde 0.0.694) — reutilizado, não recriado.
+      // O hook lê o preço real da coleção courses (anti-burla) e valida cupom opcionalmente.
+      const res: any = await pb.send('/backend/v1/asaas/checkout-course', {
+        method: 'POST',
+        body: {
+          course_id: courseId,
+          name,
+          email,
+          cpf,
+          method,
+          installments,
+        },
+      })
+      if (res?.already_enrolled) {
+        onOpenChange(false)
+        return
+      }
+      if (!res?.success) {
+        setError(res?.message || 'Não foi possível gerar a cobrança. Tente novamente.')
+        return
+      }
+      const url = res.invoice_url || res.bank_slip_url || ''
+      if (url) {
+        setPaymentUrl(url)
+      } else if (res.pix_qrcode_payload) {
+        setPixPayload(res.pix_qrcode_payload)
+      } else {
+        setPaymentUrl('https://www.asaas.com/c/payment/' + res.asaas_payment_id)
+      }
+      onOpenChange(false)
+    } catch (err: any) {
+      setError(err?.message || 'Falha ao criar cobrança no Asaas.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (paymentUrl || pixPayload) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cobrança criada no Asaas!</DialogTitle>
+            <DialogDescription>
+              Finalize o pagamento do curso <strong>{courseTitle}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          {paymentUrl ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Abrimos a página de pagamento do Asaas em uma nova aba. Se não abriu, use o botão
+                abaixo.
+              </p>
+              <Button asChild className="w-full">
+                <a href={paymentUrl} target="_blank" rel="noopener noreferrer">
+                  Abrir página de pagamento
+                </a>
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">Copie o código PIX abaixo:</p>
+              <textarea
+                readOnly
+                value={pixPayload}
+                className="w-full h-24 rounded-md border border-input bg-muted p-2 text-xs font-mono"
+                aria-label="Código PIX para cópia"
+              />
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Comprar curso — {courseTitle}</DialogTitle>
+          <DialogDescription>
+            Investimento: <strong>{formatBRL(price)}</strong> (pagamento único)
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <div>
+            <Label htmlFor="curso-nome">Nome completo</Label>
+            <Input
+              id="curso-nome"
+              value={name}
+              onChange={(ev) => setName(ev.target.value)}
+              autoComplete="name"
+              placeholder="Seu nome completo"
+            />
+          </div>
+          <div>
+            <Label htmlFor="curso-email">E-mail</Label>
+            <Input
+              id="curso-email"
+              type="email"
+              value={email}
+              onChange={(ev) => setEmail(ev.target.value)}
+              autoComplete="email"
+              placeholder="voce@email.com"
+            />
+          </div>
+          <div>
+            <Label htmlFor="curso-cpf">CPF</Label>
+            <Input
+              id="curso-cpf"
+              value={cpf}
+              onChange={(ev) => setCpf(ev.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="000.000.000-00"
+            />
+          </div>
+
+          <div>
+            <Label>Forma de pagamento</Label>
+            <RadioGroup
+              value={method}
+              onValueChange={(v) => setMethod(v as 'pix' | 'cartao')}
+              className="mt-1 flex flex-row gap-4"
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="pix" id="pg-pix" />
+                <Label htmlFor="pg-pix" className="font-normal cursor-pointer">
+                  PIX
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="cartao" id="pg-card" />
+                <Label htmlFor="pg-card" className="font-normal cursor-pointer">
+                  Cartão de crédito
+                </Label>
+              </div>
+            </RadioGroup>
+          </div>
+
+          {method === 'cartao' && (
+            <div>
+              <Label htmlFor="curso-parcelas">Parcelas</Label>
+              <select
+                id="curso-parcelas"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={installments}
+                onChange={(ev) => setInstallments(Number(ev.target.value))}
+              >
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {n}x de {formatBRL(price / n)} sem juros
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button onClick={handleSubmit} disabled={loading}>
+            {loading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Gerando cobrança…
+              </>
+            ) : (
+              <>Confirmar e pagar {formatBRL(price)}</>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export default function CourseDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const [course, setCourse] = useState<any>(null)
+  const [grade, setGrade] = useState<{ modules: ModuleItem[]; lessons: LessonItem[] } | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [hasAccess, setHasAccess] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!id) return
+    setLoading(true)
+    try {
+      // 1) Curso (coleção courses — leitura pública liberada)
+      let rec: any = null
+      try {
+        rec = await pb.collection('courses').getOne(id)
+      } catch (_) {
+        // fallback: busca por slug
+        rec = await pb.collection('courses').getFirstListItem(`slug = "${id}"`)
+      }
+      setCourse(rec)
+
+      // 2) Grade (módulos + aulas) via hook público
+      try {
+        const g = await fetchCourseGrade(rec?.id || id)
+        setGrade({ modules: g.modules || [], lessons: g.lessons || [] })
+      } catch (_) {
+        setGrade({ modules: [], lessons: [] })
+      }
+
+      // 3) Acesso: matrícula paga do usuário logado neste curso (coleção enrollments)
+      if (pb.authStore.isValid) {
+        try {
+          const uid = pb.authStore.record?.id
+          const found = await pb.collection('enrollments').getList(1, 1, {
+            filter: `student = "${uid}" && course = "${rec?.id || id}" && payment_status = 'paga'`,
+          })
+          setHasAccess(found.items.length > 0)
+        } catch (_) {
+          setHasAccess(false)
+        }
+      }
+    } catch (_) {
+      setCourse(null)
+    } finally {
+      setLoading(false)
+    }
+  }, [id])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  if (loading) {
+    return (
+      <div className="container mx-auto max-w-4xl px-4 py-8 space-y-4">
+        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-8 w-2/3" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    )
+  }
+
+  if (!course) {
+    return (
+      <div className="container mx-auto max-w-4xl px-4 py-16 text-center">
+        <h1 className="text-2xl font-bold">Curso não encontrado</h1>
+        <p className="mt-2 text-muted-foreground">
+          Verifique o link ou volte para a lista de cursos.
+        </p>
+        <Button asChild className="mt-6">
+          <Link to="/planos-e-cursos">
+            <ArrowLeft className="mr-2 h-4 w-4" /> Voltar para Planos e Cursos
+          </Link>
+        </Button>
+      </div>
+    )
+  }
+
+  const price = Number(course.price || 0)
+  const cover = course.course_cover || ''
+  const modules: ModuleItem[] = (grade?.modules || [])
+    .slice()
+    .sort((a, b) => (a.order || 0) - (b.order || 0))
+  const lessons: LessonItem[] = (grade?.lessons || [])
+    .slice()
+    .sort((a, b) => (a.order || 0) - (b.order || 0))
+
+  // Agrupa aulas por módulo (quando houver module_id)
+  const lessonsByModule = new Map<string, LessonItem[]>()
+  const orphans: LessonItem[] = []
+  for (const l of lessons) {
+    if (l.module_id && modules.some((m) => m.id === l.module_id)) {
+      const arr = lessonsByModule.get(l.module_id) || []
+      arr.push(l)
+      lessonsByModule.set(l.module_id, arr)
+    } else {
+      orphans.push(l)
+    }
+  }
+
+  let globalIndex = 0
+
+  const renderLessonRow = (l: LessonItem) => {
+    globalIndex += 1
+    return (
+      <li key={l.id} className="flex items-center gap-3 py-2 text-sm">
+        <span className="w-6 shrink-0 text-center text-xs font-medium text-muted-foreground">
+          {globalIndex}
+        </span>
+        <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="flex-1">{l.title}</span>
+        {l.duration_minutes > 0 && (
+          <span className="shrink-0 text-xs text-muted-foreground">{l.duration_minutes} min</span>
+        )}
+      </li>
+    )
+  }
+
+  return (
+    <div className="container mx-auto max-w-4xl px-4 py-8">
+      <Link
+        to="/planos-e-cursos"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Voltar para Planos e Cursos
+      </Link>
+
+      {/* Capa + cabeçalho */}
+      <Card className="mt-4 overflow-hidden">
+        {cover ? (
+          <img
+            src={cover}
+            alt={`Capa do curso ${course.title}`}
+            className="aspect-video w-full object-cover"
+            width={1200}
+            height={675}
+          />
+        ) : (
+          <div className="aspect-video w-full bg-gradient-to-br from-primary/20 to-primary/5" />
+        )}
+        <CardContent className="pt-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex-1 min-w-[260px]">
+              <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>
+              {course.description && (
+                <p className="mt-2 whitespace-pre-line text-muted-foreground">
+                  {course.description}
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Badge variant="secondary" className="gap-1">
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  {lessons.length} {lessons.length === 1 ? 'aula' : 'aulas'}
+                </Badge>
+                {modules.length > 0 && (
+                  <Badge variant="outline">
+                    {modules.length} {modules.length === 1 ? 'módulo' : 'módulos'}
+                  </Badge>
+                )}
+                {course.duration_hours || course.workload_hours ? (
+                  <Badge variant="outline" className="gap-1">
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    {course.duration_hours || course.workload_hours}h de conteúdo
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-col items-end gap-2">
+              <div className="text-right">
+                <p className="text-sm text-muted-foreground">Investimento</p>
+                <p className="text-3xl font-bold">{formatBRL(price)}</p>
+                <p className="text-xs text-muted-foreground">pagamento único</p>
+              </div>
+              {hasAccess ? (
+                <Badge className="gap-1 bg-green-600 hover:bg-green-600">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Você tem acesso
+                </Badge>
+              ) : (
+                <>
+                  {pb.authStore.isValid ? (
+                    <Button size="lg" onClick={() => setCheckoutOpen(true)}>
+                      Comprar curso — {formatBRL(price)}
+                    </Button>
+                  ) : (
+                    <Button size="lg" asChild>
+                      <Link to="/login">
+                        <LogIn className="mr-2 h-4 w-4" aria-hidden="true" /> Entrar para comprar
+                      </Link>
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Grade de aulas */}
+      <section className="mt-8" aria-label="Grade de aulas do curso">
+        <h2 className="text-xl font-semibold">Grade do curso</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {hasAccess
+            ? 'Todas as aulas liberadas na sua Sala do Aluno.'
+            : 'Visualização da grade — as aulas são liberadas após a compra.'}
+        </p>
+
+        {modules.length > 0 ? (
+          <div className="mt-4 space-y-4">
+            {modules.map((m, mi) => {
+              const mLessons = (lessonsByModule.get(m.id) || [])
+                .slice()
+                .sort((a, b) => (a.order || 0) - (b.order || 0))
+              return (
+                <Card key={m.id}>
+                  <CardContent className="pt-4 pb-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="secondary">Módulo {mi + 1}</Badge>
+                      <h3 className="font-semibold">{m.title}</h3>
+                      {m.badge_label && (
+                        <Badge variant="outline" className="text-xs">
+                          {m.badge_label}
+                        </Badge>
+                      )}
+                    </div>
+                    {mLessons.length > 0 ? (
+                      <ul className="mt-3 divide-y">{mLessons.map((l) => renderLessonRow(l))}</ul>
+                    ) : (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Aulas deste módulo em preparação.
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              )
+            })}
+            {orphans.length > 0 && (
+              <Card>
+                <CardContent className="pt-4 pb-4">
+                  <h3 className="font-semibold">Aulas avulsas</h3>
+                  <ul className="mt-3 divide-y">{orphans.map((l) => renderLessonRow(l))}</ul>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        ) : lessons.length > 0 ? (
+          <Card className="mt-4">
+            <CardContent className="pt-4 pb-4">
+              <ul className="divide-y">{lessons.map((l) => renderLessonRow(l))}</ul>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="mt-4">
+            <CardContent className="pt-6 text-center text-sm text-muted-foreground">
+              A grade de aulas deste curso está sendo montada. Volte em breve!
+            </CardContent>
+          </Card>
+        )}
+      </section>
+
+      {/* Checkout */}
+      {course && (
+        <CheckoutCursoModal
+          open={checkoutOpen}
+          onOpenChange={setCheckoutOpen}
+          courseId={course.id}
+          courseTitle={course.title}
+          price={price}
+        />
+      )}
+    </div>
+  )
+}

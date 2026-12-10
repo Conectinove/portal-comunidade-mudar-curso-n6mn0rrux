@@ -60,7 +60,21 @@ routerAdd(
       'Aluno MudarCurso'
     ).trim()
     const studentEmail = (body.email || user.getString('email') || '').trim()
-    let coursePrice = 497.0 // Preço base aprovado: R$ 497,00 por curso
+    // Preço REAL do curso (coleção courses). A página de detalhes também envia
+    // amount em reais como validação; o valor do banco prevalece (anti-burla).
+    let coursePrice = 497.0
+    try {
+      const dbPrice = course.getFloat('price') || 0
+      if (dbPrice > 0) {
+        coursePrice = dbPrice
+      } else {
+        const bodyAmount = Number(body.amount) || 0
+        if (bodyAmount > 0) coursePrice = bodyAmount
+      }
+    } catch (_) {
+      const bodyAmount = Number(body.amount) || 0
+      if (bodyAmount > 0) coursePrice = bodyAmount
+    }
     let couponApplied = null
     let discountAmount = 0
 

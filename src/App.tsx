@@ -74,6 +74,7 @@ const SeriesPublicView = lazy(() => import('@/pages/SeriesPublicView'))
 const CoursePublicLandingView = lazy(() => import('@/pages/CoursePublicLandingView'))
 const Catalogo = lazy(() => import('@/pages/Catalogo'))
 const PlanosECursos = lazy(() => import('@/pages/PlanosECursos'))
+const CourseDetail = lazy(() => import('@/pages/CourseDetail'))
 const LandingMarketplaceDigital = lazy(() => import('@/pages/LandingMarketplaceDigital'))
 const LandingAfiliados = lazy(() => import('@/pages/LandingAfiliados'))
 const LandingLancamento = lazy(() => import('@/pages/LandingLancamento'))
@@ -110,6 +111,7 @@ function RouteTitleManager() {
     else if (path === '/catalogo') defaultTitle = `Catálogo de Cursos — MudarCurso · ${brand}`
     else if (path === '/planos-e-cursos') defaultTitle = `Planos e Cursos — MudarCurso · ${brand}`
     else if (path === '/portais') defaultTitle = `Portais Mudar Curso · ${brand}`
+    else if (path.startsWith('/curso/')) defaultTitle = `Detalhes do Curso · ${brand}`
     else if (path.startsWith('/cursos/')) defaultTitle = `Curso Oficial · ${brand}`
     else if (path.startsWith('/portfolio/')) defaultTitle = `Portfólio Profissional · ${brand}`
     else if (path.startsWith('/p/') || path.startsWith('/comunidade/post/'))
@@ -290,7 +292,8 @@ export default function App() {
                 <Route path="/venda-cursos" element={<LandingVendaCursos />} />
                 <Route path="/curso/serpro" element={<CursoSerpro />} />
                 <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
-                <Route path="/curso/:id" element={<CoursePortal />} />
+                <Route path="/curso/:id" element={<CourseDetail />} />
+                <Route path="/cursos/detalhe/:id" element={<CourseDetail />} />
                 <Route path="/comunidade/curso/:id" element={<CoursePortal />} />
                 <Route path="/checkout/:slug" element={<CheckoutSlugRedirect />} />
                 <Route path="/comprar/:slug" element={<CheckoutSlugRedirect />} />
