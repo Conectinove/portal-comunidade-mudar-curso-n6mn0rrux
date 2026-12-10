@@ -27,6 +27,7 @@ import {
   Share2,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Store,
   Sun,
