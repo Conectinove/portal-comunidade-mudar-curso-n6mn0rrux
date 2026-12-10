@@ -126,6 +126,7 @@ export default function InstructorNovoCurso() {
           const created = await pb.collection('course_modules').create({
             course: course.id,
             title: modTitle,
+            slug: slugify(modTitle) || `modulo-${mi + 1}`,
             order: mi + 1,
           })
           moduleId = created.id
@@ -139,9 +140,13 @@ export default function InstructorNovoCurso() {
           if (!lessonTitle) continue
           try {
             await pb.collection('classroom_lessons').create({
-              course: course.id,
+              // classroom_lessons vincula por course_id (texto) e module_id (texto),
+              // não por relation — ver courseProgressService.ts.
+              course_id: course.id,
               module_id: moduleId,
               title: lessonTitle,
+              track: 'Metodologia & Rotina',
+              published: true,
               order: li + 1,
               duration_minutes: Number(lesson.duration_minutes) || 0,
             })

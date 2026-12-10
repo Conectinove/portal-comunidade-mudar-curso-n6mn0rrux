@@ -60,18 +60,44 @@ export async function createPremiumSubscription(payload: {
   })
 }
 
-/** Valida um cupom de desconto sobre um valor base (rota /backend/v1/coupons/validate). */
+/**
+ * Valida um cupom de desconto sobre um valor base (rota /backend/v1/coupons/validate).
+ * A rota é POST (hook coupon_validate.js) e retorna `calculated_discount` —
+ * aqui normalizamos para `discount_amount`/`final_value`, que o checkout consome.
+ */
 export async function validateCoupon(
   code: string,
   value: number,
 ): Promise<CouponValidationResponse> {
-  return pb.send<CouponValidationResponse>(
-    '/backend/v1/coupons/validate?code=' +
-      encodeURIComponent(code.trim()) +
-      '&value=' +
-      encodeURIComponent(String(value)),
-    { method: 'GET' },
-  )
+  const res = await pb.send<{
+    valid: boolean
+    code?: string
+    discount_type?: 'percentage' | 'fixed'
+    discount_value?: number
+    calculated_discount?: number
+    message?: string
+  }>('/backend/v1/coupons/validate', {
+    method: 'POST',
+    body: { code: code.trim(), price: value },
+  })
+
+  if (!res?.valid) {
+    return {
+      valid: false,
+      message: res?.message || 'Cupom inválido ou expirado.',
+    }
+  }
+
+  const discountAmount = Math.min(value, Number(res.calculated_discount) || 0)
+  return {
+    valid: true,
+    code: res.code,
+    discount_type: res.discount_type,
+    discount_value: res.discount_value,
+    discount_amount: discountAmount,
+    final_value: Math.max(0, value - discountAmount),
+    message: 'Cupom válido.',
+  }
 }
 
 /** Cancela a assinatura Premium no Asaas e rebaixa o usuário para 'estudante'. */
