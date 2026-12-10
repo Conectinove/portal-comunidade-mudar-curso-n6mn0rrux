@@ -34,6 +34,11 @@ interface PortalConfigTabProps {
   fields: ConfigTabFieldDef[]
   toggles?: Array<{ key: string; title: string; desc: string }>
   /** Caminho opcional dentro da config (ex: 'analytics.ga_measurement_id'). */
+  selects?: Array<{
+    key: string
+    label: string
+    options: Array<{ value: string; label: string }>
+  }>
   fieldPathPrefix?: string
   renderExtras?: (
     config: PortalGlobalConfig,
@@ -62,6 +67,7 @@ export const PortalConfigTab: React.FC<PortalConfigTabProps> = ({
   description,
   fields,
   toggles = [],
+  selects = [],
   fieldPathPrefix,
   renderExtras,
 }) => {
@@ -167,6 +173,35 @@ export const PortalConfigTab: React.FC<PortalConfigTabProps> = ({
                   />
                 )}
                 {f.hint && <p className="text-[10px] text-zinc-500">{f.hint}</p>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {selects.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {selects.map((s) => {
+            const path = fieldPathPrefix ? `${fieldPathPrefix}.${s.key}` : s.key
+            const value = String(getPath(config, path) ?? '')
+            const inputId = `portalcfg-select-${path.replace(/\./g, '-')}`
+            return (
+              <div key={s.key} className="space-y-1.5">
+                <Label htmlFor={inputId} className="text-xs font-bold">
+                  {s.label}
+                </Label>
+                <select
+                  id={inputId}
+                  value={value}
+                  onChange={(e) => updatePath(path, e.target.value)}
+                  className="w-full h-10 rounded-xl text-xs font-bold px-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus-visible:outline-2 focus-visible:outline-violet-500"
+                >
+                  {s.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             )
           })}
