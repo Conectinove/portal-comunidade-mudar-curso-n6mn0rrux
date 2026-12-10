@@ -1952,35 +1952,42 @@ export function MagicAuthorModal({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/40 backdrop-blur-md text-foreground animate-in fade-in duration-200 overflow-hidden dark:bg-slate-950/80">
       {/* 1. BARRA SUPERIOR FIXA / STICKY NO ESTILO CTLABS: MagicAuthor + Exportar + Salvar */}
-      <header className="h-16 border-b border-violet-100 bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 z-30 dark:border-violet-900/40 dark:bg-slate-950/90">
-        <div className="flex items-center gap-3">
+      <header className="h-16 border-b border-violet-100 bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0 z-30 overflow-hidden dark:border-violet-900/40 dark:bg-slate-950/90">
+        <div className="flex items-center gap-3 min-w-0">
           <div
-            className="flex items-center justify-center h-10 w-10 rounded-xl text-white shadow-lg"
+            className="flex items-center justify-center h-10 w-10 rounded-xl text-white shadow-lg shrink-0"
             style={{
               backgroundColor: advancedConfig.accentColor || '#6B03ED',
             }}
           >
             <Sparkles className="h-5 w-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-800 dark:text-white flex items-center gap-1.5">
-                <span>{advancedConfig.headerTitle || 'MagicAuthor'}</span>
-                <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border bg-violet-600 text-white">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-800 dark:text-white flex items-center gap-1.5 min-w-0">
+                <span className="shrink-0">{advancedConfig.headerTitle || 'MagicAuthor'}</span>
+                <span
+                  title={
+                    targetLesson
+                      ? `Aula: ${targetLesson.title}`
+                      : `Projeto CtLabs · ${activeModule.title}`
+                  }
+                  className="shrink-0 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border bg-violet-600 text-white max-w-[140px] sm:max-w-[260px] truncate whitespace-nowrap"
+                >
                   {targetLesson
                     ? `Aula: ${targetLesson.title}`
                     : `Projeto CtLabs · ${activeModule.title}`}
                 </span>
               </h1>
             </div>
-            <p className="text-[11px] text-muted-foreground hidden sm:block">
+            <p className="text-[11px] text-muted-foreground hidden sm:block truncate max-w-[340px]">
               {advancedConfig.headerSubtitle ||
                 'Editor pedagógico completo com estúdio avançado de IA e modelos educacionais'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 overflow-hidden">
           {/* Botão Exportar (HTML/Markdown) */}
           <Button
             type="button"
@@ -2037,7 +2044,11 @@ export function MagicAuthorModal({
 
           {/* Ações Google (conta própria do usuário): Salvar no Drive + Google Agenda */}
           {driveConnected === false ? (
-            <ConnectorButton toolkit="googledrive" name="Conectar sua conta Google" />
+            <ConnectorButton
+              toolkit="googledrive"
+              name="conta Google"
+              className="shrink-0 [&>button]:max-w-[150px] [&>button]:h-8 [&>button]:px-3 [&>button]:text-xs [&>button]:font-bold [&>button]:rounded-xl [&>button]:border-violet-300 [&>button]:text-violet-800 [&>button]:hover:bg-violet-50 [&>button]:dark:bg-slate-900 [&>button]:dark:border-violet-700 [&>button]:dark:text-violet-200 [&>a]:hidden [&>p]:hidden"
+            />
           ) : (
             <Button
               size="sm"
@@ -2088,7 +2099,7 @@ export function MagicAuthorModal({
       {/* BARRA DE ABAS NO ESTILO CTLABS:
           Conteúdo, Apresentação, Importar, IA, Vídeo, Quiz, SCORM, Links, Mídia, Tags, Modelos, Lab Aulas, Notas
       */}
-      <div className="w-full bg-slate-50 dark:bg-slate-900 border-b border-violet-100 dark:border-violet-900/40 px-3 py-1 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 select-none">
+      <div className="relative w-full bg-slate-50 dark:bg-slate-900 border-b border-violet-100 dark:border-violet-900/40 px-3 py-1 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 select-none z-10">
         {[
           { id: 'conteudo', label: 'Conteúdo', icon: '📝' },
           { id: 'apresentacao', label: 'Apresentação', icon: '🎨' },

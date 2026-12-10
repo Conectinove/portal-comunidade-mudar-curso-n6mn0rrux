@@ -1343,6 +1343,7 @@ export default function StudentPortal() {
                                   >
                                     <div
                                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                                      aria-hidden="true"
                                       style={{
                                         backgroundColor: `${sc.color || '#7c3aed'}15`,
                                         color: sc.color || '#7c3aed',

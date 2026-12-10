@@ -285,15 +285,12 @@ export default function PlanosECursos() {
             ))}
           </div>
         ) : courses.length === 0 ? (
-          <Surface className="rounded-3xl border-dashed p-10 text-center">
-            <GraduationCap className="mx-auto h-10 w-10 text-muted-foreground/60" />
-            <p className="mt-3 text-sm font-bold text-foreground">
-              Nenhum curso publicado no momento
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Volte em breve — novas formações entram no ar continuamente.
-            </p>
-          </Surface>
+          <EmptyState
+            icon={<GraduationCap className="h-6 w-6" />}
+            title="Nenhum curso publicado no momento"
+            description="Volte em breve — novas formações entram no ar continuamente."
+            className="rounded-3xl border-dashed"
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<SlidersHorizontal className="h-5 w-5" />}

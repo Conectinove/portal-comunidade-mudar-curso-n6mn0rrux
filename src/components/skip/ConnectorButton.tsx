@@ -94,13 +94,13 @@ export function ConnectorButton({
         : `Conectar ${name}`
 
   return (
-    <div className={className}>
+    <div className={`min-w-0 max-w-full ${className ?? ''}`}>
       <button
         type="button"
         onClick={onClick}
         disabled={busy || status === null}
         aria-busy={busy}
-        className="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium disabled:opacity-50"
+        className="inline-flex min-w-0 max-w-full items-center truncate whitespace-nowrap rounded-md border px-3 py-2 text-sm font-medium disabled:opacity-50"
       >
         {label}
       </button>
@@ -110,13 +110,13 @@ export function ConnectorButton({
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => setBlockedUrl(null)}
-          className="ml-2 text-sm underline"
+          className="mt-1 block max-w-full truncate text-sm underline"
         >
           Abrir página de conexão
         </a>
       )}
       {error && (
-        <p role="alert" className="mt-1 text-sm text-red-600">
+        <p role="alert" className="mt-1 max-w-full truncate text-sm text-red-600">
           {error}
         </p>
       )}

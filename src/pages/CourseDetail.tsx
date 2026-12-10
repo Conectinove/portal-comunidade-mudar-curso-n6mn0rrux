@@ -32,6 +32,7 @@ import { formatBRL } from '@/lib/utils'
 import { instructorSlug } from '@/services/publicInstructorProfile'
 import { CourseReviewsSection } from '@/components/course/CourseReviewsSection'
 import { WishlistButton } from '@/components/course/WishlistButton'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 
 type LessonItem = {
   id: string
@@ -479,27 +480,33 @@ export default function CourseDetailPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-8 space-y-4">
-        <Skeleton className="h-64 w-full" />
+      <div className="container mx-auto max-w-4xl px-4 py-8 space-y-4" aria-busy="true">
+        <Skeleton className="h-64 w-full rounded-3xl" />
         <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <SkeletonCardRows rows={3} />
+        <span className="sr-only" role="status">
+          Carregando curso…
+        </span>
       </div>
     )
   }
 
   if (!course) {
     return (
-      <div className="container mx-auto max-w-4xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold">Curso não encontrado</h1>
-        <p className="mt-2 text-muted-foreground">
-          Verifique o link ou volte para a lista de cursos.
-        </p>
-        <Button asChild className="mt-6">
-          <Link to="/planos-e-cursos">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Voltar para Planos e Cursos
-          </Link>
-        </Button>
+      <div className="container mx-auto max-w-4xl px-4 py-16">
+        <EmptyState
+          icon={<GraduationCap className="h-5 w-5" />}
+          title="Curso não encontrado"
+          description="Verifique o link ou volte para a lista de cursos."
+          action={
+            <Button asChild size="sm">
+              <Link to="/planos-e-cursos">
+                <ArrowLeft className="mr-2 h-4 w-4" /> Voltar para Planos e Cursos
+              </Link>
+            </Button>
+          }
+        />
       </div>
     )
   }
@@ -688,11 +695,13 @@ export default function CourseDetailPage() {
             </CardContent>
           </Card>
         ) : (
-          <Card className="mt-4">
-            <CardContent className="pt-6 text-center text-sm text-muted-foreground">
-              A grade de aulas deste curso está sendo montada. Volte em breve!
-            </CardContent>
-          </Card>
+          <div className="mt-4">
+            <EmptyState
+              icon={<BookOpen className="h-5 w-5" />}
+              title="Grade em montagem"
+              description="A grade de aulas deste curso está sendo montada. Volte em breve!"
+            />
+          </div>
         )}
       </section>
 

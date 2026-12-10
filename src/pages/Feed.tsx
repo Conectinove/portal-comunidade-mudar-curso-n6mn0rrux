@@ -650,7 +650,7 @@ export default function Feed() {
   }, [posts, searchResults, hasActiveFilters, sortBy, userPostStates, searchFilters.aiFilter])
 
   return (
-    <div className="mx-auto max-w-[1400px] w-full min-w-0 px-2 sm:px-4 py-3 sm:py-5 pb-24 sm:pb-5">
+    <div className="mx-auto max-w-[1400px] w-full min-w-0 px-2 sm:px-4 py-3 sm:py-5 pb-[max(6rem,env(safe-area-inset-bottom))] sm:pb-8">
       {/* Botão flutuante de criar publicação (mobile) — sempre acessível acima da barra inferior */}
       <button
         type="button"
@@ -746,8 +746,9 @@ export default function Feed() {
                       setSearchFilters((prev) => ({ ...prev, query: '' }))
                       toast.info('Filtro de busca limpo')
                     }}
-                    className="flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-full hover:bg-violet-200 dark:hover:bg-violet-900 transition-colors"
+                    className="flex h-8 w-8 sm:h-6 sm:w-6 items-center justify-center rounded-full hover:bg-violet-200 dark:hover:bg-violet-900 transition-colors"
                     title="Limpar filtro"
+                    aria-label="Limpar filtro de busca"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1545,6 +1546,15 @@ export default function Feed() {
                   })}
                 </div>
               )}
+
+              {/* Acessibilidade: anúncio do resultado do filtro (leitor de tela) */}
+              <span className="sr-only" role="status" aria-live="polite">
+                {loading
+                  ? 'Carregando publicações…'
+                  : sortedPosts.length === 0
+                    ? 'Nenhuma publicação encontrada para os filtros ativos.'
+                    : `${sortedPosts.length} publicações carregadas.`}
+              </span>
 
               {/* Marcador de Carregamento Infinito */}
               <div ref={sentinel} className="grid h-14 place-items-center">
