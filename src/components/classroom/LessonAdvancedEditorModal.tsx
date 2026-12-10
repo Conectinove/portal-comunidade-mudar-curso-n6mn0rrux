@@ -109,7 +109,7 @@ import {
 } from '@/services/templatesService'
 import { LessonTemplateEditorModal } from './LessonTemplateEditorModal'
 import { useAuth } from '@/contexts/AuthContext'
-import { EmptyState } from '@/components/design/PortalPrimitives'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import {
   GraduationCap,
   ArrowUpDown,
@@ -625,6 +625,13 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       void loadTemplatesData()
     }
   }, [open, activeTab, templateGalleryOpen])
+
+  // Mantém a aba ativa sempre visível na barra de abas rolável
+  useEffect(() => {
+    if (!open) return
+    const el = document.querySelector<HTMLButtonElement>(`[data-lesson-tab="${activeTab}"]`)
+    el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+  }, [activeTab, open])
 
   // Atalho de teclado Ctrl+S / Cmd+S para salvar
   useEffect(() => {
@@ -1748,6 +1755,24 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
     }
   }
 
+  // Títulos repetidos (registros clonados com mesmo título) ganham o módulo como
+  // diferenciador; título vazio cai para "Aula N".
+  const scheduleTitleCounts = new Map<string, number>()
+  for (const cl of courseLessonsList) {
+    const key = (cl.title || '').trim().toLowerCase()
+    if (key) scheduleTitleCounts.set(key, (scheduleTitleCounts.get(key) || 0) + 1)
+  }
+  const resolveScheduleTitle = (cl: ClassroomLessonRecord, idx: number) => {
+    const base = (cl.title || '').trim()
+    if (!base) return `Aula ${cl.posicao || idx + 1}`
+    const isRepeated = (scheduleTitleCounts.get(base.toLowerCase()) || 0) > 1
+    if (isRepeated) {
+      const modTitle = editorModulesList.find((m) => m.id === (cl as any).module_id)?.title
+      if (modTitle && modTitle.trim()) return `${base} — ${modTitle.trim()}`
+    }
+    return base
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl shadow-2xl border border-violet-100 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden text-neutral-800">
@@ -1756,10 +1781,13 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
             ==================================================================== */}
         <div className="px-6 pt-5 pb-3 border-b border-neutral-100 flex-shrink-0">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <span className="text-xl shrink-0">📖</span>
               <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-neutral-900 truncate">
+                <h2
+                  className="text-base sm:text-lg font-bold tracking-tight text-neutral-900 truncate"
+                  title={title || lesson.title || 'Editor Avançado de Aula'}
+                >
                   {title || lesson.title || 'Editor Avançado de Aula'}
                 </h2>
                 <Badge
@@ -1843,41 +1871,54 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
           {/* ====================================================================
               BARRA DE ABAS (Pill bar horizontal estilizada Planner 360)
               ==================================================================== */}
-          <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-semibold">
-            {[
-              { id: 'sala_de_aula', label: 'Sala de Aula', icon: GraduationCap },
-              { id: 'basico', label: 'Básico', icon: FileText },
-              { id: 'ia_import', label: 'IA & Import', icon: Sparkles },
-              { id: 'lab', label: 'Lab', icon: FlaskConical },
-              { id: 'quiz', label: 'Quiz', icon: HelpCircle },
-              { id: 'scorm', label: 'SCORM', icon: Code2 },
-              { id: 'links', label: 'Links', icon: Link2 },
-              { id: 'incorporar', label: 'Incorporar', icon: Video },
-              { id: 'materiais', label: 'Material de Apoio', icon: BookOpen },
-              { id: 'tags', label: 'Tags', icon: Tag },
-              { id: 'notas', label: 'Notas', icon: StickyNote },
-              { id: 'premium', label: 'Premium', icon: Sparkles },
-              { id: 'modelos', label: 'Modelos', icon: Layers },
-              { id: 'configuracoes', label: 'Configurações', icon: Settings },
-            ].map((tab) => {
-              const Icon = tab.icon
-              const isActive = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as AdvancedEditorTab)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all whitespace-nowrap text-xs font-semibold ${
-                    isActive
-                      ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 text-white shadow-md shadow-violet-200 font-bold'
-                      : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{tab.label}</span>
-                </button>
-              )
-            })}
+          <div className="relative mt-4">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-semibold scroll-smooth">
+              {[
+                { id: 'sala_de_aula', label: 'Sala de Aula', icon: GraduationCap },
+                { id: 'basico', label: 'Básico', icon: FileText },
+                { id: 'ia_import', label: 'IA & Import', icon: Sparkles },
+                { id: 'lab', label: 'Lab', icon: FlaskConical },
+                { id: 'quiz', label: 'Quiz', icon: HelpCircle },
+                { id: 'scorm', label: 'SCORM', icon: Code2 },
+                { id: 'links', label: 'Links', icon: Link2 },
+                { id: 'incorporar', label: 'Incorporar', icon: Video },
+                { id: 'materiais', label: 'Material de Apoio', icon: BookOpen },
+                { id: 'tags', label: 'Tags', icon: Tag },
+                { id: 'notas', label: 'Notas', icon: StickyNote },
+                { id: 'premium', label: 'Premium', icon: Sparkles },
+                { id: 'modelos', label: 'Modelos', icon: Layers },
+                { id: 'configuracoes', label: 'Configurações', icon: Settings },
+              ].map((tab) => {
+                const Icon = tab.icon
+                const isActive = activeTab === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    data-lesson-tab={tab.id}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => setActiveTab(tab.id as AdvancedEditorTab)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all whitespace-nowrap text-xs font-semibold ${
+                      isActive
+                        ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 text-white shadow-md shadow-violet-200 font-bold'
+                        : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tab.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {/* Indicação visual de que há mais abas (fade nas bordas) */}
+            <div
+              className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white via-white/70 to-transparent"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-white via-white/70 to-transparent"
+              aria-hidden="true"
+            />
           </div>
         </div>
 
@@ -1984,9 +2025,15 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
               {/* Tabela / Lista de Aulas */}
               <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl bg-white dark:bg-neutral-900/60 overflow-hidden shadow-sm">
                 {isLoadingCourseLessons ? (
-                  <div className="p-10 text-center text-xs text-neutral-500">
-                    Carregando cronograma das 40 aulas...
+                  <div className="p-5 space-y-3" aria-busy="true">
+                    <SkeletonCardRows rows={6} />
                   </div>
+                ) : courseLessonsList.length === 0 ? (
+                  <EmptyState
+                    icon={<GraduationCap className="h-6 w-6" />}
+                    title="Nenhuma aula cadastrada ainda"
+                    description="Adicione aulas a este curso para montar o cronograma."
+                  />
                 ) : (
                   <div className="divide-y divide-neutral-100 dark:divide-neutral-800 max-h-[460px] overflow-y-auto">
                     {courseLessonsList
@@ -2026,8 +2073,11 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                                       ID {cl.id_da_aula}
                                     </Badge>
                                   )}
-                                  <h4 className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
-                                    {cl.title}
+                                  <h4
+                                    className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate"
+                                    title={resolveScheduleTitle(cl, idx)}
+                                  >
+                                    {resolveScheduleTitle(cl, idx)}
                                   </h4>
                                   {isCurrentLesson && (
                                     <Badge className="bg-indigo-600 text-white text-[10px] font-bold">
