@@ -89,14 +89,13 @@ export async function getStudentCourseProgress(
     }
 
     // 2. Matrículas do aluno
-    const enrollments = await pb
-      .collection('enrollments')
-      .getFullList({
-        filter: `student = "${studentId}"`,
-        expand: 'course,class',
-        requestKey: null,
-      })
-      .catch(() => [] as any[])
+    // Sem .catch aqui: falha de rede/banco deve propagar para a UI mostrar
+    // estado de erro — vazio real é apenas "0 matrículas retornadas".
+    const enrollments = await pb.collection('enrollments').getFullList({
+      filter: `student = "${studentId}"`,
+      expand: 'course,class',
+      requestKey: null,
+    })
 
     // Coleta IDs únicos de cursos
     const courseIds = new Set<string>()
@@ -112,23 +111,6 @@ export async function getStudentCourseProgress(
             slug: enr.expand.course.slug,
           })
         }
-      }
-    }
-
-    // Se não tiver matrícula formal, buscar cursos ativos do catálogo para exibir ao menos os padrões
-    if (courseIds.size === 0) {
-      const catalogCourses = await pb
-        .collection('courses')
-        .getList(1, 4, {
-          filter: 'active = true || is_published = true',
-          sort: 'title',
-          requestKey: null,
-        })
-        .catch(() => ({ items: [] as any[] }))
-
-      for (const c of catalogCourses.items) {
-        courseIds.add(c.id)
-        courseMetaMap.set(c.id, { title: c.title, slug: c.slug })
       }
     }
 
@@ -267,7 +249,9 @@ export async function getStudentCourseProgress(
     }
   } catch (err) {
     console.warn('[courseProgressService] Erro ao carregar progresso:', err)
-    return emptyReport
+    // Propaga o erro: a UI exibe estado de erro com "Tentar novamente".
+    // emptyReport silencioso mascarava falhas como se o aluno não tivesse dados.
+    throw err instanceof Error ? err : new Error(String(err))
   }
 }
 
