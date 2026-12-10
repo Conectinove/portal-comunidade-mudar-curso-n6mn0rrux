@@ -35,6 +35,7 @@ import {
 } from '@/services/homePage'
 import { listCourses } from '@/services/community'
 import type { CourseRecord } from '@/types/community'
+import { FeaturedTestimonialsSection } from '@/components/home/FeaturedTestimonialsSection'
 
 export default function HomePublica() {
   const [sections, setSections] = useState<HomePageSectionItem[]>([])
@@ -290,6 +291,9 @@ export default function HomePublica() {
                 )
 
               default:
+                if (section.title?.toLowerCase().includes('depoimentos de alunos')) {
+                  return <FeaturedTestimonialsSection key={section.id} />
+                }
                 if (section.title?.toLowerCase().includes('histórias de quem estuda')) {
                   return (
                     <HistoriasSection
@@ -322,6 +326,10 @@ export default function HomePublica() {
             }
           })
         )}
+
+        {/* Frente 2 — Depoimentos reais de avaliações aprovadas (course_reviews).
+           A seção só renderiza quando existem avaliações com comentário. */}
+        <FeaturedTestimonialsSection />
       </main>
 
       {/* 3. Rodapé Oficial */}

@@ -1519,6 +1519,8 @@ export interface CourseReviewRecord {
   user_name?: string
   rating: number
   comment?: string
+  instructor_reply?: string
+  instructor_reply_at?: string
   created: string
   updated: string
   expand?: {

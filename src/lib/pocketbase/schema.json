@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T08:52:44.608Z",
+  "generatedAt": "2026-12-10T09:30:05.858Z",
   "collections": [
     {
       "name": "users",
@@ -17004,6 +17004,19 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "instructor_reply",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "instructor_reply_at",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onUpdate"]
         }
       ],
       "indexes": [

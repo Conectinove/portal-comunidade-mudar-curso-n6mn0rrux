@@ -20,6 +20,13 @@ import {
 } from '@/services/publicCourseReviews'
 
 type SortMode = 'rating' | 'count'
+type RatingFilter = 'all' | '4.5' | '4' | '3'
+const RATING_FILTERS: { id: RatingFilter; label: string; min: number }[] = [
+  { id: 'all', label: 'Todas', min: 0 },
+  { id: '4.5', label: '5★ / 4,5+', min: 4.5 },
+  { id: '4', label: '4+', min: 4 },
+  { id: '3', label: '3+', min: 3 },
+]
 
 function Stars({ value, size = 'h-4 w-4' }: { value: number; size?: string }) {
   return (
@@ -52,6 +59,7 @@ export default function AvaliacoesPage() {
 
   const [sort, setSort] = useState<SortMode>('rating')
   const [query, setQuery] = useState('')
+  const [ratingFilter, setRatingFilter] = useState<RatingFilter>('all')
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const load = async () => {
@@ -84,9 +92,9 @@ export default function AvaliacoesPage() {
 
   const visible = useMemo(() => {
     const q = normalizeText(query.trim())
-    const filtered = q
-      ? state.courses.filter((c) => normalizeText(c.title).includes(q))
-      : state.courses
+    const minRating = RATING_FILTERS.find((f) => f.id === ratingFilter)?.min ?? 0
+    const base = minRating > 0 ? state.courses.filter((c) => c.average >= minRating) : state.courses
+    const filtered = q ? base.filter((c) => normalizeText(c.title).includes(q)) : base
     const sorted = [...filtered]
     if (sort === 'rating') {
       sorted.sort((a, b) => b.average - a.average || b.total - a.total)
@@ -94,7 +102,7 @@ export default function AvaliacoesPage() {
       sorted.sort((a, b) => b.total - a.total || b.average - a.average)
     }
     return sorted
-  }, [state.courses, query, sort])
+  }, [state.courses, query, sort, ratingFilter])
 
   const expanded = expandedId ? visible.find((c) => c.id === expandedId) || null : null
   const { loading, error } = state
@@ -172,15 +180,44 @@ export default function AvaliacoesPage() {
             </Button>
           </div>
         </div>
+        {/* Frente 1 — filtro por nota média do curso */}
+        <div
+          className="mt-3 flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Filtrar por nota"
+        >
+          <span className="text-xs font-semibold text-muted-foreground">Nota:</span>
+          {RATING_FILTERS.map((f) => (
+            <Button
+              key={f.id}
+              type="button"
+              variant={ratingFilter === f.id ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 rounded-full px-3 text-[11px]"
+              onClick={() => setRatingFilter(f.id)}
+              aria-pressed={ratingFilter === f.id}
+            >
+              <Star
+                className={cn('mr-1 h-3 w-3', ratingFilter === f.id && 'fill-current')}
+                aria-hidden="true"
+              />
+              {f.label}
+            </Button>
+          ))}
+        </div>
       </PortalCard>
 
       {visible.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="h-5 w-5" />}
-          title={query.trim() ? 'Nenhum curso encontrado' : 'Ainda não há avaliações aprovadas'}
+          title={
+            query.trim() || ratingFilter !== 'all'
+              ? 'Nenhum curso com esse filtro'
+              : 'Ainda não há avaliações aprovadas'
+          }
           description={
-            query.trim()
-              ? 'Tente outro nome ou limpe a busca para ver todos os cursos avaliados.'
+            query.trim() || ratingFilter !== 'all'
+              ? 'Tente uma nota mínima menor ou limpe a busca para ver todos os cursos avaliados.'
               : 'Assim que as primeiras avaliações forem enviadas pelos alunos, elas aparecem aqui.'
           }
           action={
@@ -274,6 +311,16 @@ export default function AvaliacoesPage() {
                                   {r.comment}
                                 </p>
                               )}
+                              {r.instructor_reply && (
+                                <div className="mt-2 rounded-lg border-l-2 border-primary/40 bg-primary/5 px-3 py-2">
+                                  <span className="text-[10px] font-black uppercase tracking-wide text-primary">
+                                    Resposta do instrutor
+                                  </span>
+                                  <p className="mt-0.5 whitespace-pre-line text-xs text-foreground/80">
+                                    {r.instructor_reply}
+                                  </p>
+                                </div>
+                              )}
                             </div>
                           )
                         })}
@@ -299,7 +346,8 @@ export default function AvaliacoesPage() {
       {/* Expandido filtrado fora da lista atual — mantém o painel acessível */}
       {expandedId && !expanded && (
         <p className="mt-3 text-center text-xs text-muted-foreground">
-          O curso selecionado está fora do filtro atual — limpe a busca para vê-lo novamente.
+          O curso selecionado está fora do filtro atual — limpe a busca ou o filtro de nota para
+          vê-lo novamente.
         </p>
       )}
     </PageShell>
