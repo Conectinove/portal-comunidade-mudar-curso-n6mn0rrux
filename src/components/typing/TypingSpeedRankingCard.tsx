@@ -223,7 +223,7 @@ export function TypingSpeedRankingCard({
           )}
 
           <p className="text-center text-[10px] text-neutral-400">
-            {totalSessions} sessão{totalSessions === 1 ? '' : 'ões'} considerada
+            {totalSessions} sess{totalSessions === 1 ? 'ão' : 'ões'} considerada
             {totalSessions === 1 ? '' : 's'} · melhor WPM de cada aluno
           </p>
         </div>

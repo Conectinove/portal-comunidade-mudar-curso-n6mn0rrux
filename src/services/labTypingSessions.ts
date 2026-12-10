@@ -358,6 +358,13 @@ export async function getClassRanking(
       >()
 
       for (const rec of list.items) {
+        // Critério de sessão confiável do lab (mesmo dos demais rankings):
+        // duração ≥ 5s e acertos > 0. `completed` é sempre false na coleção — NÃO filtrar por ele.
+        // Sessões com WPM implausível (>250) são corrompidas (ex.: peak salvo no campo errado)
+        // e entram no placar com valores absurdos — também são descartadas da agregação.
+        if ((rec.duration_seconds || 0) < 5 || (rec.correct_chars || 0) <= 0) continue
+        const recWpm = rec.wpm || 0
+        if (recWpm <= 0 || recWpm > 250) continue
         const uId = rec.user || rec.user_email || 'anon'
         const existing = map.get(uId)
         if (!existing) {
@@ -365,13 +372,13 @@ export async function getClassRanking(
             user_id: uId,
             user_name: rec.user_name || 'Aluno',
             user_email: rec.user_email || '',
-            best_wpm: rec.wpm || 0,
+            best_wpm: recWpm,
             acc_sum: rec.accuracy || 0,
             sessions_count: 1,
             xp_sum: rec.xp_earned || 0,
           })
         } else {
-          existing.best_wpm = Math.max(existing.best_wpm, rec.wpm || 0)
+          existing.best_wpm = Math.max(existing.best_wpm, recWpm)
           existing.acc_sum += rec.accuracy || 0
           existing.sessions_count += 1
           existing.xp_sum += rec.xp_earned || 0
