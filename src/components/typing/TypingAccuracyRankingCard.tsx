@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { RankingExportButton } from './RankingExportButton'
 import {
   getTypingAccuracyRanking,
   type SpeedRankingItem,
@@ -190,6 +191,12 @@ export function TypingAccuracyRankingCard({
               {opt.label}
             </Button>
           ))}
+          <RankingExportButton<SpeedRankingItem>
+            items={items}
+            fileBase="ranking_precisao"
+            ariaLabel="Exportar ranking de precisão em CSV"
+            className="min-h-[44px] px-2 text-[11px] font-bold sm:min-h-[36px]"
+          />
         </div>
       </div>
 

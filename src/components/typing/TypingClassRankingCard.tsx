@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { RankingExportButton } from './RankingExportButton'
 import {
   getUserTypingTurmas,
   getTypingClassRanking,
@@ -208,6 +209,12 @@ export function TypingClassRankingCard({
               {opt.label}
             </Button>
           ))}
+          <RankingExportButton<SpeedRankingItem>
+            items={items}
+            fileBase={`ranking_turma_${(selectedTurma || 'todos').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`}
+            ariaLabel="Exportar ranking da turma em CSV"
+            className="min-h-[44px] px-2 text-[11px] font-bold sm:min-h-[36px]"
+          />
         </div>
       </div>
 

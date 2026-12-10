@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { RankingExportButton } from './RankingExportButton'
 import {
   getTypingSpeedRanking,
   type SpeedRankingItem,
@@ -174,6 +175,12 @@ export function TypingSpeedRankingCard({
               {opt.label}
             </Button>
           ))}
+          <RankingExportButton<SpeedRankingItem>
+            items={items}
+            fileBase="ranking_velocidade"
+            ariaLabel="Exportar ranking de velocidade em CSV"
+            className="min-h-[44px] px-2 text-[11px] font-bold sm:min-h-[36px]"
+          />
         </div>
       </div>
 
