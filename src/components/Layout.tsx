@@ -115,6 +115,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { label: 'Chat Ao Vivo', path: '/comunidade/chat', icon: MessageSquare, tier: 'comum' },
   { label: 'Eventos', path: '/comunidade/eventos', icon: CalendarDays, tier: 'comum' },
   { label: 'Catálogo', path: '/catalogo', icon: BookOpen, tier: 'comum' },
+  { label: 'Planos e Cursos', path: '/planos-e-cursos', icon: ShoppingBag, tier: 'comum' },
   { label: 'Grupos de Estudo', path: '/comunidade/grupos', icon: UsersRound, tier: 'comum' },
   { label: 'Ranking', path: '/comunidade/ranking', icon: Trophy, tier: 'comum' },
   { label: 'Recompensas', path: '/comunidade/recompensas', icon: Gift, tier: 'comum' },

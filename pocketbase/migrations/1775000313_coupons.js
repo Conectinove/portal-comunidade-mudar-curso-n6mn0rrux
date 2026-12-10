@@ -4,7 +4,13 @@
 //   active (bool). Admin gerencia em /gestao > cupons.
 migrate(
   (app) => {
-    if (!app.findCollectionByNameOrId('coupons')) {
+    // findCollectionByNameOrId LANÇA 'sql: no rows in result set' quando a coleção
+    // não existe (JSVM) — nunca usar o retorno como booleano.
+    let existing = null
+    try {
+      existing = app.findCollectionByNameOrId('coupons')
+    } catch (_) {}
+    if (!existing) {
       const col = new Collection({
         name: 'coupons',
         type: 'base',
