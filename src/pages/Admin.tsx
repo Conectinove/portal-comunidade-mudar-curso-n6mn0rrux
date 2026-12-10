@@ -1039,6 +1039,32 @@ export default function Admin() {
     }
   }
 
+  // Frente 1 — Promover/rebaixar para 'estudante_premium' via endpoint admin-only
+  const handleTogglePremium = async (targetUser: UserRecord) => {
+    setBusyMemberId(targetUser.id)
+    try {
+      const res = await pb.send<{ role: string; is_premium: boolean }>(
+        '/backend/v1/admin/users/premium-toggle',
+        {
+          method: 'POST',
+          body: { user_id: targetUser.id },
+        },
+      )
+      setMembers((prev) => prev.map((m) => (m.id === targetUser.id ? { ...m, role: res.role } : m)))
+      toast.success(
+        res.is_premium
+          ? `${targetUser.name} agora é Estudante Premium 👑`
+          : `Premium removido de ${targetUser.name}.`,
+      )
+    } catch (err: any) {
+      toast.error(
+        err?.response?.message || 'Não foi possível atualizar o status Premium do usuário.',
+      )
+    } finally {
+      setBusyMemberId(null)
+    }
+  }
+
   const handleToggleDisable = async (targetUser: UserRecord) => {
     if (targetUser.id === user?.id) {
       toast.error('Você não pode desativar sua própria conta de administrador.')
@@ -2600,6 +2626,28 @@ export default function Admin() {
                         </td>
                         <td className="p-3 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            {/* Frente 1 — Tornar/Remover Premium (endpoint admin-only) */}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={isBusy || m.id === user.id}
+                              onClick={() => handleTogglePremium(m)}
+                              className={cn(
+                                'h-7 rounded-full text-[11px] font-bold',
+                                m.role === 'estudante_premium'
+                                  ? 'text-amber-700 hover:bg-amber-50 dark:text-amber-400'
+                                  : 'text-violet-600 hover:bg-violet-50 dark:text-violet-400',
+                              )}
+                              title={
+                                m.role === 'estudante_premium'
+                                  ? 'Remover Premium'
+                                  : 'Tornar Premium'
+                              }
+                            >
+                              {m.role === 'estudante_premium'
+                                ? 'Remover Premium'
+                                : '👑 Tornar Premium'}
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"

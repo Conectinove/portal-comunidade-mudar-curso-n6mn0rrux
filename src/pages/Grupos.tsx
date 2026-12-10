@@ -156,6 +156,10 @@ export default function Grupos() {
   // Frente 2 — Link de convite copiável (?convite=<id>)
   const [inviteLinkCopied, setInviteLinkCopied] = useState(false)
 
+  // Frente 2 (esta rodada) — Notificar ranking do grupo no Telegram
+  const [notifySending, setNotifySending] = useState(false)
+  const [notifySent, setNotifySent] = useState(false)
+
   // Frente 4 — busca em tempo real por nome/disciplina/tema
   const [search, setSearch] = useState('')
 
@@ -288,6 +292,48 @@ export default function Grupos() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeChatGroup?.id])
+
+  // Frente 2 (esta rodada) — Envia o Top 5 do ranking (período atual) para o Telegram
+  const handleNotifyRankingTelegram = async () => {
+    if (!activeChatGroup) return
+    const memberIds = activeChatGroup.members || []
+    const ranked = memberIds
+      .map((id) => users.find((u) => u.id === id))
+      .filter((u): u is UserRecord => Boolean(u))
+      .sort((a, b) => {
+        if (rankingMode === 'semana') {
+          return (weeklyXp[b.id] || 0) - (weeklyXp[a.id] || 0)
+        }
+        return (b.xp_total || 0) - (a.xp_total || 0)
+      })
+    const top = ranked.slice(0, 5).map((m, idx) => ({
+      name: m.name || 'Membro',
+      xp: rankingMode === 'semana' ? weeklyXp[m.id] || 0 : m.xp_total || 0,
+      position: idx + 1,
+    }))
+    setNotifySending(true)
+    try {
+      await pb.send('/backend/v1/group-ranking-notify', {
+        method: 'POST',
+        body: {
+          group_id: activeChatGroup.id,
+          period: rankingMode === 'semana' ? 'week' : 'total',
+          top,
+        },
+      })
+      setNotifySent(true)
+      toast.success('Ranking enviado para o Telegram! 🏆')
+      setTimeout(() => setNotifySent(false), 3000)
+    } catch (err: any) {
+      const msg =
+        err?.response?.message ||
+        err?.message ||
+        'Não foi possível enviar. Configure o token do Telegram em /gestao.'
+      toast.error(msg)
+    } finally {
+      setNotifySending(false)
+    }
+  }
 
   // Frente 3 — XP semanal: soma dos registros de xp_history dos últimos 7 dias dos membros
   useEffect(() => {
@@ -1682,6 +1728,31 @@ export default function Grupos() {
                     <Trophy className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Ranking</span>
                   </button>
+                  {/* Frente 2 (esta rodada) — Notificar ranking no Telegram (dono/admin) */}
+                  {(activeChatGroup.owner === user?.id || user?.role === 'admin') && (
+                    <button
+                      type="button"
+                      onClick={() => void handleNotifyRankingTelegram()}
+                      disabled={notifySending}
+                      aria-label="Notificar ranking no Telegram"
+                      className={cn(
+                        'flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black transition',
+                        notifySent
+                          ? 'bg-emerald-400 text-emerald-950'
+                          : 'bg-white/20 hover:bg-white/30',
+                      )}
+                      title="Notificar ranking no Telegram"
+                    >
+                      {notifySending ? (
+                        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Send className="h-3.5 w-3.5" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {notifySent ? 'Enviado!' : 'Notificar no Telegram'}
+                      </span>
+                    </button>
+                  )}
                   <Sparkles className="h-4 w-4 animate-pulse text-pink-200" />
                   <span className="font-bold text-[11px] hidden sm:inline">Online</span>
                 </div>

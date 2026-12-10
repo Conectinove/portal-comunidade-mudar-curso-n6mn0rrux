@@ -37,6 +37,7 @@ const Humor = lazy(() => import('@/pages/Humor'))
 const Membros = lazy(() => import('@/pages/Membros'))
 const Metas = lazy(() => import('@/pages/Metas'))
 const Ranking = lazy(() => import('@/pages/Ranking'))
+const Premium = lazy(() => import('@/pages/Premium'))
 const Desafios = lazy(() => import('@/pages/Desafios'))
 const Recompensas = lazy(() => import('@/pages/Recompensas'))
 const Simulado = lazy(() => import('@/pages/Simulado'))
@@ -374,6 +375,8 @@ export default function App() {
                   <Route path="/comunidade/indicacoes" element={<Indicacoes />} />
                   <Route path="/comunidade/grupos" element={<Grupos />} />
                   <Route path="/comunidade/ranking" element={<Ranking />} />
+                  {/* Frente 1 — Assinatura Premium */}
+                  <Route path="/comunidade/premium" element={<Premium />} />
                   <Route path="/comunidade/desafios" element={<Desafios />} />
                   <Route path="/comunidade/recompensas" element={<Recompensas />} />
                   <Route path="/comunidade/conquistas" element={<Conquistas />} />
