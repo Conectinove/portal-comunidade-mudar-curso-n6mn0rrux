@@ -255,6 +255,19 @@ export default function Layout() {
       return oa - ob
     })
   }, [permissions, portalGlobalConfig])
+
+  // Barra inferior mobile (<640px): as 5 abas principais respeitando rótulo e
+  // visibilidade salvos em portal_config (aba Abas do painel /portais).
+  const mobileNavItems = useMemo(() => {
+    return mobileItems
+      .map((item) => {
+        const custom = portalGlobalConfig?.navigation?.find((n) => n.path === item.path)
+        if (custom && custom.visible === false) return null
+        return { ...item, label: custom?.label || item.label }
+      })
+      .filter((item): item is (typeof mobileItems)[number] => item !== null)
+  }, [portalGlobalConfig])
+
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [fabOpen, setFabOpen] = useState(false)
@@ -1393,7 +1406,7 @@ export default function Layout() {
       />
 
       <nav className="mobile-nav" aria-label="Navegação móvel">
-        {mobileItems.map((item) => {
+        {mobileNavItems.map((item) => {
           const active = matchesPath(location.pathname, item.path)
           return (
             <Link key={item.label} to={item.path} className={cn(active && 'active', 'relative')}>
@@ -1434,7 +1447,7 @@ export default function Layout() {
                 Planner 360 (Site)
               </a>
               {navItems
-                .filter((item) => !mobileItems.some((mobile) => mobile.path === item.path))
+                .filter((item) => !mobileNavItems.some((mobile) => mobile.path === item.path))
                 .map((item) =>
                   item.external ? (
                     <a className="sheet-nav-item" href={item.path} key={item.label}>

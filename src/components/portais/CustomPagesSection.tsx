@@ -292,6 +292,18 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
     }
   }
 
+  // Publicar com um clique (confirmação leve) — atalho direto do rascunho.
+  const handleQuickPublish = async (page: PortalCustomPage) => {
+    if (
+      !window.confirm(
+        `Publicar "${page.name}"? Ela ficará acessível em /paginas/${page.slug} e na seção do feed.`,
+      )
+    ) {
+      return
+    }
+    await handleTogglePublish(page)
+  }
+
   const handleDelete = async (page: PortalCustomPage) => {
     if (!window.confirm(`Excluir definitivamente a página "${page.name}" (/${page.slug})?`)) return
     try {
@@ -447,6 +459,17 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {page.status === 'draft' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleQuickPublish(page)}
+                    className="h-8 px-3 text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl gap-1.5"
+                  >
+                    <Rocket className="w-3.5 h-3.5" />
+                    Publicar
+                  </Button>
+                )}
                 <Switch
                   checked={page.status === 'published'}
                   onCheckedChange={() => handleTogglePublish(page)}
