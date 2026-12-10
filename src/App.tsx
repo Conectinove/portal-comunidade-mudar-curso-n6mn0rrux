@@ -46,6 +46,7 @@ const TrilhasAprendizado = lazy(() => import('@/pages/TrilhasAprendizado'))
 const ValidarCertificado = lazy(() => import('@/pages/ValidarCertificado'))
 const CertificadoConclusao = lazy(() => import('@/pages/CertificadoConclusao'))
 const InstructorMateriais = lazy(() => import('@/pages/InstructorMateriais'))
+const InstructorNovoCurso = lazy(() => import('@/pages/InstructorNovoCurso'))
 const ValidarContratoPublico = lazy(() =>
   import('@/pages/ValidarContratoPublico').then((m) => ({ default: m.ValidarContratoPublico })),
 )
@@ -360,6 +361,7 @@ export default function App() {
                   <Route path="/instructor" element={<Instructor />} />
                   <Route path="/comunidade/instructor" element={<Instructor />} />
                   <Route path="/instrutor" element={<InstructorMateriais />} />
+                  <Route path="/instrutor/novo-curso" element={<InstructorNovoCurso />} />
                   <Route path="/consultor" element={<ConsultorPage />} />
                   <Route path="/comunidade/consultor" element={<ConsultorPage />} />
                   <Route path="/gestao" element={<Gestao />} />

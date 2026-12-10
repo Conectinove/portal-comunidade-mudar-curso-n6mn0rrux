@@ -144,6 +144,13 @@ const ALL_NAV_ITEMS: NavItem[] = [
     badge: 'IA',
   },
   { label: 'Área do instrutor', path: '/instrutor', icon: FileDown, tier: 'professor' },
+  {
+    label: 'Criar curso',
+    path: '/instrutor/novo-curso',
+    icon: Plus,
+    tier: 'professor',
+    badge: 'Novo',
+  },
 
   // 4. VENDEDOR
   {
