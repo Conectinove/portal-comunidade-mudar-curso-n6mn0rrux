@@ -50,7 +50,7 @@ export const FeedPaginasImportadasSection: React.FC = () => {
       <div className="grid gap-2 sm:grid-cols-2">
         {pages.map((page) => {
           const isLive = getEffectiveStatus(page) === 'published'
-          const target = `/paginas/${page.slug}`
+          const target = `/minha-pagina/${page.slug}`
           return (
             <Link
               key={page.id}

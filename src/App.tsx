@@ -122,7 +122,8 @@ function RouteTitleManager() {
     else if (path.startsWith('/portfolio/')) defaultTitle = `Portfólio Profissional · ${brand}`
     else if (path.startsWith('/p/') || path.startsWith('/comunidade/post/'))
       defaultTitle = `Artigo · ${brand}`
-    else if (path.startsWith('/paginas/')) defaultTitle = `Página · ${brand}`
+    else if (path.startsWith('/paginas/') || path.startsWith('/minha-pagina/'))
+      defaultTitle = `Página · ${brand}`
     else if (path.startsWith('/validar-contrato') || path.startsWith('/contrato/validar'))
       defaultTitle = `Validação de Contrato · ${brand}`
     else if (path.startsWith('/assinar-contrato') || path.startsWith('/contrato/assinar'))
@@ -327,6 +328,7 @@ export default function App() {
                 <Route path="/paginas/:slug" element={<PortalCustomPagePublicView />} />
                 {/* Atalho canônico /minha-pagina — mesma view pública (usa ?slug= para escolher a página) */}
                 <Route path="/minha-pagina" element={<PortalCustomPagePublicView />} />
+                <Route path="/minha-pagina/:slug" element={<PortalCustomPagePublicView />} />
                 <Route path="/comunidade/post/:slug" element={<PostPublicView />} />
                 <Route path="/typing-lab" element={<TypingLabPage />} />
                 <Route path="/typing-lab/inicio-rapido" element={<LabQuickStartPage />} />

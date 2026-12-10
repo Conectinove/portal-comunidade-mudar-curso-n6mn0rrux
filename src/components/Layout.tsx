@@ -228,8 +228,13 @@ export default function Layout() {
 
   const permissions = useMemo(() => getUserPermissions(user), [user])
 
+  const [convidarModalOpen, setConvidarModalOpen] = useState(false)
+  const { config: portalGlobalConfig } = usePortalConfig()
+
+  // Ordem salva no painel /portais → Edição Avançada → aba Abas (portal_config
+  // em app_settings). Itens sem correspondência ficam no fim, na ordem original.
   const navItems = useMemo(() => {
-    return ALL_NAV_ITEMS.filter((item) => {
+    const allowed = ALL_NAV_ITEMS.filter((item) => {
       if (item.tier === 'comum') return true
       if (item.tier === 'premium') return permissions.isPremium
       if (item.tier === 'professor') return permissions.isProfessor
@@ -237,9 +242,19 @@ export default function Layout() {
       if (item.tier === 'master') return permissions.isAdminMaster
       return false
     })
-  }, [permissions])
-  const [convidarModalOpen, setConvidarModalOpen] = useState(false)
-  const { config: portalGlobalConfig } = usePortalConfig()
+    const orderMap = new Map<string, number>()
+    let maxOrder = 0
+    for (const nav of portalGlobalConfig?.navigation ?? []) {
+      orderMap.set(nav.path, nav.order ?? 0)
+      maxOrder = Math.max(maxOrder, nav.order ?? 0)
+    }
+    if (orderMap.size === 0) return allowed
+    return [...allowed].sort((a, b) => {
+      const oa = orderMap.get(a.path) ?? maxOrder + 1
+      const ob = orderMap.get(b.path) ?? maxOrder + 1
+      return oa - ob
+    })
+  }, [permissions, portalGlobalConfig])
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [fabOpen, setFabOpen] = useState(false)
