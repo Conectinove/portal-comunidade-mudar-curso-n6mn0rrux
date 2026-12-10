@@ -10,6 +10,7 @@ import {
   getStudentCourseCertificate,
 } from '@/services/courseCertificatesService'
 import { getStudentCourseProgress, type CourseProgressItem } from '@/services/courseProgressService'
+import { CertificateShareButtons } from '@/components/common/CertificateShareButtons'
 
 function formatDateBr(iso?: string): string {
   if (!iso) return new Date().toLocaleDateString('pt-BR')
@@ -228,6 +229,23 @@ export default function CertificadoConclusao() {
       <p className="no-print mt-4 text-center text-xs text-muted-foreground">
         Dica: na janela de impressão, escolha “Salvar como PDF” para baixar o certificado.
       </p>
+
+      <section
+        className="no-print mt-6 rounded-xl border bg-card p-5"
+        aria-label="Compartilhar certificado"
+      >
+        <h2 className="text-sm font-black uppercase tracking-wide text-foreground">
+          Compartilhar conquista
+        </h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Divida seu certificado com amigos e contatos profissionais.
+        </p>
+        <CertificateShareButtons
+          className="mt-3"
+          courseTitle={progress?.courseTitle ?? 'Curso MudarCurso'}
+          courseId={courseId ?? ''}
+        />
+      </section>
     </div>
   )
 }
