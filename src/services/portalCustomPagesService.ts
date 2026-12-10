@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
+import { type RichDoc, isValidRichDoc, plainTextToRichDoc } from '@/services/portalRichTextBridge'
 
-export type PortalCustomPageMode = 'embed' | 'external' | 'html_iframe' | 'blocks'
+export type PortalCustomPageMode = 'embed' | 'external' | 'html_iframe' | 'blocks' | 'conteudo'
 export type PortalCustomPageStatus = 'draft' | 'published'
 
 /** Tipos de bloco editáveis das páginas personalizadas. */
@@ -46,7 +47,10 @@ export interface PortalCustomPage {
   accent_color: string
   seo_description: string
   blocks: PortalCustomBlock[] | null
+  rich_content: unknown | null
   scheduled_at: string | null
+  likes_count: number
+  comments_count: number
   views: number
   unique_visitors: number
   last_viewed_at: string | null
@@ -167,7 +171,10 @@ function mapRecord(rec: any): PortalCustomPage {
     accent_color: rec.accent_color || '#8b5cf6',
     seo_description: rec.seo_description || '',
     blocks: normalizeBlocks(rec.blocks),
+    rich_content: rec.rich_content ?? null,
     scheduled_at: rec.scheduled_at || null,
+    likes_count: Number(rec.likes_count || 0),
+    comments_count: Number(rec.comments_count || 0),
     views: Number(rec.views || 0),
     unique_visitors: Number(rec.unique_visitors || 0),
     last_viewed_at: rec.last_viewed_at || null,
@@ -182,7 +189,7 @@ export async function listPortalCustomPages(): Promise<PortalCustomPage[]> {
   const records = await pb.collection(COLLECTION).getFullList({
     sort: '-updated',
     fields:
-      'id,name,slug,mode,source_url,raw_html,description,portal,status,icon,accent_color,seo_description,created_by,created,updated,blocks,scheduled_at,views,unique_visitors,last_viewed_at',
+      'id,name,slug,mode,source_url,raw_html,description,portal,status,icon,accent_color,seo_description,created_by,created,updated,blocks,rich_content,scheduled_at,views,unique_visitors,last_viewed_at,likes_count,comments_count',
     requestKey: null,
   })
   return records.map(mapRecord)
@@ -197,7 +204,7 @@ export async function listPublishedPortalCustomPages(): Promise<PortalCustomPage
     filter: "status = 'published'",
     sort: 'name',
     fields:
-      'id,name,slug,mode,source_url,raw_html,description,portal,status,icon,accent_color,seo_description,created,updated,blocks,scheduled_at,views,unique_visitors,last_viewed_at',
+      'id,name,slug,mode,source_url,raw_html,description,portal,status,icon,accent_color,seo_description,created,updated,blocks,rich_content,scheduled_at,views,unique_visitors,last_viewed_at,likes_count,comments_count',
     requestKey: null,
   })
   const mapped = pages.map(mapRecord)
@@ -271,6 +278,7 @@ export async function createPortalCustomPage(
       seo_description: page.seo_description || '',
       created_by: pb.authStore.record?.id || '',
       blocks: page.blocks && page.blocks.length ? page.blocks : null,
+      rich_content: (page as { rich_content?: unknown }).rich_content ?? '',
       scheduled_at: page.scheduled_at || '',
     },
     { requestKey: null },
@@ -299,6 +307,9 @@ export async function updatePortalCustomPage(
   if (patch.blocks !== undefined) {
     payload.blocks = patch.blocks && patch.blocks.length ? patch.blocks : null
   }
+  if (patch.rich_content !== undefined) payload.rich_content = patch.rich_content || ''
+  if (patch.likes_count !== undefined) payload.likes_count = patch.likes_count
+  if (patch.comments_count !== undefined) payload.comments_count = patch.comments_count
   if (patch.scheduled_at !== undefined) payload.scheduled_at = patch.scheduled_at || ''
 
   const record = await pb.collection(COLLECTION).update(id, payload, { requestKey: null })
@@ -327,4 +338,22 @@ export function getPortalCustomPageEmbedUrl(page: PortalCustomPage): string {
     return url
   }
   return page.source_url || ''
+}
+
+/** Converte o campo rich_content (JSON string ou array) em RichDoc válido. */
+export function parseRichContent(raw: unknown): RichDoc {
+  if (!raw) return []
+  if (typeof raw === 'string') {
+    try {
+      return parseRichContent(JSON.parse(raw))
+    } catch {
+      return plainTextToRichDoc(raw)
+    }
+  }
+  return isValidRichDoc(raw) ? raw : []
+}
+
+/** True quando a página tem conteúdo rich utilizável (modo 'conteudo'). */
+export function hasRichContent(page: PortalCustomPage): boolean {
+  return parseRichContent(page.rich_content).length > 0
 }

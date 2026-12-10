@@ -42,6 +42,10 @@ import {
   getEffectiveStatus,
 } from '@/services/portalCustomPagesService'
 import { PortalCustomBlocksEditor } from '@/components/portais/PortalCustomBlocksEditor'
+import { PortalRichTextEditor } from '@/components/portais/PortalRichTextEditor'
+import { parseRichContent } from '@/services/portalCustomPagesService'
+import { type RichDoc, isValidRichDoc } from '@/services/portalRichTextBridge'
+import { PortalPagesStatsSection } from '@/components/portais/PortalPagesStatsSection'
 import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 
 interface CustomPagesSectionProps {
@@ -69,6 +73,7 @@ const MODE_LABELS: Record<PortalCustomPageMode, string> = {
   external: 'Link externo',
   html_iframe: 'HTML com iframe',
   blocks: 'Página por blocos',
+  conteudo: 'Conteúdo (rich text)',
 }
 
 /** Converte a data do banco para o formato aceito por <input type="datetime-local">. */
@@ -107,6 +112,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
   const [editingPage, setEditingPage] = useState<PortalCustomPage | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [richDoc, setRichDoc] = useState<RichDoc>([])
 
   const load = React.useCallback(async () => {
     setIsLoading(true)
@@ -161,16 +167,21 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
       accent_color: '#8b5cf6',
       seo_description: '',
       blocks: [],
+      rich_content: '',
       scheduled_at: null,
+      likes_count: 0,
+      comments_count: 0,
       views: 0,
       unique_visitors: 0,
       last_viewed_at: null,
     })
+    setRichDoc([])
     setIsFormOpen(true)
   }
 
   const handleEditPage = (page: PortalCustomPage) => {
     setEditingPage({ ...page })
+    setRichDoc(parseRichContent(page.rich_content))
     setIsFormOpen(true)
   }
 
@@ -205,6 +216,15 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
       return
     }
 
+    if (editingPage.mode === 'conteudo' && !isValidRichDoc(richDoc)) {
+      toast({
+        title: 'Conteúdo obrigatório',
+        description: 'Escreva o conteúdo rich text da página (ou escolha outro modo).',
+        variant: 'destructive',
+      })
+      return
+    }
+
     // Modo embed/external exige URL https; html_iframe extrai o src do iframe
     let sourceUrl = editingPage.source_url.trim()
     if (editingPage.mode === 'html_iframe') {
@@ -218,7 +238,11 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
         return
       }
       sourceUrl = url
-    } else if (editingPage.mode !== 'blocks' && !/^https:\/\//i.test(sourceUrl)) {
+    } else if (
+      editingPage.mode !== 'blocks' &&
+      editingPage.mode !== 'conteudo' &&
+      !/^https:\/\//i.test(sourceUrl)
+    ) {
       toast({
         title: 'Link HTTPS obrigatório',
         description: 'O link deve iniciar com https:// para ser incorporado com segurança.',
@@ -238,6 +262,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
           .trim()
           .substring(0, 300),
         blocks: editingPage.mode === 'blocks' ? editingPage.blocks || [] : null,
+        rich_content: editingPage.mode === 'conteudo' ? JSON.stringify(richDoc) : '',
         scheduled_at: editingPage.scheduled_at || '',
       }
 
@@ -287,6 +312,28 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
       toast({
         title: 'Erro ao alterar status',
         description: err?.message || 'Falha ao atualizar o status da página.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  /** Cancela o agendamento da página (mantém o status atual). */
+  const handleCancelSchedule = async (page: PortalCustomPage) => {
+    if (!window.confirm(`Cancelar o agendamento de publicação de "${page.name}"?`)) return
+    try {
+      await updatePortalCustomPage(page.id, { scheduled_at: null })
+      toast({
+        title: 'Agendamento cancelado',
+        description:
+          page.status === 'published'
+            ? 'A página segue publicada, agora imediatamente.'
+            : 'A página segue como rascunho, sem publicação automática.',
+      })
+      await load()
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao cancelar agendamento',
+        description: err?.message || 'Falha ao remover a data agendada.',
         variant: 'destructive',
       })
     }
@@ -451,6 +498,16 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                       })}
                     </span>
                   )}
+                  {getEffectiveStatus(page) === 'scheduled' && page.scheduled_at && (
+                    <button
+                      type="button"
+                      onClick={() => handleCancelSchedule(page)}
+                      className="text-[10px] font-bold underline decoration-dotted text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400"
+                      title="Cancelar agendamento"
+                    >
+                      cancelar agendamento
+                    </button>
+                  )}
                   {page.portal && <span>· {page.portal}</span>}
                   {page.description && (
                     <span className="truncate max-w-md hidden md:inline">· {page.description}</span>
@@ -526,6 +583,9 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
         </div>
       )}
 
+      {/* Estatísticas de visualizações (dados reais do hook de views) */}
+      <PortalPagesStatsSection />
+
       {/* MODAL DE FORMULÁRIO DA PÁGINA */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="max-w-lg p-0 overflow-hidden bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
@@ -594,6 +654,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                   <option value="external">Link externo</option>
                   <option value="html_iframe">HTML com iframe</option>
                   <option value="blocks">Página por blocos</option>
+                  <option value="conteudo">Conteúdo (rich text)</option>
                 </select>
               </div>
 
@@ -609,6 +670,24 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                       setEditingPage({ ...editingPage, blocks })
                     }
                   />
+                </div>
+              )}
+
+              {editingPage.mode === 'conteudo' && (
+                <div className="space-y-1">
+                  <Label className="text-xs font-bold flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-violet-600" />
+                    Conteúdo da página (rich text)
+                  </Label>
+                  <PortalRichTextEditor
+                    value={richDoc}
+                    onChange={setRichDoc}
+                    accentColor="#8b5cf6"
+                  />
+                  <p className="text-[10px] text-zinc-500">
+                    Negrito, itálico, títulos, listas, links e imagens. Renderizado em /paginas/
+                    {editingPage.slug || '…'}.
+                  </p>
                 </div>
               )}
 
@@ -630,7 +709,7 @@ export const CustomPagesSection: React.FC<CustomPagesSectionProps> = ({ open, on
                     executados.
                   </p>
                 </div>
-              ) : editingPage.mode === 'blocks' ? null : (
+              ) : editingPage.mode === 'blocks' || editingPage.mode === 'conteudo' ? null : (
                 <div className="space-y-1">
                   <Label htmlFor="custom-page-url" className="text-xs font-bold">
                     Link HTTPS

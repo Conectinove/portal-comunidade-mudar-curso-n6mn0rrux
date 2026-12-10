@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FileStack, ExternalLink, Eye } from 'lucide-react'
+import { FileStack, ExternalLink, Eye, Heart, MessageCircle } from 'lucide-react'
 import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import {
   type PortalCustomPage,
@@ -78,6 +78,18 @@ export const FeedPaginasImportadasSection: React.FC = () => {
                 <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-muted-foreground">
                   <Eye className="h-3 w-3" aria-hidden="true" />
                   {page.views}
+                </span>
+              )}
+              {isLive && page.likes_count > 0 && (
+                <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-muted-foreground">
+                  <Heart className="h-3 w-3" aria-hidden="true" />
+                  {page.likes_count}
+                </span>
+              )}
+              {isLive && page.comments_count > 0 && (
+                <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-muted-foreground">
+                  <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                  {page.comments_count}
                 </span>
               )}
               <ExternalLink

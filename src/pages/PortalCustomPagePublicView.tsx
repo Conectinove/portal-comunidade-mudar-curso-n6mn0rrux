@@ -4,6 +4,7 @@ import { Globe, FileQuestion, Home, ArrowLeft, ExternalLink, ShieldAlert } from 
 import { Button } from '@/components/ui/button'
 import { SkeletonCardRows, EmptyState } from '@/components/design/PortalPrimitives'
 import { cn } from '@/lib/utils'
+import pb from '@/lib/pocketbase/client'
 import {
   type PortalCustomPage,
   getPublishedPortalCustomPageBySlug,
@@ -12,6 +13,8 @@ import {
   trackPortalCustomPageView,
 } from '@/services/portalCustomPagesService'
 import { PortalCustomBlocksRenderer } from '@/components/portais/PortalCustomBlocksRenderer'
+import { PortalRichContentView } from '@/components/portais/PortalRichContentView'
+import { PortalPageInteractions } from '@/components/portais/PortalPageInteractions'
 
 /**
  * Visualização pública de uma página personalizada publicada pelo hub /portais
@@ -157,6 +160,30 @@ export const PortalCustomPagePublicView: React.FC = () => {
     )
   }
 
+  const isLoggedIn = pb.authStore.isValid
+  const currentUserId = isLoggedIn ? pb.authStore.record?.id : undefined
+  const accentColor = page.accent_color || '#8b5cf6'
+
+  // Modo "conteudo": texto rico escrito no editor da aba Embed/Importar.
+  if (page.mode === 'conteudo') {
+    return (
+      <div className="flex min-h-dvh flex-col bg-white dark:bg-zinc-950">
+        <ContextHeader page={page} />
+        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-10">
+          <PortalRichContentView doc={page.rich_content} accentColor={accentColor} />
+          <div className="mt-10 border-t border-zinc-200 pt-6 dark:border-zinc-800">
+            <PortalPageInteractions
+              pageId={page.id}
+              accentColor={accentColor}
+              isLoggedIn={isLoggedIn}
+              currentUserId={currentUserId}
+            />
+          </div>
+        </main>
+      </div>
+    )
+  }
+
   // Modo "blocks": página montada com blocos editáveis (texto, título, imagem,
   // botão, divisor, embed). Fallback: HTML antigo continua funcionando nos
   // modos embed / html_iframe (iframe em tela cheia logo abaixo).
@@ -167,10 +194,20 @@ export const PortalCustomPagePublicView: React.FC = () => {
         <ContextHeader page={page} />
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-10">
           {hasBlocks ? (
-            <PortalCustomBlocksRenderer
-              blocks={page.blocks || []}
-              accentColor={page.accent_color || '#8b5cf6'}
-            />
+            <>
+              <PortalCustomBlocksRenderer
+                blocks={page.blocks || []}
+                accentColor={page.accent_color || '#8b5cf6'}
+              />
+              <div className="mt-10 border-t border-zinc-200 pt-6 dark:border-zinc-800">
+                <PortalPageInteractions
+                  pageId={page.id}
+                  accentColor={page.accent_color || '#8b5cf6'}
+                  isLoggedIn={isLoggedIn}
+                  currentUserId={currentUserId}
+                />
+              </div>
+            </>
           ) : (
             <EmptyState
               className="max-w-md mx-auto mt-8"
