@@ -1,4 +1,10 @@
-import { type RichBlock, type RichDoc, isValidRichDoc } from '@/services/portalRichTextBridge'
+import {
+  type RichBlock,
+  type RichDoc,
+  type RichInlineImage,
+  type RichMark,
+  isValidRichDoc,
+} from '@/services/portalRichTextBridge'
 import { cn } from '@/lib/utils'
 
 /**
@@ -98,15 +104,18 @@ const RichInline: React.FC<{ block: RichBlock }> = ({ block }) => {
 const INLINE_IMAGE_RE = /^https?:\/\/\S+$/i
 
 interface Props {
-  doc: RichDoc
+  /** RichDoc direto ou o campo raw do banco (JSON string/array) — validado aqui. */
+  doc: RichDoc | unknown | null
+  accentColor?: string
   className?: string
 }
 
 export const PortalRichContentView: React.FC<Props> = ({ doc, className }) => {
-  if (!isValidRichDoc(doc)) return null
+  const parsed: RichDoc = isValidRichDoc(doc) ? doc : []
+  if (!parsed.length) return null
   return (
     <div className={cn('space-y-4', className)}>
-      {doc.map((block) => {
+      {parsed.map((block) => {
         if (block.type === 'heading') {
           const level = block.level === 1 ? 1 : block.level === 3 ? 3 : 2
           const Tag = `h${level}` as 'h1' | 'h2' | 'h3'

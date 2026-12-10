@@ -32,15 +32,9 @@ migrate(
         dirty = true
       }
     }
-    ensureField('rich_content', () => new EditorField({ name: 'rich_content' }))
-    ensureField(
-      'likes_count',
-      () => new NumberField({ name: 'likes_count', min: 0, onlyInt: true }),
-    )
-    ensureField(
-      'comments_count',
-      () => new NumberField({ name: 'comments_count', min: 0, onlyInt: true }),
-    )
+    ensureField('rich_content', () => ({ name: 'rich_content', type: 'editor' }))
+    ensureField('likes_count', () => ({ name: 'likes_count', type: 'number', min: 0 }))
+    ensureField('comments_count', () => ({ name: 'comments_count', type: 'number', min: 0 }))
 
     // --- enum mode: estende via field.values (mesmo caminho da 1775000102) ---
     try {
