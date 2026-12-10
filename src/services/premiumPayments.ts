@@ -1,9 +1,5 @@
 import pb from '@/lib/pocketbase/client'
 
-const getBackendBase = (): string => {
-  return (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
-}
-
 export interface PremiumSubscriptionResponse {
   success: boolean
   already_premium?: boolean
@@ -18,8 +14,10 @@ export interface PremiumSubscriptionResponse {
 
 /**
  * Cria a assinatura Premium recorrente (R$ 29,90/mês, ciclo MONTHLY) no Asaas
- * via rota backend /backend/v1/asaas/premium-subscription.
- * Usa pb.send() — fetch com path relativo não funciona neste projeto.
+ * via rota backend /backend/v1/asaas/premium-subscription (rota registrada em
+ * pocketbase/hooks/asaas_premium_subscription.js).
+ * Usa pb.send() — fetch com path relativo não funciona neste projeto —
+ * e passa o body como objeto (o SDK serializa em JSON).
  */
 export async function createPremiumSubscription(payload: {
   name?: string
@@ -27,8 +25,8 @@ export async function createPremiumSubscription(payload: {
   cpf?: string
   method?: 'pix' | 'cartao'
 }): Promise<PremiumSubscriptionResponse> {
-  return pb.send<PremiumSubscriptionResponse>('/asaas/premium-subscription', {
+  return pb.send<PremiumSubscriptionResponse>('/backend/v1/asaas/premium-subscription', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: payload,
   })
 }

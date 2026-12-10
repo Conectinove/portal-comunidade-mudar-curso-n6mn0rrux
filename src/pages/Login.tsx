@@ -44,6 +44,13 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
 
+  // Destino pós-login: prioriza ?redirect= (ex.: /login?redirect=/comunidade/premium),
+  // depois location.state.from (PrivateRoute), e por fim /comunidade.
+  const postLoginTarget =
+    new URLSearchParams(location.search).get('redirect') ||
+    (location.state as { from?: string } | null)?.from ||
+    '/comunidade'
+
   // Tabs: 'entrar' | 'criar-conta'
   const [tab, setTab] = useState<'entrar' | 'criar-conta'>('entrar')
 
@@ -101,9 +108,7 @@ export default function Login() {
   }
 
   if (user) {
-    return (
-      <Navigate to={(location.state as { from?: string } | null)?.from || '/comunidade'} replace />
-    )
+    return <Navigate to={postLoginTarget} replace />
   }
 
   const switchTab = (next: 'entrar' | 'criar-conta') => {
@@ -222,9 +227,7 @@ export default function Login() {
         }
       }
 
-      navigate((location.state as { from?: string } | null)?.from || '/comunidade', {
-        replace: true,
-      })
+      navigate(postLoginTarget, { replace: true })
     } catch (error) {
       const translated = translatedFieldErrors(error)
       const rawMsg = getErrorMessage(error)
@@ -300,9 +303,7 @@ export default function Login() {
       const authData = await pb.collection('users').authWithOAuth2({ provider })
       if (authData?.record) {
         toast.success(`Bem-vindo! Login com ${providerName} realizado com sucesso.`)
-        navigate((location.state as { from?: string } | null)?.from || '/comunidade', {
-          replace: true,
-        })
+        navigate(postLoginTarget, { replace: true })
       }
     } catch (error: any) {
       const msg = getErrorMessage(error)

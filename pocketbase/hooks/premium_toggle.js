@@ -25,8 +25,10 @@ routerAdd(
     }
 
     const currentRole = (target.getString('role') || '').trim()
-    const nextRole = currentRole === 'estudante_premium' ? 'member' : 'estudante_premium'
-    if (targetUserId === auth.id && nextRole === 'member') {
+    // 'member' não existe no select users.role — o role comum é 'estudante'
+    // (mesmo valor usado pelo asaas_webhook.js ao rebaixar por inadimplência)
+    const nextRole = currentRole === 'estudante_premium' ? 'estudante' : 'estudante_premium'
+    if (targetUserId === auth.id && nextRole === 'estudante') {
       return e.badRequestError('Você não pode remover seu próprio acesso admin')
     }
 
