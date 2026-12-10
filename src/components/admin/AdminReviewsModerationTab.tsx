@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/design/PortalPrimitives'
 import { InstructorReplyForm } from '@/components/ratings/ReviewReplyBox'
+import AdminPageCommentsModerationSection from '@/components/admin/AdminPageCommentsModerationSection'
 
 export interface ModeratedReview {
   id: string
@@ -110,176 +111,181 @@ export default function AdminReviewsModerationTab() {
   }
 
   return (
-    <Card className="border-violet-100 dark:border-violet-900/40">
-      <CardHeader className="flex flex-row items-start justify-between space-y-0">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-base font-black">
-            <ShieldCheck className="h-5 w-5 text-violet-600" aria-hidden="true" />
-            Moderação de Avaliações de Cursos
-          </CardTitle>
-          <CardDescription className="text-xs font-semibold">
-            Todas as avaliações (course_reviews) — exclua comentários impróprios com confirmação.
-          </CardDescription>
-        </div>
-        <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+    <div className="space-y-6">
+      <AdminPageCommentsModerationSection />
+      <Card className="border-violet-100 dark:border-violet-900/40">
+        <CardHeader className="flex flex-row items-start justify-between space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base font-black">
+              <ShieldCheck className="h-5 w-5 text-violet-600" aria-hidden="true" />
+              Moderação de Avaliações de Cursos
+            </CardTitle>
+            <CardDescription className="text-xs font-semibold">
+              Todas as avaliações (course_reviews) — exclua comentários impróprios com confirmação.
+            </CardDescription>
+          </div>
+          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            )}
+            Atualizar
+          </Button>
+        </CardHeader>
+        <CardContent>
           {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <div className="flex items-center justify-center gap-2 py-10 text-sm font-bold text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              Carregando avaliações…
+            </div>
+          ) : errorMsg ? (
+            <EmptyState
+              icon={<ShieldCheck className="h-10 w-10" aria-hidden="true" />}
+              title="Não foi possível carregar"
+              description={errorMsg}
+              action={
+                <Button variant="outline" size="sm" onClick={load}>
+                  Tentar novamente
+                </Button>
+              }
+            />
+          ) : reviews.length === 0 ? (
+            <EmptyState
+              icon={<Star className="h-10 w-10" aria-hidden="true" />}
+              title="Nenhuma avaliação ainda"
+              description="Quando os alunos avaliarem os cursos, as avaliações aparecem aqui para moderação."
+            />
           ) : (
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          )}
-          Atualizar
-        </Button>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-sm font-bold text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            Carregando avaliações…
-          </div>
-        ) : errorMsg ? (
-          <EmptyState
-            icon={<ShieldCheck className="h-10 w-10" aria-hidden="true" />}
-            title="Não foi possível carregar"
-            description={errorMsg}
-            action={
-              <Button variant="outline" size="sm" onClick={load}>
-                Tentar novamente
-              </Button>
-            }
-          />
-        ) : reviews.length === 0 ? (
-          <EmptyState
-            icon={<Star className="h-10 w-10" aria-hidden="true" />}
-            title="Nenhuma avaliação ainda"
-            description="Quando os alunos avaliarem os cursos, as avaliações aparecem aqui para moderação."
-          />
-        ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-muted/40 text-left text-xs font-black uppercase tracking-wide text-muted-foreground">
-                  <th scope="col" className="px-3 py-2">
-                    Aluno
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Curso
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Nota
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Comentário
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Data
-                  </th>
-                  <th scope="col" className="px-3 py-2 text-right">
-                    Ações
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y font-semibold">
-                {reviews.map((r) => (
-                  <tr key={r.id} className="align-top">
-                    <td className="px-3 py-2">
-                      <p>{r.user_name || r.user_email || 'Aluno'}</p>
-                      {r.user_email ? (
-                        <p className="text-xs font-medium text-muted-foreground">{r.user_email}</p>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2">{r.course_title || r.course || 'Curso'}</td>
-                    <td className="px-3 py-2">
-                      <Badge className="bg-amber-400 text-purple-950 font-black">
-                        <Star className="mr-1 h-3 w-3" aria-hidden="true" />
-                        {r.rating}
-                      </Badge>
-                    </td>
-                    <td className="max-w-[320px] px-3 py-2 text-muted-foreground">
-                      {r.comment ? r.comment : <span className="italic">Sem comentário</span>}
-                      {r.instructor_reply ? (
-                        <p className="mt-1 whitespace-pre-line border-l-2 border-violet-400 pl-2 text-xs text-violet-700 dark:text-violet-400">
-                          <span className="font-black uppercase">Resposta do instrutor:</span>{' '}
-                          {r.instructor_reply}
-                        </p>
-                      ) : null}
-                      <InstructorReplyForm
-                        compact
-                        reviewId={r.id}
-                        currentReply={r.instructor_reply || ''}
-                        onSaved={(reply) => {
-                          setReviews((prev) =>
-                            prev.map((x) =>
-                              x.id === r.id ? { ...x, instructor_reply: reply } : x,
-                            ),
-                          )
-                        }}
-                      />
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
-                      {formatDate(r.created)}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40"
-                        aria-label={
-                          'Excluir avaliação de ' + (r.user_name || r.user_email || 'aluno')
-                        }
-                        onClick={() => setDeleting(r)}
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        Excluir
-                      </Button>
-                    </td>
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/40 text-left text-xs font-black uppercase tracking-wide text-muted-foreground">
+                    <th scope="col" className="px-3 py-2">
+                      Aluno
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Curso
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Nota
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Comentário
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Data
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right">
+                      Ações
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </CardContent>
+                </thead>
+                <tbody className="divide-y font-semibold">
+                  {reviews.map((r) => (
+                    <tr key={r.id} className="align-top">
+                      <td className="px-3 py-2">
+                        <p>{r.user_name || r.user_email || 'Aluno'}</p>
+                        {r.user_email ? (
+                          <p className="text-xs font-medium text-muted-foreground">
+                            {r.user_email}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2">{r.course_title || r.course || 'Curso'}</td>
+                      <td className="px-3 py-2">
+                        <Badge className="bg-amber-400 text-purple-950 font-black">
+                          <Star className="mr-1 h-3 w-3" aria-hidden="true" />
+                          {r.rating}
+                        </Badge>
+                      </td>
+                      <td className="max-w-[320px] px-3 py-2 text-muted-foreground">
+                        {r.comment ? r.comment : <span className="italic">Sem comentário</span>}
+                        {r.instructor_reply ? (
+                          <p className="mt-1 whitespace-pre-line border-l-2 border-violet-400 pl-2 text-xs text-violet-700 dark:text-violet-400">
+                            <span className="font-black uppercase">Resposta do instrutor:</span>{' '}
+                            {r.instructor_reply}
+                          </p>
+                        ) : null}
+                        <InstructorReplyForm
+                          compact
+                          reviewId={r.id}
+                          currentReply={r.instructor_reply || ''}
+                          onSaved={(reply) => {
+                            setReviews((prev) =>
+                              prev.map((x) =>
+                                x.id === r.id ? { ...x, instructor_reply: reply } : x,
+                              ),
+                            )
+                          }}
+                        />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                        {formatDate(r.created)}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40"
+                          aria-label={
+                            'Excluir avaliação de ' + (r.user_name || r.user_email || 'aluno')
+                          }
+                          onClick={() => setDeleting(r)}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          Excluir
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
 
-      <Dialog
-        open={!!deleting}
-        onOpenChange={(open) => {
-          if (!open && !removing) setDeleting(null)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Excluir avaliação?</DialogTitle>
-            <DialogDescription>
-              Esta ação é permanente: a avaliação de{' '}
-              <strong>{deleting?.user_name || deleting?.user_email || 'aluno'}</strong> no curso{' '}
-              <strong>{deleting?.course_title || 'selecionado'}</strong> será removida do portal.
-            </DialogDescription>
-          </DialogHeader>
-          {deleting?.comment ? (
-            <blockquote className="rounded-lg border bg-muted/40 p-3 text-sm italic text-muted-foreground">
-              “{deleting.comment}”
-            </blockquote>
-          ) : null}
-          <DialogFooter>
-            <Button variant="outline" disabled={removing} onClick={() => setDeleting(null)}>
-              Cancelar
-            </Button>
-            <Button variant="destructive" disabled={removing} onClick={confirmDelete}>
-              {removing ? (
-                <>
-                  <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
-                  Excluindo…
-                </>
-              ) : (
-                <>
-                  <Trash2 className="mr-1 h-4 w-4" aria-hidden="true" />
-                  Excluir avaliação
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
+        <Dialog
+          open={!!deleting}
+          onOpenChange={(open) => {
+            if (!open && !removing) setDeleting(null)
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Excluir avaliação?</DialogTitle>
+              <DialogDescription>
+                Esta ação é permanente: a avaliação de{' '}
+                <strong>{deleting?.user_name || deleting?.user_email || 'aluno'}</strong> no curso{' '}
+                <strong>{deleting?.course_title || 'selecionado'}</strong> será removida do portal.
+              </DialogDescription>
+            </DialogHeader>
+            {deleting?.comment ? (
+              <blockquote className="rounded-lg border bg-muted/40 p-3 text-sm italic text-muted-foreground">
+                “{deleting.comment}”
+              </blockquote>
+            ) : null}
+            <DialogFooter>
+              <Button variant="outline" disabled={removing} onClick={() => setDeleting(null)}>
+                Cancelar
+              </Button>
+              <Button variant="destructive" disabled={removing} onClick={confirmDelete}>
+                {removing ? (
+                  <>
+                    <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
+                    Excluindo…
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="mr-1 h-4 w-4" aria-hidden="true" />
+                    Excluir avaliação
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </Card>
+    </div>
   )
 }

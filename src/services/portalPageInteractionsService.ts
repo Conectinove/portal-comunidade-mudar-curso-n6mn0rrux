@@ -8,6 +8,7 @@ export interface PageComment {
   user: string
   user_name: string
   body: string
+  status: 'aprovado' | 'oculto'
   created: string
 }
 
@@ -55,7 +56,8 @@ export async function getPageInteractions(
 export async function listPageComments(pageId: string): Promise<PageComment[]> {
   try {
     const res = await pb.collection(COMMENTS).getList(1, 200, {
-      filter: `page = '${pageId}'`,
+      // Apenas comentários aprovados aparecem publicamente (moderação na /gestao).
+      filter: `page = '${pageId}' && (status = 'aprovado' || status = '')`,
       sort: '-created',
       requestKey: null,
     })
@@ -65,6 +67,7 @@ export async function listPageComments(pageId: string): Promise<PageComment[]> {
       user: rec.user,
       user_name: rec.user_name || 'Usuário',
       body: rec.body || '',
+      status: (rec.status as PageComment['status']) || 'aprovado',
       created: rec.created || '',
     }))
   } catch {
@@ -72,7 +75,7 @@ export async function listPageComments(pageId: string): Promise<PageComment[]> {
   }
 }
 
-/** Cria um comentário (autenticado). */
+/** Cria um comentário (autenticado) — nasce aprovado (moderação por ocultação). */
 export async function addPageComment(pageId: string, body: string): Promise<void> {
   const user = pb.authStore.record
   const name =
@@ -86,6 +89,7 @@ export async function addPageComment(pageId: string, body: string): Promise<void
       user: user?.id || '',
       user_name: String(name).substring(0, 120),
       body: body.trim().substring(0, 2000),
+      status: 'aprovado',
     },
     { requestKey: null },
   )
