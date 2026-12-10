@@ -238,7 +238,7 @@ export default function CertificadoConclusao() {
           Compartilhar conquista
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Divida seu certificado com amigos e contatos profissionais.
+          Divulgue seu certificado com amigos e contatos profissionais.
         </p>
         <CertificateShareButtons
           className="mt-3"
