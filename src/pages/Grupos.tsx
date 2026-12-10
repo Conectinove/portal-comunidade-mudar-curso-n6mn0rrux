@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   AtSign,
+  CalendarDays,
+  CalendarPlus,
   Check,
+  Clock,
   Edit2,
   Globe,
+  Link2,
   LoaderCircle,
   Lock,
+  MapPin,
   Megaphone,
   MessageSquare,
   Plus,
@@ -73,6 +78,19 @@ import type {
   UserRecord,
 } from '@/types/community'
 
+// Frente 1 — Registro da coleção study_group_meetings (mig 1775000310)
+type StudyGroupMeetingRecord = {
+  id: string
+  group: string
+  title: string
+  scheduled_at: string
+  description?: string
+  location?: string
+  created_by?: string
+  created?: string
+  updated?: string
+}
+
 export default function Grupos() {
   const { user } = useAuth()
   const perms = getUserPermissions(user)
@@ -120,6 +138,23 @@ export default function Grupos() {
   const [mentionSuggestions, setMentionSuggestions] = useState<UserRecord[]>([])
   const chatScrollRef = useRef<HTMLDivElement>(null)
   const [showRanking, setShowRanking] = useState(false)
+
+  // Frente 3 — Alternador Total/Semana no ranking do grupo
+  const [rankingMode, setRankingMode] = useState<'total' | 'semana'>('total')
+  const [weeklyXp, setWeeklyXp] = useState<Record<string, number>>({})
+  const [weeklyXpLoading, setWeeklyXpLoading] = useState(false)
+
+  // Frente 1 — Encontros do grupo (coleção study_group_meetings, mig 1775000310)
+  const [meetings, setMeetings] = useState<StudyGroupMeetingRecord[]>([])
+  const [meetingModalOpen, setMeetingModalOpen] = useState(false)
+  const [meetingTitle, setMeetingTitle] = useState('')
+  const [meetingScheduledAt, setMeetingScheduledAt] = useState('')
+  const [meetingLocation, setMeetingLocation] = useState('')
+  const [meetingDescription, setMeetingDescription] = useState('')
+  const [savingMeeting, setSavingMeeting] = useState(false)
+
+  // Frente 2 — Link de convite copiável (?convite=<id>)
+  const [inviteLinkCopied, setInviteLinkCopied] = useState(false)
 
   // Frente 4 — busca em tempo real por nome/disciplina/tema
   const [search, setSearch] = useState('')
@@ -195,13 +230,27 @@ export default function Grupos() {
       setUsers(userRows)
       setInvites(inviteRows)
 
-      // Verificar URL para abrir grupo específico (ex: ?grupo=id)
+      // Deep-links: ?grupo=<id> abre o chat; ?convite=<id> abre o grupo e oferece entrada
       const params = new URLSearchParams(window.location.search)
-      const targetGroupId = params.get('grupo')
+      const inviteParam = params.get('convite')
+      const targetGroupId = params.get('grupo') || inviteParam
       if (targetGroupId) {
         const found = groupRows.find((g) => g.id === targetGroupId)
         if (found) {
           setActiveChatGroup(found)
+
+          if (inviteParam) {
+            const isMember = found.members?.includes(user?.id || '') || user?.role === 'admin'
+            if (!isMember && !found.is_private) {
+              // Grupo público via convite: acionar o fluxo de entrada já existente
+              void toggle(found)
+            }
+            // Grupos privados seguem no fluxo existente de "Apenas Convite" no chat.
+            // Limpar o parâmetro para o toggle não ser reprocessado ao recarregar.
+            const url = new URL(window.location.href)
+            url.searchParams.delete('convite')
+            window.history.replaceState({}, '', url.toString())
+          }
         }
       }
     } catch {
@@ -214,6 +263,72 @@ export default function Grupos() {
   useEffect(() => {
     void loadData()
   }, [])
+
+  // Frente 1 — Carregar encontros do grupo aberto (coleção study_group_meetings)
+  useEffect(() => {
+    if (!activeChatGroup) {
+      setMeetings([])
+      return
+    }
+    let cancelled = false
+    pb.collection('study_group_meetings')
+      .getFullList({
+        filter: `group = "${activeChatGroup.id}"`,
+        sort: 'scheduled_at',
+        requestKey: null,
+      })
+      .then((rows) => {
+        if (!cancelled) setMeetings(rows as unknown as StudyGroupMeetingRecord[])
+      })
+      .catch(() => {
+        if (!cancelled) setMeetings([])
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeChatGroup?.id])
+
+  // Frente 3 — XP semanal: soma dos registros de xp_history dos últimos 7 dias dos membros
+  useEffect(() => {
+    if (!activeChatGroup || rankingMode !== 'semana') return
+    const memberIds = activeChatGroup.members || []
+    if (memberIds.length === 0) {
+      setWeeklyXp({})
+      return
+    }
+    let cancelled = false
+    setWeeklyXpLoading(true)
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().replace('T', ' ')
+    pb.collection('xp_history')
+      .getFullList({
+        filter: `created >= "${since}"`,
+        sort: '-created',
+        requestKey: null,
+      })
+      .then((rows: any[]) => {
+        if (cancelled) return
+        const memberSet = new Set(memberIds)
+        const sums: Record<string, number> = {}
+        for (const row of rows) {
+          const uid = row.user || row.expand?.user?.id
+          if (!uid || !memberSet.has(uid)) continue
+          const gained = Number(row.amount ?? row.xp ?? row.xp_gained ?? 0)
+          sums[uid] = (sums[uid] || 0) + gained
+        }
+        setWeeklyXp(sums)
+      })
+      .catch(() => {
+        if (!cancelled) setWeeklyXp({})
+      })
+      .finally(() => {
+        if (!cancelled) setWeeklyXpLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeChatGroup?.id, rankingMode])
 
   // Subscrição em tempo real da coleção 'groups' para atualizar anúncios e membros instantaneamente
   useEffect(() => {
@@ -249,6 +364,66 @@ export default function Grupos() {
       })
     }
   }, [])
+
+  // Frente 2 — Copiar link de convite do grupo (?convite=<id>)
+  const handleCopyInviteLink = async () => {
+    if (!activeChatGroup) return
+    const link = `${window.location.origin}/comunidade/grupos?convite=${activeChatGroup.id}`
+    const feedback = () => {
+      setInviteLinkCopied(true)
+      toast.success('Link copiado!')
+      window.setTimeout(() => setInviteLinkCopied(false), 2500)
+    }
+    try {
+      await navigator.clipboard.writeText(link)
+      feedback()
+    } catch {
+      // Fallback para navegadores sem clipboard API
+      const helper = document.createElement('textarea')
+      helper.value = link
+      document.body.appendChild(helper)
+      helper.select()
+      document.execCommand('copy')
+      document.body.removeChild(helper)
+      feedback()
+    }
+  }
+
+  // Frente 1 — Salvar novo encontro em study_group_meetings
+  const handleSaveMeeting = async () => {
+    if (!activeChatGroup) return
+    if (!meetingTitle.trim() || !meetingScheduledAt) {
+      toast.error('Informe o título e a data/hora do encontro.')
+      return
+    }
+    setSavingMeeting(true)
+    try {
+      const created = await pb.collection('study_group_meetings').create({
+        group: activeChatGroup.id,
+        title: meetingTitle.trim(),
+        scheduled_at: new Date(meetingScheduledAt).toISOString(),
+        location: meetingLocation.trim(),
+        description: meetingDescription.trim(),
+        created_by: user?.id,
+      })
+      setMeetings((prev) =>
+        [...prev, created as unknown as StudyGroupMeetingRecord].sort(
+          (a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime(),
+        ),
+      )
+      toast.success('Encontro agendado! 📅')
+      setMeetingModalOpen(false)
+      setMeetingTitle('')
+      setMeetingScheduledAt('')
+      setMeetingLocation('')
+      setMeetingDescription('')
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Não foi possível agendar o encontro.'
+      toast.error(errorMsg)
+    } finally {
+      setSavingMeeting(false)
+    }
+  }
 
   // Funções de manipulação do anúncio permanente do grupo
   const handleOpenAnnouncementEditor = (group: GroupRecord) => {
@@ -1426,6 +1601,8 @@ export default function Grupos() {
             setChatMessages([])
             setChatInput('')
             setMentionQuery(null)
+            setMeetingModalOpen(false)
+            setInviteLinkCopied(false)
           }
         }}
       >
@@ -1455,6 +1632,39 @@ export default function Grupos() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-white/90">
+                  {/* Frente 2 — Convidar: copia link ?convite=<id> (dono/admin) */}
+                  {(activeChatGroup.owner === user?.id || user?.role === 'admin') && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyInviteLink()}
+                      aria-label="Copiar link de convite para o grupo"
+                      className={cn(
+                        'flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black transition',
+                        inviteLinkCopied
+                          ? 'bg-emerald-400 text-emerald-950'
+                          : 'bg-white/20 hover:bg-white/30',
+                      )}
+                      title="Copiar link de convite"
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">
+                        {inviteLinkCopied ? 'Link copiado!' : 'Convidar'}
+                      </span>
+                    </button>
+                  )}
+                  {/* Frente 1 — Agendar encontro (dono/admin) */}
+                  {(activeChatGroup.owner === user?.id || user?.role === 'admin') && (
+                    <button
+                      type="button"
+                      onClick={() => setMeetingModalOpen(true)}
+                      aria-label="Agendar encontro do grupo"
+                      className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-black transition hover:bg-white/30"
+                      title="Agendar encontro"
+                    >
+                      <CalendarPlus className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Agendar encontro</span>
+                    </button>
+                  )}
                   {/* Frente 3 — Ranking de XP dos membros */}
                   <button
                     type="button"
@@ -1485,13 +1695,50 @@ export default function Grupos() {
                     <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
                       Ranking do grupo · XP
                     </span>
+                    {rankingMode === 'semana' && weeklyXpLoading && (
+                      <LoaderCircle className="h-3 w-3 animate-spin text-amber-500" />
+                    )}
+                    {/* Frente 3 — Alternador Total / Semana */}
+                    <div className="ml-auto flex items-center rounded-full border border-amber-200/80 bg-white/70 p-0.5 dark:border-amber-900/50 dark:bg-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setRankingMode('total')}
+                        aria-pressed={rankingMode === 'total'}
+                        className={cn(
+                          'rounded-full px-2.5 py-0.5 text-[10px] font-black transition',
+                          rankingMode === 'total'
+                            ? 'bg-amber-500 text-white shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        Total
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRankingMode('semana')}
+                        aria-pressed={rankingMode === 'semana'}
+                        className={cn(
+                          'rounded-full px-2.5 py-0.5 text-[10px] font-black transition',
+                          rankingMode === 'semana'
+                            ? 'bg-amber-500 text-white shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        Semana
+                      </button>
+                    </div>
                   </div>
                   {(() => {
                     const memberIds = activeChatGroup.members || []
                     const ranked = memberIds
                       .map((id) => users.find((u) => u.id === id))
                       .filter((u): u is UserRecord => Boolean(u))
-                      .sort((a, b) => (b.xp_total || 0) - (a.xp_total || 0))
+                      .sort((a, b) => {
+                        if (rankingMode === 'semana') {
+                          return (weeklyXp[b.id] || 0) - (weeklyXp[a.id] || 0)
+                        }
+                        return (b.xp_total || 0) - (a.xp_total || 0)
+                      })
                     if (ranked.length === 0) {
                       return (
                         <p className="text-[11px] text-muted-foreground">
@@ -1499,13 +1746,19 @@ export default function Grupos() {
                         </p>
                       )
                     }
-                    const topXp = ranked[0].xp_total || 0
+                    const topXp =
+                      rankingMode === 'semana'
+                        ? weeklyXp[ranked[0].id] || 0
+                        : ranked[0].xp_total || 0
                     const medals = ['🥇', '🥈', '🥉']
                     return (
                       <ol className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                         {ranked.map((member, idx) => {
                           const isMe = member.id === user?.id
-                          const xp = member.xp_total || 0
+                          const xp =
+                            rankingMode === 'semana'
+                              ? weeklyXp[member.id] || 0
+                              : member.xp_total || 0
                           const pct = topXp > 0 ? Math.round((xp / topXp) * 100) : 0
                           return (
                             <li
@@ -1560,6 +1813,75 @@ export default function Grupos() {
                       </ol>
                     )
                   })()}
+                </div>
+              )}
+
+              {/* Frente 1 — Agenda de encontros do grupo (entre ranking e mensagens) */}
+              {activeChatGroup && meetings.length > 0 && (
+                <div className="border-b border-violet-100 bg-gradient-to-b from-violet-50/60 to-white px-4 py-3 dark:border-violet-900/60 dark:from-violet-950/20 dark:to-background">
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                      Encontros do grupo
+                    </span>
+                  </div>
+                  <ul className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
+                    {meetings.map((meeting) => {
+                      const when = new Date(meeting.scheduled_at)
+                      const now = new Date()
+                      const isToday = when.toDateString() === now.toDateString()
+                      const isPast = when.getTime() < now.getTime() && !isToday
+                      return (
+                        <li
+                          key={meeting.id}
+                          className="flex items-start gap-2.5 rounded-xl bg-white/70 px-2.5 py-1.5 dark:bg-white/5"
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-xs">
+                            <CalendarDays className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="max-w-45 truncate text-xs font-black text-foreground">
+                                {meeting.title}
+                              </span>
+                              {isToday && (
+                                <span className="rounded-full bg-emerald-100 px-1.5 py-0.2 text-[8px] font-black uppercase text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                  Hoje
+                                </span>
+                              )}
+                              {isPast && (
+                                <span className="rounded-full bg-muted px-1.5 py-0.2 text-[8px] font-black uppercase text-muted-foreground">
+                                  Passado
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="h-2.5 w-2.5" />
+                                {when.toLocaleString('pt-BR', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                              {meeting.location && (
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin className="h-2.5 w-2.5" />
+                                  {meeting.location}
+                                </span>
+                              )}
+                            </div>
+                            {meeting.description && (
+                              <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">
+                                {meeting.description}
+                              </p>
+                            )}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
               )}
 
@@ -2415,6 +2737,129 @@ export default function Grupos() {
               </div>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Frente 1 — Modal de Agendar Encontro do Grupo */}
+      <Dialog
+        open={meetingModalOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMeetingModalOpen(false)
+          }
+        }}
+      >
+        <DialogContent className="rounded-[24px] border-violet-100 dark:border-violet-900 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                <CalendarPlus className="h-4 w-4" />
+              </span>
+              Agendar Encontro
+            </DialogTitle>
+            <DialogDescription>
+              Programe um encontro de estudo do grupo <strong>"{activeChatGroup?.name}"</strong>. A
+              agenda aparece para todos os membros no chat do grupo.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault()
+              void handleSaveMeeting()
+            }}
+            className="space-y-4 mt-2"
+          >
+            <div>
+              <label
+                htmlFor="meeting-title"
+                className="mb-1 block text-xs font-black text-foreground"
+              >
+                Título
+              </label>
+              <Input
+                id="meeting-title"
+                value={meetingTitle}
+                onChange={(e) => setMeetingTitle(e.target.value)}
+                placeholder="Ex: Revisão de Redação — Nota 1000"
+                className="h-10 rounded-2xl text-xs"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="meeting-scheduled-at"
+                  className="mb-1 block text-xs font-black text-foreground"
+                >
+                  Data / Hora
+                </label>
+                <Input
+                  id="meeting-scheduled-at"
+                  type="datetime-local"
+                  value={meetingScheduledAt}
+                  onChange={(e) => setMeetingScheduledAt(e.target.value)}
+                  className="h-10 rounded-2xl text-xs"
+                  required
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="meeting-location"
+                  className="mb-1 block text-xs font-black text-foreground"
+                >
+                  Local
+                </label>
+                <Input
+                  id="meeting-location"
+                  value={meetingLocation}
+                  onChange={(e) => setMeetingLocation(e.target.value)}
+                  placeholder="Ex: Meet do grupo ou Presencial"
+                  className="h-10 rounded-2xl text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="meeting-description"
+                className="mb-1 block text-xs font-black text-foreground"
+              >
+                Descrição
+              </label>
+              <Textarea
+                id="meeting-description"
+                value={meetingDescription}
+                onChange={(e) => setMeetingDescription(e.target.value)}
+                rows={3}
+                placeholder="O que será estudado, materiais, combinados…"
+                className="rounded-2xl text-xs"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setMeetingModalOpen(false)}
+                className="rounded-full text-xs font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={savingMeeting}
+                className="gradient-button rounded-full px-5 text-xs font-black"
+              >
+                {savingMeeting && <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Agendar Encontro
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
