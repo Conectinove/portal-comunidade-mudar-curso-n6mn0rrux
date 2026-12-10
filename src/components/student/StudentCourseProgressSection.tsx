@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/contexts/AuthContext'
 import { getStudentCourseProgress, type CourseProgressItem } from '@/services/courseProgressService'
+import { StudentCertificateAction } from '@/components/student/StudentCertificateAction'
 
 const STATUS_LABEL: Record<CourseProgressItem['status'], string> = {
   em_andamento: 'Em andamento',
@@ -145,6 +146,12 @@ export function StudentCourseProgressSection() {
                     </Link>
                   </Button>
                 </div>
+
+                {course.status === 'concluido' && (
+                  <div className="flex justify-end border-t pt-3">
+                    <StudentCertificateAction course={course} />
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T04:27:41.210Z",
+  "generatedAt": "2026-12-10T05:05:21.480Z",
   "collections": [
     {
       "name": "users",
@@ -2761,6 +2761,13 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "course",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "courses"
         }
       ],
       "indexes": [
