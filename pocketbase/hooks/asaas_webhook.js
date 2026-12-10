@@ -505,6 +505,61 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
           }
         }
 
+        // 5.2 Notificação Telegram de pagamento PIX confirmado (padrão coupon_notify.js).
+        // Silencioso sem telegram_config em app_settings; nunca quebra o webhook.
+        try {
+          const billingType = String(payment.billingType || '').toUpperCase()
+          if (billingType === 'PIX') {
+            let tcfg = { token: '', chat_id: '' }
+            try {
+              const trec = $app.findFirstRecordByFilter('app_settings', "key = 'telegram_config'")
+              const tparsed = JSON.parse(trec.getString('value_text') || '{}')
+              tcfg = {
+                token: tparsed.token || '',
+                chat_id: tparsed.chat_id || tparsed.chatId || '',
+              }
+            } catch (tcfgErr) {
+              console.warn('[asaas-webhook] telegram_config ausente/inválida (ignorado):', tcfgErr)
+            }
+            if (tcfg.token && tcfg.chat_id) {
+              const tgText =
+                '✅ Pagamento PIX confirmado!\n\n' +
+                '💰 Valor: R$ ' +
+                formattedPrice +
+                '\n' +
+                '👤 Comprador: ' +
+                customerName +
+                '\n' +
+                '📧 E-mail: ' +
+                (customerEmail || '(não informado)') +
+                '\n' +
+                '📦 Produto: ' +
+                productName +
+                '\n' +
+                '🆔 Pagamento: ' +
+                paymentId
+              const tgRes = $http.send({
+                url: 'https://api.telegram.org/bot' + tcfg.token + '/sendMessage',
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: tcfg.chat_id, text: tgText }),
+              })
+              if (tgRes.status < 200 || tgRes.status >= 300) {
+                console.warn(
+                  '[asaas-webhook] Telegram recusou PIX (' +
+                    tgRes.status +
+                    '): ' +
+                    (tgRes.raw || ''),
+                )
+              } else {
+                console.log('[asaas-webhook] Notificação Telegram PIX enviada:', paymentId)
+              }
+            }
+          }
+        } catch (tgErr) {
+          console.warn('[asaas-webhook] Erro não-bloqueante ao notificar Telegram PIX:', tgErr)
+        }
+
         // Notificar admins
         try {
           const admins = $app.findRecordsByFilter(
