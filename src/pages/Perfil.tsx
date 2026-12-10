@@ -49,6 +49,7 @@ import { StudentRewardsSection } from '@/components/community/StudentRewardsSect
 import { SecondBrainSection } from '@/components/profile/SecondBrainSection'
 import { ConnectorsSection } from '@/components/profile/ConnectorsSection'
 import { StudentCoursesProgressSection } from '@/components/community/StudentCoursesProgressSection'
+import { StudentCertificatesSection } from '@/components/community/StudentCertificatesSection'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 
@@ -1147,6 +1148,9 @@ export default function Perfil() {
 
           {/* Seção 7: Recompensas — saldo de XP, prêmios disponíveis e histórico de resgates */}
           <StudentRewardsSection userId={user?.id} />
+
+          {/* Seção 8: Certificados emitidos — conclusões de cursos e aulas */}
+          <StudentCertificatesSection userId={user?.id} />
         </>
       )}
 

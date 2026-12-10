@@ -274,10 +274,13 @@ export default function App() {
                 <Route path="/verificar-certificado" element={<ValidarCertificado />} />
                 <Route path="/validar/:codigo" element={<ValidarCertificado />} />
                 <Route path="/validar" element={<ValidarCertificado />} />
-                <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
-                {/* Certificado de conclusão do aluno (imprimível) — colisão com /certificado/:codigo resolvida por ordem */}
+                {/* Certificado de conclusão do aluno (imprimível) — registrada ANTES de /certificado/:codigo:
+                    com score idêntico no React Router v6, a rota definida primeiro vence, e o link
+                    /certificado/:courseId (perfil, StudentCertificateAction) precisa abrir a página do aluno.
+                    Códigos de validação pública usam /verificar-certificado/:code, não /certificado/:codigo. */}
                 <Route path="/certificado/conclusao/:courseId" element={<CertificadoConclusao />} />
                 <Route path="/certificado/:courseId" element={<CertificadoConclusao />} />
+                <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
                 <Route path="/contrato/validar/:codigo" element={<ValidarContratoPublico />} />
                 <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
                 <Route path="/contrato/assinar/:token" element={<AssinarContratoPublico />} />
