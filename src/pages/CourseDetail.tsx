@@ -77,6 +77,8 @@ function CheckoutCursoModal({
   const [error, setError] = useState('')
   const [paymentUrl, setPaymentUrl] = useState('')
   const [pixPayload, setPixPayload] = useState('')
+  const [pixImage, setPixImage] = useState('')
+  const [copied, setCopied] = useState(false)
   const [coupon, setCoupon] = useState('')
   const [couponInfo, setCouponInfo] = useState<{
     code: string
@@ -143,11 +145,21 @@ function CheckoutCursoModal({
         setError(res?.message || 'Não foi possível gerar a cobrança. Tente novamente.')
         return
       }
+      // PIX tem prioridade (QR + copia-e-cola); a fatura fica como fallback.
+      // A imagem base64 pode vir sem prefixo data URI (mesmo endurecimento do premium).
+      const pixImgRaw = String(res.pix_qrcode_image || '')
+      const pixImg =
+        pixImgRaw && !pixImgRaw.startsWith('data:')
+          ? 'data:image/png;base64,' + pixImgRaw
+          : pixImgRaw
+      const pixP = String(res.pix_qrcode_payload || '')
       const url = res.invoice_url || res.bank_slip_url || ''
-      if (url) {
+      if (pixP || pixImg) {
+        setPixPayload(pixP)
+        setPixImage(pixImg)
         setPaymentUrl(url)
-      } else if (res.pix_qrcode_payload) {
-        setPixPayload(res.pix_qrcode_payload)
+      } else if (url) {
+        setPaymentUrl(url)
       } else {
         setPaymentUrl('https://www.asaas.com/c/payment/' + res.asaas_payment_id)
       }
@@ -156,6 +168,23 @@ function CheckoutCursoModal({
       setError(err?.message || 'Falha ao criar cobrança no Asaas.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const copyPix = async () => {
+    try {
+      await navigator.clipboard.writeText(pixPayload)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2500)
+    } catch {
+      // Fallback para contextos sem Clipboard API
+      const ta = document.getElementById('pix-copy-payload') as HTMLTextAreaElement | null
+      if (ta) {
+        ta.select()
+        document.execCommand('copy')
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 2500)
+      }
     }
   }
 
@@ -169,7 +198,51 @@ function CheckoutCursoModal({
               Finalize o pagamento do curso <strong>{courseTitle}</strong>.
             </DialogDescription>
           </DialogHeader>
-          {paymentUrl ? (
+          {pixImage || pixPayload ? (
+            <div className="space-y-3">
+              {pixImage ? (
+                <div className="flex justify-center">
+                  <img
+                    src={pixImage}
+                    alt="QR Code do PIX para pagamento do curso"
+                    width={200}
+                    height={200}
+                    className="h-[200px] w-[200px] rounded-md border bg-white object-contain p-1"
+                  />
+                </div>
+              ) : null}
+              {pixPayload ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Escaneie o QR Code no app do seu banco ou copie o código PIX abaixo:
+                  </p>
+                  <textarea
+                    id="pix-copy-payload"
+                    readOnly
+                    value={pixPayload}
+                    className="h-24 w-full rounded-md border border-input bg-muted p-2 font-mono text-xs"
+                    aria-label="Código PIX para cópia"
+                  />
+                  <Button className="w-full" onClick={() => void copyPix()}>
+                    {copied ? (
+                      <>
+                        <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" /> Código copiado!
+                      </>
+                    ) : (
+                      'Copiar código PIX'
+                    )}
+                  </Button>
+                </>
+              ) : null}
+              {paymentUrl ? (
+                <Button asChild variant="outline" className="w-full">
+                  <a href={paymentUrl} target="_blank" rel="noopener noreferrer">
+                    Abrir fatura no Asaas
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+          ) : paymentUrl ? (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
                 Abrimos a página de pagamento do Asaas em uma nova aba. Se não abriu, use o botão
@@ -181,17 +254,7 @@ function CheckoutCursoModal({
                 </a>
               </Button>
             </div>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">Copie o código PIX abaixo:</p>
-              <textarea
-                readOnly
-                value={pixPayload}
-                className="w-full h-24 rounded-md border border-input bg-muted p-2 text-xs font-mono"
-                aria-label="Código PIX para cópia"
-              />
-            </div>
-          )}
+          ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Fechar
