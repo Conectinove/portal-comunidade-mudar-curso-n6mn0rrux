@@ -477,6 +477,7 @@ export default function Layout() {
         { label: 'Ranking Público', icon: Trophy, path: '/comunidade/ranking' },
         { label: 'Vitrine de Conquistas', icon: BookOpenCheck, path: '/comunidade/conquistas' },
         { label: 'Eventos da Comunidade', icon: CalendarDays, path: '/comunidade/eventos' },
+        { label: 'Validar Certificado', icon: FileCheck2, path: '/validar' },
       ]
 
   return (
@@ -1423,17 +1424,25 @@ export default function Layout() {
                   Painel do Instrutor
                 </Link>
               )}
-              <Link className="sheet-nav-item" to="/gestao">
-                <Sparkles />
-                Gestão
-              </Link>
+              {permissions.canAccessManagement && (
+                <Link className="sheet-nav-item" to="/gestao">
+                  <Sparkles />
+                  Gestão
+                </Link>
+              )}
               <Link className="sheet-nav-item" to="/comunidade/simulado">
                 <Zap />
                 Simulado (XP)
               </Link>
-              <Link className="sheet-nav-item" to="/comunidade/certificados">
-                <Award />
-                Certificados
+              {permissions.isPremium && (
+                <Link className="sheet-nav-item" to="/comunidade/certificados">
+                  <Award />
+                  Certificados
+                </Link>
+              )}
+              <Link className="sheet-nav-item" to="/validar">
+                <FileCheck2 />
+                Validar Certificado
               </Link>
               <Link className="sheet-nav-item" to="/comunidade/ranking">
                 <Trophy />
@@ -1447,10 +1456,12 @@ export default function Layout() {
                 <BookOpenCheck />
                 Conquistas
               </Link>
-              <Link className="sheet-nav-item" to="/comunidade/humor">
-                <Compass />
-                Humor
-              </Link>
+              {user && (
+                <Link className="sheet-nav-item" to="/comunidade/humor">
+                  <Compass />
+                  Humor
+                </Link>
+              )}
               <Link className="sheet-nav-item" to="/comunidade/materiais">
                 <FileDown />
                 Materiais para Download
@@ -1491,10 +1502,12 @@ export default function Layout() {
               <div className="col-span-2 my-1 border-t border-violet-100/60 dark:border-violet-900/40 pt-2">
                 <ThemeCustomizer variant="inline" />
               </div>
-              <Link className="sheet-nav-item" to="/comunidade/configuracoes">
-                <Settings />
-                Configurações
-              </Link>{' '}
+              {permissions.isAdminMaster && (
+                <Link className="sheet-nav-item" to="/comunidade/configuracoes">
+                  <Settings />
+                  Configurações
+                </Link>
+              )}{' '}
               <div className="col-span-2 my-2">
                 <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
               </div>

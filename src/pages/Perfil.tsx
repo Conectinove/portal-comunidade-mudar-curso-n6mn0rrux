@@ -519,6 +519,14 @@ export default function Perfil() {
                     {user?.name || 'Estudante Conectinove'}
                   </h1>
                   <RoleBadge user={user} size="sm" showIcon={true} />
+                  {isPremium && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 text-amber-950 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-sm"
+                      title="Aluno Premium"
+                    >
+                      <GraduationCap className="h-3 w-3" /> Premium
+                    </span>
+                  )}
                   {isAdminMaster && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider backdrop-blur-xs">
                       <Crown className="h-3 w-3 text-amber-300" /> Master

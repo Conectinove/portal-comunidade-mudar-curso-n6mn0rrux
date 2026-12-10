@@ -66,10 +66,24 @@ interface XpRankingItem {
   position: number | null
   name: string
   avatar: string
+  role?: string
   level: number
   streak: number
   xp_total: number
   xp_week: number
+}
+
+// Badge dourada de plano Premium (role estudante_premium — src/lib/roles.ts)
+function PremiumBadge() {
+  return (
+    <span
+      title="Aluno Premium"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 text-[10px] font-black text-amber-950 px-1.5 py-0.2 shadow-sm"
+    >
+      <Crown className="h-3 w-3" />
+      Premium
+    </span>
+  )
 }
 
 export default function Ranking() {
@@ -564,6 +578,7 @@ export default function Ranking() {
                           <span>
                             <strong className="flex items-center gap-1.5">
                               {item.name}
+                              {item.role === 'estudante_premium' && <PremiumBadge />}
                               {item.id === user.id && (
                                 <span className="rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 text-[10px] font-black px-1.5 py-0.2">
                                   você
@@ -706,6 +721,7 @@ export default function Ranking() {
                           <span>
                             <strong className="flex items-center gap-1.5">
                               {student.name}
+                              {student.role === 'estudante_premium' && <PremiumBadge />}
                               {student.isCurrentUser && (
                                 <span className="rounded-full bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200 text-[10px] font-black px-1.5 py-0.2">
                                   você
