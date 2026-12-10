@@ -203,6 +203,7 @@ const MAX_PLAUSIBLE_WPM = 250
 export async function listGroupChallengeStandings(
   challengeId: string,
   metric: 'wpm' | 'accuracy' = 'wpm',
+  classId = 'CtOnline',
 ): Promise<GroupChallengeStanding[]> {
   const recs = await pb.collection('typing_group_challenge_participants').getFullList({
     filter: `challenge="${challengeId}"`,
@@ -220,7 +221,7 @@ export async function listGroupChallengeStandings(
   if (userIds.length > 0 && metric === 'wpm') {
     try {
       const sessions = await pb.collection('typing_sessions').getFullList({
-        filter: `turma = "CtOnline"`,
+        filter: `turma = "${classId}"`,
         fields: 'id,user,wpm,duration_seconds,correct_chars',
         requestKey: null,
       })

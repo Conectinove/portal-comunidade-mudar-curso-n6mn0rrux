@@ -80,8 +80,9 @@ const MATERIALS_SLUGS = new Set(['biblioteca-arquivos', 'dashboard-admin'])
 const PROGRAMS_SLUGS = new Set(['conteudos-escola', 'dashboard-admin'])
 
 function isReliable(s: SessionRow) {
-  // Critério consolidado do projeto: duração >= 5s e ao menos 1 caractere correto.
-  return s.duration_seconds >= 5 && s.correct_chars > 0
+  // Critério consolidado do projeto: duração >= 5s, ao menos 1 caractere correto
+  // e WPM > 0 (sessões sem velocidade computável não entram em rankings/boletins).
+  return s.duration_seconds >= 5 && s.correct_chars > 0 && Math.round(s.wpm) > 0
 }
 
 function fmtDate(d?: string) {

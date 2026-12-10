@@ -1571,12 +1571,15 @@ export default function TypingLabPage() {
       })
 
       // FRENTE 4: atualiza o melhor resultado do aluno nos desafios de grupo ativos da turma
+      // (o serviço só aceita sessões confiáveis: duration >= 5s && correct_chars > 0)
       if (user?.id && challengeTurma) {
         upsertGroupChallengeProgressAfterSession({
           turmaId: challengeTurma,
           userId: user.id,
           wpm: finalWpm,
           accuracy: finalAccuracy,
+          durationSeconds: effectiveSecs,
+          correctChars: Math.max(0, finalTyped.length - totalErrors),
         }).catch((gcErr) => console.warn('[TypingLab] Erro ao atualizar desafio de grupo:', gcErr))
       }
 

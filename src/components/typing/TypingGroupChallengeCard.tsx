@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { CalendarClock, Flag, Loader2, Plus, Swords, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -78,7 +78,7 @@ export function TypingGroupChallengeCard({
       const entries = await Promise.all(
         list.map(async (ch) => {
           try {
-            return [ch.id, await listGroupChallengeStandings(ch.id, ch.metric)] as const
+            return [ch.id, await listGroupChallengeStandings(ch.id, ch.metric, turmaId)] as const
           } catch {
             return [ch.id, [] as GroupChallengeStanding[]] as const
           }

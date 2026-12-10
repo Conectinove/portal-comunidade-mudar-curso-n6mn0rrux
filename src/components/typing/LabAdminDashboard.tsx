@@ -51,7 +51,8 @@ interface Props {
 }
 
 function isReliable(s: LabAdminSessionRow) {
-  return s.duration_seconds >= 5 && s.correct_chars > 0
+  // WPM > 0: sessões sem velocidade computável não entram em rankings.
+  return Math.round(s.wpm) > 0 && s.duration_seconds >= 5 && s.correct_chars > 0
 }
 
 function avg(sum: number, count: number) {

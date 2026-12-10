@@ -37,11 +37,16 @@ function localFallbackSessions(): TypingSessionRecord[] {
   return []
 }
 
-/** Sessão confiável p/ o placar: duração ≥5s e ao menos 1 caractere correto. */
+/**
+ * Sessão confiável p/ os rankings: duração ≥5s, ao menos 1 caractere correto
+ * e WPM > 0 (sessões sem velocidade computável não entram em NENHUM ranking —
+ * era a fonte dos alunos com "0 WPM" aparecendo no placar).
+ */
 function isReliableSession(rec: TypingSessionRecord): boolean {
-  return (
-    (rec.duration_seconds || 0) >= MIN_RELIABLE_DURATION_SECONDS && (rec.correct_chars || 0) > 0
-  )
+  if ((rec.duration_seconds || 0) < MIN_RELIABLE_DURATION_SECONDS) return false
+  if ((rec.correct_chars || 0) <= 0) return false
+  if (Math.max(0, Math.round(rec.wpm || 0)) <= 0) return false
+  return true
 }
 
 /** Início (segunda-feira 00:00 local) da semana corrente, em ISO. */
