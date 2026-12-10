@@ -737,33 +737,6 @@ export async function searchPosts(
       if (ct === 'texto') {
         // Post de texto puro: sem imagem/capa/vídeo/enquete/conquista/curso
         orParts.push(
-          `(image = "" || image = null) && (cover_image = "" || cover_image = null) && (embeds = "" || embeds = null || embeds ~ "youtube" = false) && post_type = "regular" && (promoted_course = "" || promoted_course = null) && !(blocks ~ '"type":"quiz"' || poll_options != "" || blocks ~ '"type":"nps"')`,
-        )
-      } else if (ct === 'imagem') {
-        orParts.push(`(image != "" && image != null) || (cover_image != "" && cover_image != null)`)
-      } else if (ct === 'video') {
-        orParts.push(`embeds != "" && embeds != null`)
-      } else if (ct === 'enquete') {
-        orParts.push(`(blocks ~ '"type":"quiz"' || poll_options != "" || blocks ~ '"type":"nps"')`)
-      } else if (ct === 'conquista') {
-        orParts.push(`(post_type = "certificate" || (certificate != "" && certificate != null))`)
-      } else if (ct === 'curso') {
-        orParts.push(`promoted_course != "" && promoted_course != null`)
-      }
-    }
-    if (orParts.length > 0) {
-      filterParts.push(`(${orParts.join(' || ')})`)
-    }
-  }
-
-  // Filtros por TIPO DE CONTEÚDO (multi-seleção): combinam com todos os outros
-  // filtros. Cada tipo é derivado de campos reais da coleção posts.
-  if (filters.contentTypes && filters.contentTypes.length > 0) {
-    const orParts: string[] = []
-    for (const ct of filters.contentTypes) {
-      if (ct === 'texto') {
-        // Post de texto puro: sem imagem/capa/vídeo/enquete/conquista/curso
-        orParts.push(
           `(image = "" || image = null) && (cover_image = "" || cover_image = null) && (embeds = "" || embeds = null) && post_type = "regular" && (promoted_course = "" || promoted_course = null) && !(blocks ~ '"type":"quiz"' || poll_options != "" || blocks ~ '"type":"nps"')`,
         )
       } else if (ct === 'imagem') {

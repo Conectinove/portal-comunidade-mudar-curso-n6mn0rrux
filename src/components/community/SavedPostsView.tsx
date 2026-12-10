@@ -7,7 +7,7 @@ import {
   FeedContentTypeFilter,
   FEED_CONTENT_TYPE_OPTIONS,
 } from '@/components/feed/FeedContentTypeFilter'
-import { getPostContentTypes } from '@/lib/postContentTypes'
+import { postMatchesContentTypes } from '@/lib/postContentTypes'
 import type { PostContentType, PostRecord } from '@/types/community'
 
 export interface SavedPostsViewProps {
@@ -92,12 +92,7 @@ export function SavedPostsView({
 
   // Filtro de tipo de conteúdo aplicado no cliente sobre os posts salvos
   const filteredPosts =
-    contentTypes.length > 0
-      ? posts.filter((p) => {
-          const types = getPostContentTypes(p)
-          return contentTypes.some((ct) => types.includes(ct))
-        })
-      : posts
+    contentTypes.length > 0 ? posts.filter((p) => postMatchesContentTypes(p, contentTypes)) : posts
 
   if (posts.length === 0) {
     return (

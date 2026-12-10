@@ -35,6 +35,9 @@ import { MemberAvatar } from '@/components/community/CommunityUI'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { CARD_BASE, SECTION_TITLE } from '@/lib/designTokens'
 import { cn } from '@/lib/utils'
+
+import { FeedContentTypeFilter } from '@/components/feed/FeedContentTypeFilter'
+import { postMatchesContentTypes } from '@/lib/postContentTypes'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
 import { EditPostModal } from '@/components/community/EditPostModal'
@@ -117,6 +120,7 @@ export default function Feed() {
     sort: 'recent',
     mediaOnly: false,
     typeChip: 'all',
+    contentTypes: [],
   })
   const [isSearching, setIsSearching] = useState(false)
   const [searchResults, setSearchResults] = useState<PostRecord[]>([])
@@ -368,6 +372,7 @@ export default function Feed() {
     searchFilters.mediaOnly ||
     searchFilters.hasInteractions ||
     (searchFilters.typeChip && searchFilters.typeChip !== 'all') ||
+    (searchFilters.contentTypes && searchFilters.contentTypes.length > 0) ||
     (searchFilters.aiFilter && searchFilters.aiFilter !== 'all') ||
     Boolean(searchFilters.aiTopic && searchFilters.aiTopic.trim()),
   )
@@ -646,8 +651,24 @@ export default function Feed() {
         return new Date(b.created).getTime() - new Date(a.created).getTime()
       })
     }
-    return list
-  }, [posts, searchResults, hasActiveFilters, sortBy, userPostStates, searchFilters.aiFilter])
+
+    // Filtro de TIPO DE CONTEÚDO (multi-seleção) aplicado no cliente — usa os
+    // mesmos critérios derivados dos campos reais do post em postContentTypes
+    const selectedContentTypes = searchFilters.contentTypes || []
+    if (selectedContentTypes.length > 0) {
+      visiblePosts = visiblePosts.filter((p) => postMatchesContentTypes(p, selectedContentTypes))
+    }
+
+    return visiblePosts
+  }, [
+    posts,
+    searchResults,
+    hasActiveFilters,
+    sortBy,
+    userPostStates,
+    searchFilters.aiFilter,
+    searchFilters.contentTypes,
+  ])
 
   return (
     <div className="mx-auto max-w-[1400px] w-full min-w-0 px-2 sm:px-4 py-3 sm:py-5 pb-[max(6rem,env(safe-area-inset-bottom))] sm:pb-8">
@@ -975,6 +996,10 @@ export default function Feed() {
             <SavedPostsView
               posts={savedPosts}
               loading={loadingSaved}
+              contentTypes={searchFilters.contentTypes || []}
+              onChangeContentTypes={(types) => {
+                setSearchFilters((prev) => ({ ...prev, contentTypes: types }))
+              }}
               onUnsave={handleUnsavePost}
               userPostStates={userPostStates}
               onUpdatePost={updatePost}
@@ -1035,6 +1060,8 @@ export default function Feed() {
                     period: 'all',
                     sort: 'recent',
                     mediaOnly: false,
+                    typeChip: 'all',
+                    contentTypes: [],
                   })
                 }}
                 availableAuthors={availableAuthors}
@@ -1160,6 +1187,23 @@ export default function Feed() {
                 </div>
               )}
 
+              {/* Chips de Tipo de Conteúdo (Texto, Imagem, Vídeo, Enquete, Conquista, Curso) */}
+              <FeedContentTypeFilter
+                selected={searchFilters.contentTypes || []}
+                onToggle={(type) => {
+                  setSearchFilters((prev) => {
+                    const current = prev.contentTypes || []
+                    return {
+                      ...prev,
+                      contentTypes: current.includes(type)
+                        ? current.filter((t) => t !== type)
+                        : [...current, type],
+                    }
+                  })
+                }}
+                onClear={() => setSearchFilters((prev) => ({ ...prev, contentTypes: [] }))}
+              />
+
               {/* Chips de Tipo de Conteúdo: Cursos/Ofertas, Enquetes e Com Imagem */}
               <div className="flex flex-wrap items-center gap-2">
                 {(
@@ -1215,6 +1259,7 @@ export default function Feed() {
                         sort: 'recent',
                         mediaOnly: false,
                         typeChip: 'all',
+                        contentTypes: [],
                       })
                       setSortBy('melhores')
                     }}
@@ -1479,6 +1524,7 @@ export default function Feed() {
                             sort: 'recent',
                             mediaOnly: false,
                             typeChip: 'all',
+                            contentTypes: [],
                           })
                         }}
                         variant="outline"
