@@ -113,7 +113,7 @@ function PodiumCard({ item, highlight }: { item: SpeedRankingItem; highlight: bo
         <span className="text-[10px] font-bold">%</span>
       </p>
       <p className="text-[10px] text-neutral-400">
-        {item.bestWpm} WPM · {item.sessionsCount} sessão{item.sessionsCount === 1 ? '' : 'ões'}
+        {item.bestWpm} WPM · {item.sessionsCount} sess{item.sessionsCount === 1 ? 'ão' : 'ões'}
       </p>
     </div>
   )
@@ -239,7 +239,7 @@ export function TypingAccuracyRankingCard({
           )}
 
           <p className="text-center text-[10px] text-neutral-400">
-            {totalSessions} sessão{totalSessions === 1 ? '' : 'ões'} considerada
+            {totalSessions} sess{totalSessions === 1 ? 'ão' : 'ões'} considerada
             {totalSessions === 1 ? '' : 's'} · média de precisão de cada aluno
           </p>
         </div>

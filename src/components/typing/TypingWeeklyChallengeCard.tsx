@@ -146,7 +146,7 @@ export function TypingWeeklyChallengeCard({
             </div>
             <p className="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">
               {data.userBestAccuracy !== null
-                ? `Sua melhor precisão na semana: ${data.userBestAccuracy}% · ${data.userSessionsThisWeek} sessão${data.userSessionsThisWeek === 1 ? '' : 'ões'}`
+                ? `Sua melhor precisão na semana: ${data.userBestAccuracy}% · ${data.userSessionsThisWeek} sess${data.userSessionsThisWeek === 1 ? 'ão' : 'ões'}`
                 : 'Faça um teste esta semana para participar.'}
             </p>
           </div>

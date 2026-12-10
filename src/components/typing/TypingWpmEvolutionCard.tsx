@@ -191,7 +191,7 @@ export function TypingWpmEvolutionCard({
             </div>
           </div>
           <p className="text-center text-[10px] text-neutral-400">
-            {data.totalSessions} sessão{data.totalSessions === 1 ? '' : 'ões'} confiáveis
+            {data.totalSessions} sess{data.totalSessions === 1 ? 'ão' : 'ões'} confiáveis
             consideradas
           </p>
         </div>

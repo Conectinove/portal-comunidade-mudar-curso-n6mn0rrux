@@ -285,8 +285,9 @@ export function TypingClassRankingCard({
           )}
 
           <p className="text-center text-[10px] text-neutral-400">
-            Turma {selectedTurma} · {totalSessions} sessão
-            {totalSessions === 1 ? '' : 'ões'} considerada{totalSessions === 1 ? '' : 's'}
+            Turma {selectedTurma} · {totalSessions} sess{totalSessions === 1 ? 'ão' : 'ões'}{' '}
+            considerada
+            {totalSessions === 1 ? '' : 's'}
           </p>
         </div>
       )}
