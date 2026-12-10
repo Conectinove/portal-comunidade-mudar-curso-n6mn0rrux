@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T01:16:49.493Z",
+  "generatedAt": "2026-12-10T01:44:46.368Z",
   "collections": [
     {
       "name": "users",
@@ -2747,6 +2747,18 @@
         {
           "name": "published",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_premium",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "premium_teaser",
+          "type": "text",
           "required": false,
           "system": false
         }

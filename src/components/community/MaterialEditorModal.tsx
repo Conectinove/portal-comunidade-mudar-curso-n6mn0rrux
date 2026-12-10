@@ -52,12 +52,20 @@ const TYPE_OPTIONS = [
  */
 export type MaterialEditorDraft = Omit<
   StudyMaterialAdminPayload,
-  'description' | 'external_url' | 'html_content' | 'published' | 'file'
+  | 'description'
+  | 'external_url'
+  | 'html_content'
+  | 'published'
+  | 'file'
+  | 'is_premium'
+  | 'premium_teaser'
 > & {
   description?: string
   external_url?: string
   html_content?: string
   published?: boolean
+  is_premium?: boolean
+  premium_teaser?: string
   file?: File | null
 }
 
@@ -69,6 +77,8 @@ const EMPTY_DRAFT: MaterialEditorDraft = {
   external_url: '',
   html_content: '',
   published: true,
+  is_premium: false,
+  premium_teaser: '',
   file: null,
 }
 
@@ -82,6 +92,8 @@ function draftFromRecord(rec: StudyMaterialRecord | null): MaterialEditorDraft {
     external_url: rec.external_url || '',
     html_content: rec.html_content || '',
     published: rec.published !== false,
+    is_premium: rec.is_premium === true,
+    premium_teaser: rec.premium_teaser || '',
     file: null,
   }
 }
@@ -302,6 +314,40 @@ export function MaterialEditorModal({
             />
             <span className="text-xs font-bold">Publicado (visível para alunos e visitantes)</span>
           </label>
+
+          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+            <input
+              type="checkbox"
+              checked={draft.is_premium === true}
+              onChange={(e) => set('is_premium', e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-amber-500"
+            />
+            <span className="space-y-0.5">
+              <span className="block text-xs font-black text-amber-900 dark:text-amber-200">
+                Exclusivo Premium 🔒
+              </span>
+              <span className="block text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
+                Membros comuns veem o cartão com cadeado e a chamada para virar Premium; só Premium,
+                Professor e Admin Master abrem o conteúdo.
+              </span>
+            </span>
+          </label>
+
+          {draft.is_premium && (
+            <div className="space-y-1.5">
+              <Label htmlFor="material-premium-teaser">Chamada exibida para não-premium</Label>
+              <Textarea
+                id="material-premium-teaser"
+                value={draft.premium_teaser}
+                onChange={(e) => set('premium_teaser', e.target.value)}
+                rows={2}
+                placeholder="Ex.: Guia completo com as 12 regras de ouro da crase — desbloqueie com o Plano Premium."
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Substitui a descrição no cartão bloqueado. Deixe vazio para usar a chamada padrão.
+              </p>
+            </div>
+          )}
         </div>
 
         <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">

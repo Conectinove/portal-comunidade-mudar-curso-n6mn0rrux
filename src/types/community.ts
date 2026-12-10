@@ -58,6 +58,8 @@ export type StudyMaterialRecord = RecordModel & {
   status?: 'ativo' | 'rascunho'
   html_content?: string
   published?: boolean
+  is_premium?: boolean
+  premium_teaser?: string
   lesson?: string
   expand?: {
     uploaded_by?: UserRecord

@@ -2,6 +2,8 @@
 // ?history=1&weeks=8 devolve também o histórico semanal (ISO) do usuário logado
 // a partir de xp_history (coleção legível por autenticados, mas agregamos aqui
 // para não depender de filtros de data no cliente).
+// ?days=30 muda a janela do XP do período (7/30/90 dias; padrão 7 = semana).
+// ?q=nome filtra o ranking por nome/usuário (busca da aba XP).
 // A coleção `users` tem regras list/view VAZIAS (só superusuário lê pelo
 // cliente), por isso o frontend busca o ranking por este hook: top por
 // xp_total + XP da semana (janela de 7 dias) agregado de xp_history.
@@ -20,12 +22,20 @@ routerAdd(
       const LIMIT = 50
       let wantsHistory = false
       let weeksCount = 8
+      let daysWindow = 7
+      let searchQ = ''
       try {
         wantsHistory = e.request.url.query().get('history') === '1'
         weeksCount = Math.min(
           Math.max(parseInt(e.request.url.query().get('weeks') || '8', 10) || 8, 1),
           26,
         )
+        daysWindow = Math.min(
+          Math.max(parseInt(e.request.url.query().get('days') || '7', 10) || 7, 1),
+          365,
+        )
+        searchQ = (e.request.url.query().get('q') || '').trim().toLowerCase()
+        if (searchQ.length > 64) searchQ = searchQ.slice(0, 64)
       } catch (_) {}
 
       // Garante que as coleções existem (findCollectionByNameOrId LANÇA quando não existe)
@@ -51,11 +61,11 @@ routerAdd(
         users = []
       }
 
-      // 2) XP da semana: soma de xp_history dos últimos 7 dias, por usuário
+      // 2) XP do período: soma de xp_history nos últimos `daysWindow` dias
       const weeklyByUser = {}
       if (xpColName) {
         try {
-          const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+          const since = new Date(Date.now() - daysWindow * 24 * 60 * 60 * 1000)
             .toISOString()
             .replace('T', ' ')
           const hist = $app.findRecordsByFilter(
@@ -78,14 +88,33 @@ routerAdd(
       const items = []
       let currentUserRank = null
       let currentUserWeekly = 0
-      for (let i = 0; i < users.length; i++) {
-        const u = users[i]
+      // Com busca, ampliamos a varredura para 500 usuários para achar pelo nome
+      const fetchLimit = searchQ ? 500 : LIMIT
+      let pool = users
+      if (searchQ) {
+        try {
+          pool = $app.findRecordsByFilter(
+            usersColName,
+            'disabled = false',
+            '-xp_total',
+            fetchLimit,
+            0,
+          )
+        } catch (errPool) {
+          console.log('xp-ranking search pool error: ' + errPool)
+          pool = users
+        }
+      }
+      for (let i = 0; i < pool.length; i++) {
+        const u = pool[i]
         const xpTotal = u.getInt('xp_total')
         const weekly = weeklyByUser[u.id] || 0
+        const uname = u.getString('name') || 'Aluno'
+        if (searchQ && uname.toLowerCase().indexOf(searchQ) === -1) continue
         const item = {
           id: u.id,
           position: i + 1,
-          name: u.getString('name') || 'Aluno',
+          name: uname,
           avatar: u.getString('avatar'),
           role: u.getString('role'),
           level: u.getInt('level'),
@@ -93,7 +122,9 @@ routerAdd(
           xp_total: xpTotal,
           xp_week: weekly,
         }
-        items.push(item)
+        // posição global baseada em XP total (ordenado por -xp_total); com busca,
+        // mantém a posição real mesmo filtrado
+        if (items.length < LIMIT) items.push(item)
         if (u.id === authId) {
           currentUserRank = i + 1
           currentUserWeekly = weekly
@@ -190,6 +221,8 @@ routerAdd(
           history: history,
           current_week_start: currentWeekStart,
           current_user: currentUser,
+          days: daysWindow,
+          q: searchQ,
         },
       })
     } catch (errTop) {

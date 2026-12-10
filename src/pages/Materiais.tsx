@@ -227,6 +227,11 @@ export default function Materiais() {
     }
   }
 
+  // Gate premium: só premium, professor e admin_master abrem o conteúdo de um
+  // material marcado como exclusivo. Membro comum vê o cartão com cadeado.
+  const canOpenMaterial = (m: StudyMaterialRecord) =>
+    !m.is_premium || permissions.canAccessPremiumLessons
+
   // Admin: merge local (sem refetch global) — mesmo padrão dos comentários/portais.
   const handleAdminChanged = (rec: StudyMaterialRecord, mode: 'create' | 'update' | 'delete') => {
     if (mode === 'delete') {
@@ -264,6 +269,12 @@ export default function Materiais() {
   }, [])
 
   const handleDownload = async (item: StudyMaterialRecord) => {
+    if (!canOpenMaterial(item)) {
+      toast.warning(
+        'Este material é exclusivo Premium. Conheça o Plano Premium em /curso/serpro para desbloqueá-lo.',
+      )
+      return
+    }
     void incrementMaterialDownload(item.id)
     setMaterials((prev) =>
       prev.map((m) =>
@@ -282,6 +293,12 @@ export default function Materiais() {
   }
 
   const handleOpenPreview = (item: StudyMaterialRecord) => {
+    if (!canOpenMaterial(item)) {
+      toast.warning(
+        'Este material é exclusivo Premium. Conheça o Plano Premium em /curso/serpro para desbloqueá-lo.',
+      )
+      return
+    }
     // A pré-visualização abre o modal para leitura do PDF sem baixar e sem incrementar contador
     setPreviewMaterial(item)
   }
@@ -713,6 +730,7 @@ export default function Materiais() {
               text: 'text-violet-700 dark:text-violet-300',
               badge: 'bg-violet-100 text-violet-700',
             }
+            const locked = item.is_premium && !permissions.canAccessPremiumLessons
 
             return (
               <Surface
@@ -741,6 +759,12 @@ export default function Materiais() {
                             ? '🎬 Embed'
                             : '🧩 HTML'}
                     </span>
+                    {item.is_premium && (
+                      <span className="flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 px-2 py-0.5 text-[10px] font-black text-amber-950 shadow-2xs">
+                        <Lock className="h-3 w-3" />
+                        Premium
+                      </span>
+                    )}
                     {canCreateContent && item.published === false && (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                         Oculto
@@ -752,10 +776,17 @@ export default function Materiais() {
                     {item.title}
                   </h3>
 
-                  {item.description && (
-                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-3">
-                      {item.description}
+                  {locked ? (
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-2">
+                      {item.premium_teaser ||
+                        'Conteúdo exclusivo para membros Premium. Torne-se Premium para desbloquear este material.'}
                     </p>
+                  ) : (
+                    item.description && (
+                      <p className="mt-2 text-xs leading-relaxed text-muted-foreground line-clamp-3">
+                        {item.description}
+                      </p>
+                    )
                   )}
                 </div>
 
@@ -766,30 +797,43 @@ export default function Materiais() {
                     <span>{item.downloads_count || 0} downloads</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    {/* Visualizar: PDF inline, Embed em iframe, HTML sandboxed */}
-                    {(item.type === 'PDF' || item.type === 'Embed' || item.type === 'HTML') && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleOpenPreview(item)}
-                        className="rounded-full text-xs font-bold border-violet-200 bg-white/80 hover:bg-violet-50 text-violet-700 dark:border-white/10 dark:bg-white/5 dark:text-violet-300 dark:hover:bg-white/10 h-8 px-2.5 transition"
-                        title="Ler PDF dentro do portal sem baixar"
-                      >
-                        <Eye className="mr-1 h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
-                        Visualizar
-                      </Button>
-                    )}
-
+                  {locked ? (
                     <Button
                       size="sm"
-                      onClick={() => handleDownload(item)}
-                      className="gradient-button rounded-full text-xs font-black shadow-xs h-8 px-3"
+                      asChild
+                      className="rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 text-xs font-black text-amber-950 shadow-xs h-8 px-3 hover:from-amber-500 hover:to-yellow-600"
                     >
-                      <Download className="mr-1.5 h-3.5 w-3.5" />
-                      Baixar
+                      <Link to="/curso/serpro">
+                        <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                        Virar Premium
+                      </Link>
                     </Button>
-                  </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      {/* Visualizar: PDF inline, Embed em iframe, HTML sandboxed */}
+                      {(item.type === 'PDF' || item.type === 'Embed' || item.type === 'HTML') && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleOpenPreview(item)}
+                          className="rounded-full text-xs font-bold border-violet-200 bg-white/80 hover:bg-violet-50 text-violet-700 dark:border-white/10 dark:bg-white/5 dark:text-violet-300 dark:hover:bg-white/10 h-8 px-2.5 transition"
+                          title="Ler PDF dentro do portal sem baixar"
+                        >
+                          <Eye className="mr-1 h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                          Visualizar
+                        </Button>
+                      )}
+
+                      <Button
+                        size="sm"
+                        onClick={() => handleDownload(item)}
+                        className="gradient-button rounded-full text-xs font-black shadow-xs h-8 px-3"
+                      >
+                        <Download className="mr-1.5 h-3.5 w-3.5" />
+                        Baixar
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </Surface>
             )

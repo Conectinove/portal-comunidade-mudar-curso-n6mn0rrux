@@ -15,6 +15,8 @@ export interface StudyMaterialAdminPayload {
   external_url?: string
   html_content?: string
   published?: boolean
+  is_premium?: boolean
+  premium_teaser?: string
 }
 
 export const isStudyMaterialAdmin = (role?: string | null): role is 'admin_master' | 'professor' =>
@@ -38,6 +40,9 @@ const buildFormData = (
   if (payload.external_url !== undefined) fd.append('external_url', payload.external_url ?? '')
   if (payload.html_content !== undefined) fd.append('html_content', payload.html_content ?? '')
   if (payload.published !== undefined) fd.append('published', String(payload.published))
+  if (payload.is_premium !== undefined) fd.append('is_premium', String(payload.is_premium))
+  if (payload.premium_teaser !== undefined)
+    fd.append('premium_teaser', payload.premium_teaser ?? '')
   if (payload.file instanceof File) fd.append('file', payload.file)
   return fd
 }

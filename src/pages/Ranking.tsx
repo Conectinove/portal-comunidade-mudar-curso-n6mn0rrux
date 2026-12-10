@@ -14,12 +14,14 @@ import {
   LoaderCircle,
   Medal,
   Radio,
+  Search,
   Sparkles,
   TrendingDown,
   TrendingUp,
   Trophy,
   UserCheck,
   Users,
+  X,
   Zap,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -27,6 +29,7 @@ import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { MemberAvatar, PageHeader, Surface } from '@/components/community/CommunityUI'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { StudentProfileHeader } from '@/components/community/StudentProfileHeader'
@@ -51,7 +54,16 @@ interface XpRankingPayload {
   current_user_weekly?: number
   history?: XpHistoryWeek[]
   current_week_start?: string | null
+  days?: number
+  q?: string
 }
+
+// Períodos do filtro da aba XP (hook aceita ?days=7|30|90)
+const XP_PERIODS = [
+  { days: 7, label: '7 dias' },
+  { days: 30, label: '30 dias' },
+  { days: 90, label: '90 dias' },
+] as const
 
 // Semana ISO do histórico de XP vindo do hook (?history=1)
 interface XpHistoryWeek {
@@ -109,6 +121,11 @@ export default function Ranking() {
   const [xpCurrentUserRank, setXpCurrentUserRank] = useState<number | null>(null)
   const [xpHistory, setXpHistory] = useState<XpHistoryWeek[]>([])
   const [xpLoading, setXpLoading] = useState(false)
+
+  // Filtros da aba XP (Frente 4): período (janela de dias) + busca por nome
+  const [xpDays, setXpDays] = useState<7 | 30 | 90>(7)
+  const [xpSearch, setXpSearch] = useState('')
+  const [xpSearchInput, setXpSearchInput] = useState('')
 
   // Dialog de visitante
   const [guestDialogOpen, setGuestDialogOpen] = useState(false)
@@ -183,7 +200,13 @@ export default function Ranking() {
         return
       }
       setXpLoading(true)
-      pb.send('/backend/v1/xp-ranking?history=1&weeks=8', {})
+      const xpParams = new URLSearchParams({
+        history: '1',
+        weeks: '8',
+        days: String(xpDays),
+      })
+      if (xpSearch.trim()) xpParams.set('q', xpSearch.trim())
+      pb.send(`/backend/v1/xp-ranking?${xpParams.toString()}`, {})
         .then((res: { data?: XpRankingPayload }) => {
           if (isCancelled) return
           const payload = res?.data
@@ -203,7 +226,7 @@ export default function Ranking() {
     return () => {
       isCancelled = true
     }
-  }, [dimension, period, subView])
+  }, [dimension, period, subView, xpDays, xpSearch])
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -461,6 +484,59 @@ export default function Ranking() {
           </Surface>
         ) : (
           <>
+            {/* Filtros da aba XP: período (7/30/90 dias) + busca por nome (Frente 4) */}
+            <Surface className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-xl border border-border/50 self-start">
+                {XP_PERIODS.map((p) => (
+                  <button
+                    key={p.days}
+                    onClick={() => setXpDays(p.days)}
+                    className={cn(
+                      'px-2.5 py-1 text-xs font-bold rounded-lg transition-all',
+                      xpDays === p.days
+                        ? 'bg-background text-foreground shadow-sm font-black text-emerald-700 dark:text-emerald-300'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  setXpSearch(xpSearchInput.trim())
+                }}
+              >
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={xpSearchInput}
+                    onChange={(e) => setXpSearchInput(e.target.value)}
+                    placeholder="Buscar aluno por nome…"
+                    aria-label="Buscar aluno no ranking por nome"
+                    className="h-8 w-48 rounded-xl pl-8 text-xs"
+                  />
+                </div>
+                {xpSearch && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-xs text-muted-foreground"
+                    onClick={() => {
+                      setXpSearchInput('')
+                      setXpSearch('')
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span className="sr-only">Limpar busca</span>
+                  </Button>
+                )}
+              </form>
+            </Surface>
+
             {/* Destaque do usuário logado */}
             {xpCurrentUser && xpCurrentUserRank === null && (
               <Surface className="p-4 flex items-center justify-between gap-4 border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30">
