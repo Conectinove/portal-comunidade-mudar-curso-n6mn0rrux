@@ -259,7 +259,7 @@ export default function StudentPortal() {
   // Modal Novo Lembrete
   const [reminderModalOpen, setReminderModalOpen] = useState(false)
   const [reminderTitle, setReminderTitle] = useState('')
-  const [reminderDateTime, setReminderDateTime] = useState(() => formatDateTimeBR(new Date()))
+  const [reminderDateTime, setReminderDateTime] = useState('') // Preenchida ao abrir o modal com a data real
   const [reminderChannel, setReminderChannel] = useState<'push' | 'email' | 'push_email'>(
     'push_email',
   )
@@ -1453,7 +1453,10 @@ export default function StudentPortal() {
                           </div>
                         </div>
                         <Button
-                          onClick={() => setReminderModalOpen(true)}
+                          onClick={() => {
+                            setReminderDateTime(formatDateTimeBR(new Date()))
+                            setReminderModalOpen(true)
+                          }}
                           className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-11 sm:h-9 shadow-sm shadow-violet-500/20"
                         >
                           <Plus className="mr-1.5 h-4 w-4" />

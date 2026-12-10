@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { getPublicCourseReviews, normalizeText } from '@/services/publicCourseReviews'
 
 export interface PublicInstructorData {
