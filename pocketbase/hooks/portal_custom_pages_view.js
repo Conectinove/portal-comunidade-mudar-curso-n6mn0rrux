@@ -4,18 +4,20 @@
 // quando o cliente marca `unique: true` (visitor id anônimo em localStorage no
 // lado do cliente), unique_visitors (+1). Escrita direta na coleção NÃO é
 // pública: apenas este hook (contexto servidor) altera os contadores.
-routerAdd('POST', '/backend/v1/portal-custom-pages/{id}/view', (c) => {
+routerAdd('POST', '/backend/v1/portal-custom-pages/{id}/view', (e) => {
   try {
-    const id = String(c.request.pathValue('id') || '').trim()
+    const id = String(e.request.pathValue('id') || '').trim()
     if (!id) {
-      return c.json(400, { success: false, error: 'id da página obrigatório' })
+      e.next()
+      return e.json(400, { success: false, error: 'id da página obrigatório' })
     }
 
     let page = null
     try {
       page = $app.findRecordById('portal_custom_pages', id)
     } catch {
-      return c.json(404, { success: false, error: 'página não encontrada' })
+      e.next()
+      return e.json(404, { success: false, error: 'página não encontrada' })
     }
 
     // Apenas páginas publicadas (ou agendadas cuja hora já chegou) contam view.
@@ -30,10 +32,11 @@ routerAdd('POST', '/backend/v1/portal-custom-pages/{id}/view', (c) => {
       }
     }
     if (!isPublic) {
-      return c.json(403, { success: false, error: 'página não está publicada' })
+      e.next()
+      return e.json(403, { success: false, error: 'página não está publicada' })
     }
 
-    const body = (c.requestInfo() && c.requestInfo().body) || {}
+    const body = (e.requestInfo() && e.requestInfo().body) || {}
     const countsUnique = body.unique === true
 
     const rec = $app.findRecordById('portal_custom_pages', id)
@@ -44,13 +47,15 @@ routerAdd('POST', '/backend/v1/portal-custom-pages/{id}/view', (c) => {
     rec.set('last_viewed_at', new Date().toISOString().replace('T', ' '))
     $app.save(rec)
 
-    return c.json(200, {
+    e.next()
+    return e.json(200, {
       success: true,
       views: Number(rec.get('views') || 0),
       unique_visitors: Number(rec.get('unique_visitors') || 0),
     })
   } catch (err) {
     console.error('[portal-custom-pages-view] Erro:', err)
-    return c.json(500, { success: false, error: String(err) })
+    e.next()
+    return e.json(500, { success: false, error: String(err) })
   }
 })

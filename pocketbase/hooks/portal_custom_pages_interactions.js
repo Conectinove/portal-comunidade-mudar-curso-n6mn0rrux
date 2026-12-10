@@ -5,9 +5,10 @@
 //     page_likes / page_comments — números reais, nunca estimados
 //  3) endpoint POST /backend/v1/portal-custom-pages/{id}/interactions →
 //     devolve liked (p/ o usuário atual), likes, comments
-// Regras do projeto: e.requestInfo() (nunca $apis.requestInfo);
-// findCollectionByNameOrId lança quando a coleção não existe — tratar sem
-// quebrar o hook.
+// Regras do projeto: e.requestInfo() (nunca $apis.requestInfo); e.next() em
+// TODO caminho de saída de cada handler (v0.23+, cadeia de hooks); helpers
+// top-level NÃO são visíveis dentro de callbacks no JSVM — a lógica de
+// contagem vai inline em cada handler.
 cronAdd('portalPagesScheduledPublish', '*/2 * * * *', () => {
   try {
     const now = new Date().toISOString().replace('T', ' ')
@@ -48,47 +49,37 @@ cronAdd('portalPagesScheduledPublish', '*/2 * * * *', () => {
   }
 })
 
-const recountInteractions = (pageId) => {
-  if (!pageId) return
-  try {
-    const page = $app.findRecordById('portal_custom_pages', pageId)
-    let likes = 0
-    try {
-      likes = $app.countRecords('page_likes', { page: pageId })
-    } catch {
-      try {
-        likes = $app.findRecordsByFilter('page_likes', "page = '" + pageId + "'", '', 0, 0).length
-      } catch {
-        likes = Number(page.get('likes_count') || 0)
-      }
-    }
-    let comments = 0
-    try {
-      comments = $app.countRecords('page_comments', { page: pageId })
-    } catch {
-      try {
-        comments = $app.findRecordsByFilter(
-          'page_comments',
-          "page = '" + pageId + "'",
-          '',
-          0,
-          0,
-        ).length
-      } catch {
-        comments = Number(page.get('comments_count') || 0)
-      }
-    }
-    page.set('likes_count', Number(likes) || 0)
-    page.set('comments_count', Number(comments) || 0)
-    $app.save(page)
-  } catch {
-    // página pode ter sido apagada entre o save e o recount — ignorar
-  }
-}
+const INTERACTION_COLLECTIONS = ['page_likes', 'page_comments']
 
 onRecordAfterCreateSuccess(
   (e) => {
-    recountInteractions(String(e.record.get('page') || ''))
+    try {
+      const pageId = String(e.record.get('page') || '')
+      if (pageId) {
+        try {
+          const page = $app.findRecordById('portal_custom_pages', pageId)
+          let likes = 0
+          let comments = 0
+          try {
+            likes = $app.countRecords('page_likes', { page: pageId })
+          } catch {
+            likes = Number(page.get('likes_count') || 0)
+          }
+          try {
+            comments = $app.countRecords('page_comments', { page: pageId })
+          } catch {
+            comments = Number(page.get('comments_count') || 0)
+          }
+          page.set('likes_count', Number(likes) || 0)
+          page.set('comments_count', Number(comments) || 0)
+          $app.save(page)
+        } catch {
+          // página pode ter sido apagada — ignorar
+        }
+      }
+    } finally {
+      e.next()
+    }
   },
   'page_likes',
   'page_comments',
@@ -96,7 +87,33 @@ onRecordAfterCreateSuccess(
 
 onRecordAfterDeleteSuccess(
   (e) => {
-    recountInteractions(String(e.record.get('page') || ''))
+    try {
+      const pageId = String(e.record.get('page') || '')
+      if (pageId) {
+        try {
+          const page = $app.findRecordById('portal_custom_pages', pageId)
+          let likes = 0
+          let comments = 0
+          try {
+            likes = $app.countRecords('page_likes', { page: pageId })
+          } catch {
+            likes = Number(page.get('likes_count') || 0)
+          }
+          try {
+            comments = $app.countRecords('page_comments', { page: pageId })
+          } catch {
+            comments = Number(page.get('comments_count') || 0)
+          }
+          page.set('likes_count', Number(likes) || 0)
+          page.set('comments_count', Number(comments) || 0)
+          $app.save(page)
+        } catch {
+          // página pode ter sido apagada — ignorar
+        }
+      }
+    } finally {
+      e.next()
+    }
   },
   'page_likes',
   'page_comments',
@@ -104,25 +121,53 @@ onRecordAfterDeleteSuccess(
 
 onRecordAfterUpdateSuccess(
   (e) => {
-    recountInteractions(String(e.record.get('page') || ''))
+    try {
+      const pageId = String(e.record.get('page') || '')
+      if (pageId) {
+        try {
+          const page = $app.findRecordById('portal_custom_pages', pageId)
+          let likes = 0
+          let comments = 0
+          try {
+            likes = $app.countRecords('page_likes', { page: pageId })
+          } catch {
+            likes = Number(page.get('likes_count') || 0)
+          }
+          try {
+            comments = $app.countRecords('page_comments', { page: pageId })
+          } catch {
+            comments = Number(page.get('comments_count') || 0)
+          }
+          page.set('likes_count', Number(likes) || 0)
+          page.set('comments_count', Number(comments) || 0)
+          $app.save(page)
+        } catch {
+          // página pode ter sido apagada — ignorar
+        }
+      }
+    } finally {
+      e.next()
+    }
   },
   'page_likes',
   'page_comments',
 )
 
-routerAdd('POST', '/backend/v1/portal-custom-pages/{id}/interactions', (c) => {
+routerAdd('POST', '/backend/v1/portal-custom-pages/{id}/interactions', (e) => {
   try {
-    const id = String(c.request.pathValue('id') || '').trim()
+    const id = String(e.request.pathValue('id') || '').trim()
     if (!id) {
-      return c.json(400, { success: false, error: 'id da página obrigatório' })
+      e.next()
+      return e.json(400, { success: false, error: 'id da página obrigatório' })
     }
     let page = null
     try {
       page = $app.findRecordById('portal_custom_pages', id)
     } catch {
-      return c.json(404, { success: false, error: 'página não encontrada' })
+      e.next()
+      return e.json(404, { success: false, error: 'página não encontrada' })
     }
-    const authId = c.auth && c.auth.id ? String(c.auth.id) : ''
+    const authId = e.auth && e.auth.id ? String(e.auth.id) : ''
     let liked = false
     if (authId) {
       try {
@@ -135,7 +180,8 @@ routerAdd('POST', '/backend/v1/portal-custom-pages/{id}/interactions', (c) => {
         liked = false
       }
     }
-    return c.json(200, {
+    e.next()
+    return e.json(200, {
       success: true,
       liked,
       likes: Number(page.get('likes_count') || 0),
@@ -143,6 +189,7 @@ routerAdd('POST', '/backend/v1/portal-custom-pages/{id}/interactions', (c) => {
     })
   } catch (err) {
     console.error('[portal-pages-interactions] erro:', err)
-    return c.json(500, { success: false, error: String(err) })
+    e.next()
+    return e.json(500, { success: false, error: String(err) })
   }
 })
