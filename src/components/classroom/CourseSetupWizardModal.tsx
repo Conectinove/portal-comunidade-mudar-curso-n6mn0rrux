@@ -76,6 +76,10 @@ export interface CourseSetupWizardModalProps {
   onSaved?: (course: CourseRecord) => void
   /** Quem pode criar conteúdo vê os controles de IA por seção (padrão: detectado do usuário logado). */
   canUseAi?: boolean
+  /** Etapa inicial (ex.: 3 quando aberto pelo botão Editar da lista de landings). */
+  initialStep?: 1 | 2 | 3
+  /** Registro de landing_pages a pré-carregar (modo edição da lista de landings salvos). */
+  initialLanding?: LandingPageRecord | null
 }
 
 const TRACK_PRESETS = [
@@ -111,16 +115,19 @@ const TRACK_PRESETS = [
 
 export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   open,
-  courseSlug = 'microsoft-word',
+  courseSlug,
   courseId,
   initialCourse,
   onClose,
   onSaved,
   canUseAi,
+  initialStep,
+  initialLanding,
 }) => {
   const { user } = useAuth()
   const canAi = canUseAi ?? canCreateContent(user?.role)
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1)
+  // Quando aberto pelo botão Editar da lista de landings salvos, começa na etapa 3.
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(initialStep ?? 1)
   const [isLoading, setIsLoading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [stepError, setStepError] = useState<string | null>(null)
@@ -280,10 +287,13 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   const [magicBlocks, setMagicBlocks] = useState<MagicAuthorBlock[]>([])
 
   // Rascunho REAL da landing (coleção landing_pages, vinculada ao curso)
-  const [savedLandingId, setSavedLandingId] = useState<string | null>(null)
-  const [savedLandingSlug, setSavedLandingSlug] = useState<string | null>(null)
+  // Pré-carga do modo edição (botão Editar da lista de landings salvos).
+  const [savedLandingId, setSavedLandingId] = useState<string | null>(initialLanding?.id ?? null)
+  const [savedLandingSlug, setSavedLandingSlug] = useState<string | null>(
+    initialLanding?.slug ?? null,
+  )
   const [savedLandingStatus, setSavedLandingStatus] = useState<'rascunho' | 'publicada' | null>(
-    null,
+    initialLanding?.status ?? null,
   )
   const [isSavingLanding, setIsSavingLanding] = useState(false)
 
@@ -336,6 +346,58 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
       setIsLoading(true)
       try {
         const effectiveSlug = slug || courseSlug || 'microsoft-word'
+
+        // Modo edição pela lista de landings salvos: preenche a etapa 3 com o
+        // registro clicado (sem depender de buscar por slug/curso).
+        if (initialLanding) {
+          if (isMounted) {
+            // Upsert no MESMO registro clicado na lista de landings
+            setSavedLandingId(initialLanding.id)
+            setSavedLandingSlug(initialLanding.slug)
+            setSavedLandingStatus(initialLanding.status)
+            const lpCfg = initialLanding.config
+            if (lpCfg) {
+              if (lpCfg.hero?.headline) setLandingHeroTitle(stripMarkdown(lpCfg.hero.headline))
+              if (lpCfg.hero?.subheadline)
+                setLandingHeroSubtitle(stripMarkdown(lpCfg.hero.subheadline))
+              if (lpCfg.hero?.cta_text) setLandingCtaText(stripMarkdown(lpCfg.hero.cta_text))
+              if (lpCfg.pagamento?.price_display)
+                setLandingPriceDisplay(stripMarkdown(lpCfg.pagamento.price_display))
+              if (Array.isArray(lpCfg.visual?.benefits) && lpCfg.visual.benefits.length > 0) {
+                setLandingHighlights(
+                  lpCfg.visual.benefits.map((b) => stripMarkdown(b.title)).filter(Boolean),
+                )
+              }
+              if (lpCfg.leads) {
+                if (typeof lpCfg.visual?.show_form === 'boolean') {
+                  setFormEnabled(lpCfg.visual.show_form)
+                }
+                if (lpCfg.leads.form_title) setFormTitle(lpCfg.leads.form_title)
+                if (lpCfg.leads.form_subtitle) setFormDesc(stripMarkdown(lpCfg.leads.form_subtitle))
+                if (lpCfg.leads.button_text) setFormButtonText(lpCfg.leads.button_text)
+              }
+            }
+            if (initialLanding.curso_id) {
+              setResolvedCourseId(initialLanding.curso_id)
+              // Preenche título/slug/descrição do curso (etapa 1) para o Salvar
+              // da etapa 3 não sobrescrever o curso com campos vazios.
+              try {
+                const courseRec = await pb
+                  .collection('courses')
+                  .getOne<CourseRecord>(initialLanding.curso_id, { requestKey: null })
+                if (isMounted) {
+                  setTitle(courseRec.title || '')
+                  if (!isSlugLocked && courseRec.slug) setSlug(courseRec.slug)
+                  setDescription(courseRec.description || '')
+                }
+              } catch {
+                /* curso indisponível: etapa 3 ainda é editável */
+              }
+            }
+          }
+          setIsLoading(false)
+          return
+        }
 
         // 1. Buscar curso na tabela courses
         let courseRec: CourseRecord | null = initialCourse || null
@@ -597,10 +659,11 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   const handleSave = async (publish = false) => {
     try {
       setIsSaving(true)
-      // Slug fixo (microsoft-word) quando o modal é aberto com courseSlug (modal de aula)
+      // Slug fixo quando o modal é aberto com courseSlug (ex.: modal de aula);
+      // no modo edição pela lista de landings, mantém o slug do registro.
       const effectiveSlug = isSlugLocked
         ? courseSlug
-        : slugifyTitle(slug.trim()) || slugifyTitle(title) || courseSlug
+        : slugifyTitle(slug.trim()) || slugifyTitle(title) || initialLanding?.slug || ''
 
       // 1. Atualizar ou criar registro em `courses`
       let courseRecord: CourseRecord | null = null

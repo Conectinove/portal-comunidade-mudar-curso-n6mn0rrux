@@ -7,6 +7,7 @@ import {
 } from '@/services/landingPages'
 import type { LandingPageRecord } from '@/types/landingPages'
 import { LandingPageBuilderModal } from '@/components/landing/LandingPageBuilderModal'
+import { CourseSetupWizardModal } from '@/components/classroom/CourseSetupWizardModal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -45,6 +46,9 @@ export function AdminLandingPagesTab() {
   const [activeSubTab, setActiveSubTab] = useState<
     'paginas' | 'leads' | 'gerador_ia' | 'analytics' | 'otimizador_ia' | 'versoes' | 'incorporar'
   >('paginas')
+  // Modo edição via wizard de curso (etapa 3 — construtor de landing do curso)
+  const [wizardOpen, setWizardOpen] = useState(false)
+  const [wizardLanding, setWizardLanding] = useState<LandingPageRecord | null>(null)
 
   const loadPages = async () => {
     try {
@@ -71,6 +75,20 @@ export function AdminLandingPagesTab() {
   const handleEdit = (lp: LandingPageRecord) => {
     setEditingLanding(lp)
     setBuilderOpen(true)
+  }
+
+  // Rascunho vinculado a curso: abre o construtor da etapa 3 do wizard de curso
+  // pré-carregado com o registro clicado (upsert no mesmo landing_pages).
+  const handleEditInWizard = (lp: LandingPageRecord) => {
+    if (!lp.curso_id) {
+      toast.error('Este rascunho não está vinculado a um curso.', {
+        description:
+          'Somente landings criadas pelo wizard de curso (com curso vinculado) podem ser editadas aqui.',
+      })
+      return
+    }
+    setWizardLanding(lp)
+    setWizardOpen(true)
   }
 
   const handleDelete = async (id: string, nome: string) => {
@@ -494,8 +512,14 @@ export function AdminLandingPagesTab() {
                             <span className="text-[11px] text-slate-500">taxa</span>
                           </div>
 
-                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-600 text-white shadow-xs">
-                            Publicada
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold shadow-xs ${
+                              lp.status === 'publicada'
+                                ? 'bg-purple-600 text-white'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {lp.status === 'publicada' ? 'Publicada' : 'Rascunho'}
                           </span>
                         </div>
 
@@ -528,6 +552,18 @@ export function AdminLandingPagesTab() {
                           >
                             <Edit className="w-4 h-4" />
                           </button>
+
+                          {lp.status === 'rascunho' && (
+                            <button
+                              type="button"
+                              onClick={() => handleEditInWizard(lp)}
+                              className="inline-flex items-center gap-1 px-2.5 h-8 text-xs font-bold text-purple-700 hover:text-purple-800 hover:bg-purple-50 border border-purple-200 rounded-lg transition-colors"
+                              title="Editar no construtor da etapa 3 do wizard de curso"
+                            >
+                              <Settings className="w-3.5 h-3.5" />
+                              Editar no Wizard
+                            </button>
+                          )}
 
                           <button
                             type="button"
@@ -571,6 +607,19 @@ export function AdminLandingPagesTab() {
             initialLanding={editingLanding}
             initialModoRender={builderInitialModo}
             onSaved={() => {
+              void loadPages()
+            }}
+          />
+
+          {/* Wizard de curso (etapa 3) aberto pelo botão Editar de rascunhos */}
+          <CourseSetupWizardModal
+            open={wizardOpen}
+            courseId={wizardLanding?.curso_id || undefined}
+            initialStep={3}
+            initialLanding={wizardLanding}
+            onClose={() => {
+              setWizardOpen(false)
+              setWizardLanding(null)
               void loadPages()
             }}
           />
