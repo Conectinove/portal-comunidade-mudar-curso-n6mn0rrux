@@ -20,8 +20,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { EmptyState } from '@/components/design/PortalPrimitives'
 import { Download } from 'lucide-react'
 import { exportStudentsCsv, fetchInstructorMetrics } from '@/services/instructorMetrics'
-import type { InstructorCourseMetrics } from '@/services/instructorMetrics'
+import type { InstructorCourseMetrics, InstructorReviewStats } from '@/services/instructorMetrics'
 import { formatBRL } from '@/lib/utils'
+import { ReviewStatsSection } from '@/components/ratings/ReviewStatsSection'
 
 function formatBRLSafe(v: number): string {
   try {
@@ -45,6 +46,7 @@ export default function InstructorMetricsPanel() {
     reviews_avg: 0,
     lessons: 0,
   })
+  const [reviewStats, setReviewStats] = useState<InstructorReviewStats | null>(null)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
   const load = useCallback(async () => {
@@ -56,6 +58,8 @@ export default function InstructorMetricsPanel() {
       if (res.success && res.courses) {
         setCourses(res.courses)
         if (res.totals) setTotals(res.totals)
+        // Frente 2 — estatísticas de avaliações do instrutor
+        setReviewStats(res.review_stats || null)
       } else {
         setErrorMsg(res.message || 'Não foi possível carregar as métricas agora.')
       }
@@ -201,6 +205,9 @@ export default function InstructorMetricsPanel() {
               </Card>
             ))}
           </div>
+
+          {/* Frente 2 — estatísticas de avaliações do instrutor */}
+          <ReviewStatsSection stats={reviewStats} />
 
           {/* Cards por curso */}
           <div className="space-y-3">

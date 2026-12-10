@@ -17,6 +17,27 @@ export interface InstructorCourseMetrics {
   reviews_avg: number
   lessons: number
   students_list: InstructorStudentRow[]
+  reviews_answered?: number
+  reviews_latest?: InstructorReviewComment[]
+}
+
+export interface InstructorReviewComment {
+  course_id: string
+  course_title: string
+  author: string
+  rating: number
+  comment: string
+  instructor_reply: string
+  created: string
+}
+
+/** Frente 2 — estatísticas de avaliações do instrutor (retorno do hook). */
+export interface InstructorReviewStats {
+  total: number
+  average: number
+  distribution: { 5: number; 4: number; 3: number; 2: number; 1: number }
+  answered: number
+  latest_comments: InstructorReviewComment[]
 }
 
 export interface InstructorMetricsResponse {
@@ -30,6 +51,7 @@ export interface InstructorMetricsResponse {
     reviews_avg: number
     lessons: number
   }
+  review_stats?: InstructorReviewStats
   courses?: InstructorCourseMetrics[]
   message?: string
 }

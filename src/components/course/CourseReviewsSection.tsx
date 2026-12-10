@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Star, Loader2, LogIn } from 'lucide-react'
+import { Star, Loader2, LogIn, ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
+import { toast as sonnerToast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -13,10 +14,12 @@ import { isMasterAdmin } from '@/lib/roles'
 import {
   getCourseReviewsSummary,
   submitCourseReview,
+  updateCourseReview,
   type CourseReviewsSummary,
   type CourseReviewWithReply,
 } from '@/services/courseReviewsService'
 import { InstructorReplyDisplay, InstructorReplyForm } from '@/components/ratings/ReviewReplyBox'
+import { MyReviewActions, MyReviewEditForm } from '@/components/ratings/MyReviewActions'
 
 function Stars({ value, className = '' }: { value: number; className?: string }) {
   return (
@@ -61,6 +64,9 @@ export function CourseReviewsSection({
   const [myRating, setMyRating] = useState(0)
   const [myComment, setMyComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [sortOrder, setSortOrder] = useState<'recent' | 'oldest'>('recent')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -111,6 +117,59 @@ export function CourseReviewsSection({
 
   const average = summary?.average || 0
   const total = summary?.total || 0
+  const myReview = summary?.userReview || null
+  // Frente 1 — a avaliação do próprio usuário logado (campo de autor é `user`).
+  const myReviewId = myReview?.id || null
+
+  // Frente 1 — após excluir (feita dentro de MyReviewActions, com diálogo de
+  // confirmação), refresca o agregado e limpa o formulário do próprio autor.
+  const refreshSummary = async () => {
+    try {
+      const fresh = await getCourseReviewsSummary(courseId, userId)
+      setSummary(fresh)
+      if (!fresh.userReview) {
+        setMyRating(0)
+        setMyComment('')
+      } else {
+        setMyRating(fresh.userReview.rating)
+        setMyComment(fresh.userReview.comment || '')
+      }
+    } catch {
+      sonnerToast.error('Não foi possível recarregar as avaliações.')
+    }
+  }
+
+  // Frente 4 — ordenação "Mais recentes" (default) / "Mais antigas" por created.
+  const sortedReviews = useMemo(() => {
+    const list = [...(summary?.reviews || [])]
+    list.sort((a, b) => {
+      const ta = new Date(a.created || 0).getTime()
+      const tb = new Date(b.created || 0).getTime()
+      return sortOrder === 'recent' ? tb - ta : ta - tb
+    })
+    return list
+  }, [summary?.reviews, sortOrder])
+
+  // Frente 1 — salvar a edição da própria avaliação (nota + comentário).
+  const handleSaveEdit = async (reviewId: string, next: { rating: number; comment: string }) => {
+    setSavingEdit(true)
+    try {
+      await updateCourseReview({
+        reviewId,
+        rating: next.rating,
+        comment: next.comment,
+        userName,
+      })
+      const fresh = await getCourseReviewsSummary(courseId, userId)
+      setSummary(fresh)
+      sonnerToast.success('Avaliação atualizada')
+      setEditingId(null)
+    } catch (err: any) {
+      sonnerToast.error(err?.message || 'Não foi possível atualizar sua avaliação.')
+    } finally {
+      setSavingEdit(false)
+    }
+  }
 
   return (
     <section className="mt-8" aria-label="Avaliações do curso">
@@ -156,10 +215,39 @@ export function CourseReviewsSection({
             </CardContent>
           </Card>
 
+          {/* Frente 4 — ordenação Mais recentes / Mais antigas */}
+          {sortedReviews.length > 1 && (
+            <div className="mt-3 flex items-center gap-2 text-xs">
+              <span className="font-semibold text-muted-foreground">Ordenar:</span>
+              <Button
+                type="button"
+                variant={sortOrder === 'recent' ? 'secondary' : 'ghost'}
+                size="sm"
+                className="h-7 px-2.5"
+                aria-pressed={sortOrder === 'recent'}
+                onClick={() => setSortOrder('recent')}
+              >
+                <ArrowDownWideNarrow className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                Mais recentes
+              </Button>
+              <Button
+                type="button"
+                variant={sortOrder === 'oldest' ? 'secondary' : 'ghost'}
+                size="sm"
+                className="h-7 px-2.5"
+                aria-pressed={sortOrder === 'oldest'}
+                onClick={() => setSortOrder('oldest')}
+              >
+                <ArrowUpNarrowWide className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                Mais antigas
+              </Button>
+            </div>
+          )}
+
           {/* Comentários dos alunos */}
-          {(summary?.reviews || []).length > 0 && (
+          {sortedReviews.length > 0 && (
             <div className="mt-4 space-y-3">
-              {summary!.reviews.map((r) => {
+              {sortedReviews.map((r) => {
                 const author: any = (r as any).expand?.user
                 const name = author?.name || (r as any).user_name || 'Aluno'
                 const initials = name
@@ -196,6 +284,32 @@ export function CourseReviewsSection({
                       )}
                       {(r as any).instructor_reply && (
                         <InstructorReplyDisplay reply={(r as any).instructor_reply} />
+                      )}
+                      {editingId === r.id ? (
+                        <MyReviewEditForm
+                          initialRating={r.rating}
+                          initialComment={r.comment || ''}
+                          saving={savingEdit}
+                          onCancel={() => setEditingId(null)}
+                          onSave={(next) => void handleSaveEdit(r.id, next)}
+                        />
+                      ) : null}
+                      {r.id === myReviewId && (
+                        <MyReviewActions
+                          reviewId={r.id}
+                          courseId={courseId}
+                          editing={editingId === r.id}
+                          onEdit={() => setEditingId(editingId === r.id ? null : r.id)}
+                          onChanged={(next) => {
+                            if (next === null) {
+                              // Excluir: componente interno já mostrou a confirmação
+                              // e chama deleteCourseReview; aqui só refresca o agregado.
+                              void refreshSummary()
+                            } else {
+                              void handleSaveEdit(r.id, next)
+                            }
+                          }}
+                        />
                       )}
                       {canReply && (
                         <InstructorReplyForm
@@ -265,7 +379,7 @@ export function CourseReviewsSection({
                   className="gap-2"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {summary?.userReview ? 'Atualizar avaliação' : 'Enviar avaliação'}
+                  {myReview ? 'Atualizar avaliação' : 'Enviar avaliação'}
                 </Button>
               </CardContent>
             </Card>

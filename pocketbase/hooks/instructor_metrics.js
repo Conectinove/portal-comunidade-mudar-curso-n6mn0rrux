@@ -34,6 +34,10 @@ routerAdd(
     let totalReviews = 0
     let reviewSum = 0
     let totalLessons = 0
+    // Frente 2 — estatísticas de avaliações por nota
+    const ratingDist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+    let answeredCount = 0
+    const latestComments = []
 
     for (const course of courses) {
       const courseId = course.id
@@ -42,6 +46,7 @@ routerAdd(
       let reviews = 0
       let revSum = 0
       let lessons = 0
+      let courseAnswered = 0
 
       // Alunos matriculados (enrollments, payment_status paga ou pendente — conta todas)
       let enrollmentRecords = []
@@ -93,19 +98,48 @@ routerAdd(
       } catch (_) {}
 
       // Avaliações
+      let courseReviewRecords = []
       try {
-        const revs = $app.findRecordsByFilter(
+        courseReviewRecords = $app.findRecordsByFilter(
           'course_reviews',
           'course = "' + courseId + '"',
           '-created',
           500,
           0,
         )
-        for (const r of revs) {
-          const rating = Number(r.get('rating')) || 0
+        for (const r of courseReviewRecords) {
+          const rating = Math.min(5, Math.max(1, Math.round(Number(r.get('rating')) || 0)))
           if (rating > 0) {
             reviews++
             revSum += rating
+            ratingDist[rating] = (ratingDist[rating] || 0) + 1
+          }
+          const reply = r.getString('instructor_reply') || ''
+          if (reply.trim() !== '') {
+            answeredCount++
+            courseAnswered++
+          }
+          const comment = r.getString('comment') || ''
+          if (comment.trim() !== '') {
+            // autor da avaliação (nome salvo ou lookup em users)
+            let authorName = r.getString('user_name') || ''
+            if (!authorName) {
+              try {
+                const au = $app.findRecordById('users', r.getString('user'))
+                authorName = au.getString('name') || au.getString('username') || 'Aluno'
+              } catch (_) {
+                authorName = 'Aluno'
+              }
+            }
+            latestComments.push({
+              course_id: courseId,
+              course_title: course.getString('title') || 'Curso',
+              author: authorName,
+              rating: rating,
+              comment: comment.slice(0, 300),
+              instructor_reply: reply,
+              created: r.getString('created'),
+            })
           }
         }
       } catch (_) {}
@@ -132,6 +166,11 @@ routerAdd(
         reviews_avg: reviews > 0 ? Math.round((revSum / reviews) * 10) / 10 : 0,
         lessons: lessons,
         students_list: studentList,
+        // Frente 2 — resumo de avaliações do curso
+        reviews_avg_all: reviews > 0 ? Math.round((revSum / reviews) * 100) / 100 : 0,
+        reviews_answered: Math.min(courseAnswered, reviews),
+        reviews_answered_total: reviews,
+        reviews_latest: latestComments.filter((c) => c.course_id === courseId).slice(0, 3),
       })
 
       totalStudents += students
@@ -151,6 +190,22 @@ routerAdd(
         reviews_count: totalReviews,
         reviews_avg: totalReviews > 0 ? Math.round((reviewSum / totalReviews) * 10) / 10 : 0,
         lessons: totalLessons,
+      },
+      // Frente 2 — estatísticas de avaliações do instrutor
+      review_stats: {
+        total: totalReviews,
+        average: totalReviews > 0 ? Math.round((reviewSum / totalReviews) * 100) / 100 : 0,
+        distribution: {
+          5: ratingDist[5] || 0,
+          4: ratingDist[4] || 0,
+          3: ratingDist[3] || 0,
+          2: ratingDist[2] || 0,
+          1: ratingDist[1] || 0,
+        },
+        answered: answeredCount > totalReviews ? totalReviews : answeredCount,
+        latest_comments: latestComments
+          .sort((a, b) => (a.created < b.created ? 1 : -1))
+          .slice(0, 10),
       },
       courses: metrics,
     })

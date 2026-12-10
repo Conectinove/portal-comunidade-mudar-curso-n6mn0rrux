@@ -215,6 +215,31 @@ export async function submitCourseReview(params: {
 }
 
 /**
+ * Atualiza nota e/ou comentário da avaliação do próprio autor (as regras da
+ * coleção course_reviews permitem update pelo record owner — user = auth.id).
+ * Recalcula a média agregada do curso depois de salvar.
+ */
+export async function updateCourseReview(params: {
+  reviewId: string
+  rating: number
+  comment?: string
+  userName?: string
+}): Promise<CourseReviewRecord> {
+  const cleanRating = Math.min(5, Math.max(1, Math.round(params.rating)))
+  const data: Record<string, unknown> = {
+    rating: cleanRating,
+    comment: params.comment?.trim() || '',
+  }
+  if (params.userName) data.user_name = params.userName
+
+  const result = await pb
+    .collection('course_reviews')
+    .update<CourseReviewRecord>(params.reviewId, data, { requestKey: null })
+  void syncCourseAverageRating(result.course)
+  return result
+}
+
+/**
  * Exclui uma avaliação e sincroniza a média agregada do curso.
  */
 export async function deleteCourseReview(reviewId: string, courseId: string): Promise<boolean> {

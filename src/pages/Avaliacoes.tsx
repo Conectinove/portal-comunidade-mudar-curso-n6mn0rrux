@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Star, Search, BookOpen, MessageSquareQuote, ChevronDown, ArrowRight } from 'lucide-react'
+import {
+  Star,
+  Search,
+  BookOpen,
+  MessageSquareQuote,
+  ChevronDown,
+  ArrowRight,
+  Clock,
+  CalendarClock,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -20,7 +29,7 @@ import {
 } from '@/services/publicCourseReviews'
 import { instructorSlug } from '@/services/publicInstructorProfile'
 
-type SortMode = 'rating' | 'count'
+type SortMode = 'rating' | 'count' | 'recent' | 'oldest'
 type RatingFilter = 'all' | '4.5' | '4' | '3'
 const RATING_FILTERS: { id: RatingFilter; label: string; min: number }[] = [
   { id: 'all', label: 'Todas', min: 0 },
@@ -103,8 +112,19 @@ export default function AvaliacoesPage() {
     const sorted = [...filtered]
     if (sort === 'rating') {
       sorted.sort((a, b) => b.average - a.average || b.total - a.total)
-    } else {
+    } else if (sort === 'count') {
       sorted.sort((a, b) => b.total - a.total || b.average - a.average)
+    } else if (sort === 'recent' || sort === 'oldest') {
+      // Frente 4 — por data: usa a avaliação mais recente/antiga de cada curso.
+      const ts = (c: PublicCourseWithReviews) =>
+        c.reviews.reduce((acc, r) => {
+          const t = new Date(r.created || 0).getTime()
+          if (!acc) return t
+          return sort === 'recent' ? Math.max(acc, t) : Math.min(acc, t)
+        }, 0)
+      sorted.sort((a, b) =>
+        sort === 'recent' ? ts(b) - ts(a) || b.total - a.total : ts(a) - ts(b) || b.total - a.total,
+      )
     }
     return sorted
   }, [state.courses, query, sort, ratingFilter, instructorFilter])
@@ -196,6 +216,25 @@ export default function AvaliacoesPage() {
               aria-pressed={sort === 'count'}
             >
               <MessageSquareQuote className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Mais avaliados
+            </Button>
+            {/* Frente 4 — ordenação por data de criação das avaliações */}
+            <Button
+              type="button"
+              variant={sort === 'recent' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSort('recent')}
+              aria-pressed={sort === 'recent'}
+            >
+              <Clock className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Mais recentes
+            </Button>
+            <Button
+              type="button"
+              variant={sort === 'oldest' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSort('oldest')}
+              aria-pressed={sort === 'oldest'}
+            >
+              <CalendarClock className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Mais antigas
             </Button>
           </div>
         </div>
