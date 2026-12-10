@@ -138,6 +138,8 @@ routerAdd(
     let asaasCustomerId = ''
     let asaasSubscriptionId = ''
     let asaasInvoiceUrl = ''
+    let asaasPixPayload = ''
+    let asaasPixImage = ''
     let asaasErrorDetail = ''
 
     try {
@@ -208,7 +210,10 @@ routerAdd(
           asaasErrorDetail = 'Erro na emissão da assinatura no gateway: ' + desc
         }
 
-        // Buscar a primeira cobrança da assinatura para obter o link de pagamento
+        // Buscar a primeira cobrança da assinatura para obter o link de pagamento.
+        // Para PIX, buscar também o QR code (copia-e-cola + imagem base64) da
+        // primeira cobrança via GET /payments/{id}/pixQrCode — a resposta PIX do
+        // Asaas traz os campos encodedImage (QR base64) e payload (copia-e-cola).
         if (asaasSubscriptionId) {
           try {
             const payListRes = $http.send({
@@ -218,9 +223,27 @@ routerAdd(
               headers: { access_token: asaasApiKey },
               timeout: 15,
             })
-            if (payListRes.json?.data && payListRes.json.data.length > 0) {
-              asaasInvoiceUrl =
-                payListRes.json.data[0].invoiceUrl || payListRes.json.data[0].bankSlipUrl || ''
+            const subPayments = (payListRes.json && payListRes.json.data) || []
+            if (subPayments.length > 0) {
+              asaasInvoiceUrl = subPayments[0].invoiceUrl || subPayments[0].bankSlipUrl || ''
+              if (asaasBillingType === 'PIX') {
+                try {
+                  const pixRes = $http.send({
+                    url:
+                      asaasBaseUrl +
+                      '/payments/' +
+                      encodeURIComponent(subPayments[0].id) +
+                      '/pixQrCode',
+                    method: 'GET',
+                    headers: { access_token: asaasApiKey },
+                    timeout: 15,
+                  })
+                  if (pixRes.statusCode >= 200 && pixRes.statusCode < 300) {
+                    asaasPixPayload = (pixRes.json && pixRes.json.payload) || ''
+                    asaasPixImage = (pixRes.json && pixRes.json.encodedImage) || ''
+                  }
+                } catch (_) {}
+              }
             }
           } catch (_) {}
         }
@@ -283,6 +306,8 @@ routerAdd(
       subscription_id: asaasSubscriptionId,
       asaas_customer_id: asaasCustomerId,
       invoice_url: asaasInvoiceUrl,
+      pix_qrcode_payload: asaasPixPayload,
+      pix_qrcode_image: asaasPixImage,
       value: finalPrice,
       original_value: PREMIUM_PRICE,
       coupon_applied: couponApplied || undefined,

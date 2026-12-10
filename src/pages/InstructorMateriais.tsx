@@ -97,6 +97,8 @@ export default function InstructorMateriaisPage() {
     )
   }
 
+  const metricsUrl = '/instrutor/metricas'
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSuccessMsg('')
@@ -143,15 +145,20 @@ export default function InstructorMateriaisPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight">Área do instrutor</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Envie materiais de estudo vinculados aos seus cursos. Alunos veem tudo em{' '}
-          <Link to="/comunidade/materiais" className="font-semibold underline">
-            /comunidade/materiais
-          </Link>
-          .
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight">Área do instrutor</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Envie materiais de estudo vinculados aos seus cursos. Alunos veem tudo em{' '}
+            <Link to="/comunidade/materiais" className="font-semibold underline">
+              /comunidade/materiais
+            </Link>
+            .
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="rounded-full font-bold">
+          <Link to={metricsUrl}>Ver métricas e alunos</Link>
+        </Button>
       </div>
 
       <Card>

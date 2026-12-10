@@ -56,7 +56,7 @@ export default function PlanosECursos() {
         filter: 'is_published = true',
         sort: '-is_destaque_home,-created',
         fields:
-          'id,title,slug,description,price,original_price,course_cover,module_banner_image,accent_color,font_family,instructor_name,is_destaque_home,is_promocao_semana,rating,is_published',
+          'id,title,slug,description,category,price,original_price,course_cover,module_banner_image,accent_color,font_family,instructor_name,is_destaque_home,is_promocao_semana,rating,is_published',
         requestKey: null,
       })
       .then((records) => {

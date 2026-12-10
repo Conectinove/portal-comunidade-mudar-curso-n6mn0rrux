@@ -19,6 +19,10 @@ export interface PremiumSubscriptionResponse {
   }
   discount_amount?: number
   cycle?: string
+  /** Código copia-e-cola do PIX (campo `payload` da resposta pixQrCode do Asaas). */
+  pix_qrcode_payload?: string
+  /** QR code em base64 (campo `encodedImage` da resposta pixQrCode do Asaas). */
+  pix_qrcode_image?: string
   message: string
 }
 

@@ -4,8 +4,10 @@ import {
   Award,
   BookMarked,
   CheckCircle2,
+  Copy,
   Crown,
   Headset,
+  QrCode,
   RefreshCw,
   Sparkles,
   Tag,
@@ -105,6 +107,9 @@ export default function PremiumPage() {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [pixPayload, setPixPayload] = useState('')
+  const [pixImage, setPixImage] = useState('')
+  const [pixCopied, setPixCopied] = useState(false)
 
   const finalValueLabel = couponApplied ? formatBRL(couponApplied.finalValue) : PREMIUM_PRICE_LABEL
 
@@ -224,10 +229,19 @@ export default function PremiumPage() {
         return
       }
       if (res.success && res.invoice_url) {
-        toast.success(res.message || 'Assinatura criada! Abrindo o pagamento no Asaas...')
-        window.open(res.invoice_url, '_blank', 'noopener')
-        setCheckoutOpen(false)
-        handleRemoveCoupon()
+        // PIX com QR code/copia-e-cola: mostra no próprio checkout; fallback:
+        // abre a fatura do Asaas em nova aba como antes.
+        if (method === 'pix' && (res.pix_qrcode_payload || res.pix_qrcode_image)) {
+          setPixPayload(res.pix_qrcode_payload || '')
+          setPixImage(res.pix_qrcode_image || '')
+          setPixCopied(false)
+          handleRemoveCoupon()
+        } else {
+          toast.success(res.message || 'Assinatura criada! Abrindo o pagamento no Asaas...')
+          window.open(res.invoice_url, '_blank', 'noopener')
+          setCheckoutOpen(false)
+          handleRemoveCoupon()
+        }
       } else {
         toast.warning(res.message || 'Não foi possível criar a assinatura agora.')
       }
@@ -571,6 +585,52 @@ export default function PremiumPage() {
               </Button>
             </DialogFooter>
           </form>
+
+          {/* PIX gerado: QR code + copia-e-cola dentro do checkout */}
+          {pixPayload || pixImage ? (
+            <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-3 dark:border-violet-900 dark:bg-violet-950/30">
+              <p className="flex items-center gap-1.5 text-xs font-black text-violet-700 dark:text-violet-300">
+                <QrCode className="h-4 w-4" />
+                PIX gerado — pague para ativar o Premium
+              </p>
+              {pixImage ? (
+                <img
+                  src={pixImage}
+                  alt="QR Code do PIX para pagamento da assinatura Premium"
+                  width={192}
+                  height={192}
+                  className="mx-auto my-3 h-48 w-48 rounded-lg bg-white p-2"
+                />
+              ) : null}
+              {pixPayload ? (
+                <div className="space-y-2">
+                  <p className="break-all rounded-md bg-white/80 p-2 font-mono text-[10px] leading-snug dark:bg-black/30">
+                    {pixPayload}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="w-full rounded-xl font-black"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(pixPayload)
+                        setPixCopied(true)
+                        toast.success('Código PIX copiado!')
+                      } catch {
+                        toast.error('Não foi possível copiar o código PIX.')
+                      }
+                    }}
+                  >
+                    <Copy className="mr-1.5 h-4 w-4" />
+                    {pixCopied ? 'Código copiado!' : 'Copiar código PIX'}
+                  </Button>
+                  <p className="text-center text-[10px] font-semibold text-muted-foreground">
+                    A assinatura fica ativa automaticamente após a confirmação do pagamento.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
 
