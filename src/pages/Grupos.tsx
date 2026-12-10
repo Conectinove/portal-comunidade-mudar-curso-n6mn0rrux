@@ -9,8 +9,10 @@ import {
   Megaphone,
   MessageSquare,
   Plus,
+  Search,
   Send,
   Sparkles,
+  Trophy,
   UserCheck,
   UserPlus,
   UsersRound,
@@ -93,6 +95,9 @@ export default function Grupos() {
   const [editGroupName, setEditGroupName] = useState('')
   const [editGroupDescription, setEditGroupDescription] = useState('')
   const [editGroupIsPrivate, setEditGroupIsPrivate] = useState(false)
+  const [editGroupTopic, setEditGroupTopic] = useState('')
+  const [editGroupMaxMembers, setEditGroupMaxMembers] = useState('')
+  const [editingStudyGroup, setEditingStudyGroup] = useState(false)
   const [savingGroupEdit, setSavingGroupEdit] = useState(false)
 
   const [deletingGroup, setDeletingGroup] = useState<GroupRecord | null>(null)
@@ -114,6 +119,10 @@ export default function Grupos() {
   const [mentionQuery, setMentionQuery] = useState<string | null>(null)
   const [mentionSuggestions, setMentionSuggestions] = useState<UserRecord[]>([])
   const chatScrollRef = useRef<HTMLDivElement>(null)
+  const [showRanking, setShowRanking] = useState(false)
+
+  // Frente 4 — busca em tempo real por nome/disciplina/tema
+  const [search, setSearch] = useState('')
 
   // Campos do formulário de criação
   const [name, setName] = useState('')
@@ -165,6 +174,8 @@ export default function Grupos() {
           members: Array.isArray(sg.member_ids) ? sg.member_ids : [],
           is_private: !sg.is_public,
           pinned_announcement: sg.topic ? `Tópico: ${sg.topic}` : '',
+          topic: sg.topic || '',
+          max_members: sg.max_members || 0,
           created: sg.created,
           updated: sg.updated,
         }))
@@ -330,6 +341,9 @@ export default function Grupos() {
     setEditGroupName(group.name)
     setEditGroupDescription(group.description || '')
     setEditGroupIsPrivate(Boolean(group.is_private))
+    setEditingStudyGroup(group.collectionName === 'study_groups')
+    setEditGroupTopic(group.topic || '')
+    setEditGroupMaxMembers(group.max_members ? String(group.max_members) : '')
   }
 
   const handleSaveGroupEdit = async (e: React.FormEvent) => {
@@ -341,18 +355,56 @@ export default function Grupos() {
       return
     }
 
+    // Frente 1 — não permitir reduzir o limite abaixo dos membros atuais
+    const currentMemberCount = editingGroup.members?.length || 0
+    const maxParsed = Number.parseInt(editGroupMaxMembers, 10)
+    const maxMembersValue = Number.isFinite(maxParsed) && maxParsed >= 2 ? maxParsed : 0
+    if (maxMembersValue > 0 && maxMembersValue < currentMemberCount) {
+      toast.error(
+        `Este grupo já tem ${currentMemberCount} membro${currentMemberCount === 1 ? '' : 's'}. O limite de membros não pode ser menor que o número atual.`,
+      )
+      return
+    }
+
     setSavingGroupEdit(true)
     try {
-      const updated = await updateGroup(editingGroup.id, {
-        name: trimmed,
-        description: editGroupDescription.trim(),
-        is_private: editGroupIsPrivate,
-      })
-      setGroups((prev) => prev.map((g) => (g.id === updated.id ? { ...g, ...updated } : g)))
-      if (activeChatGroup?.id === updated.id) {
-        setActiveChatGroup((prev) => (prev ? { ...prev, ...updated } : null))
+      if (editingStudyGroup) {
+        // Coleção canônica study_groups: grava também disciplina/tema, limite e visibilidade.
+        const updated = await pb.collection('study_groups').update(editingGroup.id, {
+          name: trimmed,
+          description: editGroupDescription.trim(),
+          topic: editGroupTopic.trim() || (editGroupIsPrivate ? 'Privado' : 'Estudo em Grupo'),
+          is_public: !editGroupIsPrivate,
+          max_members: maxMembersValue,
+        })
+        const mapped: GroupRecord = {
+          ...editingGroup,
+          name: updated.name,
+          description: updated.description || '',
+          topic: updated.topic || '',
+          max_members: updated.max_members || 0,
+          is_private: !updated.is_public,
+          members: Array.isArray(updated.member_ids) ? updated.member_ids : editingGroup.members,
+          pinned_announcement: updated.topic ? `Tópico: ${updated.topic}` : '',
+          updated: updated.updated,
+        }
+        setGroups((prev) => prev.map((g) => (g.id === mapped.id ? mapped : g)))
+        if (activeChatGroup?.id === mapped.id) {
+          setActiveChatGroup(mapped)
+        }
+        toast.success('Grupo atualizado com sucesso! ✏️')
+      } else {
+        const updated = await updateGroup(editingGroup.id, {
+          name: trimmed,
+          description: editGroupDescription.trim(),
+          is_private: editGroupIsPrivate,
+        })
+        setGroups((prev) => prev.map((g) => (g.id === updated.id ? { ...g, ...updated } : g)))
+        if (activeChatGroup?.id === updated.id) {
+          setActiveChatGroup((prev) => (prev ? { ...prev, ...updated } : null))
+        }
+        toast.success('Grupo atualizado com sucesso! ✏️')
       }
-      toast.success('Grupo atualizado com sucesso pelo Admin Master! ✏️')
       setEditingGroup(null)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha ao editar grupo.'
@@ -769,12 +821,24 @@ export default function Grupos() {
   )
 
   // Meus grupos: dono ou membro (dono primeiro), sobre a lista mesclada.
+  const searchNormalized = search.trim().toLowerCase()
+  const matchesSearch = (g: GroupRecord) =>
+    !searchNormalized ||
+    [g.name, g.description, g.topic, g.pinned_announcement]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(searchNormalized))
+
   const myGroups = useMemo(() => {
     if (!user) return []
     return groups
       .filter((g) => g.owner === user.id || (g.members || []).includes(user.id))
+      .filter(matchesSearch)
       .sort((a, b) => Number(b.owner === user.id) - Number(a.owner === user.id))
-  }, [groups, user])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, user, searchNormalized])
+
+  const visibleGroups = useMemo(() => groups.filter(matchesSearch), [groups, searchNormalized])
+  // eslint-disable-line react-hooks/exhaustive-deps
 
   const isPrivateGroup = (g: GroupRecord) => Boolean(g.is_private)
 
@@ -797,6 +861,28 @@ export default function Grupos() {
 
   return (
     <div className="space-y-5">
+      {/* Frente 4 — busca em tempo real por nome/disciplina/tema */}
+      <div className="relative max-w-md">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar grupo por nome, disciplina ou tema…"
+          aria-label="Buscar grupos de estudo"
+          className="h-11 rounded-2xl pl-10 pr-10"
+        />
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch('')}
+            aria-label="Limpar busca"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground transition hover:bg-violet-100 hover:text-violet-700 dark:hover:bg-white/10"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
       <PageHeader
         eyebrow="APRENDA EM CONJUNTO"
         title="Grupos de Estudo"
@@ -979,6 +1065,29 @@ export default function Grupos() {
         </div>
       )}
 
+      {/* Frente 4 — busca em tempo real por nome/disciplina/tema */}
+      <div className="relative">
+        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar grupo por nome, disciplina ou tema…"
+          aria-label="Buscar grupos de estudo"
+          className="h-11 rounded-2xl pl-10 pr-10"
+        />
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch('')}
+            aria-label="Limpar busca"
+            title="Limpar busca"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground transition hover:bg-violet-100 hover:text-violet-700 dark:hover:bg-white/10"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
       {/* Meus grupos: destaque dos grupos em que o usuário é dono ou membro */}
       {!loading && user && myGroups.length > 0 && (
         <div className="rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-500/10 via-pink-500/10 to-amber-500/10 p-5 dark:border-violet-900/50">
@@ -992,28 +1101,40 @@ export default function Grupos() {
             {myGroups.map((group) => {
               const isOwnerOfGroup = group.owner === user.id
               return (
-                <button
-                  key={group.id}
-                  type="button"
-                  onClick={() => setActiveChatGroup(group)}
-                  className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/80 px-3 py-1.5 text-xs font-extrabold text-foreground shadow-2xs transition hover:bg-violet-50 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
-                  title={`Abrir chat do grupo ${group.name}`}
-                >
-                  {isPrivateGroup(group) ? (
-                    <Lock className="h-3 w-3 text-pink-500" />
-                  ) : (
-                    <Globe className="h-3 w-3 text-violet-500" />
-                  )}
-                  <span className="truncate max-w-45">{group.name}</span>
-                  {isOwnerOfGroup && (
-                    <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                      Dono
+                <div key={group.id} className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveChatGroup(group)}
+                    className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/80 px-3 py-1.5 text-xs font-extrabold text-foreground shadow-2xs transition hover:bg-violet-50 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+                    title={`Abrir chat do grupo ${group.name}`}
+                  >
+                    {isPrivateGroup(group) ? (
+                      <Lock className="h-3 w-3 text-pink-500" />
+                    ) : (
+                      <Globe className="h-3 w-3 text-violet-500" />
+                    )}
+                    <span className="truncate max-w-45">{group.name}</span>
+                    {isOwnerOfGroup && (
+                      <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        Dono
+                      </span>
+                    )}
+                    <span className="text-[10px] font-bold text-muted-foreground">
+                      {group.members?.length || 0} membros
                     </span>
+                  </button>
+                  {isOwnerOfGroup && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditGroup(group)}
+                      aria-label={`Editar grupo ${group.name}`}
+                      title="Editar este grupo"
+                      className="rounded-full p-1.5 text-muted-foreground transition hover:bg-violet-100 hover:text-violet-700 dark:hover:bg-white/10 dark:hover:text-violet-300"
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                    </button>
                   )}
-                  <span className="text-[10px] font-bold text-muted-foreground">
-                    {group.members?.length || 0} membros
-                  </span>
-                </button>
+                </div>
               )
             })}
           </div>
@@ -1022,9 +1143,19 @@ export default function Grupos() {
 
       {loading ? (
         <SkeletonCardRows rows={3} />
+      ) : visibleGroups.length === 0 && searchNormalized ? (
+        <Surface className="p-12 text-center max-w-lg mx-auto">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400 mb-3">
+            <Search className="h-7 w-7" />
+          </div>
+          <h2 className="text-lg font-black text-foreground">Nenhum grupo encontrado</h2>
+          <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+            Não achamos grupos para "{search}". Tente outro nome, disciplina ou tema.
+          </p>
+        </Surface>
       ) : (
         <div className="cards-grid lg:grid-cols-3">
-          {groups.map((group) => {
+          {visibleGroups.map((group) => {
             const isOwner = group.owner === user?.id
             const isAdmin = user?.role === 'admin'
             const isPrivateGroup = Boolean(group.is_private)
@@ -1324,10 +1455,113 @@ export default function Grupos() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-white/90">
+                  {/* Frente 3 — Ranking de XP dos membros */}
+                  <button
+                    type="button"
+                    onClick={() => setShowRanking((prev) => !prev)}
+                    aria-label="Alternar ranking de XP do grupo"
+                    aria-pressed={showRanking}
+                    className={cn(
+                      'flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black transition',
+                      showRanking
+                        ? 'bg-white text-violet-700 shadow-sm'
+                        : 'bg-white/20 hover:bg-white/30',
+                    )}
+                    title="Ranking de XP do grupo"
+                  >
+                    <Trophy className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Ranking</span>
+                  </button>
                   <Sparkles className="h-4 w-4 animate-pulse text-pink-200" />
                   <span className="font-bold text-[11px] hidden sm:inline">Online</span>
                 </div>
               </div>
+
+              {/* Frente 3 — Painel de Ranking de XP dos membros do grupo */}
+              {activeChatGroup && showRanking && (
+                <div className="border-b border-violet-100 dark:border-violet-900/60 bg-gradient-to-b from-amber-50/80 to-white dark:from-amber-950/20 dark:to-background px-4 py-3">
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                      Ranking do grupo · XP
+                    </span>
+                  </div>
+                  {(() => {
+                    const memberIds = activeChatGroup.members || []
+                    const ranked = memberIds
+                      .map((id) => users.find((u) => u.id === id))
+                      .filter((u): u is UserRecord => Boolean(u))
+                      .sort((a, b) => (b.xp_total || 0) - (a.xp_total || 0))
+                    if (ranked.length === 0) {
+                      return (
+                        <p className="text-[11px] text-muted-foreground">
+                          Nenhum membro com XP registrado ainda.
+                        </p>
+                      )
+                    }
+                    const topXp = ranked[0].xp_total || 0
+                    const medals = ['🥇', '🥈', '🥉']
+                    return (
+                      <ol className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                        {ranked.map((member, idx) => {
+                          const isMe = member.id === user?.id
+                          const xp = member.xp_total || 0
+                          const pct = topXp > 0 ? Math.round((xp / topXp) * 100) : 0
+                          return (
+                            <li
+                              key={member.id}
+                              className={cn(
+                                'flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition',
+                                isMe
+                                  ? 'bg-violet-100 ring-1 ring-violet-400 dark:bg-violet-950/60 dark:ring-violet-700'
+                                  : 'bg-white/70 dark:bg-white/5',
+                              )}
+                            >
+                              <span className="w-6 text-center text-xs font-black shrink-0">
+                                {medals[idx] || `${idx + 1}º`}
+                              </span>
+                              <MemberAvatar user={member} size="sm" />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={cn(
+                                      'text-xs truncate',
+                                      isMe
+                                        ? 'font-black text-violet-800 dark:text-violet-200'
+                                        : 'font-bold text-foreground',
+                                    )}
+                                  >
+                                    {isMe ? 'Você' : member.name || 'Membro'}
+                                  </span>
+                                  {activeChatGroup.owner === member.id && (
+                                    <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[8px] font-black uppercase text-amber-800 dark:bg-amber-950 dark:text-amber-300 shrink-0">
+                                      Dono
+                                    </span>
+                                  )}
+                                  {isMe && (
+                                    <span className="rounded-full bg-violet-600 px-1.5 py-0.2 text-[8px] font-black uppercase text-white shrink-0">
+                                      Você
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-1 h-1.5 w-full rounded-full bg-violet-100 dark:bg-violet-900/50 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-gradient-to-r from-violet-500 to-pink-500"
+                                    style={{ width: `${Math.max(pct, 4)}%` }}
+                                  />
+                                </div>
+                              </div>
+                              <span className="shrink-0 text-[11px] font-black text-violet-700 dark:text-violet-300">
+                                {xp.toLocaleString('pt-BR')} XP
+                              </span>
+                            </li>
+                          )
+                        })}
+                      </ol>
+                    )
+                  })()}
+                </div>
+              )}
 
               {/* Corpo de Mensagens ou Bloqueio se não for membro */}
               {(() => {
