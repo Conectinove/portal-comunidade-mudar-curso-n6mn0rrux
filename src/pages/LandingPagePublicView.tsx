@@ -31,6 +31,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
+import LandingPublicPollSection from '@/components/landing/LandingPublicPollSection'
+import type { CourseLandingPageConfig } from '@/types/community'
 
 export default function LandingPagePublicView() {
   const { slug } = useParams<{ slug: string }>()
@@ -613,6 +615,22 @@ export default function LandingPagePublicView() {
             </div>
           </section>
         )}
+
+        {/* ENQUETE DA LANDING (poll_config salvo pelo construtor da etapa 3 do wizard) */}
+        {(() => {
+          const pollCfg = (
+            cfg as LandingPageConfig & { poll_config?: CourseLandingPageConfig['poll_config'] }
+          ).poll_config
+          if (!pollCfg?.enabled || !landing.id) return null
+          return (
+            <LandingPublicPollSection
+              landingId={landing.id}
+              landingSlug={landing.slug}
+              pollConfig={pollCfg}
+              accentColor={primaryColor}
+            />
+          )
+        })()}
 
         {/* EMBEDS NATIVOS E INTEGRAÇÕES (YOUTUBE, INSTAGRAM, FORMS, SPOTIFY, ETC) */}
         {cfg.embeds && cfg.embeds.length > 0 && (
