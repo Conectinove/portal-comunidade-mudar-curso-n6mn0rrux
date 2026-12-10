@@ -63,6 +63,7 @@ import {
   type WizardAiSection,
 } from './CourseWizardAi'
 import pb from '@/lib/pocketbase/client'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 
 export interface CourseSetupWizardModalProps {
   open: boolean
@@ -764,9 +765,28 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
         {/* Content Body */}
         <div className="p-6 overflow-y-auto flex-1 space-y-6">
           {isLoading && (
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Carregando configurações do curso…
-            </p>
+            <div
+              className="space-y-4 motion-safe:animate-pulse"
+              aria-busy="true"
+              aria-live="polite"
+            >
+              <span className="sr-only">Carregando configurações do curso…</span>
+              <div className="h-10 w-2/3 rounded-xl bg-neutral-100 dark:bg-neutral-800/60" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="h-24 rounded-2xl bg-neutral-100 dark:bg-neutral-800/60" />
+                <div className="h-24 rounded-2xl bg-neutral-100 dark:bg-neutral-800/60" />
+              </div>
+              <SkeletonCardRows rows={3} />
+            </div>
+          )}
+
+          {!isLoading && !courseId && !courseSlug && !initialCourse && (
+            <EmptyState
+              icon={<Sparkles className="w-6 h-6 text-violet-500" />}
+              title="Nenhum curso selecionado"
+              description="Abra o wizard a partir de um curso existente ou informe o curso que deseja configurar."
+              className="border-dashed"
+            />
           )}
 
           {stepError && (
