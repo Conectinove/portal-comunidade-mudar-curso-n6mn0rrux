@@ -1033,54 +1033,56 @@ export default function StudentPortal() {
                 Ordem dos Blocos na Sala do Aluno (Arraste ou use Subir/Descer):
               </span>
               <div className="flex flex-wrap gap-2">
-                {widgetsOrder.map((wKey, idx) => {
-                  const labelMap: Record<string, string> = {
-                    atalhos: '📌 Meus Atalhos',
-                    lembretes: '⏰ Lembretes de Aulas',
-                    metricas_topo: '📊 Trilhas & Certificados',
-                    atividades_recentes: '🚀 Começar / Atividades',
-                  }
-                  return (
-                    <div
-                      key={wKey}
-                      draggable
-                      onDragStart={() => setDraggedWidgetIndex(idx)}
-                      onDragOver={(e) => {
-                        e.preventDefault()
-                        setDragOverWidgetIndex(idx)
-                      }}
-                      onDrop={() => handleWidgetDrop(idx)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border bg-white dark:bg-zinc-900 text-xs font-bold shadow-2xs transition ${
-                        draggedWidgetIndex === idx
-                          ? 'opacity-30 border-dashed border-violet-500'
-                          : ''
-                      } ${dragOverWidgetIndex === idx ? 'border-violet-600 scale-105' : 'border-violet-200 dark:border-zinc-800'}`}
-                    >
-                      <GripVertical className="h-3.5 w-3.5 text-zinc-400 cursor-grab active:cursor-grabbing" />
-                      <span>{labelMap[wKey] || wKey}</span>
-                      <div className="flex items-center ml-1 border-l pl-1 border-zinc-200 dark:border-zinc-800">
-                        <button
-                          type="button"
-                          aria-label="Subir"
-                          disabled={idx === 0}
-                          onClick={() => handleMoveWidget(idx, 'up')}
-                          className="p-0.5 text-zinc-400 hover:text-violet-600 disabled:opacity-20"
-                        >
-                          <MoveUp className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Descer"
-                          disabled={idx === widgetsOrder.length - 1}
-                          onClick={() => handleMoveWidget(idx, 'down')}
-                          className="p-0.5 text-zinc-400 hover:text-violet-600 disabled:opacity-20"
-                        >
-                          <MoveDown className="h-3 w-3" />
-                        </button>
+                {widgetsOrder
+                  .filter((wKey) => wKey !== 'atalhos')
+                  .map((wKey, idx) => {
+                    const labelMap: Record<string, string> = {
+                      atalhos: '📌 Meus Atalhos',
+                      lembretes: '⏰ Lembretes de Aulas',
+                      metricas_topo: '📊 Trilhas & Certificados',
+                      atividades_recentes: '🚀 Começar / Atividades',
+                    }
+                    return (
+                      <div
+                        key={wKey}
+                        draggable
+                        onDragStart={() => setDraggedWidgetIndex(idx)}
+                        onDragOver={(e) => {
+                          e.preventDefault()
+                          setDragOverWidgetIndex(idx)
+                        }}
+                        onDrop={() => handleWidgetDrop(idx)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border bg-white dark:bg-zinc-900 text-xs font-bold shadow-2xs transition ${
+                          draggedWidgetIndex === idx
+                            ? 'opacity-30 border-dashed border-violet-500'
+                            : ''
+                        } ${dragOverWidgetIndex === idx ? 'border-violet-600 scale-105' : 'border-violet-200 dark:border-zinc-800'}`}
+                      >
+                        <GripVertical className="h-3.5 w-3.5 text-zinc-400 cursor-grab active:cursor-grabbing" />
+                        <span>{labelMap[wKey] || wKey}</span>
+                        <div className="flex items-center ml-1 border-l pl-1 border-zinc-200 dark:border-zinc-800">
+                          <button
+                            type="button"
+                            aria-label="Subir"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveWidget(idx, 'up')}
+                            className="p-0.5 text-zinc-400 hover:text-violet-600 disabled:opacity-20"
+                          >
+                            <MoveUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Descer"
+                            disabled={idx === widgetsOrder.length - 1}
+                            onClick={() => handleMoveWidget(idx, 'down')}
+                            className="p-0.5 text-zinc-400 hover:text-violet-600 disabled:opacity-20"
+                          >
+                            <MoveDown className="h-3 w-3" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
               </div>
             </div>
           </div>
@@ -1150,6 +1152,209 @@ export default function StudentPortal() {
              SALA DO ALUNO (VISÃO PADRÃO) COM ORDENAÇÃO DINÂMICA
              ======================================================= */
           <div className="slim-section-gap space-y-8 mt-8">
+            {/* 📌 MEUS ATALHOS — PRIMEIRA SEÇÃO DO CONTEÚDO (pedido do usuário):
+                vem antes de Progresso das Trilhas, Próximas Aulas, Próximos
+                Eventos, Cursos oficiais, Lembretes e Atividade. */}
+            <section
+              id="meus-atalhos"
+              tabIndex={-1}
+              className="animate-in fade-in duration-300 scroll-mt-4 focus:outline-none"
+            >
+              <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-violet-600 font-bold">📌</span>
+                    <EditableInlineText
+                      value={portalConfig?.atalhosTitle || 'Meus atalhos'}
+                      onSave={(val) => handleUpdateText('atalhosTitle', val)}
+                      isEditMode={canEditAdvanced && advancedEditMode}
+                      tag="h3"
+                      className="font-display font-black text-base text-zinc-900 dark:text-white"
+                    />
+                    <Badge className="bg-violet-600 text-white font-black text-xs hover:bg-violet-700">
+                      {visibleShortcuts.length}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {advancedEditMode && (
+                      <span className="text-[11px] text-violet-600 font-bold hidden sm:inline">
+                        Arraste os cards para reorganizar
+                      </span>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setManageShortcutsModalOpen(true)}
+                      className="text-xs font-bold text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-zinc-800 h-11 sm:h-8"
+                    >
+                      <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+                      Gerenciar Atalhos
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Grid dos Cards de Atalhos com Suporte a Drag-and-drop e Setinhas */}
+                {visibleShortcuts.length === 0 ? (
+                  <EmptyState
+                    icon={<SlidersHorizontal className="h-5 w-5 text-violet-600" />}
+                    title="Nenhum atalho visível no momento"
+                    description="Ative atalhos existentes ou crie novos para acessar rapidamente suas seções favoritas."
+                    action={
+                      <Button
+                        size="sm"
+                        onClick={() => setManageShortcutsModalOpen(true)}
+                        className="h-11 sm:h-9 bg-violet-600 text-white text-xs"
+                      >
+                        Configurar Atalhos
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {visibleShortcuts.map((sc, idx) => {
+                      const isDraggable = advancedEditMode
+                      const isExternal = sc.isExternal || sc.path.startsWith('http')
+                      return (
+                        <div
+                          key={sc.id}
+                          draggable={isDraggable}
+                          onDragStart={() => setDraggedScIndex(idx)}
+                          onDragOver={(e) => {
+                            e.preventDefault()
+                            setDragOverScIndex(idx)
+                          }}
+                          onDrop={() => handleShortcutDrop(idx)}
+                          className={`group relative flex items-center justify-between rounded-xl border p-3.5 shadow-2xs transition ${
+                            draggedScIndex === idx
+                              ? 'opacity-30 border-dashed border-violet-500'
+                              : ''
+                          } ${
+                            dragOverScIndex === idx
+                              ? 'border-violet-600 scale-105'
+                              : 'border-violet-100 bg-white hover:border-violet-300 dark:border-zinc-800 dark:bg-zinc-900/60'
+                          }`}
+                        >
+                          {isExternal ? (
+                            <a
+                              href={sc.path}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex min-h-[44px] items-center gap-2.5 flex-1 min-w-0"
+                            >
+                              <div
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                                aria-hidden="true"
+                                style={{
+                                  backgroundColor: `${sc.color || '#7c3aed'}15`,
+                                  color: sc.color || '#7c3aed',
+                                }}
+                              >
+                                {renderShortcutIcon(sc.icon, 'h-4 w-4', sc.color)}
+                              </div>
+                              <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200 truncate group-hover:text-violet-600">
+                                {sc.title}
+                              </span>
+                              <ExternalLink className="h-3 w-3 text-zinc-400 shrink-0 ml-1" />
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                // Se for rota interna com ?tab=, navega sem recarregar a tela
+                                if (sc.path.includes('tab=')) {
+                                  const tabMatch = sc.path.match(/tab=([^&]+)/)
+                                  if (tabMatch && tabMatch[1]) {
+                                    handleTabChange(tabMatch[1])
+                                    return
+                                  }
+                                }
+                                if (sc.path === '/aluno') {
+                                  handleTabChange('sala-do-aluno')
+                                  return
+                                }
+                                window.location.href = sc.path
+                              }}
+                              className="flex min-h-[44px] items-center gap-2.5 flex-1 min-w-0 text-left"
+                            >
+                              <div
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                                style={{
+                                  backgroundColor: `${sc.color || '#7c3aed'}15`,
+                                  color: sc.color || '#7c3aed',
+                                }}
+                              >
+                                {renderShortcutIcon(sc.icon, 'h-4 w-4', sc.color)}
+                              </div>
+                              <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200 truncate group-hover:text-violet-600">
+                                {sc.title}
+                              </span>
+                            </button>
+                          )}
+
+                          {/* Setinhas de ordenação lateral + Grip */}
+                          <div className="flex items-center gap-1 pl-2 text-zinc-300 group-hover:text-zinc-500">
+                            {idx > 0 && (
+                              <button
+                                type="button"
+                                aria-label="Mover à esquerda"
+                                onClick={() => handleMoveShortcut(idx, 'up')}
+                                className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
+                              >
+                                <ChevronLeft className="h-3 w-3" />
+                              </button>
+                            )}
+                            {idx < visibleShortcuts.length - 1 && (
+                              <button
+                                type="button"
+                                aria-label="Mover à direita"
+                                onClick={() => handleMoveShortcut(idx, 'down')}
+                                className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
+                              >
+                                <ChevronRight className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Recursos com que o aluno se matriculou (cursos/trilhas reais) */}
+                {studentTracks.length > 0 && (
+                  <div className="mt-4 pt-3 border-t border-violet-100 dark:border-zinc-800">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-violet-800 dark:text-violet-300 mb-2">
+                      Cursos e trilhas em que você está matriculado
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {studentTracks.slice(0, 6).map((trk) => (
+                        <button
+                          key={trk.id}
+                          type="button"
+                          onClick={() => handleTabChange('trilhas')}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold transition hover:brightness-95"
+                          style={{
+                            borderColor: `${trk.color}40`,
+                            color: trk.color,
+                            backgroundColor: `${trk.color}10`,
+                          }}
+                        >
+                          <span
+                            className="inline-block h-2 w-2 rounded-full"
+                            style={{ backgroundColor: trk.color }}
+                            aria-hidden="true"
+                          />
+                          <span className="max-w-48 truncate">{trk.title}</span>
+                          <span className="text-zinc-500 dark:text-zinc-400">{trk.progress}%</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+
             {/* Seção Recomendações IA Publicadas (visível quando configurada e publicada) */}
             {portalConfig?.aiRecommendations && (
               <section className="animate-in fade-in duration-300">
@@ -1255,676 +1460,537 @@ export default function StudentPortal() {
             </section>
 
             {/* RENDERIZAÇÃO DOS BLOCOS RESPEITANDO widgetsOrder */}
-            {widgetsOrder.map((blockKey) => {
-              if (blockKey === 'atalhos') {
-                return (
-                  <section key="atalhos">
-                    <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-2">
-                          <span className="text-violet-600 font-bold">📌</span>
-                          <EditableInlineText
-                            value={portalConfig?.atalhosTitle || 'Meus atalhos'}
-                            onSave={(val) => handleUpdateText('atalhosTitle', val)}
-                            isEditMode={canEditAdvanced && advancedEditMode}
-                            tag="h3"
-                            className="font-display font-black text-base text-zinc-900 dark:text-white"
-                          />
-                          <Badge className="bg-violet-600 text-white font-black text-xs hover:bg-violet-700">
-                            {visibleShortcuts.length}
-                          </Badge>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {advancedEditMode && (
-                            <span className="text-[11px] text-violet-600 font-bold hidden sm:inline">
-                              Arraste os cards para reorganizar
-                            </span>
-                          )}
+            {/* 'atalhos' agora é sempre a PRIMEIRA seção do conteúdo (renderizado
+                acima, fora desta lista — não pode ser reordenado para baixo). */}
+            {widgetsOrder
+              .filter((blockKey) => blockKey !== 'atalhos')
+              .map((blockKey) => {
+                if (blockKey === 'lembretes' && widgetVis.lembretes) {
+                  return (
+                    <section key="lembretes">
+                      <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-violet-600">⏰</span>
+                              <EditableInlineText
+                                value={
+                                  portalConfig?.lembretesTitle || 'Lembretes das próximas aulas'
+                                }
+                                onSave={(val) => handleUpdateText('lembretesTitle', val)}
+                                isEditMode={canEditAdvanced && advancedEditMode}
+                                tag="h3"
+                                className="font-display font-black text-base text-zinc-900 dark:text-white"
+                              />
+                            </div>
+                            <div>
+                              <EditableInlineText
+                                value={
+                                  portalConfig?.lembretesSubtitle ||
+                                  'Receba avisos por push ou e-mail e confirme presença para não perder o início.'
+                                }
+                                onSave={(val) => handleUpdateText('lembretesSubtitle', val)}
+                                isEditMode={canEditAdvanced && advancedEditMode}
+                                tag="p"
+                                className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-0.5"
+                              />
+                            </div>
+                          </div>
                           <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setManageShortcutsModalOpen(true)}
-                            className="text-xs font-bold text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-zinc-800 h-11 sm:h-8"
+                            onClick={() => {
+                              setReminderDateTime(formatDateTimeBR(new Date()))
+                              setReminderModalOpen(true)
+                            }}
+                            className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-11 sm:h-9 shadow-sm shadow-violet-500/20"
                           >
-                            <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
-                            Gerenciar Atalhos
+                            <Plus className="mr-1.5 h-4 w-4" />
+                            Novo lembrete
                           </Button>
                         </div>
-                      </div>
 
-                      {/* Grid dos Cards de Atalhos com Suporte a Drag-and-drop e Setinhas */}
-                      {visibleShortcuts.length === 0 ? (
-                        <EmptyState
-                          icon={<SlidersHorizontal className="h-5 w-5 text-violet-600" />}
-                          title="Nenhum atalho visível no momento"
-                          description="Ative atalhos existentes ou crie novos para acessar rapidamente suas seções favoritas."
-                          action={
-                            <Button
-                              size="sm"
-                              onClick={() => setManageShortcutsModalOpen(true)}
-                              className="h-11 sm:h-9 bg-violet-600 text-white text-xs"
-                            >
-                              Configurar Atalhos
-                            </Button>
-                          }
-                        />
-                      ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                          {visibleShortcuts.map((sc, idx) => {
-                            const isDraggable = advancedEditMode
-                            const isExternal = sc.isExternal || sc.path.startsWith('http')
-                            return (
-                              <div
-                                key={sc.id}
-                                draggable={isDraggable}
-                                onDragStart={() => setDraggedScIndex(idx)}
-                                onDragOver={(e) => {
-                                  e.preventDefault()
-                                  setDragOverScIndex(idx)
-                                }}
-                                onDrop={() => handleShortcutDrop(idx)}
-                                className={`group relative flex items-center justify-between rounded-xl border p-3.5 shadow-2xs transition ${
-                                  draggedScIndex === idx
-                                    ? 'opacity-30 border-dashed border-violet-500'
-                                    : ''
-                                } ${
-                                  dragOverScIndex === idx
-                                    ? 'border-violet-600 scale-105'
-                                    : 'border-violet-100 bg-white hover:border-violet-300 dark:border-zinc-800 dark:bg-zinc-900/60'
-                                }`}
-                              >
-                                {isExternal ? (
-                                  <a
-                                    href={sc.path}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="flex min-h-[44px] items-center gap-2.5 flex-1 min-w-0"
-                                  >
-                                    <div
-                                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                                      aria-hidden="true"
-                                      style={{
-                                        backgroundColor: `${sc.color || '#7c3aed'}15`,
-                                        color: sc.color || '#7c3aed',
-                                      }}
-                                    >
-                                      {renderShortcutIcon(sc.icon, 'h-4 w-4', sc.color)}
-                                    </div>
-                                    <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200 truncate group-hover:text-violet-600">
-                                      {sc.title}
-                                    </span>
-                                    <ExternalLink className="h-3 w-3 text-zinc-400 shrink-0 ml-1" />
-                                  </a>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      // Se for rota interna com ?tab=, navega sem recarregar a tela
-                                      if (sc.path.includes('tab=')) {
-                                        const tabMatch = sc.path.match(/tab=([^&]+)/)
-                                        if (tabMatch && tabMatch[1]) {
-                                          handleTabChange(tabMatch[1])
-                                          return
-                                        }
-                                      }
-                                      if (sc.path === '/aluno') {
-                                        handleTabChange('sala-do-aluno')
-                                        return
-                                      }
-                                      window.location.href = sc.path
-                                    }}
-                                    className="flex min-h-[44px] items-center gap-2.5 flex-1 min-w-0 text-left"
-                                  >
-                                    <div
-                                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                                      style={{
-                                        backgroundColor: `${sc.color || '#7c3aed'}15`,
-                                        color: sc.color || '#7c3aed',
-                                      }}
-                                    >
-                                      {renderShortcutIcon(sc.icon, 'h-4 w-4', sc.color)}
-                                    </div>
-                                    <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200 truncate group-hover:text-violet-600">
-                                      {sc.title}
-                                    </span>
-                                  </button>
-                                )}
-
-                                {/* Setinhas de ordenação lateral + Grip */}
-                                <div className="flex items-center gap-1 pl-2 text-zinc-300 group-hover:text-zinc-500">
-                                  {idx > 0 && (
-                                    <button
-                                      type="button"
-                                      aria-label="Mover à esquerda"
-                                      onClick={() => handleMoveShortcut(idx, 'up')}
-                                      className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
-                                    >
-                                      <ChevronLeft className="h-3 w-3" />
-                                    </button>
-                                  )}
-                                  {idx < visibleShortcuts.length - 1 && (
-                                    <button
-                                      type="button"
-                                      aria-label="Mover à direita"
-                                      onClick={() => handleMoveShortcut(idx, 'down')}
-                                      className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
-                                    >
-                                      <ChevronRight className="h-3 w-3" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </section>
-                )
-              }
-
-              if (blockKey === 'lembretes' && widgetVis.lembretes) {
-                return (
-                  <section key="lembretes">
-                    <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-violet-600">⏰</span>
-                            <EditableInlineText
-                              value={portalConfig?.lembretesTitle || 'Lembretes das próximas aulas'}
-                              onSave={(val) => handleUpdateText('lembretesTitle', val)}
-                              isEditMode={canEditAdvanced && advancedEditMode}
-                              tag="h3"
-                              className="font-display font-black text-base text-zinc-900 dark:text-white"
-                            />
-                          </div>
-                          <div>
-                            <EditableInlineText
-                              value={
-                                portalConfig?.lembretesSubtitle ||
-                                'Receba avisos por push ou e-mail e confirme presença para não perder o início.'
-                              }
-                              onSave={(val) => handleUpdateText('lembretesSubtitle', val)}
-                              isEditMode={canEditAdvanced && advancedEditMode}
-                              tag="p"
-                              className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-0.5"
-                            />
-                          </div>
-                        </div>
-                        <Button
-                          onClick={() => {
-                            setReminderDateTime(formatDateTimeBR(new Date()))
-                            setReminderModalOpen(true)
-                          }}
-                          className="bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs h-11 sm:h-9 shadow-sm shadow-violet-500/20"
-                        >
-                          <Plus className="mr-1.5 h-4 w-4" />
-                          Novo lembrete
-                        </Button>
-                      </div>
-
-                      {/* Checklist de confirmação */}
-                      <div className="mt-3 mb-4">
-                        <div
-                          aria-live="polite"
-                          className="flex items-center justify-between text-xs font-bold text-zinc-600 dark:text-zinc-300 mb-1.5"
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 className="h-4 w-4 text-violet-600" />
-                            Checklist de confirmação
-                          </span>
-                          <span>
-                            {confirmedCount}/{totalReminders} confirmados
-                          </span>
-                        </div>
-                        <Progress
-                          value={confirmedPercent}
-                          className="h-2 bg-violet-100 dark:bg-zinc-800"
-                        />
-                      </div>
-
-                      {/* Lista dos lembretes */}
-                      <div className="space-y-2">
-                        {reminders.length === 0 && (
-                          <EmptyState
-                            icon={<Bell className="h-5 w-5 text-violet-600" />}
-                            title="Nenhum lembrete ainda"
-                            description='Crie o primeiro com "Novo lembrete" para receber avisos das próximas aulas.'
-                            className="border-dashed bg-violet-50/50 px-5 py-6 dark:border-zinc-700 dark:bg-zinc-900/50"
-                          />
-                        )}
-                        {reminders.map((reminder) => (
+                        {/* Checklist de confirmação */}
+                        <div className="mt-3 mb-4">
                           <div
-                            key={reminder.id}
-                            className="flex items-center justify-between rounded-xl border border-violet-100 bg-white p-3.5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900"
+                            aria-live="polite"
+                            className="flex items-center justify-between text-xs font-bold text-zinc-600 dark:text-zinc-300 mb-1.5"
                           >
-                            <div className="flex items-center gap-3">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleConfirm(reminder.id, reminder.confirmed)}
-                                className={`flex h-11 w-11 sm:h-6 sm:w-6 items-center justify-center rounded-md border transition ${
-                                  reminder.confirmed
-                                    ? 'bg-violet-600 border-violet-600 text-white'
-                                    : 'border-zinc-300 hover:border-violet-500'
-                                }`}
-                                aria-label={
-                                  reminder.confirmed
-                                    ? `Desmarcar confirmação de ${reminder.title}`
-                                    : `Confirmar ${reminder.title}`
-                                }
-                              >
-                                {reminder.confirmed && <Check className="h-3.5 w-3.5" />}
-                              </button>
-
-                              <div>
-                                <h4 className="font-extrabold text-xs sm:text-sm text-zinc-900 dark:text-zinc-100">
-                                  {reminder.title}
-                                </h4>
-                                <div className="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-500">
-                                  <span>{reminder.scheduled_datetime}</span>
-                                  <span>•</span>
-                                  <span className="inline-flex items-center gap-1">
-                                    <Smartphone className="h-3 w-3" />
-                                    {reminder.channel === 'push_email'
-                                      ? 'Push + e-mail'
-                                      : reminder.channel}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <Badge className="bg-violet-600 text-white text-[11px] font-bold hover:bg-violet-700">
-                                {reminder.confirmed ? 'Confirmado' : 'Pendente'}
-                              </Badge>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteReminder(reminder.id)}
-                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 text-zinc-400 hover:text-red-500 p-3 sm:p-1 transition"
-                                aria-label="Excluir lembrete"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </section>
-                )
-              }
-
-              if (blockKey === 'metricas_topo') {
-                return (
-                  <section key="metricas_topo" className="grid gap-4 md:grid-cols-3">
-                    {/* Card 1: Progresso das trilhas */}
-                    {widgetVis.trilhas && (
-                      <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between">
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                              <Layers className="h-4 w-4 text-violet-600" />
-                              Progresso das trilhas
-                            </div>
-                            <Badge className="bg-violet-600 text-white font-bold text-xs">
-                              {tracksCount} ativa(s)
-                            </Badge>
-                          </div>
-
-                          <div className="mt-4">
-                            <span className="text-3xl font-black text-zinc-900 dark:text-white">
-                              {studentPerformance?.courseAverageProgressPercent ??
-                                trackAverageProgress}
-                              %
+                            <span className="inline-flex items-center gap-1.5">
+                              <CheckCircle2 className="h-4 w-4 text-violet-600" />
+                              Checklist de confirmação
                             </span>
-                            <Progress
-                              value={
-                                studentPerformance?.courseAverageProgressPercent ??
-                                trackAverageProgress
-                              }
-                              className="h-2 mt-2 bg-violet-100 dark:bg-zinc-800"
-                            />
+                            <span>
+                              {confirmedCount}/{totalReminders} confirmados
+                            </span>
                           </div>
-
-                          <div className="mt-4 space-y-3 text-xs">
-                            {studentTracks.slice(0, 4).map((trk) => (
-                              <div key={trk.id} className="space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <span
-                                    className="truncate pr-2 font-bold flex items-center gap-1.5"
-                                    style={{
-                                      fontFamily: trk.fontFamily,
-                                      color: trk.active ? trk.color : undefined,
-                                    }}
-                                  >
-                                    <span
-                                      className="inline-block w-2 h-2 rounded-full"
-                                      style={{ backgroundColor: trk.color }}
-                                    />
-                                    {trk.title}
-                                    {trk.active && (
-                                      <span
-                                        className="text-[10px] uppercase px-1.5 py-0.2 rounded font-black border"
-                                        style={{
-                                          borderColor: `${trk.color}40`,
-                                          color: trk.color,
-                                          backgroundColor: `${trk.color}10`,
-                                        }}
-                                      >
-                                        Ativa
-                                      </span>
-                                    )}
-                                  </span>
-                                  <span className="font-extrabold text-zinc-800 dark:text-zinc-200">
-                                    {trk.progress}%
-                                  </span>
-                                </div>
-                                <div className="h-1.5 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                                  <div
-                                    className="h-full rounded-full transition-all duration-500"
-                                    style={{
-                                      width: `${trk.progress}%`,
-                                      backgroundColor: trk.color,
-                                    }}
-                                  />
-                                </div>
-                              </div>
-                            ))}
-                            {studentTracks.length === 0 && (
-                              <EmptyState
-                                icon={<Layers className="h-5 w-5 text-violet-600" />}
-                                title="Nenhuma trilha ativa encontrada"
-                                description="Matricule-se em uma trilha para acompanhar seu progresso aqui."
-                                className="border-none bg-transparent px-0 py-3 text-left shadow-none"
-                              />
-                            )}
-                          </div>
+                          <Progress
+                            value={confirmedPercent}
+                            className="h-2 bg-violet-100 dark:bg-zinc-800"
+                          />
                         </div>
 
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleTabChange('trilhas')}
-                          className="mt-5 w-full border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
-                        >
-                          Ver trilhas
-                        </Button>
-                      </div>
-                    )}
-
-                    {/* Card 2: Próximas aulas */}
-                    {widgetVis.proximas_aulas && (
-                      <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between">
-                        <div>
-                          <div className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-100 text-violet-600 text-xs">
-                              ▶
-                            </span>
-                            <EditableInlineText
-                              value={portalConfig?.proximasAulasTitle || 'Próximas aulas'}
-                              onSave={(val) => handleUpdateText('proximasAulasTitle', val)}
-                              isEditMode={canEditAdvanced && advancedEditMode}
-                              tag="span"
-                              className="font-bold text-zinc-700 dark:text-zinc-300"
+                        {/* Lista dos lembretes */}
+                        <div className="space-y-2">
+                          {reminders.length === 0 && (
+                            <EmptyState
+                              icon={<Bell className="h-5 w-5 text-violet-600" />}
+                              title="Nenhum lembrete ainda"
+                              description='Crie o primeiro com "Novo lembrete" para receber avisos das próximas aulas.'
+                              className="border-dashed bg-violet-50/50 px-5 py-6 dark:border-zinc-700 dark:bg-zinc-900/50"
                             />
-                          </div>
-
-                          <div className="mt-4 space-y-3">
-                            {reminders.length > 0 ? (
-                              reminders.slice(0, 4).map((lesson) => (
-                                <div
-                                  key={lesson.id}
-                                  className="flex items-center justify-between gap-2 rounded-lg border border-violet-100 bg-violet-50/40 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/60"
-                                >
-                                  <span className="min-w-0 truncate text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                                    {lesson.title}
-                                  </span>
-                                  {lesson.scheduled_datetime && (
-                                    <span className="shrink-0 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
-                                      {lesson.scheduled_datetime}
-                                    </span>
-                                  )}
-                                </div>
-                              ))
-                            ) : (
-                              <EmptyState
-                                icon={<BookOpen className="h-5 w-5 text-violet-600" />}
-                                title="Nenhuma aula agendada por aqui"
-                                description={upcomingLessonsText}
-                                className="border-dashed bg-violet-50/50 px-4 py-5 dark:border-zinc-700 dark:bg-zinc-900/50"
-                              />
-                            )}
-                          </div>
-                        </div>
-
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleTabChange('cursos')}
-                          className="mt-5 w-full border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
-                        >
-                          Continuar estudando
-                        </Button>
-                      </div>
-                    )}
-
-                    {/* Card 2b: Próximos eventos (dados reais de events/community_events) */}
-                    {widgetVis.proximas_aulas && (
-                      <StudentUpcomingEventsCard
-                        events={upcomingEvents}
-                        onOpenAgenda={() => handleTabChange('agenda-google')}
-                      />
-                    )}
-
-                    {/* Card 2c: Cursos oficiais em destaque (dados reais de courses) */}
-                    {widgetVis.proximas_aulas && (
-                      <StudentOfficialCoursesCard courses={officialCourses} />
-                    )}
-
-                    {/* Card 3: Certificados */}
-                    {widgetVis.certificados && (
-                      <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between">
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                              <Award className="h-4 w-4 text-violet-600" />
-                              Certificados
-                            </div>
-                            <Badge
-                              variant="outline"
-                              className="border-violet-300 text-violet-700 text-xs font-bold"
+                          )}
+                          {reminders.map((reminder) => (
+                            <div
+                              key={reminder.id}
+                              className="flex items-center justify-between rounded-xl border border-violet-100 bg-white p-3.5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900"
                             >
-                              {realCertificatesCount > 0
-                                ? `${realCertificatesCount} emitido(s)`
-                                : 'Aguardando aulas'}
-                            </Badge>
-                          </div>
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleToggleConfirm(reminder.id, reminder.confirmed)
+                                  }
+                                  className={`flex h-11 w-11 sm:h-6 sm:w-6 items-center justify-center rounded-md border transition ${
+                                    reminder.confirmed
+                                      ? 'bg-violet-600 border-violet-600 text-white'
+                                      : 'border-zinc-300 hover:border-violet-500'
+                                  }`}
+                                  aria-label={
+                                    reminder.confirmed
+                                      ? `Desmarcar confirmação de ${reminder.title}`
+                                      : `Confirmar ${reminder.title}`
+                                  }
+                                >
+                                  {reminder.confirmed && <Check className="h-3.5 w-3.5" />}
+                                </button>
 
-                          <div className="mt-4">
-                            <span className="text-3xl font-black text-zinc-900 dark:text-white">
-                              {certificatesLoaded ? realCertificatesCount : '…'}
-                            </span>
-                            <div className="mt-2 flex items-center justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                              <span>
-                                {studentPerformance?.externalCertificationsCount
-                                  ? `${studentPerformance.externalCertificationsCount} certificação(ões) externa(s)`
-                                  : 'Certificados & Atividades'}
+                                <div>
+                                  <h4 className="font-extrabold text-xs sm:text-sm text-zinc-900 dark:text-zinc-100">
+                                    {reminder.title}
+                                  </h4>
+                                  <div className="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-500">
+                                    <span>{reminder.scheduled_datetime}</span>
+                                    <span>•</span>
+                                    <span className="inline-flex items-center gap-1">
+                                      <Smartphone className="h-3 w-3" />
+                                      {reminder.channel === 'push_email'
+                                        ? 'Push + e-mail'
+                                        : reminder.channel}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <Badge className="bg-violet-600 text-white text-[11px] font-bold hover:bg-violet-700">
+                                  {reminder.confirmed ? 'Confirmado' : 'Pendente'}
+                                </Badge>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteReminder(reminder.id)}
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 text-zinc-400 hover:text-red-500 p-3 sm:p-1 transition"
+                                  aria-label="Excluir lembrete"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </section>
+                  )
+                }
+
+                if (blockKey === 'metricas_topo') {
+                  return (
+                    <section key="metricas_topo" className="grid gap-4 md:grid-cols-3">
+                      {/* Card 1: Progresso das trilhas */}
+                      {widgetVis.trilhas && (
+                        <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                                <Layers className="h-4 w-4 text-violet-600" />
+                                Progresso das trilhas
+                              </div>
+                              <Badge className="bg-violet-600 text-white font-bold text-xs">
+                                {tracksCount} ativa(s)
+                              </Badge>
+                            </div>
+
+                            <div className="mt-4">
+                              <span className="text-3xl font-black text-zinc-900 dark:text-white">
+                                {studentPerformance?.courseAverageProgressPercent ??
+                                  trackAverageProgress}
+                                %
                               </span>
-                              <Download className="h-4 w-4 text-violet-600" />
+                              <Progress
+                                value={
+                                  studentPerformance?.courseAverageProgressPercent ??
+                                  trackAverageProgress
+                                }
+                                className="h-2 mt-2 bg-violet-100 dark:bg-zinc-800"
+                              />
+                            </div>
+
+                            <div className="mt-4 space-y-3 text-xs">
+                              {studentTracks.slice(0, 4).map((trk) => (
+                                <div key={trk.id} className="space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <span
+                                      className="truncate pr-2 font-bold flex items-center gap-1.5"
+                                      style={{
+                                        fontFamily: trk.fontFamily,
+                                        color: trk.active ? trk.color : undefined,
+                                      }}
+                                    >
+                                      <span
+                                        className="inline-block w-2 h-2 rounded-full"
+                                        style={{ backgroundColor: trk.color }}
+                                      />
+                                      {trk.title}
+                                      {trk.active && (
+                                        <span
+                                          className="text-[10px] uppercase px-1.5 py-0.2 rounded font-black border"
+                                          style={{
+                                            borderColor: `${trk.color}40`,
+                                            color: trk.color,
+                                            backgroundColor: `${trk.color}10`,
+                                          }}
+                                        >
+                                          Ativa
+                                        </span>
+                                      )}
+                                    </span>
+                                    <span className="font-extrabold text-zinc-800 dark:text-zinc-200">
+                                      {trk.progress}%
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full transition-all duration-500"
+                                      style={{
+                                        width: `${trk.progress}%`,
+                                        backgroundColor: trk.color,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                              {studentTracks.length === 0 && (
+                                <EmptyState
+                                  icon={<Layers className="h-5 w-5 text-violet-600" />}
+                                  title="Nenhuma trilha ativa encontrada"
+                                  description="Matricule-se em uma trilha para acompanhar seu progresso aqui."
+                                  className="border-none bg-transparent px-0 py-3 text-left shadow-none"
+                                />
+                              )}
                             </div>
                           </div>
-                        </div>
 
-                        <div className="mt-5 flex items-center gap-2">
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleTabChange('certificados')}
-                            className="flex-1 border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
+                            onClick={() => handleTabChange('trilhas')}
+                            className="mt-5 w-full border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
                           >
-                            Ver todos
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={handleGeneratePdfSummary}
-                            className="flex-1 bg-violet-600 text-white hover:bg-violet-700 text-xs font-black shadow-xs shadow-violet-500/20 h-11 sm:h-9"
-                          >
-                            <FileText className="mr-1 h-3.5 w-3.5" />
-                            Resumo PDF
+                            Ver trilhas
                           </Button>
                         </div>
-                      </div>
-                    )}
-                  </section>
-                )
-              }
+                      )}
 
-              if (blockKey === 'atividades_recentes') {
-                return (
-                  <section key="atividades_recentes" className="grid gap-6 lg:grid-cols-3">
-                    {/* Atividade / Maneiras de começar */}
-                    <div className="lg:col-span-2 rounded-2xl border border-violet-200/80 bg-white p-6 sm:p-8 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col items-center justify-center text-center">
-                      <EditableInlineText
-                        value="Você não tem nenhuma atividade para exibir."
-                        onSave={() => {}}
-                        isEditMode={canEditAdvanced && advancedEditMode}
-                        tag="h3"
-                        className="font-display text-base sm:text-lg font-black text-zinc-900 dark:text-white"
-                      />
-                      <EditableInlineText
-                        value="Comece explorando os cursos recomendados ou realize um simulado rápido para testar seus conhecimentos."
-                        onSave={() => {}}
-                        isEditMode={canEditAdvanced && advancedEditMode}
-                        tag="p"
-                        className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mt-1 max-w-md"
-                      />
-                      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-xl">
-                        <button
-                          type="button"
-                          onClick={() => handleTabChange('cursos')}
-                          className="flex flex-col items-center justify-center rounded-2xl border border-violet-100 bg-violet-50/40 p-5 hover:border-violet-300 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900/60 transition group text-center"
-                        >
-                          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400 mb-3 group-hover:scale-105 transition">
-                            <BookOpen className="h-6 w-6" />
-                          </div>
-                          <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200">
-                            Faça um curso
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleTabChange('certificados')}
-                          className="flex flex-col items-center justify-center rounded-2xl border border-violet-100 bg-violet-50/40 p-5 hover:border-violet-300 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900/60 transition group text-center"
-                        >
-                          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400 mb-3 group-hover:scale-105 transition">
-                            <Award className="h-6 w-6" />
-                          </div>
-                          <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200">
-                            Obtenha uma Certificação
-                          </span>
-                        </button>
-
-                        <Link
-                          to="/comunidade"
-                          className="flex flex-col items-center justify-center rounded-2xl border border-violet-100 bg-violet-50/40 p-5 hover:border-violet-300 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900/60 transition group text-center"
-                        >
-                          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400 mb-3 group-hover:scale-105 transition">
-                            <Users className="h-6 w-6" />
-                          </div>
-                          <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200">
-                            Participar da Comunidade
-                          </span>
-                        </Link>
-                      </div>
-                    </div>
-
-                    {/* Coluna 3: Card do Aluno + Minha Assinatura */}
-                    <div className="space-y-4">
-                      {/* Card Avatar / Perfil */}
-                      <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden relative">
-                        <div className="h-16 bg-gradient-to-r from-violet-300 to-indigo-300 -mx-5 -mt-5 mb-3" />
-                        <div className="flex items-end gap-3 -mt-10 mb-3">
-                          <div className="h-16 w-16 rounded-2xl border-4 border-white bg-violet-600 text-white font-black text-xl flex items-center justify-center shadow-md dark:border-zinc-900">
-                            {firstName.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <h4 className="font-display font-black text-sm text-zinc-900 dark:text-white truncate">
-                                {studentName}
-                              </h4>
-                              <button
-                                type="button"
-                                onClick={() => handleTabChange('perfil')}
-                                className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
-                                title="Editar perfil"
-                                aria-label="Editar perfil"
-                              >
-                                <Pencil className="h-3 w-3" />
-                              </button>
+                      {/* Card 2: Próximas aulas */}
+                      {widgetVis.proximas_aulas && (
+                        <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-100 text-violet-600 text-xs">
+                                ▶
+                              </span>
+                              <EditableInlineText
+                                value={portalConfig?.proximasAulasTitle || 'Próximas aulas'}
+                                onSave={(val) => handleUpdateText('proximasAulasTitle', val)}
+                                isEditMode={canEditAdvanced && advancedEditMode}
+                                tag="span"
+                                className="font-bold text-zinc-700 dark:text-zinc-300"
+                              />
                             </div>
-                            <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 block">
-                              Estudante Conectinove
-                            </span>
+
+                            <div className="mt-4 space-y-3">
+                              {reminders.length > 0 ? (
+                                reminders.slice(0, 4).map((lesson) => (
+                                  <div
+                                    key={lesson.id}
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-violet-100 bg-violet-50/40 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/60"
+                                  >
+                                    <span className="min-w-0 truncate text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                                      {lesson.title}
+                                    </span>
+                                    {lesson.scheduled_datetime && (
+                                      <span className="shrink-0 text-[11px] font-semibold text-violet-600 dark:text-violet-400">
+                                        {lesson.scheduled_datetime}
+                                      </span>
+                                    )}
+                                  </div>
+                                ))
+                              ) : (
+                                <EmptyState
+                                  icon={<BookOpen className="h-5 w-5 text-violet-600" />}
+                                  title="Nenhuma aula agendada por aqui"
+                                  description={upcomingLessonsText}
+                                  className="border-dashed bg-violet-50/50 px-4 py-5 dark:border-zinc-700 dark:bg-zinc-900/50"
+                                />
+                              )}
+                            </div>
                           </div>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleTabChange('cursos')}
+                            className="mt-5 w-full border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
+                          >
+                            Continuar estudando
+                          </Button>
                         </div>
+                      )}
 
-                        <button
-                          type="button"
-                          onClick={() => handleTabChange('perfil')}
-                          className="inline-flex min-h-[44px] items-center gap-1 text-xs font-extrabold text-violet-700 hover:text-violet-900 dark:text-violet-400"
-                        >
-                          minha conta
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                      </div>
+                      {/* Card 2b: Próximos eventos (dados reais de events/community_events) */}
+                      {widgetVis.proximas_aulas && (
+                        <StudentUpcomingEventsCard
+                          events={upcomingEvents}
+                          onOpenAgenda={() => handleTabChange('agenda-google')}
+                        />
+                      )}
 
-                      {/* Card Minha Assinatura */}
-                      {widgetVis.assinatura && (
-                        <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-                          <div className="flex items-center gap-1.5 text-xs font-black text-zinc-900 dark:text-white">
-                            <ShieldCheck className="h-4 w-4 text-violet-600" />
-                            Minha assinatura
+                      {/* Card 2c: Cursos oficiais em destaque (dados reais de courses) */}
+                      {widgetVis.proximas_aulas && (
+                        <StudentOfficialCoursesCard courses={officialCourses} />
+                      )}
+
+                      {/* Card 3: Certificados */}
+                      {widgetVis.certificados && (
+                        <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                                <Award className="h-4 w-4 text-violet-600" />
+                                Certificados
+                              </div>
+                              <Badge
+                                variant="outline"
+                                className="border-violet-300 text-violet-700 text-xs font-bold"
+                              >
+                                {realCertificatesCount > 0
+                                  ? `${realCertificatesCount} emitido(s)`
+                                  : 'Aguardando aulas'}
+                              </Badge>
+                            </div>
+
+                            <div className="mt-4">
+                              <span className="text-3xl font-black text-zinc-900 dark:text-white">
+                                {certificatesLoaded ? realCertificatesCount : '…'}
+                              </span>
+                              <div className="mt-2 flex items-center justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                                <span>
+                                  {studentPerformance?.externalCertificationsCount
+                                    ? `${studentPerformance.externalCertificationsCount} certificação(ões) externa(s)`
+                                    : 'Certificados & Atividades'}
+                                </span>
+                                <Download className="h-4 w-4 text-violet-600" />
+                              </div>
+                            </div>
                           </div>
 
-                          <div className="mt-3">
-                            <h4 className="text-sm font-extrabold text-zinc-900 dark:text-white">
-                              Plano Conectinove
-                            </h4>
-                            <Badge
+                          <div className="mt-5 flex items-center gap-2">
+                            <Button
                               variant="outline"
-                              className="mt-1 border-violet-300 text-violet-700 dark:border-violet-700 dark:text-violet-300 text-[10px] font-black"
+                              size="sm"
+                              onClick={() => handleTabChange('certificados')}
+                              className="flex-1 border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 text-xs font-black h-11 sm:h-9"
                             >
-                              EFETIVO: 19/10/2026 – 19/10/2027
-                            </Badge>
-                          </div>
-
-                          <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium">
-                            Aproveite todas as ferramentas e recursos exclusivos para membros e
-                            acelere sua carreira.
-                          </p>
-
-                          <div className="mt-4 pt-3 border-t border-violet-100 dark:border-zinc-800">
-                            <button
-                              type="button"
-                              onClick={() => handleTabChange('recursos-salvos')}
-                              className="inline-flex min-h-[44px] items-center gap-1 text-xs font-extrabold text-violet-700 hover:text-violet-900 dark:text-violet-400"
+                              Ver todos
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={handleGeneratePdfSummary}
+                              className="flex-1 bg-violet-600 text-white hover:bg-violet-700 text-xs font-black shadow-xs shadow-violet-500/20 h-11 sm:h-9"
                             >
-                              Visite os Recursos Salvos
-                              <ArrowRight className="h-3 w-3" />
-                            </button>
+                              <FileText className="mr-1 h-3.5 w-3.5" />
+                              Resumo PDF
+                            </Button>
                           </div>
                         </div>
                       )}
-                    </div>
-                  </section>
-                )
-              }
+                    </section>
+                  )
+                }
 
-              return null
-            })}
+                if (blockKey === 'atividades_recentes') {
+                  return (
+                    <section key="atividades_recentes" className="grid gap-6 lg:grid-cols-3">
+                      {/* Atividade / Maneiras de começar */}
+                      <div className="lg:col-span-2 rounded-2xl border border-violet-200/80 bg-white p-6 sm:p-8 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 flex flex-col items-center justify-center text-center">
+                        <EditableInlineText
+                          value="Você não tem nenhuma atividade para exibir."
+                          onSave={() => {}}
+                          isEditMode={canEditAdvanced && advancedEditMode}
+                          tag="h3"
+                          className="font-display text-base sm:text-lg font-black text-zinc-900 dark:text-white"
+                        />
+                        <EditableInlineText
+                          value="Comece explorando os cursos recomendados ou realize um simulado rápido para testar seus conhecimentos."
+                          onSave={() => {}}
+                          isEditMode={canEditAdvanced && advancedEditMode}
+                          tag="p"
+                          className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mt-1 max-w-md"
+                        />
+                        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-xl">
+                          <button
+                            type="button"
+                            onClick={() => handleTabChange('cursos')}
+                            className="flex flex-col items-center justify-center rounded-2xl border border-violet-100 bg-violet-50/40 p-5 hover:border-violet-300 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900/60 transition group text-center"
+                          >
+                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400 mb-3 group-hover:scale-105 transition">
+                              <BookOpen className="h-6 w-6" />
+                            </div>
+                            <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200">
+                              Faça um curso
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleTabChange('certificados')}
+                            className="flex flex-col items-center justify-center rounded-2xl border border-violet-100 bg-violet-50/40 p-5 hover:border-violet-300 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900/60 transition group text-center"
+                          >
+                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400 mb-3 group-hover:scale-105 transition">
+                              <Award className="h-6 w-6" />
+                            </div>
+                            <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200">
+                              Obtenha uma Certificação
+                            </span>
+                          </button>
+
+                          <Link
+                            to="/comunidade"
+                            className="flex flex-col items-center justify-center rounded-2xl border border-violet-100 bg-violet-50/40 p-5 hover:border-violet-300 hover:bg-violet-50 dark:border-zinc-800 dark:bg-zinc-900/60 transition group text-center"
+                          >
+                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400 mb-3 group-hover:scale-105 transition">
+                              <Users className="h-6 w-6" />
+                            </div>
+                            <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200">
+                              Participar da Comunidade
+                            </span>
+                          </Link>
+                        </div>
+                      </div>
+
+                      {/* Coluna 3: Card do Aluno + Minha Assinatura */}
+                      <div className="space-y-4">
+                        {/* Card Avatar / Perfil */}
+                        <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden relative">
+                          <div className="h-16 bg-gradient-to-r from-violet-300 to-indigo-300 -mx-5 -mt-5 mb-3" />
+                          <div className="flex items-end gap-3 -mt-10 mb-3">
+                            <div className="h-16 w-16 rounded-2xl border-4 border-white bg-violet-600 text-white font-black text-xl flex items-center justify-center shadow-md dark:border-zinc-900">
+                              {firstName.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <h4 className="font-display font-black text-sm text-zinc-900 dark:text-white truncate">
+                                  {studentName}
+                                </h4>
+                                <button
+                                  type="button"
+                                  onClick={() => handleTabChange('perfil')}
+                                  className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center text-zinc-500 hover:text-violet-600 p-0.5"
+                                  title="Editar perfil"
+                                  aria-label="Editar perfil"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </button>
+                              </div>
+                              <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 block">
+                                Estudante Conectinove
+                              </span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleTabChange('perfil')}
+                            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-extrabold text-violet-700 hover:text-violet-900 dark:text-violet-400"
+                          >
+                            minha conta
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                        </div>
+
+                        {/* Card Minha Assinatura */}
+                        {widgetVis.assinatura && (
+                          <div className="rounded-2xl border border-violet-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+                            <div className="flex items-center gap-1.5 text-xs font-black text-zinc-900 dark:text-white">
+                              <ShieldCheck className="h-4 w-4 text-violet-600" />
+                              Minha assinatura
+                            </div>
+
+                            <div className="mt-3">
+                              <h4 className="text-sm font-extrabold text-zinc-900 dark:text-white">
+                                Plano Conectinove
+                              </h4>
+                              <Badge
+                                variant="outline"
+                                className="mt-1 border-violet-300 text-violet-700 dark:border-violet-700 dark:text-violet-300 text-[10px] font-black"
+                              >
+                                EFETIVO: 19/10/2026 – 19/10/2027
+                              </Badge>
+                            </div>
+
+                            <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium">
+                              Aproveite todas as ferramentas e recursos exclusivos para membros e
+                              acelere sua carreira.
+                            </p>
+
+                            <div className="mt-4 pt-3 border-t border-violet-100 dark:border-zinc-800">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  // Leva aos atalhos fixados (📌 Meus atalhos) e aos
+                                  // recursos com que o aluno se matriculou — mesma página.
+                                  if (currentTab !== 'sala-do-aluno') {
+                                    handleTabChange('sala-do-aluno')
+                                  }
+                                  const scrollToAtalhos = () => {
+                                    document.getElementById('meus-atalhos')?.scrollIntoView({
+                                      behavior: window.matchMedia(
+                                        '(prefers-reduced-motion: reduce)',
+                                      ).matches
+                                        ? 'auto'
+                                        : 'smooth',
+                                      block: 'start',
+                                    })
+                                  }
+                                  if (document.getElementById('meus-atalhos')) {
+                                    scrollToAtalhos()
+                                  } else {
+                                    window.setTimeout(scrollToAtalhos, 180)
+                                  }
+                                }}
+                                className="inline-flex min-h-[44px] items-center gap-1 text-xs font-extrabold text-violet-700 hover:text-violet-900 dark:text-violet-400"
+                              >
+                                Abrir 📌 Meus atalhos
+                                <ArrowRight className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )
+                }
+
+                return null
+              })}
           </div>
         )}
       </main>
