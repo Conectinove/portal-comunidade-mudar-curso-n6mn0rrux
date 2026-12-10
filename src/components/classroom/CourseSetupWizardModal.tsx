@@ -50,6 +50,8 @@ import type {
   CourseLandingFormField,
 } from '@/types/community'
 import { getCourseCustomization, saveCourseCustomization } from '@/services/community'
+import { DEFAULT_LANDING_CONFIG } from '@/services/landingPages'
+import type { LandingPageRecord, LandingPageConfig } from '@/types/landingPages'
 import { useAuth } from '@/contexts/AuthContext'
 import { canCreateContent } from '@/lib/embedPermissions'
 import {
@@ -277,6 +279,14 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   // Blocos MagicAuthor opcionais na landing
   const [magicBlocks, setMagicBlocks] = useState<MagicAuthorBlock[]>([])
 
+  // Rascunho REAL da landing (coleção landing_pages, vinculada ao curso)
+  const [savedLandingId, setSavedLandingId] = useState<string | null>(null)
+  const [savedLandingSlug, setSavedLandingSlug] = useState<string | null>(null)
+  const [savedLandingStatus, setSavedLandingStatus] = useState<'rascunho' | 'publicada' | null>(
+    null,
+  )
+  const [isSavingLanding, setIsSavingLanding] = useState(false)
+
   // Modal IA Master (gerador global da etapa 3)
   const [isIaMasterOpen, setIsIaMasterOpen] = useState(false)
 
@@ -415,6 +425,60 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
               setMagicBlocks(lp.blocks)
             }
           }
+
+          // 3. Rascunho/publicação real em landing_pages (etapa 3) — carrega por curso_id ou slug
+          try {
+            let lpRecord: LandingPageRecord | null = null
+            const lookupCourseId = courseRec?.id || ''
+            if (lookupCourseId) {
+              lpRecord = await pb
+                .collection('landing_pages')
+                .getFirstListItem<LandingPageRecord>(`curso_id = "${lookupCourseId}"`, {
+                  requestKey: null,
+                })
+                .catch(() => null)
+            }
+            if (!lpRecord) {
+              lpRecord = await pb
+                .collection('landing_pages')
+                .getFirstListItem<LandingPageRecord>(`slug = "${effectiveSlug}"`, {
+                  requestKey: null,
+                })
+                .catch(() => null)
+            }
+            if (lpRecord && isMounted) {
+              setSavedLandingId(lpRecord.id)
+              setSavedLandingSlug(lpRecord.slug)
+              setSavedLandingStatus(lpRecord.status)
+              const lpCfg = lpRecord.config
+              if (lpCfg) {
+                if (lpCfg.hero?.headline) setLandingHeroTitle(stripMarkdown(lpCfg.hero.headline))
+                if (lpCfg.hero?.subheadline)
+                  setLandingHeroSubtitle(stripMarkdown(lpCfg.hero.subheadline))
+                if (lpCfg.hero?.cta_text) setLandingCtaText(stripMarkdown(lpCfg.hero.cta_text))
+                if (lpCfg.pagamento?.price_display)
+                  setLandingPriceDisplay(stripMarkdown(lpCfg.pagamento.price_display))
+                if (Array.isArray(lpCfg.visual?.benefits) && lpCfg.visual.benefits.length > 0) {
+                  setLandingHighlights(
+                    lpCfg.visual.benefits
+                      .map((b) => stripMarkdown(b.title))
+                      .filter((t) => t.length > 0),
+                  )
+                }
+                if (lpCfg.leads) {
+                  if (typeof lpCfg.visual?.show_form === 'boolean') {
+                    setFormEnabled(lpCfg.visual.show_form)
+                  }
+                  if (lpCfg.leads.form_title) setFormTitle(lpCfg.leads.form_title)
+                  if (lpCfg.leads.form_subtitle)
+                    setFormDesc(stripMarkdown(lpCfg.leads.form_subtitle))
+                  if (lpCfg.leads.button_text) setFormButtonText(lpCfg.leads.button_text)
+                }
+              }
+            }
+          } catch (lpLoadErr) {
+            console.warn('Erro ao carregar landing_pages do curso no wizard:', lpLoadErr)
+          }
         }
       } catch (err) {
         console.warn('Erro ao carregar configurações do curso no wizard:', err)
@@ -431,6 +495,103 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   }, [open, courseSlug, initialCourse])
 
   if (!open) return null
+
+  // ---------- Etapa 3: montagem da config da landing (só o que /lp/:slug sabe exibir) ----------
+  const buildLandingConfig = (existing?: LandingPageConfig | null): LandingPageConfig => {
+    const base = existing || DEFAULT_LANDING_CONFIG
+    return {
+      ...DEFAULT_LANDING_CONFIG,
+      ...base,
+      hero: {
+        ...DEFAULT_LANDING_CONFIG.hero,
+        ...(base.hero || {}),
+        headline: stripMarkdown(landingHeroTitle) || title.trim() || 'Curso Prático',
+        subheadline: stripMarkdown(landingHeroSubtitle),
+        cta_text: stripMarkdown(landingCtaText),
+      },
+      leads: {
+        ...DEFAULT_LANDING_CONFIG.leads,
+        ...(base.leads || {}),
+        form_title: formTitle,
+        form_subtitle: stripMarkdown(formDesc),
+        button_text: formButtonText,
+        fields: formFields
+          .map((f) => (f.id === 'nome' || f.id === 'email' || f.id === 'whatsapp' ? f.id : null))
+          .filter((f): f is 'nome' | 'email' | 'whatsapp' => Boolean(f)),
+      },
+      pagamento: {
+        ...DEFAULT_LANDING_CONFIG.pagamento,
+        ...(base.pagamento || {}),
+        price_display: stripMarkdown(landingPriceDisplay),
+      },
+      visual: {
+        ...DEFAULT_LANDING_CONFIG.visual,
+        ...(base.visual || {}),
+        show_hero: true,
+        show_form: formEnabled,
+        show_benefits: landingHighlights.length > 0,
+        benefits: landingHighlights.map((h) => ({
+          icon: 'CheckCircle2',
+          title: stripMarkdown(h),
+          desc: '',
+        })),
+      },
+    }
+  }
+
+  /** Cria ou atualiza o registro em landing_pages do curso atual (rascunho, exceto publish). */
+  const upsertLandingDraft = async (cursoId: string | null, publish: boolean) => {
+    const effectiveSlug =
+      slugifyTitle(slug.trim()) || slugifyTitle(title.trim()) || slugifyTitle(courseSlug) || 'curso'
+    const payloadNome = `Landing · ${title.trim() || 'Curso Prático'}`
+
+    let existing: LandingPageRecord | null = null
+    if (savedLandingId) {
+      existing = await pb
+        .collection('landing_pages')
+        .getOne<LandingPageRecord>(savedLandingId, { requestKey: null })
+        .catch(() => null)
+    }
+    if (!existing && cursoId) {
+      existing = await pb
+        .collection('landing_pages')
+        .getFirstListItem<LandingPageRecord>(`curso_id = "${cursoId}"`, { requestKey: null })
+        .catch(() => null)
+    }
+    if (!existing) {
+      existing = await pb
+        .collection('landing_pages')
+        .getFirstListItem<LandingPageRecord>(`slug = "${effectiveSlug}"`, { requestKey: null })
+        .catch(() => null)
+    }
+
+    if (existing) {
+      const rec = await pb.collection('landing_pages').update<LandingPageRecord>(existing.id, {
+        nome: payloadNome,
+        curso_id: existing.curso_id || cursoId || undefined,
+        status: publish ? 'publicada' : undefined,
+        config: buildLandingConfig(existing.config),
+      })
+      setSavedLandingId(rec.id)
+      setSavedLandingSlug(rec.slug)
+      setSavedLandingStatus(rec.status)
+      return rec
+    }
+
+    const rec = await pb.collection('landing_pages').create<LandingPageRecord>({
+      nome: payloadNome,
+      slug: effectiveSlug,
+      tipo: 'vendas',
+      curso_id: cursoId || undefined,
+      status: publish ? 'publicada' : 'rascunho',
+      modo_render: 'builder',
+      config: buildLandingConfig(null),
+    })
+    setSavedLandingId(rec.id)
+    setSavedLandingSlug(rec.slug)
+    setSavedLandingStatus(rec.status)
+    return rec
+  }
 
   // ---------- Salvar persistindo tudo ----------
   const handleSave = async (publish = false) => {
@@ -559,6 +720,31 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
         onboarding_config: onboardingConfig,
         landing_page_config: landingPageConfig,
       })
+
+      // 4. Rascunho REAL da landing (etapa 3) em landing_pages — sem sucesso falso
+      if (currentStep === 3) {
+        try {
+          setIsSavingLanding(true)
+          const lp = await upsertLandingDraft(courseRecord?.id || resolvedCourseId || null, publish)
+          toast({
+            title: publish ? 'Landing page publicada!' : 'Rascunho da landing salvo!',
+            description: publish
+              ? `A página pública /lp/${lp.slug} está no ar.`
+              : `Persistido em landing_pages — visualize em /lp/${lp.slug}.`,
+          })
+        } catch (lpErr: any) {
+          console.error('Erro ao salvar rascunho da landing:', lpErr)
+          toast({
+            variant: 'destructive',
+            title: 'Não foi possível salvar o rascunho da landing',
+            description:
+              lpErr?.message ||
+              'Coleção landing_pages indisponível ou slug já em uso. Tente novamente.',
+          })
+        } finally {
+          setIsSavingLanding(false)
+        }
+      }
 
       toast({
         title: publish
@@ -1990,16 +2176,38 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 Voltar
               </Button>
             )}
-            <a
-              href={`/cursos/${slug || 'microsoft-word'}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 text-xs font-bold hover:bg-violet-50 dark:hover:bg-violet-950 transition"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Ver Landing Pública</span>
-              <ExternalLink className="w-3 h-3 text-neutral-400" />
-            </a>
+            {savedLandingSlug ? (
+              <a
+                href={`/lp/${savedLandingSlug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 text-xs font-bold hover:bg-violet-50 dark:hover:bg-violet-950 transition"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Ver Landing Pública</span>
+                <ExternalLink className="w-3 h-3 text-neutral-400" />
+              </a>
+            ) : (
+              <span
+                title="Salve o rascunho da landing primeiro — a página pública /lp/... fica disponível aqui após salvar."
+                aria-disabled="true"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800 text-neutral-400 dark:text-neutral-600 text-xs font-bold cursor-not-allowed select-none"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Ver Landing Pública</span>
+                <ExternalLink className="w-3 h-3 text-neutral-400" />
+              </span>
+            )}
+            {savedLandingSlug && (
+              <Badge
+                variant="outline"
+                className="text-[10px] font-bold rounded-lg border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-400"
+              >
+                {savedLandingStatus === 'publicada'
+                  ? 'Landing publicada'
+                  : 'Rascunho salvo em /lp/' + savedLandingSlug}
+              </Badge>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -2007,12 +2215,12 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
               type="button"
               variant="outline"
               size="sm"
-              disabled={isSaving}
+              disabled={isSaving || isSavingLanding}
               onClick={() => handleSave(false)}
               className="rounded-xl text-xs font-bold border-neutral-300 dark:border-neutral-700"
             >
               <Save className="w-3.5 h-3.5 mr-1 text-neutral-500" />
-              Salvar Rascunho
+              {isSavingLanding ? 'Salvando landing...' : 'Salvar Rascunho'}
             </Button>
 
             {currentStep < 3 ? (
