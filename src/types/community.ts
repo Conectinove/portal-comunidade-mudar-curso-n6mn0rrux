@@ -657,7 +657,15 @@ export interface PostSearchFilters {
   aiFilter?: PostAiFilterType
   aiTopic?: string
   typeChip?: 'all' | 'courses' | 'polls' | 'images' | 'pinned' | 'unanswered' | 'interactions'
+  /** Tipos de conteúdo selecionados (multi-seleção); vazio/ausente = todos */
+  contentTypes?: PostContentType[]
 }
+
+/**
+ * Tipos de conteúdo reais dos posts do feed, derivados dos campos existentes
+ * da coleção `posts` (image/cover_image, embeds, blocks, post_type, promoted_course).
+ */
+export type PostContentType = 'texto' | 'imagem' | 'video' | 'enquete' | 'conquista' | 'curso'
 
 export type AchievementRecord = RecordModel & {
   user: string

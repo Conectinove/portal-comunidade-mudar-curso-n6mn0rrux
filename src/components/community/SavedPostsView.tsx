@@ -1,9 +1,14 @@
 import React from 'react'
-import { Bookmark, BookmarkX, Sparkles, ArrowRight, FolderHeart } from 'lucide-react'
+import { Bookmark, BookmarkX, Sparkles, ArrowRight, FolderHeart, Filter } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
-import type { PostRecord } from '@/types/community'
+import {
+  FeedContentTypeFilter,
+  FEED_CONTENT_TYPE_OPTIONS,
+} from '@/components/feed/FeedContentTypeFilter'
+import { getPostContentTypes } from '@/lib/postContentTypes'
+import type { PostContentType, PostRecord } from '@/types/community'
 
 export interface SavedPostsViewProps {
   posts: PostRecord[]
@@ -20,6 +25,8 @@ export interface SavedPostsViewProps {
   ) => void
   viewMode?: 'card' | 'compact'
   userPostStates?: Record<string, { saved: boolean; hidden: boolean; following: boolean }>
+  contentTypes?: PostContentType[]
+  onChangeContentTypes?: (types: PostContentType[]) => void
 }
 
 export function SavedPostsView({
@@ -34,6 +41,8 @@ export function SavedPostsView({
   onActionAttempt,
   viewMode = 'card',
   userPostStates = {},
+  contentTypes = [],
+  onChangeContentTypes,
 }: SavedPostsViewProps) {
   if (loading) {
     return (
@@ -81,6 +90,15 @@ export function SavedPostsView({
     )
   }
 
+  // Filtro de tipo de conteúdo aplicado no cliente sobre os posts salvos
+  const filteredPosts =
+    contentTypes.length > 0
+      ? posts.filter((p) => {
+          const types = getPostContentTypes(p)
+          return contentTypes.some((ct) => types.includes(ct))
+        })
+      : posts
+
   if (posts.length === 0) {
     return (
       <EmptyState
@@ -109,6 +127,54 @@ export function SavedPostsView({
     )
   }
 
+  if (filteredPosts.length === 0 && contentTypes.length > 0) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-violet-100 bg-card/80 p-3 shadow-xs shadow-black/[0.03] sm:p-4 dark:border-violet-900/40 dark:bg-violet-950/20">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+              <Filter className="h-4 w-4" />
+            </span>
+            <h2 className="text-xs sm:text-sm font-black text-foreground">
+              Filtrar por tipo de conteúdo
+            </h2>
+          </div>
+          <FeedContentTypeFilter
+            className="mt-2.5"
+            selected={contentTypes}
+            onToggle={(type) => {
+              const next = contentTypes.includes(type)
+                ? contentTypes.filter((t) => t !== type)
+                : [...contentTypes, type]
+              onChangeContentTypes?.(next)
+            }}
+            onClear={() => onChangeContentTypes?.([])}
+          />
+        </div>
+        <EmptyState
+          className="p-10"
+          icon={
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-violet-600 to-pink-500 text-white shadow-md">
+              <FolderHeart className="h-5 w-5" />
+            </div>
+          }
+          title="Nenhum post salvo desse tipo"
+          description="Nenhum dos seus posts salvos corresponde aos tipos de conteúdo selecionados. Limpe os filtros para ver tudo que você guardou."
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onChangeContentTypes?.([])}
+              className="rounded-full border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5"
+            >
+              Limpar filtros de tipo
+            </Button>
+          }
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between rounded-2xl border border-violet-100 bg-card/80 p-3 shadow-xs shadow-black/[0.03] sm:p-4 transition-colors duration-200 ease-out dark:border-violet-900/40 dark:bg-violet-950/20 dark:shadow-black/20">
@@ -131,7 +197,7 @@ export function SavedPostsView({
       </div>
 
       <div className="space-y-3 sm:space-y-4">
-        {posts.map((post) => {
+        {filteredPosts.map((post) => {
           const userState = userPostStates[post.id]
           return (
             <div key={post.id} className="relative group/saved">
