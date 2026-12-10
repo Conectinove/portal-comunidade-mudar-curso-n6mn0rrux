@@ -7,6 +7,7 @@ import {
   issueCourseCertificate,
 } from '@/services/courseCertificatesService'
 import { getStudentCourseProgress, type CourseProgressItem } from '@/services/courseProgressService'
+import { CertificateShareButtons } from '@/components/common/CertificateShareButtons'
 
 /**
  * Bloco de certificado no card de curso concluído da /aluno:
@@ -64,15 +65,22 @@ export function StudentCertificateAction({ course }: { course: CourseProgressIte
 
   if (certId) {
     return (
-      <Button
-        asChild
-        size="sm"
-        className="rounded-full bg-amber-500 font-bold text-white hover:bg-amber-600"
-      >
-        <Link to={`/certificado/${course.courseId}`}>
-          <Award className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Ver certificado
-        </Link>
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <CertificateShareButtons
+          courseTitle={course.courseTitle}
+          courseId={course.courseId}
+          compact
+        />
+        <Button
+          asChild
+          size="sm"
+          className="rounded-full bg-amber-500 font-bold text-white hover:bg-amber-600"
+        >
+          <Link to={`/certificado/${course.courseId}`}>
+            <Award className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Ver certificado
+          </Link>
+        </Button>
+      </div>
     )
   }
 
