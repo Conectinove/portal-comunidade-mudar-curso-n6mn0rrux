@@ -79,6 +79,7 @@ const CoursePublicLandingView = lazy(() => import('@/pages/CoursePublicLandingVi
 const Catalogo = lazy(() => import('@/pages/Catalogo'))
 const PlanosECursos = lazy(() => import('@/pages/PlanosECursos'))
 const CourseDetail = lazy(() => import('@/pages/CourseDetail'))
+const Avaliacoes = lazy(() => import('@/pages/Avaliacoes'))
 const LandingMarketplaceDigital = lazy(() => import('@/pages/LandingMarketplaceDigital'))
 const LandingAfiliados = lazy(() => import('@/pages/LandingAfiliados'))
 const LandingLancamento = lazy(() => import('@/pages/LandingLancamento'))
@@ -302,6 +303,8 @@ export default function App() {
                 <Route path="/venda-cursos" element={<LandingVendaCursos />} />
                 <Route path="/curso/serpro" element={<CursoSerpro />} />
                 <Route path="/cursos/:slug" element={<CoursePublicLandingView />} />
+                {/* Página pública de avaliações (sem login) — antes de /curso/:id por clareza de rotas */}
+                <Route path="/avaliacoes" element={<Avaliacoes />} />
                 <Route path="/curso/:id" element={<CourseDetail />} />
                 <Route path="/cursos/detalhe/:id" element={<CourseDetail />} />
                 <Route path="/comunidade/curso/:id" element={<CoursePortal />} />

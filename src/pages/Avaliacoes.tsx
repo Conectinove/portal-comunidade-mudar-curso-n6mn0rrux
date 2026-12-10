@@ -1,0 +1,307 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Star, Search, BookOpen, MessageSquareQuote, ChevronDown, ArrowRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
+import {
+  PageShell,
+  PageHeader,
+  PortalCard,
+  EmptyState,
+  ErrorState,
+  SkeletonCardRows,
+} from '@/components/design/PortalPrimitives'
+import {
+  getPublicCourseReviews,
+  normalizeText,
+  type PublicCourseWithReviews,
+} from '@/services/publicCourseReviews'
+
+type SortMode = 'rating' | 'count'
+
+function Stars({ value, size = 'h-4 w-4' }: { value: number; size?: string }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((s) => (
+        <Star
+          key={s}
+          className={cn(
+            size,
+            s <= Math.round(value) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/40',
+          )}
+        />
+      ))}
+    </span>
+  )
+}
+
+/**
+ * Página pública /avaliacoes — abre sem login.
+ * Lista cursos publicados com nota média em estrelas e número de avaliações
+ * existentes na coleção real `course_reviews` (a moderação em vigor é exclusão —
+ * toda avaliação que existe já passou pela moderação da aba /gestao).
+ */
+export default function AvaliacoesPage() {
+  const [state, setState] = useState<{
+    loading: boolean
+    error: string | null
+    courses: PublicCourseWithReviews[]
+  }>({ loading: true, error: null, courses: [] })
+
+  const [sort, setSort] = useState<SortMode>('rating')
+  const [query, setQuery] = useState('')
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+
+  const load = async () => {
+    setState({ loading: true, error: null, courses: [] })
+    try {
+      const { courses } = await getPublicCourseReviews()
+      // Foco da página: cursos que têm pelo menos uma avaliação;
+      // se nenhum curso tiver, o EmptyState abaixo cobre.
+      const withReviews = courses.filter((c) => c.total > 0)
+      setState({ loading: false, error: null, courses: withReviews })
+    } catch {
+      setState({
+        loading: false,
+        error: 'Falha ao carregar avaliações. Verifique sua conexão e tente novamente.',
+        courses: [],
+      })
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    load().catch(() => {
+      /* tratado dentro de load() */
+    })
+    return () => {
+      cancelled = true
+      void cancelled
+    }
+  }, [])
+
+  const visible = useMemo(() => {
+    const q = normalizeText(query.trim())
+    const filtered = q
+      ? state.courses.filter((c) => normalizeText(c.title).includes(q))
+      : state.courses
+    const sorted = [...filtered]
+    if (sort === 'rating') {
+      sorted.sort((a, b) => b.average - a.average || b.total - a.total)
+    } else {
+      sorted.sort((a, b) => b.total - a.total || b.average - a.average)
+    }
+    return sorted
+  }, [state.courses, query, sort])
+
+  const expanded = expandedId ? visible.find((c) => c.id === expandedId) || null : null
+  const { loading, error } = state
+
+  if (loading) {
+    return (
+      <PageShell className="max-w-3xl">
+        <PageHeader
+          title="Avaliações dos alunos"
+          description="O que os alunos dizem sobre os cursos da Comunidade Mudar Curso."
+        />
+        <SkeletonCardRows rows={4} />
+      </PageShell>
+    )
+  }
+
+  if (error) {
+    return (
+      <PageShell className="max-w-3xl">
+        <PageHeader
+          title="Avaliações dos alunos"
+          description="O que os alunos dizem sobre os cursos da Comunidade Mudar Curso."
+        />
+        <ErrorState
+          title="Não foi possível carregar as avaliações"
+          description="Verifique sua conexão e tente novamente."
+          onRetry={() => void load()}
+        />
+      </PageShell>
+    )
+  }
+
+  return (
+    <PageShell className="max-w-3xl">
+      <PageHeader
+        title="Avaliações dos alunos"
+        description="O que os alunos dizem sobre os cursos da Comunidade Mudar Curso."
+      />
+
+      {/* Busca e ordenação */}
+      <PortalCard className="mb-4 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar curso pelo nome…"
+              aria-label="Buscar curso pelo nome"
+              className="pl-9"
+            />
+          </div>
+          <div className="flex items-center gap-2" role="group" aria-label="Ordenar avaliações">
+            <Button
+              type="button"
+              variant={sort === 'rating' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSort('rating')}
+              aria-pressed={sort === 'rating'}
+            >
+              <Star className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Maior nota
+            </Button>
+            <Button
+              type="button"
+              variant={sort === 'count' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSort('count')}
+              aria-pressed={sort === 'count'}
+            >
+              <MessageSquareQuote className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Mais avaliados
+            </Button>
+          </div>
+        </div>
+      </PortalCard>
+
+      {visible.length === 0 ? (
+        <EmptyState
+          icon={<BookOpen className="h-5 w-5" />}
+          title={query.trim() ? 'Nenhum curso encontrado' : 'Ainda não há avaliações aprovadas'}
+          description={
+            query.trim()
+              ? 'Tente outro nome ou limpe a busca para ver todos os cursos avaliados.'
+              : 'Assim que as primeiras avaliações forem enviadas pelos alunos, elas aparecem aqui.'
+          }
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link to="/planos-e-cursos">Ver cursos</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <div className="space-y-3">
+          {visible.map((c) => {
+            const isOpen = expandedId === c.id
+            return (
+              <PortalCard key={c.id} className="overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(isOpen ? null : c.id)}
+                  aria-expanded={isOpen}
+                  aria-controls={'avaliacoes-curso-' + c.id}
+                  className="flex w-full items-center gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  {c.cover ? (
+                    <img
+                      src={c.cover}
+                      alt=""
+                      className="h-14 w-20 shrink-0 rounded-lg object-cover"
+                      width={80}
+                      height={56}
+                    />
+                  ) : (
+                    <div className="grid h-14 w-20 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/5">
+                      <BookOpen className="h-5 w-5 text-primary/70" aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold">{c.title}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <Stars value={c.average} />
+                      <span className="text-xs font-semibold">
+                        {c.average > 0 ? c.average.toFixed(1).replace('.', ',') : '—'}
+                      </span>
+                      <Badge variant="outline" className="text-[10px]">
+                        {c.total} {c.total === 1 ? 'avaliação' : 'avaliações'}
+                      </Badge>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
+                      isOpen && 'rotate-180',
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {isOpen && (
+                  <div id={'avaliacoes-curso-' + c.id} className="border-t px-4 pb-4 pt-3">
+                    {c.reviews.length === 0 ? (
+                      <EmptyState
+                        icon={<MessageSquareQuote className="h-5 w-5" />}
+                        title="Sem avaliações"
+                        description="Este curso ainda não recebeu avaliações."
+                        className="py-6"
+                      />
+                    ) : (
+                      <div className="space-y-2">
+                        {c.reviews.map((r) => {
+                          const name = r.user_name || 'Aluno'
+                          const initials = name
+                            .split(' ')
+                            .slice(0, 2)
+                            .map((p) => p[0])
+                            .join('')
+                            .toUpperCase()
+                          return (
+                            <div key={r.id} className="rounded-xl border bg-card/60 p-3">
+                              <div className="flex items-center gap-3">
+                                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                                  {initials}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm font-semibold">{name}</p>
+                                  <Stars value={r.rating} size="h-3 w-3" />
+                                </div>
+                                <span className="shrink-0 text-[10px] text-muted-foreground">
+                                  {new Date(r.created).toLocaleDateString('pt-BR')}
+                                </span>
+                              </div>
+                              {r.comment && (
+                                <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">
+                                  {r.comment}
+                                </p>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                    <div className="mt-3 text-right">
+                      <Link
+                        to={`/curso/${c.id}`}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+                      >
+                        Ver curso
+                        <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </PortalCard>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Expandido filtrado fora da lista atual — mantém o painel acessível */}
+      {expandedId && !expanded && (
+        <p className="mt-3 text-center text-xs text-muted-foreground">
+          O curso selecionado está fora do filtro atual — limpe a busca para vê-lo novamente.
+        </p>
+      )}
+    </PageShell>
+  )
+}

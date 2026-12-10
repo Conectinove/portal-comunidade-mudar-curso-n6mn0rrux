@@ -1317,6 +1317,14 @@ export default function Layout() {
               Curso SERPRÓ (R$ 297)
             </Link>
             <span>·</span>
+            {/* Página pública de avaliações dos cursos (sem login) */}
+            <Link
+              to="/avaliacoes"
+              className="font-black text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
+            >
+              Avaliações dos Cursos
+            </Link>
+            <span>·</span>
             <Link to="/validar" className="hover:text-[#7C3AED] hover:underline">
               Validar Certificado
             </Link>

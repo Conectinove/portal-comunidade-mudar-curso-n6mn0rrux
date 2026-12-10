@@ -15,7 +15,17 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Lock, BookOpen, Clock, ArrowLeft, CheckCircle2, Loader2, LogIn, Star } from 'lucide-react'
+import {
+  Lock,
+  BookOpen,
+  Clock,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Loader2,
+  LogIn,
+  Star,
+} from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { formatBRL } from '@/lib/utils'
 import { CourseReviewsSection } from '@/components/course/CourseReviewsSection'
@@ -677,6 +687,15 @@ export default function CourseDetailPage() {
 
       {/* Avaliações dos alunos (média em estrelas + lista; form só para logado) */}
       <CourseReviewsSection courseId={course.id} courseTitle={course.title} />
+      <div className="mt-3 flex justify-end">
+        <Link
+          to="/avaliacoes"
+          className="inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          Ver todas as avaliações
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </div>
 
       {/* Checkout */}
       {course && (
