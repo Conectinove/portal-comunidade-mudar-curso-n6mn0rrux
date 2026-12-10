@@ -650,7 +650,11 @@ export interface PostSearchFilters {
   authorId?: string
   tag?: string
   communityId?: string
-  period?: '24h' | '7d' | '30d' | 'all'
+  period?: '24h' | '7d' | '30d' | 'custom' | 'all'
+  /** Data inicial do período personalizado (YYYY-MM-DD), usada quando period = 'custom' */
+  customDateStart?: string
+  /** Data final do período personalizado (YYYY-MM-DD), usada quando period = 'custom' */
+  customDateEnd?: string
   sort?: 'recent' | 'relevant' | 'top_voted' | 'top_viewed'
   mediaOnly?: boolean
   hasInteractions?: boolean

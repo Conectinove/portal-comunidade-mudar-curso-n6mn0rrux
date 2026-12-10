@@ -677,6 +677,20 @@ export async function listPosts(
   return { ...result, items: await enrichPosts(result.items) }
 }
 
+/**
+ * Converte uma data "YYYY-MM-DD" em "YYYY-MM-DD HH:MM:SS" para o filtro do
+ * PocketBase. Quando isEnd=true (data final), usa o último segundo do dia local
+ * para incluir todos os posts do dia. Sem data válida, retorna '' (sem filtro).
+ */
+function buildCustomDateIso(dateStr: string | undefined, isEnd: boolean): string {
+  if (!dateStr || !dateStr.trim()) return ''
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim())
+  if (!m) return ''
+  const [, y, mo, d] = m
+  if (isEnd) return `${y}-${mo}-${d} 23:59:59`
+  return `${y}-${mo}-${d} 00:00:00`
+}
+
 export async function searchPosts(
   queryOrFilters: string | import('@/types/community').PostSearchFilters,
   limit = 20,
@@ -708,17 +722,29 @@ export async function searchPosts(
   }
 
   if (filters.period && filters.period !== 'all') {
-    const now = new Date()
-    let pastDate = new Date()
-    if (filters.period === '24h') {
-      pastDate = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-    } else if (filters.period === '7d') {
-      pastDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-    } else if (filters.period === '30d') {
-      pastDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+    if (filters.period === 'custom') {
+      // Período PERSONALIZADO: intervalo exato entre data inicial e final (dias inteiros, fuso local)
+      const startIso = buildCustomDateIso(filters.customDateStart, false)
+      const endIso = buildCustomDateIso(filters.customDateEnd, true)
+      if (startIso) {
+        filterParts.push(`created >= "${startIso}"`)
+      }
+      if (endIso) {
+        filterParts.push(`created <= "${endIso}"`)
+      }
+    } else {
+      const now = new Date()
+      let pastDate = new Date()
+      if (filters.period === '24h') {
+        pastDate = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+      } else if (filters.period === '7d') {
+        pastDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+      } else if (filters.period === '30d') {
+        pastDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+      }
+      const isoString = pastDate.toISOString().replace('T', ' ').slice(0, 19)
+      filterParts.push(`created >= "${isoString}"`)
     }
-    const isoString = pastDate.toISOString().replace('T', ' ').slice(0, 19)
-    filterParts.push(`created >= "${isoString}"`)
   }
 
   if (filters.mediaOnly) {

@@ -13,8 +13,10 @@ import {
   Brain,
   Tag,
 } from 'lucide-react'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,6 +26,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { PostSearchFilters } from '@/types/community'
+
+/** Converte 'YYYY-MM-DD' em 'DD/MM/YYYY' (formato BR) */
+function formatDateBr(dateStr: string | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((dateStr || '').trim())
+  if (!m) return dateStr || ''
+  return `${m[3]}/${m[2]}/${m[1]}`
+}
 
 export interface RedditAdvancedFiltersProps {
   filters: PostSearchFilters
@@ -43,6 +52,8 @@ export function RedditAdvancedFilters({
   className = '',
 }: RedditAdvancedFiltersProps) {
   const [authorInput, setAuthorInput] = useState(filters.authorId || '')
+  const [customOpen, setCustomOpen] = useState(false)
+  const isCustomPeriod = filters.period === 'custom'
 
   useEffect(() => {
     setAuthorInput(filters.authorId || '')
@@ -50,6 +61,8 @@ export function RedditAdvancedFilters({
 
   const hasActiveFilters = Boolean(
     (filters.period && filters.period !== 'all') ||
+    filters.customDateStart ||
+    filters.customDateEnd ||
     filters.authorId ||
     Boolean(filters.tag && filters.tag.trim()) ||
     (filters.sort && filters.sort !== 'recent') ||
@@ -67,10 +80,20 @@ export function RedditAdvancedFilters({
       '7d': 'Últimos 7 dias',
       '30d': 'Últimos 30 dias',
     }
+    const periodLabel =
+      filters.period === 'custom'
+        ? `Personalizado${filters.customDateStart ? `: ${formatDateBr(filters.customDateStart)}${filters.customDateEnd ? ` até ${formatDateBr(filters.customDateEnd)}` : ' em diante'}` : ''}`
+        : periodLabels[filters.period] || filters.period
     activeChips.push({
       key: 'period',
-      label: `Período: ${periodLabels[filters.period] || filters.period}`,
-      onRemove: () => onChange({ ...filters, period: 'all' }),
+      label: `Período: ${periodLabel}`,
+      onRemove: () =>
+        onChange({
+          ...filters,
+          period: 'all',
+          customDateStart: undefined,
+          customDateEnd: undefined,
+        }),
     })
   }
 
@@ -190,28 +213,70 @@ export function RedditAdvancedFilters({
                 Período
               </DropdownMenuLabel>
               <DropdownMenuItem
-                onClick={() => onChange({ ...filters, period: 'all' })}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    period: 'all',
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
+                  })
+                }
                 className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
               >
                 Qualquer data
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => onChange({ ...filters, period: '24h' })}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    period: '24h',
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
+                  })
+                }
                 className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
               >
                 Últimas 24 horas
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => onChange({ ...filters, period: '7d' })}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    period: '7d',
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
+                  })
+                }
                 className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
               >
                 Últimos 7 dias
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => onChange({ ...filters, period: '30d' })}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    period: '30d',
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
+                  })
+                }
                 className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
               >
                 Últimos 30 dias
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  setCustomOpen(true)
+                  // Escolher "Personalizado" apenas marca o modo; o filtro vale
+                  // quando o usuário preenche ao menos uma das datas
+                  onChange({ ...filters, period: 'custom' })
+                }}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer flex items-center justify-between"
+              >
+                <span>Personalizado</span>
+                {isCustomPeriod && (
+                  <span className="text-[10px] font-black text-violet-600">ATIVO</span>
+                )}
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
@@ -286,44 +351,170 @@ export function RedditAdvancedFilters({
               >
                 <Calendar className="h-3 w-3 text-violet-500" />
                 <span>
-                  {filters.period === '24h'
-                    ? '24h'
-                    : filters.period === '7d'
-                      ? '7 dias'
-                      : filters.period === '30d'
-                        ? '30 dias'
-                        : 'Período'}
+                  {filters.period === 'custom'
+                    ? 'Personalizado'
+                    : filters.period === '24h'
+                      ? '24h'
+                      : filters.period === '7d'
+                        ? '7 dias'
+                        : filters.period === '30d'
+                          ? '30 dias'
+                          : 'Período'}
                 </span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="rounded-2xl p-1.5 shadow-lg">
               <DropdownMenuItem
-                onClick={() => onChange({ ...filters, period: 'all' })}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    period: 'all',
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
+                  })
+                }
                 className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
               >
                 Qualquer data
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => onChange({ ...filters, period: '24h' })}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    period: '24h',
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
+                  })
+                }
                 className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
               >
                 Últimas 24h
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => onChange({ ...filters, period: '7d' })}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    period: '7d',
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
+                  })
+                }
                 className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
               >
                 Últimos 7 dias
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => onChange({ ...filters, period: '30d' })}
+                onClick={() =>
+                  onChange({
+                    ...filters,
+                    period: '30d',
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
+                  })
+                }
                 className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
               >
                 Últimos 30 dias
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  setCustomOpen(true)
+                  onChange({ ...filters, period: 'custom' })
+                }}
+                className="text-xs font-bold py-1.5 rounded-xl cursor-pointer"
+              >
+                Personalizado
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {/* Campos de data do período PERSONALIZADO (aparecem quando ativo) */}
+          {isCustomPeriod && (
+            <Popover open={customOpen} onOpenChange={setCustomOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className={`inline-flex items-center gap-1 h-11 sm:h-8 rounded-full px-2.5 text-xs font-bold transition border shrink-0 ${
+                    filters.customDateStart || filters.customDateEnd
+                      ? 'bg-violet-100 border-violet-300 text-violet-900 dark:bg-violet-950 dark:border-violet-700 dark:text-violet-200'
+                      : 'border-violet-300/70 bg-violet-50/70 text-violet-700 dark:border-violet-700 dark:text-violet-200 dark:bg-violet-950/40'
+                  }`}
+                >
+                  <Calendar className="h-3 w-3 text-violet-500" />
+                  <span>
+                    {filters.customDateStart || filters.customDateEnd
+                      ? `${filters.customDateStart ? formatDateBr(filters.customDateStart) : 'Início'} → ${filters.customDateEnd ? formatDateBr(filters.customDateEnd) : 'Hoje'}`
+                      : 'Escolher datas'}
+                  </span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-72 rounded-2xl p-3 shadow-xl space-y-3">
+                <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                  Período personalizado
+                </p>
+                <div className="space-y-2">
+                  <label
+                    htmlFor="feed-custom-date-start"
+                    className="text-xs font-bold text-foreground"
+                  >
+                    Data inicial
+                  </label>
+                  <Input
+                    id="feed-custom-date-start"
+                    type="date"
+                    value={filters.customDateStart || ''}
+                    onChange={(e) =>
+                      onChange({ ...filters, customDateStart: e.target.value || undefined })
+                    }
+                    className="h-9 text-xs rounded-xl"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label
+                    htmlFor="feed-custom-date-end"
+                    className="text-xs font-bold text-foreground"
+                  >
+                    Data final
+                  </label>
+                  <Input
+                    id="feed-custom-date-end"
+                    type="date"
+                    value={filters.customDateEnd || ''}
+                    onChange={(e) =>
+                      onChange({ ...filters, customDateEnd: e.target.value || undefined })
+                    }
+                    className="h-9 text-xs rounded-xl"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs font-bold text-muted-foreground"
+                    onClick={() =>
+                      onChange({
+                        ...filters,
+                        period: 'all',
+                        customDateStart: undefined,
+                        customDateEnd: undefined,
+                      })
+                    }
+                  >
+                    Limpar datas
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 text-xs font-bold rounded-full bg-violet-600 hover:bg-violet-700 text-white"
+                    onClick={() => setCustomOpen(false)}
+                  >
+                    Aplicar
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
           {/* Atalho Ordenação */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

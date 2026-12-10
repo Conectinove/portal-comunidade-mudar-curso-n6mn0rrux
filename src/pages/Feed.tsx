@@ -366,6 +366,8 @@ export default function Feed() {
   const hasActiveFilters = Boolean(
     (searchFilters.query && searchFilters.query.trim()) ||
     (searchFilters.period && searchFilters.period !== 'all') ||
+    searchFilters.customDateStart ||
+    searchFilters.customDateEnd ||
     searchFilters.authorId ||
     (searchFilters.tag && searchFilters.tag.trim()) ||
     (searchFilters.sort && searchFilters.sort !== 'recent') ||
@@ -1062,6 +1064,8 @@ export default function Feed() {
                     mediaOnly: false,
                     typeChip: 'all',
                     contentTypes: [],
+                    customDateStart: undefined,
+                    customDateEnd: undefined,
                   })
                 }}
                 availableAuthors={availableAuthors}
@@ -1243,9 +1247,7 @@ export default function Feed() {
                 <span className="text-xs font-bold text-muted-foreground" role="status">
                   {loading
                     ? 'Carregando...'
-                    : hasActiveFilters
-                      ? `${sortedPosts.length} ${sortedPosts.length === 1 ? 'resultado' : 'resultados'}`
-                      : `${sortedPosts.length} posts`}
+                    : `${sortedPosts.length} ${sortedPosts.length === 1 ? 'resultado' : 'resultados'}`}
                 </span>
                 {hasActiveFilters && (
                   <Button
@@ -1260,6 +1262,8 @@ export default function Feed() {
                         mediaOnly: false,
                         typeChip: 'all',
                         contentTypes: [],
+                        customDateStart: undefined,
+                        customDateEnd: undefined,
                       })
                       setSortBy('melhores')
                     }}
@@ -1525,6 +1529,8 @@ export default function Feed() {
                             mediaOnly: false,
                             typeChip: 'all',
                             contentTypes: [],
+                            customDateStart: undefined,
+                            customDateEnd: undefined,
                           })
                         }}
                         variant="outline"
@@ -1599,7 +1605,7 @@ export default function Feed() {
                   ? 'Carregando publicações…'
                   : sortedPosts.length === 0
                     ? 'Nenhuma publicação encontrada para os filtros ativos.'
-                    : `${sortedPosts.length} publicações carregadas.`}
+                    : `${sortedPosts.length} ${sortedPosts.length === 1 ? 'resultado' : 'resultados'}.`}
               </span>
 
               {/* Marcador de Carregamento Infinito */}
