@@ -1290,7 +1290,7 @@ function RedditPostCardComponent({
               </div>
               {post.certificate_code && (
                 <Link
-                  to={`/certificado/${post.certificate_code}`}
+                  to={`/verificar-certificado/${post.certificate_code}`}
                   className="rounded-full bg-gradient-to-r from-[#7C3AED] to-[#F472B6] px-3.5 py-1 text-xs font-black text-white shadow-xs"
                 >
                   Ver Certificado →

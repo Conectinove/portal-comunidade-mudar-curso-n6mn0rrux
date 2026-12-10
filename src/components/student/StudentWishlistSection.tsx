@@ -11,6 +11,7 @@ import {
   type WishlistItem,
 } from '@/services/courseWishlistService'
 import { formatBRL } from '@/lib/utils'
+import { fileUrl } from '@/services/community'
 
 /**
  * "Minha lista de desejos" na Sala do Aluno (/aluno): cursos salvos com
@@ -80,9 +81,7 @@ export function StudentWishlistSection() {
         <div className="grid gap-4 sm:grid-cols-2">
           {items.map((item) => {
             const course = item.expand?.course
-            const cover = course?.course_cover
-              ? pb.files.getURL(pb.files.parseFileUrl(course, course.course_cover) as never)
-              : null
+            const cover = course?.course_cover ? fileUrl(course, course.course_cover) : ''
             return (
               <Card key={item.id} className="overflow-hidden">
                 <CardContent className="flex gap-3 p-4">

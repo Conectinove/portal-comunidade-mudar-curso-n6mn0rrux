@@ -19,6 +19,7 @@ import { Lock, BookOpen, Clock, ArrowLeft, CheckCircle2, Loader2, LogIn, Star } 
 import pb from '@/lib/pocketbase/client'
 import { formatBRL } from '@/lib/utils'
 import { CourseReviewsSection } from '@/components/course/CourseReviewsSection'
+import { WishlistButton } from '@/components/course/WishlistButton'
 
 type LessonItem = {
   id: string
@@ -58,12 +59,14 @@ function CheckoutCursoModal({
   courseId,
   courseTitle,
   price,
+  slug,
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
   courseId: string
   courseTitle: string
   price: number
+  slug?: string
 }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -74,6 +77,41 @@ function CheckoutCursoModal({
   const [error, setError] = useState('')
   const [paymentUrl, setPaymentUrl] = useState('')
   const [pixPayload, setPixPayload] = useState('')
+  const [coupon, setCoupon] = useState('')
+  const [couponInfo, setCouponInfo] = useState<{
+    code: string
+    calculated_discount: number
+  } | null>(null)
+  const [couponMsg, setCouponMsg] = useState('')
+  const [checkingCoupon, setCheckingCoupon] = useState(false)
+
+  // Validação pública do cupom (hook coupon_validate) — preview do desconto
+  // antes de pagar; o desconto REAL é reaplicado server-side no checkout.
+  const applyCoupon = async () => {
+    const code = coupon.trim().toUpperCase()
+    if (!code) return
+    setCheckingCoupon(true)
+    setCouponMsg('')
+    setCouponInfo(null)
+    try {
+      const res: any = await pb.send('/backend/v1/coupons/validate', {
+        method: 'POST',
+        body: { code, course_slug: slug, price },
+      })
+      if (res?.valid) {
+        setCouponInfo(res)
+      } else {
+        setCouponMsg(res?.message || 'Cupom inválido.')
+      }
+    } catch (err: any) {
+      setCouponMsg(err?.message || 'Não foi possível validar o cupom.')
+    } finally {
+      setCheckingCoupon(false)
+    }
+  }
+
+  const discount = couponInfo ? Math.min(price, Number(couponInfo.calculated_discount) || 0) : 0
+  const finalPrice = Math.max(0, price - discount)
 
   const handleSubmit = async () => {
     setError('')
@@ -94,6 +132,7 @@ function CheckoutCursoModal({
           cpf,
           method,
           installments,
+          coupon: couponInfo?.code || '',
         },
       })
       if (res?.already_enrolled) {
@@ -169,7 +208,18 @@ function CheckoutCursoModal({
         <DialogHeader>
           <DialogTitle>Comprar curso — {courseTitle}</DialogTitle>
           <DialogDescription>
-            Investimento: <strong>{formatBRL(price)}</strong> (pagamento único)
+            Investimento:{' '}
+            {discount > 0 ? (
+              <>
+                <span className="mr-1 line-through opacity-70">{formatBRL(price)}</span>
+                <strong>{formatBRL(finalPrice)}</strong> com cupom{' '}
+                <strong>{couponInfo?.code}</strong> (pagamento único)
+              </>
+            ) : (
+              <>
+                <strong>{formatBRL(price)}</strong> (pagamento único)
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -206,6 +256,36 @@ function CheckoutCursoModal({
               placeholder="000.000.000-00"
             />
           </div>
+          <div>
+            <Label htmlFor="curso-cupom">Cupom de desconto</Label>
+            <div className="flex gap-2">
+              <Input
+                id="curso-cupom"
+                value={coupon}
+                onChange={(ev) => setCoupon(ev.target.value.toUpperCase())}
+                placeholder="Ex.: MUDAR10"
+                className="uppercase"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void applyCoupon()}
+                disabled={checkingCoupon || !coupon.trim()}
+              >
+                {checkingCoupon ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  'Aplicar'
+                )}
+              </Button>
+            </div>
+            {couponInfo && (
+              <p className="mt-1 text-xs text-green-600 dark:text-green-400">
+                Cupom {couponInfo.code} aplicado — desconto de {formatBRL(discount)}.
+              </p>
+            )}
+            {couponMsg && <p className="mt-1 text-xs text-destructive">{couponMsg}</p>}
+          </div>
 
           <div>
             <Label>Forma de pagamento</Label>
@@ -240,7 +320,7 @@ function CheckoutCursoModal({
               >
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <option key={n} value={n}>
-                    {n}x de {formatBRL(price / n)} sem juros
+                    {n}x de {formatBRL(finalPrice / n)} sem juros
                   </option>
                 ))}
               </select>
@@ -260,7 +340,7 @@ function CheckoutCursoModal({
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Gerando cobrança…
               </>
             ) : (
-              <>Confirmar e pagar {formatBRL(price)}</>
+              <>Confirmar e pagar {formatBRL(finalPrice)}</>
             )}
           </Button>
         </DialogFooter>
@@ -464,6 +544,7 @@ export default function CourseDetailPage() {
                   )}
                 </>
               )}
+              <WishlistButton courseId={course.id} className="w-full justify-center" />
             </div>
           </div>
         </CardContent>
@@ -542,6 +623,7 @@ export default function CourseDetailPage() {
           courseId={course.id}
           courseTitle={course.title}
           price={price}
+          slug={course.slug}
         />
       )}
     </div>

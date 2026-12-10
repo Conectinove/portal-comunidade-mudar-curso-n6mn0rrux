@@ -143,6 +143,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
     tier: 'professor',
     badge: 'IA',
   },
+  { label: 'Área do instrutor', path: '/instrutor', icon: FileDown, tier: 'professor' },
 
   // 4. VENDEDOR
   {

@@ -635,7 +635,7 @@ export function PostCard({
                     Código de Registro:
                   </span>
                   <Link
-                    to={`/certificado/${post.certificate_code}`}
+                    to={`/verificar-certificado/${post.certificate_code}`}
                     className="inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-pink-600 px-4 py-1.5 text-xs font-black text-white shadow-sm transition hover:opacity-95 hover:shadow-md"
                   >
                     <GraduationCap className="h-3.5 w-3.5" />

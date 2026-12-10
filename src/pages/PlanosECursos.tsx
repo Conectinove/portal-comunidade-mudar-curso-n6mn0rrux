@@ -25,6 +25,7 @@ import pb from '@/lib/pocketbase/client'
 import type { CourseRecord } from '@/types/community'
 import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogModal'
 import { useCourseSearch } from '@/hooks/useCourseSearch'
+import { WishlistButton } from '@/components/course/WishlistButton'
 
 /**
  * Página "Planos e Cursos": plano Premium (R$ 29,90/mês — valor definido pelo usuário,
@@ -372,12 +373,20 @@ export default function PlanosECursos() {
                           : 'Equipe MudarCurso'}
                       </span>
                     </div>
-                    <Button asChild size="sm" className="mt-2 w-full rounded-full font-black">
-                      <Link to={`/curso/${course.id}`}>
-                        {hasPrice ? 'Garantir vaga' : 'Começar grátis'}
-                        <ArrowRight className="ml-1 h-3.5 w-3.5" />
-                      </Link>
-                    </Button>
+                    <div className="mt-2 flex items-center gap-2">
+                      <Button asChild size="sm" className="flex-1 rounded-full font-black">
+                        <Link to={`/curso/${course.id}`}>
+                          {hasPrice ? 'Garantir vaga' : 'Começar grátis'}
+                          <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                        </Link>
+                      </Button>
+                      <WishlistButton
+                        courseId={course.id}
+                        variant="secondary"
+                        iconOnly
+                        className="shrink-0 rounded-full px-3"
+                      />
+                    </div>
                   </div>
                 </article>
               )

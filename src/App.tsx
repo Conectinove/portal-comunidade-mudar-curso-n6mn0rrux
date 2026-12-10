@@ -44,6 +44,8 @@ const Simulado = lazy(() => import('@/pages/Simulado'))
 const Certificados = lazy(() => import('@/pages/Certificados'))
 const TrilhasAprendizado = lazy(() => import('@/pages/TrilhasAprendizado'))
 const ValidarCertificado = lazy(() => import('@/pages/ValidarCertificado'))
+const CertificadoConclusao = lazy(() => import('@/pages/CertificadoConclusao'))
+const InstructorMateriais = lazy(() => import('@/pages/InstructorMateriais'))
 const ValidarContratoPublico = lazy(() =>
   import('@/pages/ValidarContratoPublico').then((m) => ({ default: m.ValidarContratoPublico })),
 )
@@ -272,6 +274,9 @@ export default function App() {
                 <Route path="/validar/:codigo" element={<ValidarCertificado />} />
                 <Route path="/validar" element={<ValidarCertificado />} />
                 <Route path="/certificado/:codigo" element={<ValidarCertificado />} />
+                {/* Certificado de conclusão do aluno (imprimível) — colisão com /certificado/:codigo resolvida por ordem */}
+                <Route path="/certificado/conclusao/:courseId" element={<CertificadoConclusao />} />
+                <Route path="/certificado/:courseId" element={<CertificadoConclusao />} />
                 <Route path="/contrato/validar/:codigo" element={<ValidarContratoPublico />} />
                 <Route path="/validar-contrato/:codigo" element={<ValidarContratoPublico />} />
                 <Route path="/contrato/assinar/:token" element={<AssinarContratoPublico />} />
@@ -354,6 +359,7 @@ export default function App() {
                   <Route path="/comunidade" element={<Index />} />
                   <Route path="/instructor" element={<Instructor />} />
                   <Route path="/comunidade/instructor" element={<Instructor />} />
+                  <Route path="/instrutor" element={<InstructorMateriais />} />
                   <Route path="/consultor" element={<ConsultorPage />} />
                   <Route path="/comunidade/consultor" element={<ConsultorPage />} />
                   <Route path="/gestao" element={<Gestao />} />
