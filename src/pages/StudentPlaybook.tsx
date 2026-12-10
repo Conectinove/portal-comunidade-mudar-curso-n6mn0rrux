@@ -29,6 +29,7 @@ import {
   Download,
 } from 'lucide-react'
 import { downloadPlaybookPdf } from '@/lib/playbookPdf'
+import { downloadPlanCsv, type PlanExportRow } from '@/lib/planExport'
 import { createPost } from '@/services/community'
 import {
   listAvailableCourses,
@@ -837,6 +838,47 @@ ${playbook.nota_importa}
     })
   }
 
+  // Exportar plano de estudos em CSV (Excel-friendly, ';' + BOM)
+  const handleExportPlanCsv = () => {
+    if (!playbook) return
+    const courseName = playbook.dados_iniciais?.nome_curso || 'Curso'
+    const rows: PlanExportRow[] = []
+    for (const mod of playbook.anotacoes_modulos) {
+      const aulas = mod.aulas || []
+      if (aulas.length === 0) {
+        rows.push({
+          trilha: courseName,
+          modulo: mod.modulo_titulo,
+          aula: '(sem aulas anotadas)',
+          status:
+            mod.status === 'concluido'
+              ? 'Concluída'
+              : mod.status === 'em_andamento'
+                ? 'Em andamento'
+                : 'Pendente',
+        })
+      }
+      for (const aula of aulas) {
+        rows.push({
+          trilha: courseName,
+          modulo: mod.modulo_titulo,
+          aula: aula.titulo,
+          status:
+            aula.status === 'concluido'
+              ? 'Concluída'
+              : aula.status === 'em_andamento'
+                ? 'Em andamento'
+                : 'Pendente',
+        })
+      }
+    }
+    downloadPlanCsv(rows, 'Método MUDAR')
+    toast({
+      title: 'Plano exportado em CSV! 📊',
+      description: 'O arquivo abre direto no Excel (separador ; e acentos preservados).',
+    })
+  }
+
   // Compartilhar na Comunidade
   const handleOpenShareModal = () => {
     const courseTitle = playbook?.dados_iniciais?.nome_curso || 'Curso Profissional'
@@ -1257,13 +1299,13 @@ ${playbook.nota_importa}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                variant="outline"
                 size="sm"
-                onClick={handleExportJson}
-                className="border-violet-200 text-xs font-bold text-zinc-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 h-8"
+                onClick={handleExportPlanCsv}
+                aria-label="Exportar plano de estudos em CSV"
+                className="border-violet-300 bg-violet-50/50 text-xs font-extrabold text-violet-700 hover:bg-violet-100 hover:text-violet-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-violet-300 h-8 shadow-2xs"
               >
-                <FileCode className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
-                JSON
+                <GraduationCap className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
+                Exportar plano de estudos
               </Button>
               <Button
                 variant="outline"
@@ -1293,6 +1335,17 @@ ${playbook.nota_importa}
               >
                 <Download className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
                 PDF
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportPlanCsv}
+                aria-label="Exportar plano de estudos em CSV"
+                className="border-violet-200 text-xs font-bold text-zinc-700 hover:bg-violet-50 dark:border-zinc-700 dark:text-zinc-300 h-8"
+              >
+                <GraduationCap className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
+                Exportar plano de estudos
               </Button>
 
               <Button
