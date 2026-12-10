@@ -182,6 +182,11 @@ const AdminReviewsModerationTab = lazyWithRetry(() =>
     default: m.AdminReviewsModerationTab,
   })),
 )
+const AdminPageCommentsModerationSection = lazyWithRetry(() =>
+  import('@/components/admin/AdminPageCommentsModerationSection').then((m) => ({
+    default: m.AdminPageCommentsModerationSection,
+  })),
+)
 const AdminLandingPagesTab = lazyWithRetry(() =>
   import('@/components/admin/AdminLandingPagesTab').then((m) => ({
     default: m.AdminLandingPagesTab,
@@ -1503,6 +1508,16 @@ export default function Admin() {
             </Badge>
           </TabsTrigger>
           <TabsTrigger
+            value="page-comments-moderation"
+            className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-rose-500/15 to-violet-600/15 text-rose-800 dark:text-rose-300 data-[state=active]:from-rose-600 data-[state=active]:to-violet-600 data-[state=active]:text-white shadow-xs"
+          >
+            <MessageSquareText className="h-3.5 w-3.5 text-rose-500" />
+            Moderação de Comentários de Páginas
+            <Badge className="bg-amber-400 text-purple-950 font-black text-[9px] px-1 py-0 uppercase">
+              Master
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger
             value="marketing-seo"
             className="rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-violet-600/15 via-purple-600/15 to-pink-600/15 text-violet-700 dark:text-pink-300 data-[state=active]:from-violet-600 data-[state=active]:to-pink-600 data-[state=active]:text-white shadow-xs"
           >
@@ -1791,6 +1806,13 @@ export default function Admin() {
         <TabsContent value="reviews-moderation" className="space-y-4">
           <Suspense fallback={<AdminTabFallback label="Moderação de Avaliações" />}>
             <AdminReviewsModerationTab />
+          </Suspense>
+        </TabsContent>
+
+        {/* TAB: MODERAÇÃO DE COMENTÁRIOS DE PÁGINAS IMPORTADAS (PAGE_COMMENTS — EXCLUSIVO MASTER) */}
+        <TabsContent value="page-comments-moderation" className="space-y-4">
+          <Suspense fallback={<AdminTabFallback label="Moderação de Comentários de Páginas" />}>
+            <AdminPageCommentsModerationSection />
           </Suspense>
         </TabsContent>
 
