@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/design/PortalPrimitives'
+import { InstructorReplyForm } from '@/components/ratings/ReviewReplyBox'
 
 export interface ModeratedReview {
   id: string
@@ -33,6 +34,8 @@ export interface ModeratedReview {
   created: string
   course_title: string
   user_email: string
+  instructor_reply?: string
+  instructor_reply_at?: string
 }
 
 export default function AdminReviewsModerationTab() {
@@ -193,6 +196,24 @@ export default function AdminReviewsModerationTab() {
                     </td>
                     <td className="max-w-[320px] px-3 py-2 text-muted-foreground">
                       {r.comment ? r.comment : <span className="italic">Sem comentário</span>}
+                      {r.instructor_reply ? (
+                        <p className="mt-1 whitespace-pre-line border-l-2 border-violet-400 pl-2 text-xs text-violet-700 dark:text-violet-400">
+                          <span className="font-black uppercase">Resposta do instrutor:</span>{' '}
+                          {r.instructor_reply}
+                        </p>
+                      ) : null}
+                      <InstructorReplyForm
+                        compact
+                        reviewId={r.id}
+                        currentReply={r.instructor_reply || ''}
+                        onSaved={(reply) => {
+                          setReviews((prev) =>
+                            prev.map((x) =>
+                              x.id === r.id ? { ...x, instructor_reply: reply } : x,
+                            ),
+                          )
+                        }}
+                      />
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
                       {formatDate(r.created)}

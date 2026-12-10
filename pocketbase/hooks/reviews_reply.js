@@ -4,8 +4,10 @@
 //
 // Quem pode responder:
 //  - admin_master: qualquer avaliação;
-//  - instrutor: apenas se for o dono do curso da avaliação (courses.instructor_user
-//    igual ao usuário autenticado, ou courses.instructor_email igual ao e-mail dele).
+//  - instrutor (role professor): apenas se for o dono do curso da avaliação.
+//    POSSE REAL: courses NÃO tem instructor_user/instructor_email — a vinculação
+//    usada no projeto é courses.instructor_name (contém o nome do usuário, mesma
+//    lógica do instructor_metrics.js) OU course_classes.teacher = usuário autenticado.
 //
 // Segurança: $apis.requireAuth() + checagem de permissão dentro do handler.
 
@@ -45,13 +47,37 @@ routerAdd(
     if (!isMaster) {
       let isCourseInstructor = false
       try {
-        const course = $app.findRecordById('courses', review.getString('course'))
-        const instructorUser = course.getString('instructor_user') || ''
-        const instructorEmail = (course.getString('instructor_email') || '').toLowerCase()
-        const authEmail = (auth.getString('email') || '').toLowerCase()
-        isCourseInstructor =
-          (instructorUser && instructorUser === auth.id) ||
-          (instructorEmail && instructorEmail === authEmail)
+        const courseId = review.getString('course')
+        const authName = (auth.getString('name') || auth.getString('username') || '')
+          .trim()
+          .toLowerCase()
+
+        // Vínculo 1: courses.instructor_name contém o nome do usuário (mesma
+        // lógica do instructor_metrics.js — courses não tem instructor_user).
+        const owned = $app.findRecordsByFilter(
+          'courses',
+          'id = "' + courseId + '" && instructor_name ~ "' + authName.replace(/"/g, '') + '"',
+          '',
+          1,
+          0,
+        )
+        if (owned && owned.length > 0) {
+          isCourseInstructor = true
+        }
+
+        // Vínculo 2: instrutor é teacher de alguma turma (course_classes) do curso.
+        if (!isCourseInstructor) {
+          const classes = $app.findRecordsByFilter(
+            'course_classes',
+            'course = "' + courseId + '" && teacher = "' + auth.id + '"',
+            '',
+            1,
+            0,
+          )
+          if (classes && classes.length > 0) {
+            isCourseInstructor = true
+          }
+        }
       } catch (_) {
         isCourseInstructor = false
       }

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import {
   Crown,
   Check,
-  Star,
   ArrowRight,
   GraduationCap,
   ShieldCheck,
@@ -26,6 +25,8 @@ import type { CourseRecord } from '@/types/community'
 import { detectTrackForCourse } from '@/components/classroom/StandardizeCatalogModal'
 import { useCourseSearch } from '@/hooks/useCourseSearch'
 import { WishlistButton } from '@/components/course/WishlistButton'
+import { usePublicCourseReviews, getCourseRatingDisplay } from '@/services/publicCourseReviews'
+import { RatingBadge } from '@/components/ratings/RatingStars'
 
 /**
  * Página "Planos e Cursos": plano Premium (R$ 29,90/mês — valor definido pelo usuário,
@@ -34,6 +35,8 @@ import { WishlistButton } from '@/components/course/WishlistButton'
 export default function PlanosECursos() {
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  // Nota média por curso — MESMA fonte da página /avaliacoes (course_reviews agregado).
+  const { ratingsByCourse } = usePublicCourseReviews()
   const {
     query,
     setQuery,
@@ -307,6 +310,13 @@ export default function PlanosECursos() {
             {filtered.map((course) => {
               const track = detectTrackForCourse(course)
               const accentColor = course.accent_color || track.accent
+              // Nota média do agregado público (mesma fonte da /avaliacoes),
+              // com fallback para o campo rating do curso.
+              const ratingDisplay = getCourseRatingDisplay(
+                course.id,
+                ratingsByCourse,
+                course.rating,
+              )
               const coverImage =
                 course.course_cover ||
                 course.module_banner_image ||
@@ -328,7 +338,7 @@ export default function PlanosECursos() {
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       loading="lazy"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+
                     <span
                       className="absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white shadow-md"
                       style={{ backgroundColor: accentColor }}
@@ -349,12 +359,9 @@ export default function PlanosECursos() {
                           Gratuito
                         </span>
                       )}
-                      {typeof course.rating === 'number' && course.rating > 0 && (
-                        <span className="flex items-center gap-1 text-xs font-black text-amber-300">
-                          <Star className="h-3.5 w-3.5 fill-amber-300" />
-                          {Number(course.rating).toFixed(1)}
-                        </span>
-                      )}
+                      <span className="rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
+                        <RatingBadge average={ratingDisplay.average} count={ratingDisplay.count} />
+                      </span>
                     </div>
                   </div>
 

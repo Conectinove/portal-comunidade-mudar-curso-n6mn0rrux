@@ -74,6 +74,8 @@ routerAdd(
           user_email: userEmail,
           rating: r.getInt('rating'),
           comment: r.getString('comment'),
+          instructor_reply: r.getString('instructor_reply'),
+          instructor_reply_at: r.getString('instructor_reply_at'),
           created: r.getString('created'),
         })
       }

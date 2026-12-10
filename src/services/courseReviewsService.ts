@@ -13,6 +13,13 @@ export interface CourseReviewsSummary {
   userReview?: CourseReviewRecord | null
 }
 
+// course_reviews ganhou instructor_reply / instructor_reply_at (mig 1775000400),
+// mas o CourseReviewRecord ainda não os tipa — mantemos opcional via interseção.
+export type CourseReviewWithReply = CourseReviewRecord & {
+  instructor_reply?: string
+  instructor_reply_at?: string
+}
+
 /**
  * Recalcula e atualiza o campo rating agregado do curso na coleção 'courses'.
  */

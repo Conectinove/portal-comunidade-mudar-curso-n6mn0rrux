@@ -9,11 +9,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
+import { isMasterAdmin } from '@/lib/roles'
 import {
   getCourseReviewsSummary,
   submitCourseReview,
   type CourseReviewsSummary,
+  type CourseReviewWithReply,
 } from '@/services/courseReviewsService'
+import { InstructorReplyDisplay, InstructorReplyForm } from '@/components/ratings/ReviewReplyBox'
 
 function Stars({ value, className = '' }: { value: number; className?: string }) {
   return (
@@ -46,6 +49,12 @@ export function CourseReviewsSection({
   const { toast } = useToast()
   const userId = pb.authStore.record?.id
   const userName = (pb.authStore.record as any)?.name || 'Aluno MudarCurso'
+  // Quem pode responder avaliações: admin_master (qualquer curso) ou
+  // professor/instrutor (o hook backend valida a posse real do curso).
+  const canReply =
+    !!userId &&
+    (isMasterAdmin(pb.authStore.record as any) ||
+      (pb.authStore.record as any)?.role === 'professor')
 
   const [summary, setSummary] = useState<CourseReviewsSummary | null>(null)
   const [loading, setLoading] = useState(true)
@@ -184,6 +193,28 @@ export function CourseReviewsSection({
                         <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">
                           {r.comment}
                         </p>
+                      )}
+                      {(r as any).instructor_reply && (
+                        <InstructorReplyDisplay reply={(r as any).instructor_reply} />
+                      )}
+                      {canReply && (
+                        <InstructorReplyForm
+                          reviewId={r.id}
+                          currentReply={(r as any).instructor_reply || ''}
+                          onSaved={(reply) => {
+                            setSummary((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    reviews: prev.reviews.map(
+                                      (x): CourseReviewWithReply =>
+                                        x.id === r.id ? { ...x, instructor_reply: reply } : x,
+                                    ),
+                                  }
+                                : prev,
+                            )
+                          }}
+                        />
                       )}
                     </CardContent>
                   </Card>
