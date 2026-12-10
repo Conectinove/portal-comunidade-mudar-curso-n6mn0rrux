@@ -25,6 +25,7 @@ import {
   type UserRole,
 } from '@/lib/roles'
 import { updateUserRoleAndStatus } from '@/services/community'
+import { cancelPremiumSubscription } from '@/services/premiumPayments'
 import { ImportarUsuariosModal } from '@/components/admin/ImportarUsuariosModal'
 import { UserPlus } from 'lucide-react'
 import type { UserRecord } from '@/types/community'
@@ -62,6 +63,16 @@ export function RoleManagementPanel({
 
   // Modal de importação avançada de usuários (CSV/XLSX)
   const [importModalOpen, setImportModalOpen] = useState(false)
+
+  // Confirmação de cancelamento da assinatura Premium (Asaas) de um usuário premium
+  const [cancelSubDialog, setCancelSubDialog] = useState<{
+    open: boolean
+    user: UserRecord | null
+  }>({
+    open: false,
+    user: null,
+  })
+  const [cancellingSub, setCancellingSub] = useState(false)
 
   // Confirmação para auto-rebaixamento de Admin Master
   const [selfDemoteDialog, setSelfDemoteDialog] = useState<{
@@ -151,6 +162,30 @@ export function RoleManagementPanel({
       toast.error('Não foi possível alterar o papel. Verifique suas permissões.')
     } finally {
       setUpdatingId(null)
+    }
+  }
+
+  // Cancela a assinatura Premium do usuário (Asaas) via hook asaas_premium_cancel.js
+  const handleCancelSubscription = async (targetUser: UserRecord) => {
+    setCancellingSub(true)
+    try {
+      const res = await cancelPremiumSubscription({ user_id: targetUser.id })
+      if (res.success) {
+        toast.success(
+          `Assinatura de ${targetUser.name} cancelada. O usuário perdeu o acesso premium.`,
+        )
+        setCancelSubDialog({ open: false, user: null })
+        if (onUsersUpdated) {
+          await onUsersUpdated()
+        }
+      } else {
+        toast.error(res.message || 'Não foi possível cancelar a assinatura.')
+      }
+    } catch (err) {
+      console.error('Erro ao cancelar assinatura premium:', err)
+      toast.error('Não foi possível cancelar a assinatura. Tente novamente.')
+    } finally {
+      setCancellingSub(false)
     }
   }
 
@@ -465,6 +500,18 @@ export function RoleManagementPanel({
                       {/* Ações */}
                       <td className="p-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          {role === 'estudante_premium' && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={isBusy || cancellingSub}
+                              onClick={() => setCancelSubDialog({ open: true, user: u })}
+                              className="h-7 rounded-full text-[11px] font-bold text-violet-600 hover:bg-violet-50"
+                              title="Cancelar a assinatura Premium (Asaas) deste usuário"
+                            >
+                              Cancelar assinatura
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="ghost"
@@ -535,6 +582,49 @@ export function RoleManagementPanel({
               }}
             >
               Sim, confirmar auto-rebaixamento
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Diálogo de confirmação de cancelamento da assinatura Premium */}
+      <AlertDialog
+        open={cancelSubDialog.open}
+        onOpenChange={(open) => setCancelSubDialog((prev) => ({ ...prev, open }))}
+      >
+        <AlertDialogContent className="rounded-3xl border-violet-100 dark:border-violet-900">
+          <AlertDialogHeader>
+            <div className="flex items-center gap-2 text-rose-600">
+              <AlertTriangle className="h-5 w-5" />
+              <AlertDialogTitle className="font-black text-base">
+                Cancelar assinatura Premium
+              </AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-xs leading-relaxed text-muted-foreground pt-2">
+              Cancelar assinatura de <strong>{cancelSubDialog.user?.name || 'usuário'}</strong>? O
+              usuário perderá o acesso premium.
+              <br />
+              <br />
+              A assinatura será cancelada no Asaas (novas cobranças param imediatamente) e o papel
+              da conta volta para <strong>Estudante</strong>. O histórico, cursos e progresso
+              permanecem salvos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-2xl text-xs font-bold" disabled={cancellingSub}>
+              Voltar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-2xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white"
+              disabled={cancellingSub}
+              onClick={(ev) => {
+                ev.preventDefault()
+                if (cancelSubDialog.user) {
+                  void handleCancelSubscription(cancelSubDialog.user)
+                }
+              }}
+            >
+              {cancellingSub ? 'Cancelando…' : 'Confirmar cancelamento'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
