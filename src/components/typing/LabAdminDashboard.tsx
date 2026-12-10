@@ -15,6 +15,8 @@ import {
   SectionHeading,
   SkeletonCardRows,
 } from '@/components/design/PortalPrimitives'
+import { RankingExportButton } from '@/components/typing/RankingExportButton'
+import { TypingStudentEvolutionPanel, type StudentOption } from './TypingStudentEvolutionPanel'
 import { listTypingTexts, type TypingTextRecord } from '@/services/typingTextsService'
 import { fetchPortalLabMetrics, type PortalLabMetrics } from '@/services/labPortalIntegration'
 import {
@@ -373,6 +375,21 @@ export function LabAdminDashboard({
       .slice(0, 10)
   }, [validCurrent])
 
+  // Opções de alunos para o painel "Evolução por aluno" (todos com sessão válida)
+  const studentOptions: StudentOption[] = useMemo(() => {
+    const map = new Map<string, StudentOption>()
+    for (const s of validCurrent) {
+      if (!map.has(s.user)) {
+        map.set(s.user, {
+          userId: s.user,
+          userName: s.user_name || 'Sem nome',
+          turma: s.turma || undefined,
+        })
+      }
+    }
+    return [...map.values()].sort((a, b) => a.userName.localeCompare(b.userName, 'pt-BR'))
+  }, [validCurrent])
+
   // Contagem de uso por texto (via material_id das sessões)
   const textUsage = useMemo(() => {
     const map = new Map<
@@ -551,7 +568,24 @@ export function LabAdminDashboard({
 
       {isAdminMaster && (
         <div className="space-y-2">
-          <h4 className="text-sm font-black text-foreground">Ranking de alunos (por melhor WPM)</h4>
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-black text-foreground">
+              Ranking de alunos (por melhor WPM)
+            </h4>
+            <RankingExportButton
+              items={studentRanking}
+              columns={[
+                { header: 'Posição', value: (_s, i) => i + 1 },
+                { header: 'Aluno', value: (s) => s.name },
+                { header: 'Turma', value: (s) => s.turma },
+                { header: 'Sessões', value: (s) => s.sessions },
+                { header: 'Melhor WPM', value: (s) => s.bestWpm },
+                { header: 'WPM médio', value: (s) => s.avgWpm },
+              ]}
+              fileBase={`ranking_alunos_${periodDays}d`}
+              ariaLabel="Exportar ranking de alunos em PDF"
+            />
+          </div>
           {studentRanking.length === 0 ? (
             <EmptyState
               title="Nenhum aluno praticou no período"
@@ -571,6 +605,13 @@ export function LabAdminDashboard({
             />
           )}
         </div>
+      )}
+
+      {isAdminMaster && (
+        <TypingStudentEvolutionPanel
+          students={studentOptions}
+          className="border-violet-200 dark:border-violet-900/60"
+        />
       )}
 
       <div className="space-y-2">

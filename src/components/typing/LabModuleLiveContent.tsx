@@ -24,6 +24,8 @@ import {
 } from '@/services/labConfig'
 import { listTypingTexts, type TypingTextRecord } from '@/services/typingTextsService'
 import { LabAdminDashboard } from './LabAdminDashboard'
+import { TypingStudentEvolutionPanel, type StudentOption } from './TypingStudentEvolutionPanel'
+import { RankingExportButton } from './RankingExportButton'
 import { LabTutorChat } from './LabTutorChat'
 import { LabModelsGallery } from './LabModelsGallery'
 import { Download, Keyboard, Printer } from 'lucide-react'
@@ -487,6 +489,22 @@ export function LabModuleLiveContent({
         <SectionHeading
           title="Ranking geral por melhor WPM"
           description="Somente sessões confiáveis (duração ≥ 5s e acertos > 0)."
+          right={
+            <RankingExportButton
+              items={ranked}
+              columns={[
+                { header: 'Posição', value: (_s, i) => i + 1 },
+                { header: 'Aluno', value: (s) => s.name },
+                { header: 'Turma', value: (s) => s.turma },
+                { header: 'Melhor WPM', value: (s) => s.bestWpm },
+                { header: 'WPM médio', value: (s) => avg(s.sumWpm, s.wpmCount) },
+                { header: 'Precisão média', value: (s) => `${avg(s.sumAcc, s.accCount)}%` },
+                { header: 'Sessões', value: (s) => s.sessions },
+              ]}
+              fileBase="ranking_geral_lab"
+              ariaLabel="Exportar ranking geral em PDF"
+            />
+          }
         />
         <DataTable
           head={['#', 'Aluno', 'Turma', 'Melhor WPM', 'WPM médio', 'Precisão média', 'Sessões']}
@@ -569,6 +587,12 @@ export function LabModuleLiveContent({
             fmtDate(s.lastDate),
           ])}
         />
+        {!isReport && (
+          <TypingStudentEvolutionPanel
+            students={studentOptions}
+            className="border-sky-200 dark:border-sky-900/60"
+          />
+        )}
       </div>
     )
   }
