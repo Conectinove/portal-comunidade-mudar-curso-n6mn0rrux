@@ -67,7 +67,7 @@ export default function AvaliacoesPage() {
     courses: PublicCourseWithReviews[]
   }>({ loading: true, error: null, courses: [] })
 
-  const [sort, setSort] = useState<SortMode>('rating')
+  const [sort, setSort] = useState<SortMode>('recent')
   const [query, setQuery] = useState('')
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('all')
   const [instructorFilter, setInstructorFilter] = useState<string>('all')
