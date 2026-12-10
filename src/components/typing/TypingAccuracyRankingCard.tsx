@@ -191,8 +191,16 @@ export function TypingAccuracyRankingCard({
               {opt.label}
             </Button>
           ))}
-          <RankingExportButton<SpeedRankingItem>
+          <RankingExportButton
             items={items}
+            columns={[
+              { header: 'Posição', value: (i) => i.rank },
+              { header: 'Aluno', value: (i) => i.userName },
+              { header: 'Email', value: (i) => i.userEmail },
+              { header: 'Melhor WPM', value: (i) => i.bestWpm },
+              { header: 'Precisão média (%)', value: (i) => i.avgAccuracy },
+              { header: 'Sessões', value: (i) => i.sessionsCount },
+            ]}
             fileBase="ranking_precisao"
             ariaLabel="Exportar ranking de precisão em CSV"
             className="min-h-[44px] px-2 text-[11px] font-bold sm:min-h-[36px]"

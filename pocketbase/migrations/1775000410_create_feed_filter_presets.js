@@ -1,6 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
-// 1775000401 — Coleção feed_filter_presets: presets de filtros do feed por usuário.
-// Idempotente (cria só se não existir). "filters" é um objeto plain (JSON).
+// 1775000410 — Coleção feed_filter_presets: presets de filtros do feed por usuário.
+// (Reaplicada: mesma coleção já existe no live como 1775000409; idempotente — cria só se não existir.)
+// "filters" é um objeto plain (JSON) com a combinação de filtros ativos do feed.
 
 migrate(
   (app) => {
