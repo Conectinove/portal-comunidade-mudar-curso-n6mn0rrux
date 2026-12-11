@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Plus,
@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronRight,
   LayoutTemplate,
+  Map,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -37,6 +38,13 @@ const LessonAdvancedEditorModal = lazyWithRetry(() =>
 const CourseSetupWizardModal = lazyWithRetry(() =>
   import('@/components/classroom/CourseSetupWizardModal').then((m) => ({
     default: m.CourseSetupWizardModal,
+  })),
+)
+
+// Mapa do Portal (FRENTE 5) — visão de conexões com dados reais
+const PortalConnectionMap = lazy(() =>
+  import('@/components/classroom/PortalConnectionMap').then((m) => ({
+    default: m.PortalConnectionMap,
   })),
 )
 
@@ -67,6 +75,7 @@ export function PlanosECursosAdminPanel() {
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
   const [wizardLanding, setWizardLanding] = useState<LandingPageRecord | null>(null)
   const [isOpeningWizard, setIsOpeningWizard] = useState(false)
+  const [showPortalMap, setShowPortalMap] = useState(false)
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) || null
 
@@ -212,12 +221,32 @@ export function PlanosECursosAdminPanel() {
             </p>
           </span>
         </button>
-        <Button asChild variant="outline" size="sm" className="rounded-full font-bold">
-          <Link to="/instrutor/novo-curso">
-            <Plus className="mr-1 h-3.5 w-3.5" /> Novo curso (wizard)
-          </Link>
-        </Button>
+        <span className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="rounded-full font-bold">
+            <Link to="/instrutor/novo-curso">
+              <Plus className="mr-1 h-3.5 w-3.5" /> Novo curso (wizard)
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-full font-bold"
+            onClick={() => setShowPortalMap((v) => !v)}
+            aria-expanded={showPortalMap}
+          >
+            <Map className="mr-1 h-3.5 w-3.5" /> Mapa do Portal
+          </Button>
+        </span>
       </div>
+
+      {showPortalMap && (
+        <Suspense fallback={<p className="mt-4 text-xs text-muted-foreground">Carregando mapa…</p>}>
+          <div className="mt-4">
+            <PortalConnectionMap />
+          </div>
+        </Suspense>
+      )}
 
       {isExpanded && (
         <div className="mt-4 space-y-4">
