@@ -467,6 +467,10 @@ export default function TypingLabPage() {
   const [showKeyboard, setShowKeyboard] = useState<boolean>(true)
   const [keyboardLayout, setKeyboardLayout] = useState<'ABNT2' | 'US'>('ABNT2')
   const [sessionDurationSeconds, setSessionDurationSeconds] = useState<number>(60)
+  // Modo por tempo: duração escolhida na aba Corrida e texto que se repete para digitação contínua
+  const [isTimedMode, setIsTimedMode] = useState<boolean>(false)
+  const [corridaDuration, setCorridaDuration] = useState<number>(60)
+  const timedBaseRef = useRef<string>('')
   const [highlightKey, setHighlightKey] = useState<boolean>(true)
   const [liveWpmEnabled, setLiveWpmEnabled] = useState<boolean>(true)
   const [backspacePenaltyEnabled, setBackspacePenaltyEnabled] = useState<boolean>(true)
@@ -1081,6 +1085,7 @@ export default function TypingLabPage() {
 
   // Atualizar texto alvo quando o material selecionado mudar
   const handleSelectMaterial = (matId: string) => {
+    setIsTimedMode(false)
     setSelectedMaterialId(matId)
     const mat = materials.find((m) => m.id === matId)
     if (mat) {
@@ -1169,6 +1174,7 @@ export default function TypingLabPage() {
 
   // Ações da Galeria de Modelos
   const handleUseTemplate = (tpl: EditorTemplate) => {
+    setIsTimedMode(false)
     setTargetText(tpl.content)
     setSelectedCategory(tpl.category || 'Textos Inspirados')
     setSelectedModule(tpl.context || 'Manifesto & Movimento')
@@ -1819,8 +1825,16 @@ export default function TypingLabPage() {
 
     setTypedText(val)
 
-    // Finalizar ao atingir a quantidade de caracteres
-    if (val.length >= targetText.length && targetText.length > 0) {
+    if (isTimedMode) {
+      // Modo por tempo: o texto nunca acaba — ao se aproximar do fim, anexa mais um bloco do mesmo texto.
+      // A sessão só termina quando o cronômetro zera.
+      const base = timedBaseRef.current
+      if (base.length > 0 && targetText.length - val.length < 200) {
+        const extra = (' ' + base).repeat(Math.max(1, Math.ceil(400 / (base.length + 1))))
+        setTargetText((prev) => prev + extra)
+      }
+    } else if (val.length >= targetText.length && targetText.length > 0) {
+      // Finalizar ao atingir a quantidade de caracteres
       handleFinishSession(val, 'concluido')
     }
   }
@@ -1878,6 +1892,7 @@ export default function TypingLabPage() {
 
   const handleImportedDoc = (doc: ImportedDocument) => {
     const kind = detectMaterialKind(doc.text)
+    setIsTimedMode(false)
     setImportedDoc({ title: doc.title, text: doc.text })
     setMaterialKind(kind)
     setTargetText(doc.text)
@@ -2299,14 +2314,33 @@ export default function TypingLabPage() {
                   <div className="flex items-center gap-2">
                     <Timer className="w-5 h-5 text-amber-600" />
                     <h3 className="text-base font-black text-neutral-900 dark:text-white">
-                      Corrida de 60 segundos
+                      Corrida cronometrada
                     </h3>
                   </div>
                   <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                    A mesma máquina de sessão da prática, com cronômetro fixo de 60s. Um texto da
-                    biblioteca é carregado e você corre contra o relógio: máxima distância com
+                    Escolha a duração. Um texto da biblioteca é carregado e o texto continua sendo
+                    gerado enquanto você digita: você corre contra o relógio, com máxima distância e
                     precisão.
                   </p>
+                  <div
+                    className="flex flex-wrap gap-2"
+                    role="group"
+                    aria-label="Duração da corrida"
+                  >
+                    {[30, 60, 120].map((sec) => (
+                      <Button
+                        key={sec}
+                        type="button"
+                        size="sm"
+                        variant={corridaDuration === sec ? 'default' : 'outline'}
+                        aria-pressed={corridaDuration === sec}
+                        onClick={() => setCorridaDuration(sec)}
+                        className={touchTarget + ' font-black'}
+                      >
+                        {sec}s
+                      </Button>
+                    ))}
+                  </div>
                   <Button
                     type="button"
                     size="sm"
@@ -2318,15 +2352,19 @@ export default function TypingLabPage() {
                         return
                       }
                       handleSelectMaterial(material.id)
-                      setSessionDurationSeconds(60)
+                      setSessionDurationSeconds(corridaDuration)
+                      timedBaseRef.current = material.content || ''
+                      setIsTimedMode(true)
                       setActiveTab('praticar')
                       resetPractice()
-                      toast.success('Corrida de 60s preparada! Clique em Iniciar para largar.')
+                      toast.success(
+                        `Corrida de ${corridaDuration}s preparada! Clique em Iniciar para largar.`,
+                      )
                     }}
                     className="min-h-[44px] sm:min-h-[36px] rounded-xl text-xs font-black gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-xs"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    <span>Preparar corrida de 60s</span>
+                    <span>Preparar corrida de {corridaDuration}s</span>
                   </Button>
                 </div>
                 <div className="rounded-[20px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 space-y-3">
@@ -4153,9 +4191,15 @@ export default function TypingLabPage() {
 
             <div className="p-2.5 rounded-2xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700">
               <div className="text-xl font-black text-neutral-800 dark:text-neutral-200">
-                {formatTime(elapsedSeconds)}
+                {formatTime(
+                  isTimedMode
+                    ? Math.max(0, sessionDurationSeconds - elapsedSeconds)
+                    : elapsedSeconds,
+                )}
               </div>
-              <div className="text-[10px] uppercase font-bold text-neutral-500">Tempo</div>
+              <div className="text-[10px] uppercase font-bold text-neutral-500">
+                {isTimedMode ? 'Restante' : 'Tempo'}
+              </div>
             </div>
           </div>
 
