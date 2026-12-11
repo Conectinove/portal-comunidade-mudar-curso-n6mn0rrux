@@ -1,77 +1,89 @@
-routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
-  const info = e.requestInfo()
-  const body = (info && info.body) || {}
-  const landingSlug = String(body.slug || body.landing_slug || '').trim()
-  const landingId = String(body.landing_id || '').trim()
-  const studentName = String(body.name || body.nome || '').trim()
-  const studentEmail = String(body.email || body.student_email || '')
-    .trim()
-    .toLowerCase()
-  const studentWhats = String(body.whatsapp || '').trim()
-  const cleanCpf = String(body.cpf || '').replace(/\D/g, '')
-  const requestedMethod = String(body.method || body.payment_method || 'PIX')
-    .toString()
-    .toUpperCase()
+// asaas_lp_checkout.js — Checkout público da landing /lp/:slug (FRENTE 1).
+// Espelha o padrão de asaas_public_checkout.js, mas:
+//  - o produto vem de landing_pages.curso_id e o preço de config.pagamento.preco_numerico
+//  - grava em course_payments com user + course PREENCHIDOS, para o webhook Asaas
+//    existente (PAYMENT_RECEIVED/CONFIRMED) ativar a matrícula.
+// Padrões obrigatórios deste projeto (JSVM v0.23+):
+//  - Rotas com prefixo /backend/v1/
+//  - $apis.requestInfo NÃO existe: usar e.requestInfo()
+//  - Rota pública = routerAdd sem middleware
+//  - Constantes/helpers do topo NÃO são visíveis nos callbacks: lógica inline
+//  - Collection não tem .set(): atribuição direta só em Record
 
+routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
+  const body = e.requestInfo().body || {}
+  const landingSlug = (body.landing_slug || body.slug || '').trim()
+  const studentName = (body.name || body.student_name || '').trim()
+  const studentEmail = (body.email || body.student_email || '').trim().toLowerCase()
+  const rawCpf = (body.cpf || body.student_cpf || '').toString()
+  const cleanCpf = rawCpf.replace(/\D/g, '')
+  const methodParam = (body.payment_method || 'pix').toString().toLowerCase()
+
+  if (!landingSlug) {
+    return e.badRequestError('landing_slug é obrigatório.')
+  }
   if (!studentName || studentName.length < 3) {
     return e.badRequestError('Nome completo é obrigatório (mínimo de 3 caracteres).')
   }
-  if (!studentEmail || studentEmail.indexOf('@') === -1) {
+  if (!studentEmail || !studentEmail.includes('@')) {
     return e.badRequestError('E-mail válido é obrigatório.')
   }
-  if (cleanCpf.length !== 11) {
-    return e.badRequestError('CPF válido com 11 dígitos é obrigatório para gerar a cobrança.')
+  if (!cleanCpf || cleanCpf.length !== 11) {
+    return e.badRequestError('CPF válido com 11 dígitos é obrigatório.')
   }
 
-  const paymentMethod =
-    ['PIX', 'BOLETO', 'CREDIT_CARD'].indexOf(requestedMethod) !== -1 ? requestedMethod : 'PIX'
-
-  // 1. Localizar a landing page (por id ou slug)
+  // 1. Localizar a landing publicada pelo slug
   let landing = null
   try {
-    if (landingId) landing = $app.findRecordById('landing_pages', landingId)
+    landing = $app.findFirstRecordByData('landing_pages', 'slug', landingSlug)
   } catch (_) {}
-  if (!landing && landingSlug) {
-    try {
-      landing = $app.findFirstRecordByData('landing_pages', 'slug', landingSlug)
-    } catch (_) {}
-  }
+
   if (!landing) {
     return e.badRequestError('Landing page não encontrada.')
   }
-
-  // 2. Curso vinculado à landing
-  const cursoId = String(landing.getString('curso_id') || '').trim()
-  if (!cursoId) {
-    return e.badRequestError('Esta landing page não tem um curso vinculado para venda.')
+  if (landing.getString('status') !== 'publicada') {
+    return e.badRequestError('Esta página ainda não aceita compras (rascunho).')
   }
+
+  // 2. Curso vinculado à landing (obrigatório para gravar course_payments.course)
+  const cursoId = landing.getString('curso_id') || ''
   let course = null
-  try {
-    course = $app.findRecordById('courses', cursoId)
-  } catch (_) {}
-  if (!course) {
-    return e.badRequestError('Curso vinculado à landing não encontrado.')
-  }
-
-  // 3. Preço real da landing (config.pagamento.preco_numerico) com fallback no preço do curso
-  let preco = 0
-  try {
-    const cfgRaw = landing.get('config')
-    if (cfgRaw && typeof cfgRaw === 'object') {
-      const pg = cfgRaw.pagamento || {}
-      preco = Number(pg.preco_numerico) || 0
-    }
-  } catch (_) {}
-  if (preco <= 0) {
+  if (cursoId) {
     try {
-      preco = Number(course.getInt('price')) || 0
+      course = $app.findRecordById('courses', cursoId)
     } catch (_) {}
   }
-  if (preco <= 0) {
-    return e.badRequestError('Preço de venda não configurado nesta landing page.')
+  if (!course) {
+    return e.badRequestError('Esta landing não está vinculada a um curso ativo.')
   }
 
-  // 4. Localizar ou criar usuário do aluno (a partir do lead da landing)
+  // 3. Preço da landing (config.pagamento.preco_numerico) — inline, sem helpers
+  let amount = 0
+  try {
+    let cfg = landing.get('config')
+    if (typeof cfg === 'string') {
+      try {
+        cfg = JSON.parse(cfg)
+      } catch (_) {
+        cfg = null
+      }
+    }
+    if (cfg && cfg.pagamento) {
+      const n = Number(cfg.pagamento.preco_numerico)
+      if (!isNaN(n) && n > 0) amount = Math.round(n * 100) / 100
+    }
+  } catch (cfgErr) {
+    console.log('lp-checkout: aviso ao ler config da landing:', cfgErr)
+  }
+  if (!amount) {
+    const coursePrice = course.getInt('price')
+    if (coursePrice > 0) amount = coursePrice
+  }
+  if (!amount || amount < 1) {
+    return e.badRequestError('Produto sem preço configurado na landing.')
+  }
+
+  // 4. Localizar ou criar usuário do aluno (para course_payments.user)
   let studentUser = null
   try {
     studentUser = $app.findAuthRecordByEmail('users', studentEmail)
@@ -93,17 +105,17 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
     }
   }
   if (!studentUser) {
-    return e.badRequestError('Não foi possível registrar o perfil do aluno.')
+    return e.badRequestError('Não foi possível registrar o perfil do comprador.')
   }
 
-  // 5. Chave Asaas: env com fallback na coleção asaas_config
+  // 5. Chave Asaas: env + coleção asaas_config
   let asaasApiKey = ($os.getenv('ASAAS_API_KEY') || $os.getenv('ASAAS_TOKEN') || '').trim()
   let asaasEnv = ($os.getenv('ASAAS_ENV') || 'production').trim()
   let asaasBaseUrl =
     asaasEnv === 'sandbox' ? 'https://sandbox.asaas.com/api/v3' : 'https://api.asaas.com/v3'
   try {
-    const cfgRecords = $app.findRecordsByFilter('asaas_config', "id != ''", 'key', 10, 0)
-    for (const rec of cfgRecords) {
+    const records = $app.findRecordsByFilter('asaas_config', "id != ''", 'key', 10, 0)
+    for (const rec of records) {
       const k = rec.getString('key')
       const v = rec.getString('value')
       if (k === 'api_key' && (!asaasApiKey || asaasApiKey.length < 10)) asaasApiKey = v.trim()
@@ -113,12 +125,10 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
   } catch (_) {}
 
   if (!asaasApiKey || asaasApiKey.length < 10) {
-    return e.badRequestError(
-      'Cobrança online indisponível: gateway Asaas não configurado. Entre em contato com o suporte.',
-    )
+    return e.badRequestError('Pagamento online temporariamente indisponível. Tente mais tarde.')
   }
 
-  // 6. Customer Asaas (criar ou buscar)
+  // 6. Cliente Asaas (criar ou buscar por e-mail/CPF)
   let asaasCustomerId = ''
   try {
     const custRes = $http.send({
@@ -132,13 +142,12 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
         name: studentName,
         email: studentEmail,
         cpfCnpj: cleanCpf,
-        mobilePhone: studentWhats ? studentWhats.replace(/\D/g, '') : undefined,
         notificationDisabled: false,
       }),
       timeout: 20,
     })
     if (custRes.statusCode >= 200 && custRes.statusCode < 300) {
-      asaasCustomerId = (custRes.json && custRes.json.id) || ''
+      asaasCustomerId = custRes.json?.id || ''
     } else {
       const searchCust = $http.send({
         url: asaasBaseUrl + '/customers?email=' + encodeURIComponent(studentEmail),
@@ -146,27 +155,26 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
         headers: { access_token: asaasApiKey },
         timeout: 15,
       })
-      if (searchCust.json && searchCust.json.data && searchCust.json.data.length > 0) {
+      if (searchCust.json?.data && searchCust.json.data.length > 0) {
         asaasCustomerId = searchCust.json.data[0].id
       }
     }
   } catch (custErr) {
-    console.log('lp-checkout: exceção ao criar customer Asaas:', custErr)
+    console.log('lp-checkout: falha ao criar cliente Asaas:', custErr)
   }
   if (!asaasCustomerId) {
-    return e.badRequestError('Não foi possível registrar o cliente no gateway de pagamento.')
+    return e.badRequestError('Não foi possível iniciar o pagamento no gateway. Tente novamente.')
   }
 
-  // 7. Cobrança Asaas (pix/boleto/cartão)
+  // 7. Cobrança no Asaas (PIX ou BOLETO; cartão segue como pix/boleto link aqui)
+  const billingType = methodParam === 'boleto' ? 'BOLETO' : 'PIX'
   const dueDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  const chargeDescription =
-    'Curso: ' + course.getString('title') + ' (Landing ' + landing.getString('slug') + ')'
-
   let asaasPaymentId = ''
   let invoiceUrl = ''
+  let bankSlipUrl = ''
   let bankSlipCode = ''
-  let pixQrCode = ''
-  let pixCopyPaste = ''
+  let pixQrcodePayload = ''
+  let pixQrcodeImage = ''
 
   try {
     const payRes = $http.send({
@@ -178,118 +186,110 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
       },
       body: JSON.stringify({
         customer: asaasCustomerId,
-        billingType: paymentMethod,
-        value: preco,
+        billingType: billingType,
+        value: amount,
         dueDate: dueDate,
-        description: chargeDescription,
-        postalService: false,
+        description: 'Curso: ' + course.getString('title') + ' (landing ' + landingSlug + ')',
       }),
       timeout: 25,
     })
-
     if (payRes.statusCode >= 200 && payRes.statusCode < 300) {
-      asaasPaymentId = (payRes.json && payRes.json.id) || ''
-      invoiceUrl = (payRes.json && (payRes.json.invoiceUrl || payRes.json.bankSlipUrl)) || ''
-      bankSlipCode =
-        (payRes.json && (payRes.json.identificationField || payRes.json.nossoNumero)) || ''
+      asaasPaymentId = payRes.json?.id || ''
+      invoiceUrl = payRes.json?.invoiceUrl || payRes.json?.bankSlipUrl || ''
+      bankSlipUrl = payRes.json?.bankSlipUrl || ''
     } else {
       console.log('lp-checkout: erro Asaas payments:', payRes.body)
-      return e.badRequestError(
-        'Falha ao gerar a cobrança no gateway. Verifique os dados e tente novamente.',
-      )
+      return e.badRequestError('Gateway recusou a cobrança. Tente outro meio de pagamento.')
     }
-  } catch (payErr) {
-    console.log('lp-checkout: exceção ao criar cobrança Asaas:', payErr)
-    return e.badRequestError('Falha de comunicação com o gateway de pagamento.')
+
+    if (asaasPaymentId && billingType === 'PIX') {
+      try {
+        const pixRes = $http.send({
+          url: asaasBaseUrl + '/payments/' + asaasPaymentId + '/pixQrCode',
+          method: 'GET',
+          headers: { access_token: asaasApiKey },
+          timeout: 15,
+        })
+        if (pixRes.statusCode >= 200 && pixRes.statusCode < 300) {
+          pixQrcodePayload = pixRes.json?.payload || ''
+          pixQrcodeImage = pixRes.json?.encodedImage || ''
+        }
+      } catch (pixErr) {
+        console.log('lp-checkout: aviso ao buscar QR Pix:', pixErr)
+      }
+    }
+
+    if (asaasPaymentId && billingType === 'BOLETO' && !bankSlipCode) {
+      try {
+        const slipRes = $http.send({
+          url: asaasBaseUrl + '/payments/' + asaasPaymentId + '/identificationField',
+          method: 'GET',
+          headers: { access_token: asaasApiKey },
+          timeout: 15,
+        })
+        if (slipRes.statusCode >= 200 && slipRes.statusCode < 300) {
+          bankSlipCode = slipRes.json?.identificationField || slipRes.json?.barCode || ''
+        }
+      } catch (slipErr) {
+        console.log('lp-checkout: aviso ao buscar linha digitável:', slipErr)
+      }
+    }
+  } catch (asaasErr) {
+    console.log('lp-checkout: exceção na comunicação com Asaas:', asaasErr)
+    return e.badRequestError('Falha ao gerar a cobrança. Tente novamente.')
   }
 
-  // 8. Pix QR Code / linha digitável conforme meio escolhido
-  if (paymentMethod === 'PIX' && asaasPaymentId) {
-    try {
-      const pixRes = $http.send({
-        url: asaasBaseUrl + '/payments/' + asaasPaymentId + '/pixQrCode',
-        method: 'GET',
-        headers: { access_token: asaasApiKey },
-        timeout: 15,
-      })
-      if (pixRes.statusCode >= 200 && pixRes.statusCode < 300) {
-        pixQrCode = (pixRes.json && pixRes.json.encodedImage) || ''
-        pixCopyPaste = (pixRes.json && pixRes.json.payload) || ''
-      }
-    } catch (pixErr) {
-      console.log('lp-checkout: aviso ao buscar QR Code Pix:', pixErr)
-    }
-  }
-  if (paymentMethod === 'BOLETO' && asaasPaymentId && !bankSlipCode) {
-    try {
-      const slipRes = $http.send({
-        url: asaasBaseUrl + '/payments/' + asaasPaymentId + '/identificationField',
-        method: 'GET',
-        headers: { access_token: asaasApiKey },
-        timeout: 15,
-      })
-      if (slipRes.statusCode >= 200 && slipRes.statusCode < 300) {
-        bankSlipCode =
-          (slipRes.json && (slipRes.json.identificationField || slipRes.json.barCode)) ||
-          bankSlipCode
-      }
-    } catch (slipErr) {
-      console.log('lp-checkout: aviso ao buscar linha digitável:', slipErr)
-    }
-  }
-
-  // 9. Gravar course_payments com user e course PREENCHIDOS (webhook ativa a matrícula no pagamento)
-  let paymentRecordId = ''
+  // 8. Gravar course_payments com user + course PREENCHIDOS (webhook ativa matrícula)
+  let paymentRecord = null
   try {
-    const cpCol = $app.findCollectionByNameOrId('course_payments')
-    const cp = new Record(cpCol)
-    cp.set('user', studentUser.id)
-    cp.set('course', course.id)
-    cp.set('amount', preco)
-    cp.set('method', paymentMethod)
-    cp.set('status', 'pending')
-    if (asaasPaymentId) cp.set('asaas_payment_id', asaasPaymentId)
-    if (asaasCustomerId) cp.set('asaas_customer_id', asaasCustomerId)
-    if (invoiceUrl) cp.set('invoice_url', invoiceUrl)
-    if (bankSlipCode) cp.set('bank_slip_code', bankSlipCode)
-    if (pixQrCode) cp.set('pix_qr_code', pixQrCode)
-    if (pixCopyPaste) cp.set('pix_copy_paste', pixCopyPaste)
-    cp.set(
+    const payCol = $app.findCollectionByNameOrId('course_payments')
+    paymentRecord = new Record(payCol)
+    paymentRecord.set('user', studentUser.id)
+    paymentRecord.set('course', course.id)
+    paymentRecord.set('amount', amount)
+    paymentRecord.set('currency', 'BRL')
+    paymentRecord.set('method', billingType === 'PIX' ? 'pix' : 'boleto')
+    paymentRecord.set('status', 'pending')
+    paymentRecord.set('asaas_payment_id', asaasPaymentId)
+    paymentRecord.set('asaas_customer_id', asaasCustomerId)
+    if (invoiceUrl) paymentRecord.set('invoice_url', invoiceUrl)
+    if (bankSlipUrl) paymentRecord.set('bank_slip_url', bankSlipUrl)
+    if (bankSlipCode) paymentRecord.set('bank_slip_code', bankSlipCode)
+    if (pixQrcodePayload) paymentRecord.set('pix_qrcode_payload', pixQrcodePayload)
+    if (pixQrcodeImage) paymentRecord.set('pix_qrcode_image', pixQrcodeImage)
+    paymentRecord.set('attempts', 1)
+    paymentRecord.set(
       'metadata',
       JSON.stringify({
-        source: 'landing_page',
+        origem: 'landing_page',
         landing_id: landing.id,
-        landing_slug: landing.getString('slug'),
-        student_name: studentName,
-        student_email: studentEmail,
-        student_whatsapp: studentWhats,
+        landing_slug: landingSlug,
       }),
     )
-    $app.save(cp)
-    paymentRecordId = cp.id
-  } catch (cpErr) {
-    console.log('lp-checkout: erro ao gravar course_payments:', cpErr)
+    $app.save(paymentRecord)
+  } catch (saveErr) {
+    console.log('lp-checkout: erro ao gravar course_payments:', saveErr)
+    return e.badRequestError('Cobrança gerada, mas não foi possível registrar a compra.')
   }
 
   return e.json(200, {
     success: true,
-    payment_record_id: paymentRecordId,
-    landing_id: landing.id,
+    payment_id: paymentRecord.id,
+    amount: amount,
+    method: billingType === 'PIX' ? 'pix' : 'boleto',
+    due_date: dueDate,
     course: {
       id: course.id,
       title: course.getString('title'),
     },
-    user_id: studentUser.id,
-    amount: preco,
-    method: paymentMethod,
-    due_date: dueDate,
-    status: 'pending',
-    payment: {
-      id: asaasPaymentId,
+    asaas: {
+      payment_id: asaasPaymentId,
+      customer_id: asaasCustomerId,
       invoice_url: invoiceUrl,
+      bank_slip_url: bankSlipUrl,
       bank_slip_code: bankSlipCode,
-      pix_qr_code: pixQrCode,
-      pix_copy_paste: pixCopyPaste,
+      pix_payload: pixQrcodePayload,
+      pix_qrcode_image: pixQrcodeImage,
     },
   })
 })
