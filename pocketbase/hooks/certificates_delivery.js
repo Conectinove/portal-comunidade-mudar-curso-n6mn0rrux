@@ -129,14 +129,12 @@ routerAdd(
       }
     }
 
-    // 2. E-mail (idempotente: não reenvia se já enviado)
-    const alreadyEmailed = cert.getString('emailed_at') || ''
+    // 2. E-mail — rota admin é ação EXPLÍCITA do admin: sempre (re)envia.
+    //    A idempotência do AUTOMÁTICO fica no hook de conclusão de aula (este arquivo),
+    //    que só dispara quando não existe certificado. Aqui o admin decide reenviar.
     let emailSent = false
     let emailError = ''
-    if (alreadyEmailed) {
-      emailSent = true
-      emailError = 'já_enviado_anteriormente'
-    } else {
+    {
       // Preferências do aluno (não bloqueia)
       let emailAllowed = true
       try {

@@ -192,7 +192,11 @@ export function AdminCertificadosDashboardTab({
         body: { user_id: cert.user, course_id: cert.course },
       })
       if (res.email_sent) {
-        toast.success(`E-mail com o certificado ${res.code || cert.code} enviado ao aluno!`)
+        toast.success(
+          cert.emailed_at
+            ? `E-mail do certificado ${res.code || cert.code} reenviado ao aluno!`
+            : `E-mail com o certificado ${res.code || cert.code} enviado ao aluno!`,
+        )
         await loadCertificates()
       } else {
         toast.error(res.email_error || 'Falha ao enviar o e-mail ao aluno.')
@@ -583,26 +587,40 @@ export function AdminCertificadosDashboardTab({
                         </td>
 
                         <td className="px-4 py-3 whitespace-nowrap">
-                          {cert.emailed_at ? (
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-600">
-                              <MailCheck className="h-3.5 w-3.5" />
-                              Enviado
-                            </span>
-                          ) : (
+                          <div className="flex items-center gap-1.5">
+                            {cert.emailed_at ? (
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-600">
+                                <MailCheck className="h-3.5 w-3.5" />
+                                Enviado
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-600">
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                Pendente
+                              </span>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"
                               className="h-7 text-[11px] font-bold rounded-lg gap-1 px-2"
                               onClick={() => void handleSendEmail(cert)}
                               disabled={sendingEmailId === cert.id}
-                              aria-label={`Enviar e-mail do certificado ${cert.code} ao aluno`}
+                              aria-label={
+                                cert.emailed_at
+                                  ? `Reenviar e-mail do certificado ${cert.code} ao aluno`
+                                  : `Enviar e-mail do certificado ${cert.code} ao aluno`
+                              }
                             >
                               <Mail
                                 className={`h-3 w-3 ${sendingEmailId === cert.id ? 'animate-pulse' : ''}`}
                               />
-                              {sendingEmailId === cert.id ? 'Enviando…' : 'Enviar'}
+                              {sendingEmailId === cert.id
+                                ? 'Enviando…'
+                                : cert.emailed_at
+                                  ? 'Reenviar'
+                                  : 'Enviar'}
                             </Button>
-                          )}
+                          </div>
                         </td>
 
                         <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
