@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T15:22:43.413Z",
+  "generatedAt": "2026-12-11T15:53:54.825Z",
   "collections": [
     {
       "name": "users",
@@ -3301,6 +3301,13 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "certificate_delivery",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["auto", "manual"]
         }
       ],
       "indexes": [
@@ -17132,6 +17139,12 @@
         },
         {
           "name": "lesson_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "emailed_at",
           "type": "text",
           "required": false,
           "system": false
