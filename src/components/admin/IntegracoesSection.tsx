@@ -19,9 +19,19 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Link } from 'react-router-dom'
 import { FOCUS_RING } from '@/lib/designTokens'
 import { cn } from '@/lib/utils'
-import { KeyRound, Loader2, MessageCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react'
+import {
+  KeyRound,
+  Link2,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  TriangleAlert,
+} from 'lucide-react'
 
 type AsaasStatus = {
   configured: boolean
@@ -265,6 +275,50 @@ export function IntegracoesSection() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Estado atual da conexão + reconexão pela conta do owner (Conectores) */}
+          <div
+            className={cn(
+              'rounded-xl border p-4',
+              wa?.configured && phoneNumberId.trim()
+                ? 'border-emerald-500/30 bg-emerald-500/5'
+                : 'border-amber-500/40 bg-amber-500/5',
+            )}
+            role="status"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">
+                  {wa?.configured
+                    ? `Config salva — aviso de venda para ${wa.owner_number}`
+                    : 'Nenhuma config de WhatsApp salva ainda'}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {phoneNumberId.trim()
+                    ? `Phone Number ID: ${phoneNumberId}`
+                    : 'Phone Number ID não preenchido.'}
+                </p>
+              </div>
+              <Button asChild variant="outline" size="sm" className={cn('shrink-0', FOCUS_RING)}>
+                <Link to="/perfil?aba=conectores">
+                  <Link2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Reconectar WhatsApp (WABA)
+                </Link>
+              </Button>
+            </div>
+            {!phoneNumberId.trim() && (
+              <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+                <TriangleAlert
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                  Sem o Phone Number ID o envio de avisos NÃO funciona. Pegue o ID no Meta App
+                  Dashboard → WhatsApp → API Setup e preencha o campo abaixo (ou salve junto ao
+                  reconectar).
+                </p>
+              </div>
+            )}
+          </div>
           <div className="grid gap-2">
             <Label htmlFor="wa-owner-number">Número do owner (que recebe o aviso de venda)</Label>
             <Input

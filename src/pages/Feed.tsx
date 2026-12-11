@@ -37,6 +37,7 @@ import { CARD_BASE, SECTION_TITLE } from '@/lib/designTokens'
 import { cn } from '@/lib/utils'
 
 import { FeedContentTypeFilter } from '@/components/feed/FeedContentTypeFilter'
+import { FeedPresetBar } from '@/components/feed/FeedPresetBar'
 import { postMatchesContentTypes } from '@/lib/postContentTypes'
 import { GuestAuthDialog } from '@/components/community/GuestAuthDialog'
 import { RedditAdminComposerModal } from '@/components/community/RedditAdminComposerModal'
@@ -1070,6 +1071,13 @@ export default function Feed() {
                 }}
                 availableAuthors={availableAuthors}
                 availableTags={availableTags}
+              />
+
+              {/* Presets de filtros salvos pelo usuário — 1 clique reaplica */}
+              <FeedPresetBar
+                current={searchFilters}
+                onApply={setSearchFilters}
+                availableAuthors={availableAuthors}
               />
 
               {/* Inserção Rápida de Post no Feed — Exclusivo Admin Master */}

@@ -73,6 +73,7 @@ import { GestaoPremiosTab } from '@/components/admin/GestaoPremiosTab'
 import { GestaoTrilhasTab } from '@/components/admin/GestaoTrilhasTab'
 import { GestaoFinanceiroTab } from '@/components/admin/GestaoFinanceiroTab'
 import { FinanceiroPeriodoCursoSection } from '@/components/admin/FinanceiroPeriodoCursoSection'
+import { SalesHistorySection } from '@/components/admin/SalesHistorySection'
 import { GoogleAdsTrackerSection } from '@/components/admin/GoogleAdsTrackerSection'
 import { FacebookAdsTrackerSection } from '@/components/admin/FacebookAdsTrackerSection'
 import { ReportsAccessControlSection } from '@/components/admin/ReportsAccessControlSection'
@@ -2945,6 +2946,7 @@ export default function Gestao() {
         {/* ============================================================== */}
         {isAdmin && (
           <TabsContent value="financeiro" className="space-y-6">
+            <SalesHistorySection />
             <FinanceiroPeriodoCursoSection user={user} />
             <GestaoFinanceiroTab />
           </TabsContent>
