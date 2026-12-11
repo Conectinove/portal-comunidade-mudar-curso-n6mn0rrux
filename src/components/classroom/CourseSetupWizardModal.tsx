@@ -302,7 +302,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
   // ---------- Consistência nome × slug × descrição ----------
   // Quando o modal é aberto com courseSlug (ex.: modal de aula), o slug é FIXO
-  // (decisão do usuário: 'microsoft-word') — não deriva do nome nem é editável.
+  // no slug REAL do curso da aula — não deriva do nome nem é editável.
   const isSlugLocked = Boolean(courseSlug.trim())
   const slugSuggestion = slugifyTitle(title)
   const slugDiverged =
@@ -345,7 +345,9 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
     const loadData = async () => {
       setIsLoading(true)
       try {
-        const effectiveSlug = slug || courseSlug || 'microsoft-word'
+        // Sem slug conhecido, NÃO cai mais no 'microsoft-word' (bug: herdava o
+        // slug de exemplo e travava o wizard no curso errado).
+        const effectiveSlug = slug || courseSlug || ''
 
         // Modo edição pela lista de landings salvos: preenche a etapa 3 com o
         // registro clicado (sem depender de buscar por slug/curso).
@@ -399,21 +401,26 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
           return
         }
 
-        // 1. Buscar curso na tabela courses
+        // 1. Buscar curso na tabela courses — primeiro por courseId (modo painel /
+        //    modal de aula), depois por slug. Sem slug conhecido NÃO cai mais no
+        //    'microsoft-word' (bug: herdava o slug de exemplo do wizard).
         let courseRec: CourseRecord | null = initialCourse || null
-        if (!courseRec) {
-          try {
-            courseRec = await pb
-              .collection('courses')
-              .getFirstListItem<CourseRecord>(`slug = "${effectiveSlug}"`, { requestKey: null })
-          } catch {
-            /* tenta customização abaixo */
-          }
+        if (!courseRec && courseId) {
+          courseRec = await pb
+            .collection('courses')
+            .getOne<CourseRecord>(courseId, { requestKey: null })
+            .catch(() => null)
+        }
+        if (!courseRec && effectiveSlug) {
+          courseRec = await pb
+            .collection('courses')
+            .getFirstListItem<CourseRecord>(`slug = "${effectiveSlug}"`, { requestKey: null })
+            .catch(() => null)
         }
 
         if (courseRec && isMounted) {
           setTitle(courseRec.title || '')
-          // Slug fixo (microsoft-word): não sobrescrever com o slug do registro
+          // Slug travado (modal de aula): não sobrescrever com o slug do registro
           if (!isSlugLocked) {
             setSlug(courseRec.slug || effectiveSlug)
           }
@@ -661,9 +668,13 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
       setIsSaving(true)
       // Slug fixo quando o modal é aberto com courseSlug (ex.: modal de aula);
       // no modo edição pela lista de landings, mantém o slug do registro.
+      // Fallback final: 'curso-<timestamp>' — NUNCA mais 'microsoft-word'.
       const effectiveSlug = isSlugLocked
         ? courseSlug
-        : slugifyTitle(slug.trim()) || slugifyTitle(title) || initialLanding?.slug || ''
+        : slugifyTitle(slug.trim()) ||
+          slugifyTitle(title) ||
+          initialLanding?.slug ||
+          `curso-${Date.now()}`
 
       // 1. Atualizar ou criar registro em `courses`
       let courseRecord: CourseRecord | null = null

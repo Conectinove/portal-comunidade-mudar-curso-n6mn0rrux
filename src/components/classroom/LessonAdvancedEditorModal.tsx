@@ -119,7 +119,7 @@ import {
   Eye,
   Sparkles as SparklesIcon,
 } from 'lucide-react'
-import { CourseModuleRecord } from '@/types/community'
+import { CourseModuleRecord, CourseRecord } from '@/types/community'
 import { IaMasterAssistantModal } from '@/components/common/IaMasterAssistantModal'
 
 export type AdvancedEditorTab =
@@ -163,6 +163,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
 
   // Sub-estados da Aba Sala de Aula
   const [courseWizardOpen, setCourseWizardOpen] = useState(false)
+  // Registro do curso da aula — usado para passar o SLUG REAL ao wizard de curso
+  // (corrige o bug do slug 'microsoft-word' fixo) e ao MagicAuthor.
+  const [lessonCourse, setLessonCourse] = useState<CourseRecord | null>(null)
   const [courseLessonsList, setCourseLessonsList] = useState<ClassroomLessonRecord[]>([])
   const [isLoadingCourseLessons, setIsLoadingCourseLessons] = useState(false)
   const [courseSearchTerm, setCourseSearchTerm] = useState('')
@@ -606,6 +609,29 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
       refreshLabHistory(lesson.id)
     }
   }, [lesson?.id, open])
+
+  // Carrega o registro do curso da aula para passar o SLUG REAL ao wizard de
+  // curso e ao MagicAuthor (corrige o bug do slug 'microsoft-word' fixo).
+  useEffect(() => {
+    if (!open) return
+    let isMounted = true
+    const cId = lesson?.course_id
+    if (!cId) {
+      setLessonCourse(null)
+      return
+    }
+    pb.collection('courses')
+      .getOne<CourseRecord>(cId, { requestKey: null })
+      .then((rec) => {
+        if (isMounted) setLessonCourse(rec)
+      })
+      .catch(() => {
+        if (isMounted) setLessonCourse(null)
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [lesson?.course_id, open])
 
   // Carregar modelos de aula quando abrir ou mudar para a aba modelos
   const loadTemplatesData = async () => {
@@ -5519,11 +5545,14 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         }}
       />
 
-      {/* Modal: Wizard de Configuração do Curso em Sequência */}
+      {/* Modal: Wizard de Configuração do Curso em Sequência.
+          NÃO fixa mais o slug 'microsoft-word' (bug: travava o wizard em outro
+          curso) — resolve o slug real do curso da aula; sem slug conhecido,
+          deixa indefinido para o wizard derivar do nome do curso. */}
       <CourseSetupWizardModal
         open={courseWizardOpen}
-        courseSlug="microsoft-word"
-        courseId={lesson.course_id}
+        courseSlug={lessonCourse?.slug}
+        courseId={lesson.course_id || lessonCourse?.id}
         onClose={() => setCourseWizardOpen(false)}
         onSaved={(updatedCourse) => {
           pushLabNotification('success', `Curso ${updatedCourse.title} configurado com sucesso!`)
@@ -5568,10 +5597,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         onClose={() => setMagicAuthorOpen(false)}
         modules={editorModulesList}
         lessons={allLessons.length > 0 ? allLessons : [lesson]}
-        courseSlug={
-          (lesson as any).course_slug ||
-          (lesson.track === 'Informática' ? 'domine-informatica' : 'microsoft-word')
-        }
+        courseSlug={lessonCourse?.slug || (lesson as any).course_slug || undefined}
         targetLesson={lesson}
         onSave={(payload) => {
           // Atualiza os campos locais do Editor Avançado instantaneamente

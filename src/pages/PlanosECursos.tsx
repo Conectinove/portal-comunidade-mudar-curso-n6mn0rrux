@@ -113,6 +113,13 @@ export default function PlanosECursos() {
         </p>
       </header>
 
+      {/* Painel Admin Master — Edição Avançada (criar/editar aulas, personalizar curso,
+          conectar landings). O próprio painel já renderiza null sem permissão
+          (canCreateContent) e mantém todos os hooks antes do guarda. */}
+      <Suspense fallback={null}>
+        <PlanosECursosAdminPanel />
+      </Suspense>
+
       {/* Seção 1: Plano Premium */}
       <section aria-labelledby="premium-plan-title" className="space-y-4">
         <h2 id="premium-plan-title" className="sr-only">
