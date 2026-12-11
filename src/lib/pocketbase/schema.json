@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T18:52:46.597Z",
+  "generatedAt": "2026-12-11T19:43:07.840Z",
   "collections": [
     {
       "name": "users",
@@ -3308,6 +3308,12 @@
           "required": false,
           "system": false,
           "selectValues": ["auto", "manual"]
+        },
+        {
+          "name": "custom_layout",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
