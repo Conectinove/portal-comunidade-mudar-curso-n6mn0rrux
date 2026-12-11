@@ -18,6 +18,9 @@ import {
   CheckCircle2,
   BarChart3,
   SlidersHorizontal,
+  Mail,
+  MailCheck,
+  AlertCircle,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -37,6 +40,14 @@ import type { CourseCertificateRecord } from '@/types/community'
 
 export interface AdminCertificadosDashboardTabProps {
   onNavigateToMarketing?: () => void
+}
+
+type EmailSendResult = {
+  success: boolean
+  email_sent?: boolean
+  email_error?: string
+  code?: string
+  new_certificate?: boolean
 }
 
 interface TopCourseStat {
@@ -164,6 +175,34 @@ export function AdminCertificadosDashboardTab({
   const handleOpenCertificate = (cert: CourseCertificateRecord) => {
     setSelectedCertificate(cert)
     setPreviewModalOpen(true)
+  }
+
+  // Envio manual de e-mail ao aluno (rota admin /backend/v1/certificates/send).
+  const [sendingEmailId, setSendingEmailId] = useState<string | null>(null)
+  const handleSendEmail = async (cert: CourseCertificateRecord) => {
+    if (sendingEmailId) return
+    if (!cert.user || !cert.course) {
+      toast.error('Certificado sem aluno ou curso vinculado — não é possível enviar o e-mail.')
+      return
+    }
+    setSendingEmailId(cert.id)
+    try {
+      const res = await pb.send<EmailSendResult>('/backend/v1/certificates/send', {
+        method: 'POST',
+        body: { user_id: cert.user, course_id: cert.course },
+      })
+      if (res.email_sent) {
+        toast.success(`E-mail com o certificado ${res.code || cert.code} enviado ao aluno!`)
+        await loadCertificates()
+      } else {
+        toast.error(res.email_error || 'Falha ao enviar o e-mail ao aluno.')
+      }
+    } catch (err: any) {
+      console.error('[AdminCertificadosDashboardTab] Erro no envio manual:', err)
+      toast.error(err?.message || 'Erro ao enviar o e-mail do certificado.')
+    } finally {
+      setSendingEmailId(null)
+    }
   }
 
   return (
@@ -492,6 +531,7 @@ export function AdminCertificadosDashboardTab({
                     <th className="px-4 py-3">Aluno</th>
                     <th className="px-4 py-3">Curso / Trilha</th>
                     <th className="px-4 py-3">Código de Autenticidade</th>
+                    <th className="px-4 py-3">E-mail ao Aluno</th>
                     <th className="px-4 py-3">Data de Emissão</th>
                     <th className="px-4 py-3 text-right">Ações</th>
                   </tr>
@@ -540,6 +580,29 @@ export function AdminCertificadosDashboardTab({
                               <Copy className="w-3 h-3" />
                             </Button>
                           </div>
+                        </td>
+
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {cert.emailed_at ? (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-600">
+                              <MailCheck className="h-3.5 w-3.5" />
+                              Enviado
+                            </span>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-[11px] font-bold rounded-lg gap-1 px-2"
+                              onClick={() => void handleSendEmail(cert)}
+                              disabled={sendingEmailId === cert.id}
+                              aria-label={`Enviar e-mail do certificado ${cert.code} ao aluno`}
+                            >
+                              <Mail
+                                className={`h-3 w-3 ${sendingEmailId === cert.id ? 'animate-pulse' : ''}`}
+                              />
+                              {sendingEmailId === cert.id ? 'Enviando…' : 'Enviar'}
+                            </Button>
+                          )}
                         </td>
 
                         <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">

@@ -129,6 +129,14 @@ routerAdd(
 
               // Se 100% das aulas foram concluídas
               if (completedLessonsCount >= courseLessons.length) {
+                // Respeita o modo de envio configurado no curso ('auto' padrão | 'manual').
+                // Em 'manual' NADA é emitido aqui — o admin emite via /backend/v1/certificates/send.
+                let deliveryMode = 'auto'
+                try {
+                  const courseForMode = txApp.findRecordById('courses', courseId)
+                  deliveryMode = courseForMode.getString('certificate_delivery') || 'auto'
+                } catch (_) {}
+
                 // Verificar se já tem certificado emitido
                 const existingCert = txApp.findRecordsByFilter(
                   'certificates',
@@ -144,7 +152,7 @@ routerAdd(
                   0,
                 )
 
-                if (existingCert.length === 0) {
+                if (existingCert.length === 0 && deliveryMode !== 'manual') {
                   // Obter dados do curso e usuário
                   let courseTitle = 'Curso Oficial'
                   let courseWorkload = 20

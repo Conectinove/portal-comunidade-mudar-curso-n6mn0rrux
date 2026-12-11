@@ -12,6 +12,7 @@ import {
   ChevronRight,
   LayoutTemplate,
   Map,
+  Send,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -77,14 +78,22 @@ export function PlanosECursosAdminPanel() {
   const [isOpeningWizard, setIsOpeningWizard] = useState(false)
   const [showPortalMap, setShowPortalMap] = useState(false)
 
+  // Modo de envio do certificado por curso: 'auto' (padrão) | 'manual'
+  const [savingDelivery, setSavingDelivery] = useState(false)
+  const [isSendingCert, setIsSendingCert] = useState(false)
+
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) || null
+  const deliveryMode =
+    (selectedCourse as (CourseRecord & { certificate_delivery?: string }) | null)
+      ?.certificate_delivery || 'auto'
 
   useEffect(() => {
     let cancelled = false
     pb.collection('courses')
       .getFullList<CourseRecord>({
         sort: '-created',
-        fields: 'id,title,slug,accent_color,font_family,course_cover,is_published,price',
+        fields:
+          'id,title,slug,accent_color,font_family,course_cover,is_published,price,certificate_delivery',
         requestKey: null,
       })
       .then((records) => {
@@ -188,6 +197,52 @@ export function PlanosECursosAdminPanel() {
   // Bloco (b): editor avançado salva via updateClassroomLessonFull e devolve o registro
   const handleEditorSaved = (updated: ClassroomLessonRecord) => {
     setLessons((prev) => prev.map((l) => (l.id === updated.id ? { ...l, ...updated } : l)))
+  }
+
+  // Certificado: alterna o modo de envio do curso (automático ao concluir / manual pelo admin)
+  const handleToggleDelivery = async (mode: 'auto' | 'manual') => {
+    if (!selectedCourse || mode === deliveryMode || savingDelivery) return
+    setSavingDelivery(true)
+    try {
+      await pb.collection('courses').update(selectedCourse.id, { certificate_delivery: mode })
+      setCourses((prev) =>
+        prev.map((c) => (c.id === selectedCourse.id ? { ...c, certificate_delivery: mode } : c)),
+      )
+      toast.success(
+        mode === 'auto'
+          ? 'Certificado será enviado automaticamente ao concluir 100% do curso.'
+          : 'Envio manual ativado — o certificado só sai quando você disparar.',
+      )
+    } catch (err: any) {
+      console.error('[PlanosECursosAdminPanel] Erro ao salvar modo de envio:', err)
+      toast.error(err?.message || 'Erro ao salvar o modo de envio do certificado.')
+    } finally {
+      setSavingDelivery(false)
+    }
+  }
+
+  // Certificado: emissão manual imediata (rota admin — emite se faltar e envia o e-mail)
+  const handleSendCertificate = async () => {
+    if (!selectedCourse || !user?.id || isSendingCert) return
+    setIsSendingCert(true)
+    try {
+      const res = await pb.send<{ success: boolean; email_sent?: boolean; email_error?: string }>(
+        '/backend/v1/certificates/send',
+        { method: 'POST', body: { user_id: user.id, course_id: selectedCourse.id } },
+      )
+      if (res.email_sent) {
+        toast.success('Certificado emitido e e-mail enviado ao aluno!')
+      } else if (res.email_error) {
+        toast.warning(`Certificado emitido, mas o e-mail falhou: ${res.email_error}`)
+      } else {
+        toast.success('Certificado emitido!')
+      }
+    } catch (err: any) {
+      console.error('[PlanosECursosAdminPanel] Erro no envio manual:', err)
+      toast.error(err?.message || 'Erro ao emitir/enviar o certificado.')
+    } finally {
+      setIsSendingCert(false)
+    }
   }
 
   // Guarda de permissão — convenção do portal (canCreateContent, NÃO isAdminMaster).
@@ -315,6 +370,56 @@ export function PlanosECursosAdminPanel() {
                   </Link>
                 </Button>
               )}
+            </div>
+          </div>
+
+          {/* Certificado: modo de envio (automático/manual) + envio manual agora */}
+          <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-3 shadow-xs dark:border-violet-800/60 dark:bg-violet-950/30">
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <p className="text-xs font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                  Certificado do curso
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Escolha como o certificado chega ao aluno ao concluir o curso.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="rounded-full font-bold"
+                  variant={deliveryMode === 'auto' ? 'default' : 'outline'}
+                  onClick={() => void handleToggleDelivery('auto')}
+                  disabled={savingDelivery}
+                  aria-pressed={deliveryMode === 'auto'}
+                >
+                  Envio automático
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="rounded-full font-bold"
+                  variant={deliveryMode === 'manual' ? 'default' : 'outline'}
+                  onClick={() => void handleToggleDelivery('manual')}
+                  disabled={savingDelivery}
+                  aria-pressed={deliveryMode === 'manual'}
+                >
+                  Envio manual
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full font-bold"
+                  onClick={() => void handleSendCertificate()}
+                  disabled={isSendingCert || !selectedCourse}
+                  aria-label={`Emitir e enviar certificado do curso ${selectedCourse?.title || ''} agora`}
+                >
+                  <Send className="mr-1 h-3.5 w-3.5" />
+                  {isSendingCert ? 'Enviando…' : 'Emitir certificado agora'}
+                </Button>
+              </div>
             </div>
           </div>
 

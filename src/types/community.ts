@@ -602,6 +602,7 @@ export type CourseCertificateRecord = RecordModel & {
   course: string
   code: string
   issued_at?: string
+  emailed_at?: string
   score?: number
   student_name?: string
   course_title?: string
@@ -1477,6 +1478,7 @@ export interface CourseRecord {
   instructor_name?: string
   course_level?: string
   course_duration_hours?: number
+  certificate_delivery?: 'auto' | 'manual'
   script_whatsapp?: string
   proposal_template?: string
   proposal_model?: string
