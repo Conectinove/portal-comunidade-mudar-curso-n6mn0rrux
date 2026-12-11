@@ -152,6 +152,7 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
 
     // 3.1 Sincronizar coleção course_payments (checkout de cursos / matrículas)
     let coursePaymentRec = null
+    let coursePaymentWasConfirmed = false
     try {
       const coursePayments = $app.findRecordsByFilter(
         'course_payments',
@@ -169,6 +170,8 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
             : isOverdue
               ? 'failed'
               : 'pending'
+        coursePaymentWasConfirmed =
+          isConfirmed && coursePaymentRec.getString('status') !== 'confirmed'
         coursePaymentRec.set('status', internalStatus)
         $app.save(coursePaymentRec)
         console.log(
@@ -240,6 +243,177 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
             }
           } catch (activateErr) {
             console.warn('[asaas-webhook] Erro ao ativar matrícula do curso:', activateErr)
+          }
+
+          // 2.1 E-mail de confirmação de compra ao comprador + WhatsApp de venda ao owner.
+          // Ambos em try/catch próprios: falha em um NÃO quebra matrícula nem o outro.
+          // Disparados SOMENTE na transição para confirmed (webhook PAYMENT_RECEIVED/CONFIRMED
+          // do Asaas) — eventos de reenvio do mesmo pagamento não duplicam mensagem.
+          if (coursePaymentWasConfirmed) {
+            try {
+              const nUserId = coursePaymentRec.getString('user')
+              const nCourseId = coursePaymentRec.getString('course')
+              const buyerUser = $app.findRecordById('users', nUserId)
+              const buyerEmail = buyerUser.getString('email') || ''
+              const buyerName = buyerUser.getString('name') || customerName
+              let courseTitle = productName
+              let courseSlug = ''
+              try {
+                const crs = $app.findRecordById('courses', nCourseId)
+                courseTitle = crs.getString('title') || courseTitle
+                courseSlug = crs.getString('slug') || ''
+              } catch (_) {}
+
+              const payAmount = Number(
+                coursePaymentRec.getInt('amount') || Math.round(amount * 100) || 0,
+              )
+              const payFmt = payAmount.toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })
+              const payMethod = String(coursePaymentRec.getString('method') || '').toLowerCase()
+              const payMethodLabel =
+                payMethod === 'pix'
+                  ? 'Pix'
+                  : payMethod === 'boleto'
+                    ? 'Boleto bancário'
+                    : payMethod === 'cartao'
+                      ? 'Cartão de crédito'
+                      : payMethod || 'Não informado'
+
+              // Link de acesso: página de agradecimento /obrigado?token=<asaas_payment_id ou id>
+              // (mesmo formato que a página Obrigado.tsx já aceita) + área do aluno.
+              const siteUrl =
+                ($os.getenv('SITE_URL') || '').trim() || 'https://comunidade.mudarcurso.com.br'
+              const obrigadoRef = paymentId || coursePaymentRec.id
+              const obrigadoUrl = siteUrl + '/obrigado?token=' + encodeURIComponent(obrigadoRef)
+              const alunoUrl = siteUrl + '/aluno'
+
+              // ---- FRENTE 1: e-mail transacional ao comprador (padrão $app.newMailClient())
+              try {
+                if (buyerEmail) {
+                  const message = new MailerMessage()
+                  message.setFrom({
+                    address: $os.getenv('MAILER_FROM') || 'nao-responder@mudarcurso.com.br',
+                  })
+                  message.setTo([{ address: buyerEmail }])
+                  message.setSubject('✅ Pagamento confirmado: ' + courseTitle)
+                  message.setHtml(
+                    '<p>Olá' +
+                      (buyerName ? ', ' + buyerName : '') +
+                      '!</p>' +
+                      '<p>Recebemos seu pagamento de <strong>R$ ' +
+                      payFmt +
+                      '</strong> e sua matrícula no curso <strong>' +
+                      courseTitle +
+                      '</strong> já está ativa. 🎉</p>' +
+                      '<p>• Curso: ' +
+                      courseTitle +
+                      '<br>' +
+                      '• Valor pago: R$ ' +
+                      payFmt +
+                      '<br>' +
+                      '• Forma de pagamento: ' +
+                      payMethodLabel +
+                      '</p>' +
+                      '<div style="text-align: center; margin: 24px 0 10px;"><a href="' +
+                      obrigadoUrl +
+                      '" style="background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 26px; border-radius: 9999px; display: inline-block; font-size: 14px;">Ver confirmação da compra</a></div>' +
+                      '<div style="text-align: center; margin: 0 0 24px;"><a href="' +
+                      alunoUrl +
+                      '" style="color: #6d28d9; font-weight: bold; text-decoration: none; font-size: 14px;">ou acesse diretamente a área do aluno</a></div>' +
+                      '<p>Bons estudos!<br>Equipe MudarCurso</p>',
+                  )
+                  $app.newMailClient().send(message)
+                  console.log(
+                    '[asaas-webhook] E-mail de confirmação de curso enviado para:',
+                    buyerEmail,
+                  )
+                } else {
+                  console.warn(
+                    '[asaas-webhook] Comprador sem e-mail; e-mail de confirmação não enviado.',
+                  )
+                }
+              } catch (mailErr) {
+                console.warn(
+                  '[asaas-webhook] Falha ao enviar e-mail de confirmação (não bloqueia):',
+                  mailErr,
+                )
+              }
+
+              // ---- FRENTE 2: WhatsApp do owner via conectores Skip Cloud (modo owner).
+              // Destino: WHATSAPP_OWNER_NUMBER (env) ou app_settings key="whatsapp_config".
+              // Falha aqui não interfere nem no e-mail nem na matrícula.
+              try {
+                let waDest = ($os.getenv('WHATSAPP_OWNER_NUMBER') || '').trim()
+                let waPhoneId = ($os.getenv('WHATSAPP_PHONE_NUMBER_ID') || '').trim()
+                if (!waDest || !waPhoneId) {
+                  try {
+                    const wrec = $app.findFirstRecordByFilter(
+                      'app_settings',
+                      "key = 'whatsapp_config'",
+                    )
+                    const wparsed = JSON.parse(wrec.getString('value_text') || '{}')
+                    if (!waDest)
+                      waDest = String(wparsed.owner_number || wparsed.phone_number || '').trim()
+                    if (!waPhoneId) waPhoneId = String(wparsed.phone_number_id || '').trim()
+                  } catch (wcfgErr) {
+                    console.warn(
+                      '[asaas-webhook] whatsapp_config ausente/inválida (ignorado):',
+                      wcfgErr,
+                    )
+                  }
+                }
+                if (waDest && waPhoneId) {
+                  const waText =
+                    '💰 Venda confirmada!\n\n' +
+                    '📚 Curso: ' +
+                    courseTitle +
+                    '\n' +
+                    '💵 Valor: R$ ' +
+                    payFmt +
+                    '\n' +
+                    '👤 Comprador: ' +
+                    buyerName +
+                    '\n' +
+                    '📧 E-mail: ' +
+                    (buyerEmail || '(não informado)') +
+                    '\n' +
+                    '💳 Pagamento: ' +
+                    payMethodLabel +
+                    ' (Asaas ' +
+                    paymentId +
+                    ')'
+                  const waRes = $connectors.executeAsOwner('WHATSAPP_SEND_MESSAGE', {
+                    text: waText,
+                    to_number: waDest,
+                    phone_number_id: waPhoneId,
+                  })
+                  if (waRes && waRes.successful) {
+                    console.log('[asaas-webhook] WhatsApp de venda enviado ao owner:', paymentId)
+                  } else {
+                    console.warn(
+                      '[asaas-webhook] WhatsApp do owner recusado:',
+                      waRes && waRes.error,
+                    )
+                  }
+                } else {
+                  console.warn(
+                    '[asaas-webhook] WhatsApp do owner não configurado (WHATSAPP_OWNER_NUMBER/WHATSAPP_PHONE_NUMBER_ID ou app_settings whatsapp_config) — mensagem não enviada.',
+                  )
+                }
+              } catch (waErr) {
+                console.warn(
+                  '[asaas-webhook] Falha ao enviar WhatsApp ao owner (não bloqueia):',
+                  waErr,
+                )
+              }
+            } catch (buyerErr) {
+              console.warn(
+                '[asaas-webhook] Erro não-bloqueante nas notificações de confirmação:',
+                buyerErr,
+              )
+            }
           }
         }
       }
