@@ -4,7 +4,7 @@ import {
   ExternalLink,
   GraduationCap,
   Map as MapIcon,
-  PageTemplate,
+  LayoutTemplate,
   Dumbbell,
   FileText,
   Layers,
@@ -215,7 +215,7 @@ export function PortalConnectionMap() {
 
   const landingRows: ConnectionRow[] = landings.slice(0, 30).map((lp) => ({
     key: `lp-${lp.id}`,
-    icon: <PageTemplate className="h-4 w-4" aria-hidden="true" />,
+    icon: <LayoutTemplate className="h-4 w-4" aria-hidden="true" />,
     title: lp.nome || lp.slug || 'Landing sem nome',
     statusLabel: `/lp/${lp.slug}`,
     isDraft: lp.status !== 'published',
