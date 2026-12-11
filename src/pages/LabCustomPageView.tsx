@@ -499,7 +499,7 @@ export default function LabCustomPageView() {
         {/* Banners Auxiliares do Ecossistema CtLabs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Link
-            to="/ranking"
+            to="/comunidade/ranking"
             className="p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-violet-300 dark:hover:border-violet-700 transition flex items-center gap-4 group shadow-2xs"
           >
             <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
@@ -516,7 +516,7 @@ export default function LabCustomPageView() {
           </Link>
 
           <Link
-            to="/recompensas"
+            to="/comunidade/recompensas"
             className="p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-violet-300 dark:hover:border-violet-700 transition flex items-center gap-4 group shadow-2xs"
           >
             <div className="w-12 h-12 rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition">

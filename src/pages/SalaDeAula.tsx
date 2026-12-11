@@ -1271,7 +1271,7 @@ export default function SalaDeAula() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => navigate(`/curso/${activeCourse.id}`)}
+                onClick={() => navigate(`/comunidade/curso/${activeCourse.id}`)}
                 className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
                 title="Abrir o Portal Dedicado deste curso"
               >
@@ -1349,9 +1349,9 @@ export default function SalaDeAula() {
             <button
               onClick={() => {
                 if (activeCourse?.id) {
-                  navigate(`/curso/${activeCourse.id}`)
+                  navigate(`/comunidade/curso/${activeCourse.id}`)
                 } else {
-                  navigate('/curso/windows-11')
+                  navigate('/planos-e-cursos')
                 }
               }}
               className="shrink-0 rounded-full px-3.5 sm:px-4 py-2 text-xs font-black transition-all duration-200 flex items-center gap-1.5 shadow-xs hover:shadow-md min-h-[44px] touch-target border bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600"
@@ -1658,9 +1658,13 @@ export default function SalaDeAula() {
             onReloadLessons={() => void loadData()}
             onOpenCertificate={() => setCompletionCertModalOpen(true)}
             onOpenCarteirinha={() => {
-              // Se tiver slug do curso ativo, abre a carteirinha digital para visualização e download
-              const slug = activeCourse?.slug || 'domine-informatica'
-              navigate(`/curso/${slug}#artefatos`)
+              // Se tiver id do curso ativo, abre a carteirinha digital para visualização e download
+              const courseId = activeCourse?.id
+              if (courseId) {
+                navigate(`/comunidade/curso/${courseId}#artefatos`)
+              } else {
+                navigate('/comunidade/certificados')
+              }
             }}
             onOpenLab={() => navigate('/comunidade/simulado')}
             onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}

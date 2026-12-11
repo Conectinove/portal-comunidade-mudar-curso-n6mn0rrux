@@ -162,7 +162,7 @@ export default function InstructorNovoCurso() {
           ? `Curso salvo, mas algumas aulas falharam: ${moduleErrors.slice(0, 2).join('; ')}`
           : 'O curso já aparece na lista de cursos.',
       })
-      navigate(`/curso/${course.id}`)
+      navigate(`/comunidade/curso/${course.id}`)
     } catch (err: any) {
       setError(
         err?.message || 'Não foi possível criar o curso. Verifique os campos e tente novamente.',

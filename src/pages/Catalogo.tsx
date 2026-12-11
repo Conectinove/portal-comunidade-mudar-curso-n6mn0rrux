@@ -194,7 +194,7 @@ export default function Catalogo() {
   )
   const [isImporterOpen, setIsImporterOpen] = useState(false)
   const isLogged = Boolean(user || pb.authStore?.record)
-  const openConectores = () => navigate('/perfil?aba=conectores')
+  const openConectores = () => navigate('/comunidade/perfil?aba=conectores')
 
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [lessonsCountMap, setLessonsCountMap] = useState<Record<string, number>>({})

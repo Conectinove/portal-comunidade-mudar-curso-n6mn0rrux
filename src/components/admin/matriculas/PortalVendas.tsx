@@ -1583,7 +1583,7 @@ export function PortalVendas({
                 Feed de alunos, conquistas, ranking de XP e moderação.
               </p>
               <Button
-                onClick={() => (window.location.href = '/feed')}
+                onClick={() => (window.location.href = '/comunidade/feed')}
                 className="gradient-button rounded-2xl text-xs font-black shadow-xs"
               >
                 Abrir Feed da Comunidade
