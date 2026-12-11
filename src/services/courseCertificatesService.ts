@@ -264,36 +264,39 @@ export async function listUserCourseCertificates(
   }
 }
 
+export interface CertificateVerificationResult {
+  found: boolean
+  code: string
+  student_name?: string
+  course_title?: string
+  issued_at?: string
+  instructor_name?: string
+  track?: string
+  duration_hours?: number
+  message?: string
+}
+
 /**
- * Busca certificado por código público de validação (na coleção course_certificates ou certificates).
+ * Verifica a autenticidade de um certificado pelo código público.
+ * Usa a rota PÚBLICA /backend/v1/certificates/verify (sem autenticação),
+ * que retorna apenas campos públicos — nunca e-mail ou id de usuário.
+ * Coleção course_certificates com fallback na legada certificates.
  */
-export async function findCertificateByVerificationCode(
+export async function verifyCertificateByCode(
   code: string,
-): Promise<CourseCertificateRecord | null> {
-  const sanitized = code.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+): Promise<CertificateVerificationResult | null> {
+  const sanitized = code.trim().replace(/[^A-Za-z0-9-]/g, '')
   if (!sanitized) return null
 
-  // 1. Tentar em course_certificates
   try {
-    const found = await pb
-      .collection<CourseCertificateRecord>('course_certificates')
-      .getFirstListItem(`code = "${sanitized}"`, { requestKey: null })
-    if (found) return found
-  } catch {
-    /* fallback */
+    return await pb.send<CertificateVerificationResult>(
+      `/backend/v1/certificates/verify?codigo=${encodeURIComponent(sanitized)}`,
+      { method: 'GET', requestKey: null },
+    )
+  } catch (err) {
+    console.warn('[verifyCertificateByCode] Falha na rota pública de verificação:', err)
+    return null
   }
-
-  // 2. Tentar busca insensível com ~ em course_certificates
-  try {
-    const foundApprox = await pb
-      .collection<CourseCertificateRecord>('course_certificates')
-      .getFirstListItem(`code ~ "${sanitized}"`, { requestKey: null })
-    if (foundApprox) return foundApprox
-  } catch {
-    /* fallback */
-  }
-
-  return null
 }
 
 /**

@@ -36,6 +36,7 @@ import {
 import { toast } from 'sonner'
 import pb from '@/lib/pocketbase/client'
 import { CourseCertificateModal } from '@/components/courses/CourseCertificateModal'
+import { CertificadosPdfExportButton } from '@/components/admin/CertificadosPdfExportButton'
 import type { CourseCertificateRecord } from '@/types/community'
 
 export interface AdminCertificadosDashboardTabProps {
@@ -63,6 +64,7 @@ export function AdminCertificadosDashboardTab({
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [trackFilter, setTrackFilter] = useState('all')
+  const [courseFilter, setCourseFilter] = useState('all')
   const [selectedCertificate, setSelectedCertificate] = useState<CourseCertificateRecord | null>(
     null,
   )
@@ -150,7 +152,18 @@ export function AdminCertificadosDashboardTab({
     return Array.from(set)
   }, [certificates])
 
-  // Certificados filtrados por busca e trilha
+  // Lista de cursos únicos (por id) para o filtro por curso
+  const availableCourses = useMemo(() => {
+    const map = new Map<string, string>()
+    certificates.forEach((c) => {
+      const id = c.course || ''
+      if (!id) return
+      if (!map.has(id)) map.set(id, c.course_title || 'Curso sem título')
+    })
+    return Array.from(map.entries()).map(([id, title]) => ({ id, title }))
+  }, [certificates])
+
+  // Certificados filtrados por busca, trilha e curso
   const filteredCertificates = useMemo(() => {
     const term = searchTerm.toLowerCase().trim()
     return certificates.filter((c) => {
@@ -159,13 +172,12 @@ export function AdminCertificadosDashboardTab({
         (c.student_name || '').toLowerCase().includes(term) ||
         (c.course_title || '').toLowerCase().includes(term) ||
         (c.code || '').toLowerCase().includes(term)
-
       const matchesTrack =
         trackFilter === 'all' || (c.track || '').toLowerCase() === trackFilter.toLowerCase()
-
-      return matchesSearch && matchesTrack
+      const matchesCourse = courseFilter === 'all' || c.course === courseFilter
+      return matchesSearch && matchesTrack && matchesCourse
     })
-  }, [certificates, searchTerm, trackFilter])
+  }, [certificates, searchTerm, trackFilter, courseFilter])
 
   const handleCopyCode = (code: string) => {
     void navigator.clipboard.writeText(code)
@@ -491,6 +503,24 @@ export function AdminCertificadosDashboardTab({
                 />
               </div>
 
+              <Select value={courseFilter} onValueChange={setCourseFilter}>
+                <SelectTrigger
+                  className="w-44 sm:w-56 text-xs h-8 rounded-xl"
+                  aria-label="Filtrar por curso"
+                >
+                  <GraduationCap className="w-3 h-3 mr-1 text-muted-foreground shrink-0" />
+                  <SelectValue placeholder="Curso" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os Cursos</SelectItem>
+                  {availableCourses.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               {availableTracks.length > 0 && (
                 <Select value={trackFilter} onValueChange={setTrackFilter}>
                   <SelectTrigger className="w-36 text-xs h-8 rounded-xl">
@@ -507,6 +537,21 @@ export function AdminCertificadosDashboardTab({
                   </SelectContent>
                 </Select>
               )}
+
+              <CertificadosPdfExportButton
+                items={filteredCertificates}
+                filterDescription={
+                  [
+                    courseFilter !== 'all'
+                      ? `curso: ${availableCourses.find((c) => c.id === courseFilter)?.title || courseFilter}`
+                      : '',
+                    trackFilter !== 'all' ? `trilha: ${trackFilter}` : '',
+                    searchTerm ? `busca: "${searchTerm}"` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'todos os certificados'
+                }
+              />
             </div>
           </div>
         </CardHeader>
@@ -522,7 +567,7 @@ export function AdminCertificadosDashboardTab({
               <Award className="w-8 h-8 text-muted-foreground/40 mx-auto" />
               <p className="font-bold">Nenhum certificado encontrado.</p>
               <p className="text-[11px]">
-                {searchTerm || trackFilter !== 'all'
+                {searchTerm || trackFilter !== 'all' || courseFilter !== 'all'
                   ? 'Tente ajustar os filtros de busca acima.'
                   : 'Os certificados emitidos pelos alunos aparecerão aqui automaticamente.'}
               </p>

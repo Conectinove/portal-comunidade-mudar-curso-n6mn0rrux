@@ -1,31 +1,37 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Award, Loader2, ShieldCheck, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { findCertificateByVerificationCode } from '@/services/courseCertificatesService'
-import type { CourseCertificateRecord } from '@/types/community'
+import { verifyCertificateByCode } from '@/services/courseCertificatesService'
+import type { CertificateVerificationResult } from '@/services/courseCertificatesService'
 
 /**
- * Página pública de validação de certificado (/validar).
- * Aceita ?code=XXXX (link vindo da página do certificado) ou digitação manual.
+ * Página pública de validação de certificado (/validar e /verificar-certificado).
+ * Aceita :codigo na URL (?code= ou /:codigo — link vindo do certificado) ou digitação manual.
+ * Consulta a rota PÚBLICA /backend/v1/certificates/verify — nunca dados sensíveis.
  */
 export default function ValidarCertificadoPage() {
   const [code, setCode] = useState('')
   const [checking, setChecking] = useState(false)
-  const [result, setResult] = useState<CourseCertificateRecord | null | 'invalid'>(null)
+  const [result, setResult] = useState<CertificateVerificationResult | 'invalid' | null>(null)
+  const [searchParams] = useSearchParams()
+  const params = useParams<{ codigo?: string }>()
 
   useEffect(() => {
     document.title = 'Validar Certificado · Comunidade Mudar Curso'
-    const params = new URLSearchParams(window.location.search)
-    const initial = params.get('code')
+  }, [])
+
+  // Preenche e valida automaticamente o código vindo da URL (?code= ou /:codigo)
+  useEffect(() => {
+    const initial = searchParams.get('code') || params.codigo || ''
     if (initial) {
-      setCode(initial)
+      setCode(initial.toUpperCase())
       void check(initial)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [searchParams, params.codigo])
 
   const check = async (raw?: string) => {
     const target = (raw ?? code).trim()
@@ -33,8 +39,8 @@ export default function ValidarCertificadoPage() {
     setChecking(true)
     setResult(null)
     try {
-      const found = await findCertificateByVerificationCode(target)
-      setResult(found ?? 'invalid')
+      const verification = await verifyCertificateByCode(target)
+      setResult(verification && verification.found ? verification : 'invalid')
     } catch {
       setResult('invalid')
     } finally {
@@ -106,8 +112,8 @@ export default function ValidarCertificadoPage() {
             <div className="flex justify-between gap-4">
               <dt className="font-semibold text-muted-foreground">Tipo</dt>
               <dd>
-                <Badge variant="secondary" className="capitalize">
-                  {result.certificate_type || 'curso'}
+                <Badge variant="secondary">
+                  {result.instructor_name ? 'Com instrutor' : 'Curso'}
                 </Badge>
               </dd>
             </div>

@@ -646,3 +646,62 @@ try {
 } catch (hookBindErr) {
   console.warn('[cert-auto] erro ao montar hooks de certificado:', hookBindErr)
 }
+
+// ---------------------------------------------------------------------------
+// ROTA PÚBLICA: verificação de autenticidade por código (sem autenticação).
+// GET /backend/v1/certificates/verify?codigo=MUDAR-XXXX-XXXX
+// Retorna APENAS campos públicos — nunca e-mail ou id de usuário.
+// ---------------------------------------------------------------------------
+routerAdd('GET', '/backend/v1/certificates/verify', (e) => {
+  const q = e.requestInfo().query || {}
+  const rawCode = String(q.codigo || q.code || '')
+    .trim()
+    .toUpperCase()
+  // Sanitiza: só letras, números e traço (protege o filtro)
+  const code = rawCode.replace(/[^A-Za-z0-9\-]/g, '')
+  if (!code) {
+    return e.badRequestError('Informe o código do certificado')
+  }
+
+  // 1. Coleção oficial course_certificates; 2. fallback na legada certificates
+  let cert = null
+  try {
+    cert = $app.findFirstRecordByFilter('course_certificates', 'code = "' + code + '"')
+  } catch (_) {}
+  if (!cert) {
+    try {
+      cert = $app.findFirstRecordByFilter('certificates', 'code = "' + code + '"')
+    } catch (_) {}
+  }
+
+  if (!cert) {
+    return e.json(404, {
+      found: false,
+      code: code,
+      message:
+        'Certificado não encontrado. Confira o código digitado (formato MUDAR-XXXX-XXXX) ou contate o suporte.',
+    })
+  }
+
+  const studentName = cert.getString('student_name') || cert.getString('user_name') || 'Aluno'
+  const courseTitle = cert.getString('course_title') || 'Curso Profissional'
+  const issuedAt = cert.getString('issued_at') || cert.getString('created') || ''
+  const instructorName = cert.getString('instructor_name') || ''
+  const track = cert.getString('track') || ''
+  let durationHours = 10
+  try {
+    durationHours = cert.getInt('duration_hours') || 10
+  } catch (_) {}
+
+  return e.json(200, {
+    found: true,
+    code: code,
+    student_name: studentName,
+    course_title: courseTitle,
+    issued_at: issuedAt,
+    instructor_name: instructorName,
+    track: track,
+    duration_hours: durationHours,
+    portal: 'Portal Comunidade MudarCurso',
+  })
+})

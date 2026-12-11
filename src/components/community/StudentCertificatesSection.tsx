@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Award, ChevronRight, CalendarDays, FileCheck2 } from 'lucide-react'
+import { Award, ChevronRight, CalendarDays, FileCheck2, ShieldCheck } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Surface } from '@/components/community/CommunityUI'
 import { EmptyState } from '@/components/design/PortalPrimitives'
@@ -71,13 +71,22 @@ export const StudentCertificatesSection: React.FC<StudentCertificatesSectionProp
           </div>
         </div>
 
-        <Link
-          to="/comunidade/certificados"
-          className="text-xs font-black text-violet-600 hover:text-violet-700 dark:text-violet-400 inline-flex items-center gap-1"
-        >
-          Ver central de certificados
-          <ChevronRight className="h-3.5 w-3.5" />
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link
+            to="/verificar-certificado"
+            className="text-xs font-black text-amber-600 hover:text-amber-700 dark:text-amber-400 inline-flex items-center gap-1"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Verificar certificado
+          </Link>
+          <Link
+            to="/comunidade/certificados"
+            className="text-xs font-black text-violet-600 hover:text-violet-700 dark:text-violet-400 inline-flex items-center gap-1"
+          >
+            Ver central de certificados
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       {loading ? (
