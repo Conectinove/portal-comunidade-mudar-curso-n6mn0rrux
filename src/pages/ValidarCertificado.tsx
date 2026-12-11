@@ -6,6 +6,10 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { verifyCertificateByCode } from '@/services/courseCertificatesService'
 import type { CertificateVerificationResult } from '@/services/courseCertificatesService'
+import {
+  normalizeCertLayout,
+  type CertificateCustomLayout,
+} from '@/components/classroom/CourseCertificateLayoutEditorModal'
 
 /**
  * Página pública de validação de certificado (/validar e /verificar-certificado).
@@ -16,6 +20,7 @@ export default function ValidarCertificadoPage() {
   const [code, setCode] = useState('')
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState<CertificateVerificationResult | 'invalid' | null>(null)
+  const [layout, setLayout] = useState<CertificateCustomLayout | null>(null)
   const [searchParams] = useSearchParams()
   const params = useParams<{ codigo?: string }>()
 
@@ -41,11 +46,22 @@ export default function ValidarCertificadoPage() {
     try {
       const verification = await verifyCertificateByCode(target)
       setResult(verification && verification.found ? verification : 'invalid')
+      setLayout(normalizeCertLayout((verification as any)?.custom_layout ?? null))
     } catch {
       setResult('invalid')
+      setLayout(null)
     } finally {
       setChecking(false)
     }
+  }
+
+  // Layout efetivo: personalização do curso com fallback para o visual padrão
+  const l = {
+    titleText: layout?.title_text?.trim() || 'Certificado de Conclusão',
+    primaryColor: layout?.primary_color?.trim() || '#6d28d9',
+    secondaryColor: layout?.secondary_color?.trim() || '#d97706',
+    logoUrl: layout?.logo_url?.trim() || '',
+    borderStyle: layout?.border_style || 'double',
   }
 
   return (
@@ -89,10 +105,42 @@ export default function ValidarCertificadoPage() {
           </p>
         </div>
       ) : result ? (
-        <div className="mt-8 rounded-lg border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-900 dark:bg-emerald-950/30">
-          <Award className="mx-auto h-10 w-10 text-emerald-600" aria-hidden="true" />
-          <p className="mt-3 text-center font-black text-emerald-700 dark:text-emerald-300">
-            Certificado autêntico ✓
+        <div
+          className="mt-8 overflow-hidden rounded-lg p-6"
+          style={{
+            borderStyle:
+              l.borderStyle === 'none' ? 'none' : l.borderStyle === 'solid' ? 'solid' : 'double',
+            borderWidth: l.borderStyle === 'none' ? 1 : 3,
+            borderColor: l.secondaryColor,
+            background: `linear-gradient(135deg, ${l.secondaryColor}14, #ffffff 55%, ${l.primaryColor}14)`,
+          }}
+        >
+          <div className="flex items-center justify-center gap-2">
+            {l.logoUrl ? (
+              <img
+                src={l.logoUrl}
+                alt=""
+                width={40}
+                height={40}
+                className="h-10 w-10 rounded-full object-contain"
+              />
+            ) : (
+              <span
+                className="flex h-10 w-10 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: l.primaryColor }}
+              >
+                <Award className="h-5 w-5" aria-hidden="true" />
+              </span>
+            )}
+            <p className="text-center font-black" style={{ color: l.primaryColor }}>
+              Certificado autêntico ✓
+            </p>
+          </div>
+          <p
+            className="mt-2 text-center text-[11px] font-bold uppercase tracking-[0.3em]"
+            style={{ color: l.secondaryColor }}
+          >
+            {l.titleText}
           </p>
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between gap-4">

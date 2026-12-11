@@ -17,6 +17,11 @@ import {
 import { toast } from 'sonner'
 
 import pb from '@/lib/pocketbase/client'
+import { isMasterAdmin } from '@/lib/roles'
+import {
+  CourseCertificateLayoutEditorModal,
+  type CertificateCustomLayout,
+} from '@/components/classroom/CourseCertificateLayoutEditorModal'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -58,6 +63,8 @@ const PortalConnectionMap = lazy(() =>
 export function PlanosECursosAdminPanel() {
   const { user } = useAuth()
   const canManageCourses = canCreateContent(user?.role)
+  // Editor de layout do certificado: exclusivo do admin master
+  const isAdminMaster = isMasterAdmin(user)
 
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -81,6 +88,11 @@ export function PlanosECursosAdminPanel() {
   // Modo de envio do certificado por curso: 'auto' (padrão) | 'manual'
   const [savingDelivery, setSavingDelivery] = useState(false)
   const [isSendingCert, setIsSendingCert] = useState(false)
+  // Editor de layout do certificado (courses.custom_layout via rota admin)
+  const [layoutEditorOpen, setLayoutEditorOpen] = useState(false)
+  const [savedLayouts, setSavedLayouts] = useState<Record<string, CertificateCustomLayout | null>>(
+    {},
+  )
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) || null
   const deliveryMode =
@@ -243,6 +255,12 @@ export function PlanosECursosAdminPanel() {
     } finally {
       setIsSendingCert(false)
     }
+  }
+
+  // Certificado: abre o editor de layout (o modal em si carrega o layout salvo
+  // do curso via GET /certificates/layout — reabrir mostra as personalizações).
+  const handleOpenLayoutEditor = () => {
+    setLayoutEditorOpen(true)
   }
 
   // Guarda de permissão — convenção do portal (canCreateContent, NÃO isAdminMaster).
@@ -419,6 +437,25 @@ export function PlanosECursosAdminPanel() {
                   <Send className="mr-1 h-3.5 w-3.5" />
                   {isSendingCert ? 'Enviando…' : 'Emitir certificado agora'}
                 </Button>
+                {isAdminMaster && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full font-bold"
+                    onClick={handleOpenLayoutEditor}
+                    disabled={!selectedCourse}
+                    aria-label={`Personalizar layout do certificado do curso ${selectedCourse?.title || ''}`}
+                  >
+                    <LayoutTemplate className="mr-1 h-3.5 w-3.5" />
+                    Layout do certificado
+                    {savedLayouts[selectedCourse?.id || ''] ? (
+                      <Badge variant="secondary" className="ml-1.5 px-1.5 text-[10px]">
+                        personalizado
+                      </Badge>
+                    ) : null}
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -488,6 +525,20 @@ export function PlanosECursosAdminPanel() {
             onSaved={handleEditorSaved}
           />
         </Suspense>
+      )}
+
+      {/* Editor de layout do certificado (courses.custom_layout via rota admin,
+          reabrir mostra as personalizações salvas) */}
+      {layoutEditorOpen && selectedCourse && (
+        <CourseCertificateLayoutEditorModal
+          open={layoutEditorOpen}
+          courseId={selectedCourse.id}
+          courseTitle={selectedCourse.title}
+          onClose={() => setLayoutEditorOpen(false)}
+          onSaved={(layout) => {
+            setSavedLayouts((prev) => ({ ...prev, [selectedCourse.id]: layout }))
+          }}
+        />
       )}
 
       {/* Wizard de Configuração do Curso — o MESMO da criação, com o curso certo

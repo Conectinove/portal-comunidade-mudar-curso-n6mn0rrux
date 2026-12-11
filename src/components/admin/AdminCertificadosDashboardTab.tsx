@@ -21,6 +21,8 @@ import {
   Mail,
   MailCheck,
   AlertCircle,
+  MessageCircle,
+  Settings,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -49,6 +51,19 @@ type EmailSendResult = {
   email_error?: string
   code?: string
   new_certificate?: boolean
+}
+
+type WhatsAppSendResult = {
+  success: boolean
+  error?:
+    | 'not_configured'
+    | 'student_phone_missing'
+    | 'connector_error'
+    | 'connector_exception'
+    | string
+  message?: string
+  code?: string
+  to?: string
 }
 
 interface TopCourseStat {
@@ -218,6 +233,50 @@ export function AdminCertificadosDashboardTab({
       toast.error(err?.message || 'Erro ao enviar o e-mail do certificado.')
     } finally {
       setSendingEmailId(null)
+    }
+  }
+
+  // Envio do link do certificado por WhatsApp (rota admin /backend/v1/certificates/whatsapp).
+  // Nunca finge sucesso: em success:false mostra a message do hook — e quando o
+  // problema é configuração (whatsapp_config) ou telefone do aluno, aponta o caminho.
+  const [sendingWhatsId, setSendingWhatsId] = useState<string | null>(null)
+  const handleSendWhatsApp = async (cert: CourseCertificateRecord) => {
+    if (sendingWhatsId) return
+    setSendingWhatsId(cert.id)
+    try {
+      const res = await pb.send<WhatsAppSendResult>('/backend/v1/certificates/whatsapp', {
+        method: 'POST',
+        body: { certificate_id: cert.id },
+      })
+      if (res.success) {
+        toast.success(
+          res.message || `Link do certificado ${res.code || cert.code} enviado por WhatsApp!`,
+        )
+      } else {
+        const errMsg = res.message || 'O WhatsApp não confirmou o envio do certificado.'
+        if (res.error === 'not_configured' || res.error === 'student_phone_missing') {
+          toast.error(errMsg, {
+            duration: 10000,
+            description:
+              res.error === 'not_configured'
+                ? 'Configure o WhatsApp em /configuracoes → Integrações e tente novamente.'
+                : 'O aluno precisa cadastrar o telefone no Perfil (campo WhatsApp) antes do envio.',
+            action: {
+              label: 'Ir para /configuracoes',
+              onClick: () => {
+                window.location.href = '/configuracoes'
+              },
+            },
+          })
+        } else {
+          toast.error(errMsg, { duration: 10000 })
+        }
+      }
+    } catch (err: any) {
+      console.error('[AdminCertificadosDashboardTab] Erro no envio por WhatsApp:', err)
+      toast.error(err?.message || 'Erro ao enviar o certificado por WhatsApp.')
+    } finally {
+      setSendingWhatsId(null)
     }
   }
 
@@ -581,6 +640,7 @@ export function AdminCertificadosDashboardTab({
                     <th className="px-4 py-3">Curso / Trilha</th>
                     <th className="px-4 py-3">Código de Autenticidade</th>
                     <th className="px-4 py-3">E-mail ao Aluno</th>
+                    <th className="px-4 py-3">WhatsApp</th>
                     <th className="px-4 py-3">Data de Emissão</th>
                     <th className="px-4 py-3 text-right">Ações</th>
                   </tr>
@@ -666,6 +726,22 @@ export function AdminCertificadosDashboardTab({
                                   : 'Enviar'}
                             </Button>
                           </div>
+                        </td>
+
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-[11px] font-bold rounded-lg gap-1 px-2"
+                            onClick={() => void handleSendWhatsApp(cert)}
+                            disabled={sendingWhatsId === cert.id}
+                            aria-label={`Enviar link do certificado ${cert.code} por WhatsApp`}
+                          >
+                            <MessageCircle
+                              className={`h-3 w-3 ${sendingWhatsId === cert.id ? 'animate-pulse' : ''}`}
+                            />
+                            {sendingWhatsId === cert.id ? 'Enviando…' : 'Enviar'}
+                          </Button>
                         </td>
 
                         <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">

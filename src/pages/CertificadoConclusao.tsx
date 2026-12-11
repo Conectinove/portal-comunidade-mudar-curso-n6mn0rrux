@@ -11,6 +11,10 @@ import {
 } from '@/services/courseCertificatesService'
 import { getStudentCourseProgress, type CourseProgressItem } from '@/services/courseProgressService'
 import { CertificateShareButtons } from '@/components/common/CertificateShareButtons'
+import {
+  normalizeCertLayout,
+  type CertificateCustomLayout,
+} from '@/components/classroom/CourseCertificateLayoutEditorModal'
 
 function formatDateBr(iso?: string): string {
   if (!iso) return new Date().toLocaleDateString('pt-BR')
@@ -31,6 +35,7 @@ export default function CertificadoConclusao() {
   const [studentName, setStudentName] = useState('')
   const [certCode, setCertCode] = useState<string | null>(null)
   const [issuedAt, setIssuedAt] = useState<string | null>(null)
+  const [layout, setLayout] = useState<CertificateCustomLayout | null>(null)
   const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
@@ -75,6 +80,22 @@ export default function CertificadoConclusao() {
         setCertCode(existing.code)
         setIssuedAt(existing.issued_at)
         setStudentName(existing.student_name || pb.authStore.record?.name || 'Aluno MudarCurso')
+
+        // Layout personalizado do curso (courses.custom_layout). A rota admin
+        // GET /certificates/layout exige role admin; aqui o aluno lê o campo
+        // direto do registro do curso (fallback silencioso = visual padrão).
+        try {
+          const courseRec = await pb.collection('courses').getOne(courseId, {
+            fields: 'custom_layout',
+            requestKey: null,
+          })
+          if (!cancelled) {
+            setLayout(normalizeCertLayout((courseRec as any)?.custom_layout ?? null))
+          }
+        } catch {
+          if (!cancelled) setLayout(null)
+        }
+
         setState('pronto')
       } catch (err) {
         if (cancelled) return
@@ -89,6 +110,19 @@ export default function CertificadoConclusao() {
   }, [courseId])
 
   const hoje = useMemo(() => formatDateBr(issuedAt ?? new Date().toISOString()), [issuedAt])
+
+  // Layout efetivo: personalização do curso com fallback para o visual padrão
+  const l = useMemo(() => {
+    const m = layout ?? {}
+    return {
+      titleText: m.title_text?.trim() || 'Certificado de Conclusão',
+      signatureText: m.signature_text?.trim() || '',
+      primaryColor: m.primary_color?.trim() || '#6d28d9',
+      secondaryColor: m.secondary_color?.trim() || '#d97706',
+      logoUrl: m.logo_url?.trim() || '',
+      borderStyle: m.border_style || 'double',
+    }
+  }, [layout])
 
   if (state === 'loading') {
     return (
@@ -157,29 +191,61 @@ export default function CertificadoConclusao() {
         </div>
       </div>
 
-      {/* Documento */}
+      {/* Documento — respeita o layout personalizado do curso (courses.custom_layout) */}
       <div
         id="certificado-documento"
         role="figure"
         aria-label={`Certificado de conclusão do curso ${progress?.courseTitle ?? ''}`}
-        className="print-page relative overflow-hidden rounded-xl border-4 border-double border-amber-500/70 bg-gradient-to-br from-amber-50 via-white to-violet-50 p-8 shadow-lg sm:p-14"
+        className="print-page relative overflow-hidden rounded-xl p-8 shadow-lg sm:p-14"
+        style={{
+          borderStyle:
+            l.borderStyle === 'none' ? 'none' : l.borderStyle === 'solid' ? 'solid' : 'double',
+          borderWidth: l.borderStyle === 'none' ? 0 : 4,
+          borderColor: l.secondaryColor,
+          background: `linear-gradient(135deg, ${l.secondaryColor}14, #ffffff 45%, ${l.primaryColor}14)`,
+        }}
       >
+        {l.borderStyle !== 'none' && (
+          <div
+            className="pointer-events-none absolute inset-2 rounded-lg"
+            style={{ border: `1px solid ${l.secondaryColor}66` }}
+            aria-hidden="true"
+          />
+        )}
         <div
-          className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-amber-400/15"
+          className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full"
+          style={{ background: `${l.secondaryColor}26` }}
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-violet-400/15"
+          className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full"
+          style={{ background: `${l.primaryColor}26` }}
           aria-hidden="true"
         />
 
         <div className="relative space-y-8 text-center">
           <div className="flex items-center justify-center gap-3">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-violet-600 text-white shadow-md">
-              <Award className="h-8 w-8" aria-hidden="true" />
-            </span>
+            {l.logoUrl ? (
+              <img
+                src={l.logoUrl}
+                alt=""
+                width={56}
+                height={56}
+                className="h-14 w-14 rounded-full object-contain"
+              />
+            ) : (
+              <span
+                className="flex h-14 w-14 items-center justify-center rounded-full text-white shadow-md"
+                style={{ backgroundColor: l.primaryColor }}
+              >
+                <Award className="h-8 w-8" aria-hidden="true" />
+              </span>
+            )}
             <div className="text-left">
-              <p className="text-xl font-black leading-none tracking-tight text-violet-700">
+              <p
+                className="text-xl font-black leading-none tracking-tight"
+                style={{ color: l.primaryColor }}
+              >
                 Mudar Curso
               </p>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -189,13 +255,19 @@ export default function CertificadoConclusao() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-[0.35em] text-amber-600">
-              Certificado de Conclusão
+            <p
+              className="text-xs font-bold uppercase tracking-[0.35em]"
+              style={{ color: l.secondaryColor }}
+            >
+              {l.titleText}
             </p>
             <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
               Certificamos que
             </h1>
-            <p className="text-2xl font-black tracking-tight text-violet-700 sm:text-4xl">
+            <p
+              className="text-2xl font-black tracking-tight sm:text-4xl"
+              style={{ color: l.primaryColor }}
+            >
               {studentName || 'Aluno MudarCurso'}
             </p>
             <p className="text-sm text-muted-foreground">concluiu integralmente o curso</p>
@@ -217,6 +289,15 @@ export default function CertificadoConclusao() {
               </Badge>
             ) : null}
           </div>
+
+          {l.signatureText ? (
+            <p
+              className="mx-auto max-w-md text-sm font-semibold italic leading-relaxed"
+              style={{ color: l.primaryColor }}
+            >
+              {l.signatureText}
+            </p>
+          ) : null}
 
           <p className="mx-auto max-w-md text-[11px] leading-relaxed text-muted-foreground">
             Verifique a autenticidade deste certificado em{' '}
