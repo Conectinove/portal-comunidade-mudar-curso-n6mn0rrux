@@ -59,6 +59,7 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
 
   // 3. Preço da landing (config.pagamento.preco_numerico) — inline, sem helpers
   let amount = 0
+  let originalAmount = 0
   try {
     let cfg = landing.get('config')
     if (typeof cfg === 'string') {
@@ -81,6 +82,77 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
   }
   if (!amount || amount < 1) {
     return e.badRequestError('Produto sem preço configurado na landing.')
+  }
+  originalAmount = amount
+
+  // 3.5 Cupom de desconto (opcional). Reutiliza a MESMA lógica do coupon_validate.js:
+  //  buscar por código, checar active/expires_at/max_uses/restrição por course_slug.
+  //  Se NÃO validar: cobra valor cheio e devolve aviso (coupon_rejected) — sem desconto fingido.
+  let couponCode = (body.coupon || body.coupon_code || '').toString().trim().toUpperCase()
+  let couponDiscount = 0
+  let couponApplied = null
+  let couponRejected = null
+  let couponRecord = null
+  if (couponCode) {
+    try {
+      couponRecord = $app.findFirstRecordByData('coupons', 'code', couponCode)
+    } catch (_) {
+      couponRecord = null
+    }
+    if (!couponRecord) {
+      couponRejected = {
+        code: couponCode,
+        message: 'Cupom de desconto não encontrado ou inválido.',
+      }
+      couponCode = ''
+    } else if (!couponRecord.getBool('active')) {
+      couponRejected = { code: couponCode, message: 'Este cupom foi desativado.' }
+      couponCode = ''
+    } else {
+      const expiresAt = couponRecord.getString('expires_at')
+      if (expiresAt) {
+        const expDate = new Date(expiresAt)
+        if (expDate.getTime() < Date.now()) {
+          couponRejected = { code: couponCode, message: 'Este cupom está expirado.' }
+          couponCode = ''
+        }
+      }
+    }
+  }
+  if (couponCode && couponRecord) {
+    const maxUses = couponRecord.getInt('max_uses')
+    const usedCount = couponRecord.getInt('used_count') || 0
+    if (maxUses > 0 && usedCount >= maxUses) {
+      couponRejected = { code: couponCode, message: 'Limite de utilização deste cupom esgotado.' }
+      couponCode = ''
+    } else {
+      const couponCourseSlug = couponRecord.getString('course_slug').trim()
+      if (couponCourseSlug && couponCourseSlug !== landingSlug) {
+        couponRejected = { code: couponCode, message: 'Este cupom não é válido para este produto.' }
+        couponCode = ''
+      }
+    }
+  }
+  if (couponCode && couponRecord) {
+    const discountType = couponRecord.getString('discount_type')
+    const discountVal = couponRecord.getInt('discount_value') || 0
+    if (discountType === 'percentage') {
+      couponDiscount = Math.round(((amount * discountVal) / 100) * 100) / 100
+    } else {
+      couponDiscount = Math.min(amount, discountVal)
+    }
+    if (couponDiscount <= 0) {
+      couponRejected = { code: couponCode, message: 'Cupom sem desconto aplicável a este valor.' }
+      couponCode = ''
+    } else {
+      amount = Math.max(1, Math.round((amount - couponDiscount) * 100) / 100)
+      couponApplied = {
+        code: couponCode,
+        discount_type: discountType,
+        discount_value: discountVal,
+        discount_amount: couponDiscount,
+      }
+    }
   }
 
   // 4. Localizar ou criar usuário do aluno (para course_payments.user)
@@ -264,9 +336,20 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
         origem: 'landing_page',
         landing_id: landing.id,
         landing_slug: landingSlug,
+        coupon_code: couponApplied ? couponApplied.code : '',
+        coupon_discount: couponApplied ? couponApplied.discount_amount : 0,
       }),
     )
     $app.save(paymentRecord)
+    // Cupom aplicado: contabiliza o uso (mesma semântica do coupon_validate/Premium)
+    if (couponApplied && couponRecord) {
+      try {
+        couponRecord.set('used_count', (couponRecord.getInt('used_count') || 0) + 1)
+        $app.save(couponRecord)
+      } catch (cpnErr) {
+        console.log('lp-checkout: aviso ao contabilizar uso do cupom:', cpnErr)
+      }
+    }
   } catch (saveErr) {
     console.log('lp-checkout: erro ao gravar course_payments:', saveErr)
     return e.badRequestError('Cobrança gerada, mas não foi possível registrar a compra.')
@@ -275,9 +358,12 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
   return e.json(200, {
     success: true,
     payment_id: paymentRecord.id,
+    original_amount: originalAmount,
     amount: amount,
     method: billingType === 'PIX' ? 'pix' : 'boleto',
     due_date: dueDate,
+    coupon_applied: couponApplied,
+    coupon_rejected: couponRejected,
     course: {
       id: course.id,
       title: course.getString('title'),

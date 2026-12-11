@@ -744,15 +744,26 @@ export interface LandingCheckoutPayload {
   email: string
   cpf: string
   payment_method?: 'pix' | 'boleto'
+  coupon?: string
+}
+
+export interface LandingCheckoutCouponInfo {
+  code: string
+  discount_type: 'percentage' | 'fixed'
+  discount_value: number
+  discount_amount: number
 }
 
 export interface LandingCheckoutResponse {
   success: boolean
   payment_id: string
   amount: number
+  original_amount?: number
   method: string
   due_date: string
   course?: { id: string; title: string }
+  coupon_applied?: LandingCheckoutCouponInfo | null
+  coupon_rejected?: { code: string; message: string } | null
   asaas?: {
     payment_id: string
     customer_id: string
@@ -763,6 +774,36 @@ export interface LandingCheckoutResponse {
     pix_qrcode_image: string
   }
   message?: string
+}
+
+// 18.1 VALIDAR CUPOM PÚBLICO (hook coupon_validate, reutilizado pelo Premium)
+export interface ValidateCouponResponse {
+  valid: boolean
+  message?: string
+  code?: string
+  discount_type?: 'percentage' | 'fixed'
+  discount_value?: number
+  calculated_discount?: number
+  description?: string
+}
+
+export async function validateLandingCoupon(
+  code: string,
+  landingSlug: string,
+  basePrice: number,
+): Promise<ValidateCouponResponse> {
+  try {
+    return await pb.send<ValidateCouponResponse>('/backend/v1/coupons/validate', {
+      method: 'POST',
+      body: { code, course_slug: landingSlug, price: basePrice },
+    })
+  } catch (err) {
+    const e = err as { message?: string }
+    return {
+      valid: false,
+      message: e?.message || 'Não foi possível validar o cupom agora. Tente novamente.',
+    }
+  }
 }
 
 export async function createLandingCheckout(

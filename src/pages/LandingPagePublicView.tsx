@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { LandingCheckoutSection } from '@/components/landing/LandingCheckoutSection'
+
 import { instructorSlug } from '@/services/publicInstructorProfile'
 import type { LandingPageRecord } from '@/types/landingPages'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
@@ -637,6 +638,7 @@ export default function LandingPagePublicView() {
             landingSlug={landing.slug}
             accentColor={primaryColor}
             priceDisplay={cfg.pagamento?.price_display}
+            priceNumeric={cfg.pagamento?.preco_numerico}
             ctaText={resolvedCtaText || 'GARANTIR MINHA VAGA'}
           />
         )}

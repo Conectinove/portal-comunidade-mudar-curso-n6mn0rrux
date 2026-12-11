@@ -3,12 +3,20 @@
 // Chama o hook asaas_lp_checkout.js (rota pública /backend/v1/asaas/lp-checkout)
 // que grava course_payments com user+course preenchidos para o webhook ativar a matrícula.
 
-import { useState } from 'react'
-import { createLandingCheckout, type LandingCheckoutResponse } from '@/services/landingPages'
+import { useMemo, useState } from 'react'
+import {
+  createLandingCheckout,
+  validateLandingCoupon,
+  type LandingCheckoutResponse,
+} from '@/services/landingPages'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Loader2, Lock, CheckCircle2, Copy } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  LandingCouponSummary,
+  type LandingCouponFeedback,
+} from '@/components/landing/LandingCouponSummary'
 
 type CheckoutStep = 'form' | 'pix' | 'boleto'
 
@@ -17,10 +25,17 @@ interface Props {
   landingId?: string
   accentColor: string
   priceDisplay?: string
+  priceNumeric?: number
   ctaText: string
 }
 
-export function LandingCheckoutSection({ landingSlug, accentColor, priceDisplay, ctaText }: Props) {
+export function LandingCheckoutSection({
+  landingSlug,
+  accentColor,
+  priceDisplay,
+  priceNumeric,
+  ctaText,
+}: Props) {
   const [step, setStep] = useState<CheckoutStep>('form')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -28,6 +43,54 @@ export function LandingCheckoutSection({ landingSlug, accentColor, priceDisplay,
   const [method, setMethod] = useState<'pix' | 'boleto'>('pix')
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<LandingCheckoutResponse | null>(null)
+
+  // FRENTE 1: cupom de desconto (validação real via /backend/v1/coupons/validate)
+  const basePrice = priceNumeric ?? 0
+  const [typedCoupon, setTypedCoupon] = useState('')
+  const [applyingCoupon, setApplyingCoupon] = useState(false)
+  const [couponFeedback, setCouponFeedback] = useState<LandingCouponFeedback>({
+    state: 'idle',
+    message: '',
+  })
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string
+    discount_type: 'percentage' | 'fixed'
+    discount_value: number
+    calculated_discount: number
+  } | null>(null)
+
+  const handleApplyCoupon = async () => {
+    const code = typedCoupon.trim().toUpperCase()
+    if (!code || basePrice <= 0) return
+    setApplyingCoupon(true)
+    setCouponFeedback({ state: 'idle', message: '' })
+    const res = await validateLandingCoupon(code, landingSlug, basePrice)
+    setApplyingCoupon(false)
+    if (!res.valid) {
+      setAppliedCoupon(null)
+      setCouponFeedback({ state: 'invalid', message: res.message || 'Cupom inválido.' })
+      return
+    }
+    setAppliedCoupon({
+      code: res.code || code,
+      discount_type: res.discount_type || 'percentage',
+      discount_value: res.discount_value || 0,
+      calculated_discount: res.calculated_discount || 0,
+    })
+    setCouponFeedback({ state: 'valid', message: '' })
+  }
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null)
+    setTypedCoupon('')
+    setCouponFeedback({ state: 'idle', message: '' })
+  }
+
+  const discountAmount = useMemo(() => appliedCoupon?.calculated_discount ?? 0, [appliedCoupon])
+  const finalPrice = useMemo(
+    () => Math.max(0, basePrice - discountAmount),
+    [basePrice, discountAmount],
+  )
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -43,8 +106,22 @@ export function LandingCheckoutSection({ landingSlug, accentColor, priceDisplay,
         email: email.trim().toLowerCase(),
         cpf: cpf,
         payment_method: method,
+        coupon: appliedCoupon?.code,
       })
       setResult(res)
+      // Se o backend rejeitou o cupom na hora de cobrar (expirou, esgotou…),
+      // avisa com clareza — a cobrança segue com o valor cheio, sem desconto fingido.
+      if (res.coupon_rejected) {
+        toast.warning(
+          res.coupon_rejected.message || 'Cupom não pôde ser aplicado; valor cheio cobrado.',
+        )
+        setAppliedCoupon(null)
+        setTypedCoupon(res.coupon_rejected.code || '')
+        setCouponFeedback({
+          state: 'invalid',
+          message: res.coupon_rejected.message || 'Cupom não pôde ser aplicado.',
+        })
+      }
       setStep(method === 'pix' ? 'pix' : 'boleto')
       toast.success('Cobrança gerada! Conclua o pagamento para liberar sua matrícula.')
     } catch (err) {
@@ -239,6 +316,19 @@ export function LandingCheckoutSection({ landingSlug, accentColor, priceDisplay,
             ))}
           </div>
         </div>
+
+        {/* FRENTE 1: CUPOM + RESUMO DO PEDIDO (com desconto aplicado ao valor) */}
+        <LandingCouponSummary
+          price={basePrice}
+          coupon={appliedCoupon}
+          feedback={couponFeedback}
+          typedCoupon={typedCoupon}
+          onTypedCouponChange={setTypedCoupon}
+          onApply={handleApplyCoupon}
+          onRemove={handleRemoveCoupon}
+          applying={applyingCoupon}
+          accentColor={accentColor}
+        />
 
         <Button
           type="submit"

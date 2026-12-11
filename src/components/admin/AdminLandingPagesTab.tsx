@@ -7,6 +7,7 @@ import {
   duplicateLandingPage,
 } from '@/services/landingPages'
 import { listAllCoursePayments } from '@/services/coursePayments'
+import { LandingSalesChartCard, type LandingSalesPoint } from './LandingSalesChartCard'
 import type { LandingPageRecord } from '@/types/landingPages'
 import { LandingPageBuilderModal } from '@/components/landing/LandingPageBuilderModal'
 import { CourseSetupWizardModal } from '@/components/classroom/CourseSetupWizardModal'
@@ -71,6 +72,8 @@ export function AdminLandingPagesTab() {
   // Compras reais por curso (coleção course_payments, status confirmed) —
   // sem números ilustrativos: sem dados, o mapa fica vazio e exibe 0.
   const [purchasesByCourse, setPurchasesByCourse] = useState<Record<string, number>>({})
+  // FRENTE 2: compras confirmadas com data/valor, para o gráfico de vendas.
+  const [confirmedPayments, setConfirmedPayments] = useState<LandingSalesPoint[]>([])
 
   useEffect(() => {
     let alive = true
@@ -78,14 +81,20 @@ export function AdminLandingPagesTab() {
       .then((payments) => {
         if (!alive) return
         const map: Record<string, number> = {}
+        const chartPoints: LandingSalesPoint[] = []
         for (const p of payments) {
           if (p.status !== 'confirmed' || !p.course) continue
           map[p.course] = (map[p.course] || 0) + 1
+          chartPoints.push({ created: p.created, amount: Number(p.amount) || 0 })
         }
         setPurchasesByCourse(map)
+        setConfirmedPayments(chartPoints)
       })
       .catch(() => {
-        if (alive) setPurchasesByCourse({})
+        if (alive) {
+          setPurchasesByCourse({})
+          setConfirmedPayments([])
+        }
       })
     return () => {
       alive = false
@@ -381,6 +390,9 @@ export function AdminLandingPagesTab() {
               <span className="text-xs text-slate-500 font-medium">Taxa Conv.</span>
             </div>
           </div>
+
+          {/* FRENTE 2: GRÁFICO DE VENDAS (somente course_payments confirmed) */}
+          <LandingSalesChartCard payments={confirmedPayments} windowDays={30} />
 
           {/* 3 CARDS DE AÇÃO RÁPIDA FIÉIS À CAPTURA 2 */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
