@@ -44,6 +44,7 @@ import {
   Columns2,
   Focus,
   FileUp,
+  PenLine,
   Square,
   ChevronUp,
   Share2,
@@ -76,6 +77,7 @@ import {
 } from '@/services/labTypingSessions'
 import { consumeTypingPracticePayload } from '@/services/typingLabBridge'
 import { ImportContentModal } from '@/components/typing/ImportContentModal'
+import { CustomTextModal } from '@/components/typing/CustomTextModal'
 import type { ImportedDocument } from '@/services/documentImportService'
 import {
   LabAdvancedEditorV2Modal,
@@ -692,6 +694,9 @@ export default function TypingLabPage() {
   const [showAiStudioModal, setShowAiStudioModal] = useState<boolean>(false)
   const [showGoalModal, setShowGoalModal] = useState<boolean>(false)
   const [showImportModal, setShowImportModal] = useState<boolean>(false)
+  // Texto personalizado: texto próprio do aluno (colado/escrito) de uso imediato
+  const [showCustomTextModal, setShowCustomTextModal] = useState<boolean>(false)
+  const [customTextInfo, setCustomTextInfo] = useState<{ title: string } | null>(null)
   const [userGoal, setUserGoal] = useState<TypingGoalData | null>(null)
   // ?lesson=<id> — sessão contextualizada vinda da Sala de Aula (FRENTE 1)
   const [searchParams] = useSearchParams()
@@ -1086,6 +1091,7 @@ export default function TypingLabPage() {
   // Atualizar texto alvo quando o material selecionado mudar
   const handleSelectMaterial = (matId: string) => {
     setIsTimedMode(false)
+    setCustomTextInfo(null)
     setSelectedMaterialId(matId)
     const mat = materials.find((m) => m.id === matId)
     if (mat) {
@@ -1175,6 +1181,7 @@ export default function TypingLabPage() {
   // Ações da Galeria de Modelos
   const handleUseTemplate = (tpl: EditorTemplate) => {
     setIsTimedMode(false)
+    setCustomTextInfo(null)
     setTargetText(tpl.content)
     setSelectedCategory(tpl.category || 'Textos Inspirados')
     setSelectedModule(tpl.context || 'Manifesto & Movimento')
@@ -1219,7 +1226,7 @@ export default function TypingLabPage() {
       return
     }
 
-    const safeTitle = (currentMaterial?.title || 'documento_licao')
+    const safeTitle = (customTextInfo?.title || currentMaterial?.title || 'documento_licao')
       .toLowerCase()
       .replace(/[^a-z0-9]/gi, '_')
       .replace(/_+/g, '_')
@@ -1232,7 +1239,7 @@ export default function TypingLabPage() {
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>${currentMaterial?.title || 'Exercício CtLabs'}</title>
+  <title>${customTextInfo?.title || currentMaterial?.title || 'Exercício CtLabs'}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1e293b; }
     h1 { color: #6d28d9; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; }
@@ -1241,7 +1248,7 @@ export default function TypingLabPage() {
   </style>
 </head>
 <body>
-  <h1>${currentMaterial?.title || 'Exercício de Digitação CtLabs'}</h1>
+  <h1>${customTextInfo?.title || currentMaterial?.title || 'Exercício de Digitação CtLabs'}</h1>
   <div class="meta">
     <p>Trilha/Categoria: ${selectedCategory} &bull; Módulo: ${selectedModule}</p>
     <p>Progresso: ${currentMetrics.progressPct}% (${docText.length} caracteres digitados) &bull; WPM: ${currentMetrics.wpm}</p>
@@ -1280,7 +1287,7 @@ export default function TypingLabPage() {
       turma: 'CtOnline',
       programa: selectedCategory,
       modulo: selectedModule,
-      licao: currentMaterial?.title || 'Manifesto — Por que existimos',
+      licao: customTextInfo?.title || currentMaterial?.title || 'Manifesto — Por que existimos',
       wpm: currentMetrics.wpm,
       wpmPeak: Math.max(peakWpm, currentMetrics.wpm),
       accuracy: currentMetrics.accuracy,
@@ -1300,7 +1307,7 @@ export default function TypingLabPage() {
   const handleSaveProgress = async () => {
     const studentEmail = user?.email || 'aluno@conectinove.com'
     const studentName = user?.name || user?.username || studentEmail.split('@')[0]
-    const lessonTitle = currentMaterial?.title || 'Exercício CtLabs'
+    const lessonTitle = customTextInfo?.title || currentMaterial?.title || 'Exercício CtLabs'
 
     try {
       const res = await saveTypingSession({
@@ -1541,8 +1548,9 @@ export default function TypingLabPage() {
       setCompletedSessions((prev) => prev + 1)
     }
 
-    // Nome da Lição / Módulo
-    const lessonTitle = currentMaterial?.title || 'Manifesto — Por que existimos'
+    // Nome da Lição / Módulo (texto personalizado do aluno tem prioridade)
+    const lessonTitle =
+      customTextInfo?.title || currentMaterial?.title || 'Manifesto — Por que existimos'
     const studentEmail = user?.email || 'aluno@conectinove.com'
     const studentName = user?.name || user?.username || studentEmail.split('@')[0]
 
@@ -1890,9 +1898,30 @@ export default function TypingLabPage() {
     setActiveCell({ r: 0, c: 0 })
   }
 
+  // Texto personalizado: carrega o texto do aluno para TODOS os modos (inclusive
+  // Corrida por tempo — timedBaseRef usa o texto dele) e limpa o modo por tempo
+  // anterior, no mesmo comportamento de trocar de material / importar documento.
+  const handleApplyCustomText = ({ title, text }: { title: string; text: string }) => {
+    setIsTimedMode(false)
+    setSessionDurationSeconds(60)
+    timedBaseRef.current = text
+    setCustomTextInfo({ title })
+    setImportedDoc(null)
+    setMaterialKind('texto')
+    setTargetText(text)
+    setSelectedMaterialId('')
+    setSelectedCategory('Texto personalizado')
+    setSelectedModule(title)
+    setSelectedLevel('iniciante')
+    setActiveTab('praticar')
+    resetPractice()
+    toast.success(`"${title}" carregado — treine no modo normal ou Corrida por tempo.`)
+  }
+
   const handleImportedDoc = (doc: ImportedDocument) => {
     const kind = detectMaterialKind(doc.text)
     setIsTimedMode(false)
+    setCustomTextInfo(null)
     setImportedDoc({ title: doc.title, text: doc.text })
     setMaterialKind(kind)
     setTargetText(doc.text)
@@ -2347,8 +2376,12 @@ export default function TypingLabPage() {
                     onClick={() => {
                       const material =
                         materials.find((m) => m.id === selectedMaterialId) || materials[0]
-                      if (!material) {
+                      if (!material && !customTextInfo) {
                         toast.error('Nenhum texto disponível. Crie um texto na Gestão de Textos.')
+                        return
+                      }
+                      if (!material) {
+                        toast.error('Nenhum texto da biblioteca selecionado.')
                         return
                       }
                       handleSelectMaterial(material.id)
@@ -2380,13 +2413,46 @@ export default function TypingLabPage() {
                   </p>
                   <Button
                     type="button"
+                    size="sm"
+                    onClick={() => {
+                      if (!customTextInfo) {
+                        toast.info('Abra "Texto personalizado" para carregar seu texto primeiro.')
+                        return
+                      }
+                      setSessionDurationSeconds(corridaDuration)
+                      timedBaseRef.current = targetText
+                      setIsTimedMode(true)
+                      setActiveTab('praticar')
+                      resetPractice()
+                      toast.success(
+                        `Corrida de ${corridaDuration}s com seu texto preparada! Clique em Iniciar para largar.`,
+                      )
+                    }}
+                    className="min-h-[44px] sm:min-h-[36px] rounded-xl text-xs font-black gap-1.5 bg-gradient-to-r from-violet-600 to-pink-500 hover:from-violet-700 hover:to-pink-600 text-white shadow-xs"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>
+                      Correr {corridaDuration}s com
+                      {customTextInfo ? ' ' + customTextInfo.title : ' seu texto'}
+                    </span>
+                  </Button>
+                  <Button
+                    type="button"
                     variant="outline"
                     size="sm"
                     onClick={() => {
                       const material =
                         materials.find((m) => m.id === selectedMaterialId) || materials[0]
-                      if (!material) {
+                      if (!material && !customTextInfo) {
                         toast.error('Nenhum texto disponível. Crie um texto na Gestão de Textos.')
+                        return
+                      }
+                      if (!material) {
+                        toast.info(
+                          customTextInfo
+                            ? 'Sua corrida livre usa o texto personalizado já carregado.'
+                            : 'Nenhum texto da biblioteca selecionado.',
+                        )
                         return
                       }
                       handleSelectMaterial(material.id)
@@ -2400,6 +2466,30 @@ export default function TypingLabPage() {
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>Preparar corrida livre</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (!customTextInfo) {
+                        setShowCustomTextModal(true)
+                        toast.info('Cole ou escreva o seu texto para preparar a corrida livre.')
+                        return
+                      }
+                      setSessionDurationSeconds(sessionDurationSeconds)
+                      timedBaseRef.current = targetText
+                      setIsTimedMode(true)
+                      setActiveTab('praticar')
+                      resetPractice()
+                      toast.success(
+                        `Corrida livre de ${sessionDurationSeconds}s com "${customTextInfo.title}" preparada! Clique em Iniciar.`,
+                      )
+                    }}
+                    className="min-h-[44px] sm:min-h-[36px] rounded-xl text-xs font-bold gap-1.5 border-violet-300 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                  >
+                    <PenLine className="w-3.5 h-3.5" />
+                    <span>Correr com texto personalizado</span>
                   </Button>
                 </div>
               </div>
@@ -2805,6 +2895,23 @@ export default function TypingLabPage() {
               ))}
             </select>
 
+            {/* TEXTO PERSONALIZADO: o aluno cola/escreve o próprio texto para treinar de imediato */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowCustomTextModal(true)}
+              className={`h-9 rounded-xl text-xs font-bold gap-1.5 shadow-2xs ${
+                customTextInfo
+                  ? 'bg-violet-600 text-white border-violet-600 hover:bg-violet-700 dark:bg-violet-700 dark:text-white dark:hover:bg-violet-600'
+                  : 'text-violet-700 border-violet-300 hover:bg-violet-50 dark:text-violet-300 dark:border-violet-700 dark:hover:bg-violet-950/40'
+              }`}
+              title="Praticar com um texto seu (colar ou escrever) — funciona em todos os modos"
+            >
+              <PenLine className="w-3.5 h-3.5" />
+              <span>{customTextInfo ? customTextInfo.title : 'Texto personalizado'}</span>
+            </Button>
+
             {filteredMaterials.length > 0 ? (
               <select
                 value={selectedMaterialId}
@@ -2878,7 +2985,10 @@ export default function TypingLabPage() {
                     turma: 'CtOnline',
                     programa: selectedCategory,
                     modulo: selectedModule,
-                    licao: currentMaterial?.title || 'Manifesto — Por que existimos',
+                    licao:
+                      customTextInfo?.title ||
+                      currentMaterial?.title ||
+                      'Manifesto — Por que existimos',
                     wpm: currentMetrics.wpm,
                     wpmPeak: Math.max(peakWpm, currentMetrics.wpm),
                     accuracy: currentMetrics.accuracy,
@@ -3473,7 +3583,11 @@ export default function TypingLabPage() {
               {/* Breadcrumb e Info do Exercício */}
               <div className="space-y-0.5 pt-2">
                 <div className="text-xs font-bold text-violet-700 dark:text-violet-400 flex items-center gap-1.5">
-                  <span>{currentMaterial?.title || 'Manifesto — Por que existimos'}</span>
+                  <span>
+                    {customTextInfo?.title ||
+                      currentMaterial?.title ||
+                      'Manifesto — Por que existimos'}
+                  </span>
                   <span className="text-neutral-400 font-normal">
                     {selectedCategory} › {selectedModule}
                   </span>
@@ -3950,6 +4064,19 @@ export default function TypingLabPage() {
                         {importedDoc ? 'Duas telas' : 'Importar documento'}
                       </span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setShowCustomTextModal(true)
+                      }}
+                      className="min-h-[36px] px-2.5 text-neutral-400 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 p-2 rounded-xl transition flex items-center gap-1.5"
+                      title="Praticar com um texto personalizado seu"
+                      aria-label="Praticar com um texto personalizado seu"
+                    >
+                      <PenLine className="w-5 h-5" />
+                      <span className="hidden md:inline text-[11px] font-bold">Meu texto</span>
+                    </button>
                   </div>
 
                   {/* Botão de reset no canto superior direito */}
@@ -4018,6 +4145,13 @@ export default function TypingLabPage() {
                 open={importModalOpen}
                 onOpenChange={setImportModalOpen}
                 onTextExtracted={handleImportedDoc}
+              />
+
+              {/* TEXTO PERSONALIZADO (colar/escrever texto próprio) */}
+              <CustomTextModal
+                open={showCustomTextModal}
+                onOpenChange={setShowCustomTextModal}
+                onApplyText={handleApplyCustomText}
               />
 
               {/* TECLADO VIRTUAL INTERATIVO (ABNT2 ou US configurado pelo Admin Master) */}
