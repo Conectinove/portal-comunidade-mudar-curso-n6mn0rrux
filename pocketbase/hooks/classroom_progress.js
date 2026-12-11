@@ -16,6 +16,8 @@ routerAdd(
     }
 
     let result = null
+    let certificateIssued = null
+
     $app.runInTransaction((txApp) => {
       const lesson = txApp.findRecordById('classroom_lessons', body.lesson_id)
       const lessonProgressCol = txApp.findCollectionByNameOrId('lesson_progress')
@@ -92,7 +94,6 @@ routerAdd(
       }
 
       // 8. Checagem de Conclusão de 100% do Curso para Emissão Automática de Certificado
-      let certificateIssued = null
       if (isNowCompleted && !wasCompleted) {
         try {
           const courseId = lesson.getString('course_id')
@@ -165,47 +166,93 @@ routerAdd(
 
                   const userRec = txApp.findRecordById('users', userId)
                   const studentName = userRec.getString('name') || 'Estudante'
+                  const studentEmail = userRec.getString('email') || ''
 
                   // Gerar código único e amigável: MUDAR-XXXX-XXXX
                   const rand1 = $security.randomString(4).toUpperCase()
                   const rand2 = $security.randomString(4).toUpperCase()
                   const certCode = 'MUDAR-' + rand1 + '-' + rand2
 
-                  const certCol = txApp.findCollectionByNameOrId('certificates')
-                  const newCert = new Record(certCol)
-                  newCert.set('user', userId)
-                  newCert.set('track', lesson.getString('track') || 'Informática')
-                  newCert.set('user_name', studentName)
-                  newCert.set('student_name', studentName)
-                  newCert.set('course_title', courseTitle)
-                  newCert.set('course_id', courseId)
-                  newCert.set('duration_hours', courseWorkload)
-                  newCert.set('lessons_count', courseLessons.length)
-                  newCert.set('issued_at', new Date().toISOString())
-                  newCert.set('code', certCode)
-                  newCert.set('grade_percent', 100)
-                  txApp.save(newCert)
+                  // Espelho OFICIAL em course_certificates — fonte da aba Certificados
+                  // da Gestão, do /verificar-certificado e do envio automático de e-mail.
+                  // Índice único (user, course): se já existir registro do par, só avisa.
+                  let officialCertId = ''
+                  try {
+                    const officialCol = txApp.findCollectionByNameOrId('course_certificates')
+                    const official = new Record(officialCol)
+                    official.set('user', userId)
+                    official.set('course', courseId)
+                    official.set('code', certCode)
+                    official.set('issued_at', new Date().toISOString())
+                    official.set('score', 100)
+                    official.set('student_name', studentName)
+                    official.set('course_title', courseTitle)
+                    official.set('track', lesson.getString('track') || 'Informática')
+                    official.set('duration_hours', courseWorkload)
+                    official.set('certificate_type', 'curso')
+                    official.set('metadata', { origem: 'automatico_conclusao' })
+                    txApp.save(official)
+                    officialCertId = official.id
+                  } catch (offErr) {
+                    console.warn(
+                      '[classroom_progress] Aviso ao gravar course_certificates (oficial):',
+                      offErr,
+                    )
+                  }
+
+                  // Espelho legado em certificates (telas antigas) — índice único
+                  // (user, track): aluno com 2 cursos concluídos na MESMA trilha já
+                  // tem registro, e o save quebraria o fluxo inteiro. Isolado.
+                  try {
+                    const certCol = txApp.findCollectionByNameOrId('certificates')
+                    const newCert = new Record(certCol)
+                    newCert.set('user', userId)
+                    newCert.set('track', lesson.getString('track') || 'Informática')
+                    newCert.set('user_name', studentName)
+                    newCert.set('student_name', studentName)
+                    newCert.set('course_title', courseTitle)
+                    newCert.set('course_id', courseId)
+                    newCert.set('duration_hours', courseWorkload)
+                    newCert.set('lessons_count', courseLessons.length)
+                    newCert.set('issued_at', new Date().toISOString())
+                    newCert.set('code', certCode)
+                    newCert.set('grade_percent', 100)
+                    txApp.save(newCert)
+                  } catch (legacyErr) {
+                    console.warn(
+                      '[classroom_progress] Aviso ao espelhar em certificates (legado):',
+                      legacyErr,
+                    )
+                  }
 
                   // Notificação do sininho
-                  const certNotif = new Record(txApp.findCollectionByNameOrId('notifications'))
-                  certNotif.set('user', userId)
-                  certNotif.set('title', '🏆 Certificado desbloqueado!')
-                  certNotif.set(
-                    'body',
-                    'Parabéns! Você concluiu 100% do curso "' +
-                      courseTitle +
-                      '". Seu certificado oficial (' +
-                      certCode +
-                      ') foi emitido e está disponível em Meus Certificados!',
-                  )
-                  certNotif.set('read', false)
-                  txApp.save(certNotif)
+                  try {
+                    const certNotif = new Record(txApp.findCollectionByNameOrId('notifications'))
+                    certNotif.set('user', userId)
+                    certNotif.set('title', '🏆 Certificado desbloqueado!')
+                    certNotif.set(
+                      'body',
+                      'Parabéns! Você concluiu 100% do curso "' +
+                        courseTitle +
+                        '". Seu certificado oficial (' +
+                        certCode +
+                        ') foi emitido e está disponível em Meus Certificados!',
+                    )
+                    certNotif.set('read', false)
+                    txApp.save(certNotif)
+                  } catch (notifErr) {
+                    console.warn(
+                      '[classroom_progress] Aviso ao gravar notificação de certificado:',
+                      notifErr,
+                    )
+                  }
 
                   certificateIssued = {
-                    id: newCert.id,
                     code: certCode,
                     course_title: courseTitle,
                     student_name: studentName,
+                    user_email: studentEmail,
+                    official_cert_id: officialCertId,
                   }
                 }
               }
@@ -225,6 +272,189 @@ routerAdd(
         certificate_issued: certificateIssued,
       }
     })
+
+    // 9. E-mail automático com o certificado — FORA da transação: falha aqui NÃO
+    // desfaz a emissão nem o progresso do aluno (só loga). Dispara UMA vez, na
+    // emissão nova; certificado com emailed_at preenchido nunca reenvia aqui
+    // (o reenvio manual segue pela rota admin /backend/v1/certificates/send).
+    if (certificateIssued && certificateIssued.user_email) {
+      try {
+        // Idempotência: registro oficial já marcado como enviado? Não reenvia.
+        let alreadyEmailed = false
+        let officialCertRec = null
+        try {
+          officialCertRec = $app.findRecordById(
+            'course_certificates',
+            certificateIssued.official_cert_id,
+          )
+        } catch (_) {
+          try {
+            officialCertRec = $app.findFirstRecordByFilter(
+              'course_certificates',
+              'code = "' + certificateIssued.code + '"',
+            )
+          } catch (_) {}
+        }
+        if (officialCertRec && (officialCertRec.getString('emailed_at') || '').trim()) {
+          alreadyEmailed = true
+        }
+
+        // Preferências do aluno (não bloqueia)
+        let emailAllowed = true
+        try {
+          const prefs = $app.findFirstRecordByFilter(
+            'user_notification_prefs',
+            'user = "' + userId + '"',
+          )
+          if (
+            prefs &&
+            (prefs.getBool('channel_email') === false ||
+              prefs.getBool('notify_certificate_issued') === false)
+          ) {
+            emailAllowed = false
+          }
+        } catch (_) {}
+
+        if (alreadyEmailed) {
+          console.log(
+            '[classroom_progress] Certificado ' +
+              certificateIssued.code +
+              ' já tem emailed_at — envio automático pulado (idempotente).',
+          )
+        } else if (!emailAllowed) {
+          console.log(
+            '[classroom_progress] Aluno optou por não receber e-mails — certificado ' +
+              certificateIssued.code +
+              ' não enviado por e-mail.',
+          )
+        } else {
+          const siteUrl =
+            ($os.getenv('SITE_URL') || '').trim() || 'https://comunidade.mudarcurso.com.br'
+          const certUrl =
+            siteUrl + '/verificar-certificado?codigo=' + encodeURIComponent(certificateIssued.code)
+          const meusCertUrl = siteUrl + '/comunidade/certificados'
+          const subject = '🎓 Seu certificado está pronto: ' + certificateIssued.course_title
+          const html =
+            '<div style="font-family:sans-serif;padding:20px;color:#1e1b4b;">' +
+            '<h2>Parabéns' +
+            (certificateIssued.student_name ? ', ' + certificateIssued.student_name : '') +
+            '! 🎉</h2>' +
+            '<p>Você concluiu 100% do curso <strong>' +
+            certificateIssued.course_title +
+            '</strong> e seu certificado oficial já foi emitido.</p>' +
+            '<p>• Código de verificação: <strong>' +
+            certificateIssued.code +
+            '</strong></p>' +
+            '<div style="text-align:center;margin:24px 0 10px;"><a href="' +
+            certUrl +
+            '" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#ffffff;font-weight:bold;text-decoration:none;padding:12px 26px;border-radius:9999px;display:inline-block;font-size:14px;">Ver meu certificado</a></div>' +
+            '<div style="text-align:center;margin:0 0 24px;"><a href="' +
+            meusCertUrl +
+            '" style="color:#6d28d9;font-weight:bold;text-decoration:none;font-size:14px;">ou acesse Meus Certificados no portal</a></div>' +
+            '<p style="font-size:12px;color:#6b7280;">Portal Comunidade MudarCurso</p></div>'
+
+          // Envio Brevo INLINE (padrão notification_dispatcher.js / certificates_delivery.js)
+          let apiKey = ($os.getenv('BREVO_API_KEY') || '').trim()
+          let provider = 'brevo'
+          try {
+            const cfgRec = $app.findFirstRecordByData(
+              'app_settings',
+              'key',
+              'email_marketing_config',
+            )
+            if (cfgRec && cfgRec.getString('value_text')) {
+              const cfg = JSON.parse(cfgRec.getString('value_text'))
+              if (cfg.provider) provider = String(cfg.provider)
+              if (cfg.apiKey) apiKey = String(cfg.apiKey)
+            }
+          } catch (_) {}
+
+          let emailSent = false
+          let emailError = ''
+          if (provider !== 'brevo' || !apiKey) {
+            emailError =
+              'E-mail não configurado (email_marketing_config sem provider/apiKey brevo).'
+          } else {
+            const res = $http.send({
+              url: 'https://api.brevo.com/v3/smtp/email',
+              method: 'POST',
+              headers: {
+                'api-key': apiKey,
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+              },
+              body: JSON.stringify({
+                sender: { name: 'Comunidade MudarCurso', email: 'contato@mudarcurso.com.br' },
+                to: [{ email: certificateIssued.user_email, name: certificateIssued.student_name }],
+                subject: subject,
+                htmlContent: html,
+              }),
+              timeout: 12,
+            })
+            emailSent = res.statusCode >= 200 && res.statusCode < 300
+            if (!emailSent) emailError = 'Brevo retornou status ' + res.statusCode
+          }
+
+          if (emailSent) {
+            console.log(
+              '[classroom_progress] E-mail do certificado enviado para ' +
+                certificateIssued.user_email +
+                ' (código ' +
+                certificateIssued.code +
+                ').',
+            )
+            // Marca emailed_at no registro oficial (não bloqueia)
+            try {
+              if (!officialCertRec) {
+                officialCertRec = $app.findFirstRecordByFilter(
+                  'course_certificates',
+                  'code = "' + certificateIssued.code + '"',
+                )
+              }
+              if (officialCertRec) {
+                officialCertRec.set('emailed_at', new Date().toISOString())
+                $app.save(officialCertRec)
+              }
+            } catch (mErr) {
+              console.warn('[classroom_progress] Aviso ao marcar emailed_at:', mErr)
+            }
+          } else {
+            console.error(
+              '[classroom_progress] Falha no envio automático do e-mail do certificado ' +
+                certificateIssued.code +
+                ' — emissão e progresso preservados. Motivo: ' +
+                emailError,
+            )
+          }
+
+          // Log em notification_logs (não bloqueia)
+          try {
+            const logCol = $app.findCollectionByNameOrId('notification_logs')
+            const logRec = new Record(logCol)
+            logRec.set('user', userId)
+            logRec.set('channel', 'email')
+            logRec.set('event_type', 'notify_certificate_issued')
+            logRec.set('status', emailSent ? 'success' : 'error')
+            logRec.set('title', subject)
+            if (emailSent) {
+              logRec.set('message_snippet', 'Enviado')
+            } else {
+              logRec.set('error_message', emailError)
+            }
+            logRec.set('recipient_masked', certificateIssued.user_email)
+            logRec.set('metadata', { origem: 'automatico_conclusao' })
+            $app.save(logRec)
+          } catch (logErr) {
+            console.warn('[classroom_progress] Aviso ao gravar notification_logs:', logErr)
+          }
+        }
+      } catch (mailErr) {
+        console.error(
+          '[classroom_progress] Erro no envio automático do e-mail do certificado (emissão preservada):',
+          mailErr,
+        )
+      }
+    }
 
     return e.json(200, result)
   },
