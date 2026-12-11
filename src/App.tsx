@@ -248,6 +248,7 @@ const StudentOnboarding = lazy(() => import('@/pages/StudentOnboarding'))
 const StudentPortal = lazy(() => import('@/pages/StudentPortal'))
 const StudentPlaybook = lazy(() => import('@/pages/StudentPlaybook'))
 const PublicStudentProfile = lazy(() => import('@/pages/PublicStudentProfile'))
+const Obrigado = lazy(() => import('@/pages/Obrigado'))
 
 export default function App() {
   useEffect(() => {
@@ -316,6 +317,8 @@ export default function App() {
                 <Route path="/matricula/serpro" element={<CheckoutSerpro />} />
                 <Route path="/matricula/:slug" element={<CheckoutSerpro />} />
                 <Route path="/portfolio/:username" element={<PortfolioPublicView />} />
+                <Route path="/obrigado" element={<Obrigado />} />
+                {/* Página pública de vendas (landing) — /obrigado antes por clareza de rotas */}
                 <Route path="/lp/:slug" element={<LandingPagePublicView />} />
                 <Route path="/sitemap" element={<SitemapRedirect />} />
                 <Route path="/sitemap.xml" element={<SitemapRedirect />} />

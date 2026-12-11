@@ -2,13 +2,17 @@
 // Lê por asaas_payment_id OU id interno de course_payments (query ?ref=).
 // Endpoint público (somente leitura, campos limitados) sob o prefixo obrigatório /backend/v1/.
 // Padrões do projeto: e.requestInfo() (NÃO $apis.requestInfo); rotas sob /backend/v1/.
+// No estado pendente também devolve as instruções de pagamento do PRÓPRIO comprador
+// (Pix copia-e-cola / QR e linha digitável + URL do boleto), permitindo que ele conclua
+// o pagamento após o redirect do checkout da landing.
 
 routerAdd('GET', '/backend/v1/payments/public-summary', (e) => {
-  const ref = (e.requestInfo().query && e.requestInfo().query.ref) || ''
+  const info = e.requestInfo()
+  const ref = (info.query && info.query.ref) || ''
   if (!ref) {
     return e.json(200, { found: false })
   }
-  // Só o formato que este portal emite (asaas_xxx / id de 15 chars): nada de SQL here.
+  // Só o formato que este portal emite (asaas_xxx / id de 15 chars): nada de SQL aqui.
   const safeRef = String(ref)
     .replace(/[^a-zA-Z0-9_]/g, '')
     .slice(0, 64)
@@ -63,6 +67,15 @@ routerAdd('GET', '/backend/v1/payments/public-summary', (e) => {
   const method = pay.getString('method') || ''
   const amount = Number(pay.getInt('amount') || 0)
 
+  // Instruções de pagamento (só fazem sentido enquanto pendente)
+  const paymentInstructions = {
+    pix_payload: pay.getString('pix_qrcode_payload') || '',
+    pix_qrcode_image: pay.getString('pix_qrcode_image') || '',
+    bank_slip_code: pay.getString('bank_slip_code') || '',
+    bank_slip_url: pay.getString('bank_slip_url') || '',
+    invoice_url: pay.getString('invoice_url') || '',
+  }
+
   return e.json(200, {
     found: true,
     payment: {
@@ -75,6 +88,7 @@ routerAdd('GET', '/backend/v1/payments/public-summary', (e) => {
       course: { id: courseId, title: courseTitle, slug: courseSlug },
       coupon_code: couponCode,
       coupon_discount: couponDiscount,
+      instructions: paymentInstructions,
     },
   })
 })

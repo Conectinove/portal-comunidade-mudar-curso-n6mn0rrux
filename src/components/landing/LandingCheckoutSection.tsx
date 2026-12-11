@@ -122,6 +122,15 @@ export function LandingCheckoutSection({
           message: res.coupon_rejected.message || 'Cupom não pôde ser aplicado.',
         })
       }
+      // FRENTE 2: pós-compra cai na página /obrigado com o token da cobrança
+      // (asaas_payment_id — o mesmo ref que o hook public-summary aceita),
+      // que mostra curso/valor/forma de pagamento e o status em tempo real.
+      const obrigadoToken = res.asaas?.payment_id || res.payment_id || ''
+      if (obrigadoToken) {
+        window.location.assign(`/obrigado?token=${encodeURIComponent(obrigadoToken)}`)
+        return
+      }
+      // Fallback raro (cobrança sem id): mantém o fluxo antigo na própria landing.
       setStep(method === 'pix' ? 'pix' : 'boleto')
       toast.success('Cobrança gerada! Conclua o pagamento para liberar sua matrícula.')
     } catch (err) {
