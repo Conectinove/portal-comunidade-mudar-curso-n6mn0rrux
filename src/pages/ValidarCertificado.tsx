@@ -97,7 +97,10 @@ export default function ValidarCertificadoPage() {
       </form>
 
       {result === 'invalid' ? (
-        <div className="mt-8 rounded-lg border border-red-200 bg-red-50 p-6 text-center dark:border-red-900 dark:bg-red-950/30">
+        <div
+          aria-live="polite"
+          className="mt-8 rounded-lg border border-red-200 bg-red-50 p-6 text-center dark:border-red-900 dark:bg-red-950/30"
+        >
           <XCircle className="mx-auto h-10 w-10 text-red-600" aria-hidden="true" />
           <p className="mt-3 font-black text-red-700 dark:text-red-300">
             Certificado não encontrado
@@ -108,6 +111,7 @@ export default function ValidarCertificadoPage() {
         </div>
       ) : result ? (
         <div
+          aria-live="polite"
           className="mt-8 overflow-hidden rounded-lg p-6"
           style={{
             borderStyle:
