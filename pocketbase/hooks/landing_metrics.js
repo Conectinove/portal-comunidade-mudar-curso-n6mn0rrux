@@ -1,80 +1,145 @@
-// Métricas de conversão das landings públicas (views, cliques no CTA) + leitura agregada.
-// Views/cliques são contadores direto no registro landing_pages (padrão portal_custom_pages_view).
-// Leads vêm da coleção landing_leads (persistidos pelo formulário); compras de course_payments.
-const LANDED = 'landing_pages'
+// landing_metrics.js — registra visualizações e cliques das landing pages públicas.
+// Rotas PÚBLICAS (sem middleware de auth) chamadas pela /lp/:slug via pb.send().
+// Padrões obrigatórios deste projeto (JSVM v0.23+):
+//  - Rotas com prefixo /backend/v1/
+//  - $apis.requestInfo NÃO existe: usar e.requestInfo()
+//  - $apis.guestsOnly NÃO existe: rota pública = routerAdd sem middleware
+//  - Toda saída de handler responde (e.json / e.badRequestError) — nunca cair fora
+//  - Constantes/helpers do topo do arquivo NÃO são visíveis dentro dos callbacks:
+//    lógica inline nos callbacks
+//  - Collection não tem .set(): atribuição direta só em Record
 
-function safeCount(collection, filter, params) {
-  try {
-    const rows = $app.findRecordsByFilter(collection, filter, '', 500, 0, params || {})
-    return rows ? rows.length : 0
-  } catch (err) {
-    return 0 // coleção ausente ou filtro inválido: métrica honesta como 0
-  }
-}
-
-function metricsFor(rec) {
-  const params = { landingId: rec.id, courseId: rec.getString('curso_id') || '' }
-  const leads = safeCount('landing_leads', 'landing_id = {:landingId}', params)
-  const purchases = rec.getString('curso_id')
-    ? safeCount('course_payments', 'course = {:courseId} && status = {:st}', {
-        courseId: params.courseId,
-        st: 'paid',
-      })
-    : 0
-  return {
-    id: rec.id,
-    views: rec.getInt('views_count') || 0,
-    ctaClicks: rec.getInt('cta_clicks') || 0,
-    leads,
-    purchases,
-  }
-}
-
-// Contador público: POST /api/lp-metrics/track { id, kind: 'view' | 'cta' }
 routerAdd(
   'POST',
-  '/api/lp-metrics/track',
+  '/backend/v1/lp-metrics/track',
   (e) => {
-    const info = e.requestInfo()
-    const id = (info.body && info.body.id) || ''
-    const kind = (info.body && info.body.kind) || 'view'
-    if (!id) return e.json(400, { error: 'id obrigatório' })
-    try {
-      const rec = $app.findRecordById(LANDED, id)
-      if (kind === 'cta') {
-        rec.set('cta_clicks', (rec.getInt('cta_clicks') || 0) + 1)
-      } else {
-        rec.set('views_count', (rec.getInt('views_count') || 0) + 1)
-      }
-      $app.save(rec)
-      return e.json(200, { ok: true })
-    } catch (err) {
-      return e.json(404, { error: 'landing não encontrada' })
+    const body = e.requestInfo().body || {}
+    const landingId = String(body.landing_id || '').trim()
+    const type = String(body.type || '').trim()
+    const variantId = String(body.variant_id || '').trim()
+
+    if (!landingId) {
+      return e.badRequestError('landing_id é obrigatório.')
     }
-  },
-  $apis.guestsOnly,
+    if (type !== 'view' && type !== 'click') {
+      return e.badRequestError('type deve ser "view" ou "click".')
+    }
+
+    try {
+      const page = $app.findRecordById('landing_pages', landingId)
+
+      if (type === 'view') {
+        page.set('views_count', (page.getInt('views_count') || 0) + 1)
+      } else {
+        page.set('clicks_count', (page.getInt('clicks_count') || 0) + 1)
+      }
+
+      // Contador por variante A/B (inline — nada do topo do arquivo é visível aqui)
+      if (variantId) {
+        try {
+          let cfg = page.get('config')
+          if (typeof cfg === 'string') {
+            try {
+              cfg = JSON.parse(cfg)
+            } catch (_) {
+              cfg = null
+            }
+          }
+          if (cfg && cfg.ab_test && cfg.ab_test.enabled && Array.isArray(cfg.ab_test.variants)) {
+            cfg.ab_test.variants = cfg.ab_test.variants.map((v) => {
+              if (v.id === variantId) {
+                if (type === 'view') {
+                  return { ...v, views_count: (v.views_count || 0) + 1 }
+                }
+                return { ...v, clicks_count: (v.clicks_count || 0) + 1 }
+              }
+              return v
+            })
+            page.set('config', JSON.stringify(cfg))
+          }
+        } catch (cfgErr) {
+          console.log('lp-metrics: aviso ao computar variante A/B:', cfgErr)
+        }
+      }
+
+      $app.save(page)
+      return e.json(200, { success: true })
+    } catch (err) {
+      console.log('lp-metrics/track: landing não encontrada:', landingId, err)
+      return e.badRequestError('Landing page não encontrada.')
+    }
+  } /* sem middleware: rota pública */,
 )
 
-// Métricas agregadas por landing: GET /api/lp-metrics-bulk?ids=a,b,c
 routerAdd(
-  'GET',
-  '/api/lp-metrics-bulk',
+  'POST',
+  '/backend/v1/lp-metrics-bulk',
   (e) => {
-    const info = e.requestInfo()
-    const ids = String((info.query && info.query.ids) || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, 100)
-    const out = {}
-    for (const id of ids) {
+    const body = e.requestInfo().body || {}
+    const events = Array.isArray(body.events) ? body.events : []
+
+    if (events.length === 0) {
+      return e.badRequestError('events é obrigatório (lista com landing_id e type).')
+    }
+    if (events.length > 50) {
+      return e.badRequestError('Máximo de 50 eventos por requisição.')
+    }
+
+    let applied = 0
+    let ignored = 0
+
+    for (const ev of events) {
+      const landingId = String(ev.landing_id || '').trim()
+      const type = String(ev.type || '').trim()
+      const variantId = String(ev.variant_id || '').trim()
+
+      if (!landingId || (type !== 'view' && type !== 'click')) {
+        ignored++
+        continue
+      }
+
       try {
-        out[id] = metricsFor($app.findRecordById(LANDED, id))
+        const page = $app.findRecordById('landing_pages', landingId)
+
+        if (type === 'view') {
+          page.set('views_count', (page.getInt('views_count') || 0) + 1)
+        } else {
+          page.set('clicks_count', (page.getInt('clicks_count') || 0) + 1)
+        }
+
+        if (variantId) {
+          try {
+            let cfg = page.get('config')
+            if (typeof cfg === 'string') {
+              try {
+                cfg = JSON.parse(cfg)
+              } catch (_) {
+                cfg = null
+              }
+            }
+            if (cfg && cfg.ab_test && cfg.ab_test.enabled && Array.isArray(cfg.ab_test.variants)) {
+              cfg.ab_test.variants = cfg.ab_test.variants.map((v) => {
+                if (v.id === variantId) {
+                  if (type === 'view') {
+                    return { ...v, views_count: (v.views_count || 0) + 1 }
+                  }
+                  return { ...v, clicks_count: (v.clicks_count || 0) + 1 }
+                }
+                return v
+              })
+              page.set('config', JSON.stringify(cfg))
+            }
+          } catch (_) {}
+        }
+
+        $app.save(page)
+        applied++
       } catch (err) {
-        out[id] = { id, views: 0, ctaClicks: 0, leads: 0, purchases: 0 }
+        ignored++
+        console.log('lp-metrics-bulk: landing ignorada:', landingId, err)
       }
     }
-    return e.json(200, out)
-  },
-  $apis.guestsOnly,
+
+    return e.json(200, { success: true, applied: applied, ignored: ignored })
+  } /* sem middleware: rota pública */,
 )
