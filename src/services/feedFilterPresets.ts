@@ -3,7 +3,6 @@
 // o visitante não está logado ou a coleção ainda não existe no backend.
 
 import type { PostContentType } from '@/types/community'
-import type { FeedDateFilterState } from '@/components/community/FeedDateFilter'
 
 export interface FeedPresetFilters {
   query?: string
