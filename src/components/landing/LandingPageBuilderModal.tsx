@@ -435,7 +435,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-[96vw] w-[1500px] h-[92vh] max-h-[92vh] p-0 overflow-hidden rounded-3xl border-2 border-violet-100 shadow-2xl bg-white dark:bg-card flex flex-col">
+        <DialogContent className="w-full max-w-none sm:max-w-[1500px] h-[92dvh] max-h-[92dvh] p-0 overflow-hidden rounded-none sm:rounded-3xl border-2 border-violet-100 shadow-2xl bg-white dark:bg-card flex flex-col">
           {/* CABEÇALHO */}
           <div className="px-6 py-4 border-b border-purple-100 bg-white dark:bg-card dark:border-white/10 flex flex-wrap items-center justify-between gap-4 shrink-0">
             <div>
@@ -497,12 +497,12 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
             </div>
           </div>
 
-          {/* CORPO: 2 COLUNAS (EDITOR À ESQUERDA, PREVIEW AO VIVO À DIREITA) */}
-          <div className="flex-1 flex overflow-hidden">
+          {/* CORPO: 2 COLUNAS NO DESKTOP, EMPILHADAS NO MOBILE (PREVIEW COLAPSÁVEL PELO BOTÃO DE TOPO) */}
+          <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
             {/* COLUNA ESQUERDA */}
             <div
-              className={`flex-1 flex flex-col border-r border-violet-100 dark:border-white/10 overflow-hidden ${
-                showPreview ? 'max-w-[55%]' : 'max-w-full'
+              className={`flex flex-col border-b lg:border-b-0 lg:border-r border-violet-100 dark:border-white/10 lg:flex-1 lg:overflow-hidden ${
+                showPreview ? 'lg:max-w-[55%]' : 'max-w-full'
               }`}
             >
               {/* BARRA DE ABAS */}
@@ -510,7 +510,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('basico')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'basico'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -522,7 +522,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('modo_render')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'modo_render'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -534,7 +534,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('leads')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'leads'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -546,7 +546,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('pagamento')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'pagamento'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -558,7 +558,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('visual')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'visual'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -570,7 +570,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('tema')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'tema'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -582,7 +582,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('html')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'html'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -594,7 +594,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('seo')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'seo'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -606,7 +606,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('ab')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'ab'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -618,7 +618,7 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
                 <button
                   type="button"
                   onClick={() => setActiveTab('embed')}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
+                  className={`px-3 sm:px-4 min-h-10 whitespace-nowrap shrink-0 rounded-full text-xs font-black transition flex items-center gap-1.5 ${
                     activeTab === 'embed'
                       ? 'bg-violet-600 text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -1787,9 +1787,9 @@ export const LandingPageBuilderModal: React.FC<LandingPageBuilderModalProps> = (
               </div>
             </div>
 
-            {/* COLUNA DIREITA: PREVIEW AO VIVO */}
+            {/* COLUNA DIREITA: PREVIEW AO VIVO (ALTURA FIXA NO MOBILE, FLEX NO DESKTOP) */}
             {showPreview && (
-              <div className="flex-1 p-6 bg-violet-50/20 dark:bg-black/20 overflow-hidden flex flex-col">
+              <div className="h-[70vh] lg:h-auto lg:flex-1 p-4 sm:p-6 bg-violet-50/20 dark:bg-black/20 overflow-hidden flex flex-col shrink-0 lg:shrink">
                 <LandingPageLivePreview
                   nome={pageName}
                   slug={slug}
