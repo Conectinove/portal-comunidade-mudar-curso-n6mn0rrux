@@ -39,6 +39,7 @@ import {
 import { SeoPanel } from '@/components/admin/ConfiguracoesSeoPanel'
 import { ComingSoonPanel } from '@/components/admin/ConfiguracoesShared'
 import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
+import { IntegracoesSection } from '@/components/admin/IntegracoesSection'
 import { FerramentasMcpPanel } from '@/components/community/FerramentasMcpPanel'
 import {
   getAdminSection,
@@ -319,7 +320,12 @@ export default function Configuracoes() {
           {active === 'alunos' && <WhatsappStudentsPanel />}
           {active === 'saques' && <WhatsappWithdrawalsPanel />}
           {active === 'pessoais' && <PersonalNotificationsPanel />}
-          {active === 'integracoes' && <IntegracoesPanel />}
+          {active === 'integracoes' && (
+            <div className="space-y-4">
+              {isMaster && <IntegracoesSection />}
+              <IntegracoesPanel />
+            </div>
+          )}
           {active === 'seo' && <SeoPanel />}
           {active === 'aparencia' && <AparenciaPanel />}
           {active === 'boletim' && <BoletimPanel />}
