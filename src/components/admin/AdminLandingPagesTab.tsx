@@ -4,7 +4,9 @@ import {
   listLandingPages,
   deleteLandingPage,
   downloadLandingHtmlFile,
+  duplicateLandingPage,
 } from '@/services/landingPages'
+import { listAllCoursePayments } from '@/services/coursePayments'
 import type { LandingPageRecord } from '@/types/landingPages'
 import { LandingPageBuilderModal } from '@/components/landing/LandingPageBuilderModal'
 import { CourseSetupWizardModal } from '@/components/classroom/CourseSetupWizardModal'
@@ -66,6 +68,30 @@ export function AdminLandingPagesTab() {
     void loadPages()
   }, [])
 
+  // Compras reais por curso (coleção course_payments, status confirmed) —
+  // sem números ilustrativos: sem dados, o mapa fica vazio e exibe 0.
+  const [purchasesByCourse, setPurchasesByCourse] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    let alive = true
+    listAllCoursePayments()
+      .then((payments) => {
+        if (!alive) return
+        const map: Record<string, number> = {}
+        for (const p of payments) {
+          if (p.status !== 'confirmed' || !p.course) continue
+          map[p.course] = (map[p.course] || 0) + 1
+        }
+        setPurchasesByCourse(map)
+      })
+      .catch(() => {
+        if (alive) setPurchasesByCourse({})
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
   const handleCreateNew = (modo: 'builder' | 'html_importado' | 'embed_url' = 'builder') => {
     setEditingLanding(null)
     setBuilderInitialModo(modo)
@@ -104,10 +130,19 @@ export function AdminLandingPagesTab() {
     }
   }
 
+  // Duplicação real: cria um novo registro em landing_pages (rascunho, slug único
+  // sufixado -2/-3..., título " (cópia)", contadores zerados).
   const handleDuplicate = async (lp: LandingPageRecord) => {
     try {
-      toast.success('Landing page selecionada para cópia!')
-      handleCreateNew()
+      const copy = await duplicateLandingPage(lp)
+      if (!copy) {
+        toast.error('Não foi possível duplicar a landing page.')
+        return
+      }
+      toast.success(`Cópia criada: "${copy.nome}" (slug /lp/${copy.slug}).`, {
+        description: 'A cópia foi salva como rascunho com métricas zeradas.',
+      })
+      await loadPages()
     } catch {
       toast.error('Erro ao duplicar landing page.')
     }
@@ -130,8 +165,7 @@ export function AdminLandingPagesTab() {
   const publishedPages = pages.filter((p) => p.status === 'publicada').length
   const totalViews = pages.reduce((acc, p) => acc + (p.views_count || 0), 0)
   const totalLeads = pages.reduce((acc, p) => acc + (p.leads_count || 0), 0)
-  const conversionRate =
-    totalViews > 0 ? ((totalLeads / totalViews) * 100).toFixed(1) : totalPages > 0 ? '5.6' : '0.0'
+  const conversionRate = totalViews > 0 ? ((totalLeads / totalViews) * 100).toFixed(1) : '0.0'
 
   return (
     <div className="space-y-6">
@@ -306,7 +340,7 @@ export function AdminLandingPagesTab() {
             <div className="p-4 rounded-2xl border border-purple-200/80 bg-white shadow-sm flex flex-col items-center justify-center text-center">
               <Globe className="w-5 h-5 text-purple-600 mb-1" />
               <strong className="text-2xl sm:text-3xl font-extrabold text-purple-900">
-                {totalPages || 17}
+                {totalPages}
               </strong>
               <span className="text-xs text-slate-500 font-medium">Total</span>
             </div>
@@ -315,7 +349,7 @@ export function AdminLandingPagesTab() {
             <div className="p-4 rounded-2xl border border-purple-200/80 bg-white shadow-sm flex flex-col items-center justify-center text-center">
               <CheckCircle2 className="w-5 h-5 text-purple-600 mb-1" />
               <strong className="text-2xl sm:text-3xl font-extrabold text-purple-900">
-                {publishedPages || 16}
+                {publishedPages}
               </strong>
               <span className="text-xs text-slate-500 font-medium">Publicadas</span>
             </div>
@@ -324,7 +358,7 @@ export function AdminLandingPagesTab() {
             <div className="p-4 rounded-2xl border border-purple-200/80 bg-white shadow-sm flex flex-col items-center justify-center text-center">
               <Eye className="w-5 h-5 text-purple-600 mb-1" />
               <strong className="text-2xl sm:text-3xl font-extrabold text-purple-900">
-                {totalViews || 125}
+                {totalViews}
               </strong>
               <span className="text-xs text-slate-500 font-medium">Visualizações</span>
             </div>
@@ -333,7 +367,7 @@ export function AdminLandingPagesTab() {
             <div className="p-4 rounded-2xl border border-purple-200/80 bg-white shadow-sm flex flex-col items-center justify-center text-center">
               <TrendingUp className="w-5 h-5 text-purple-600 mb-1" />
               <strong className="text-2xl sm:text-3xl font-extrabold text-purple-900">
-                {totalLeads || 7}
+                {totalLeads}
               </strong>
               <span className="text-xs text-slate-500 font-medium">Conversões</span>
             </div>
@@ -452,12 +486,10 @@ export function AdminLandingPagesTab() {
               ) : (
                 <div className="space-y-3">
                   {filteredPages.map((lp) => {
-                    const views = lp.views_count || 3
-                    const leads = lp.leads_count || 1
-                    const taxa =
-                      views > 0
-                        ? `${((leads / views) * 100).toFixed(1)}%`
-                        : `${((1 / 3) * 100).toFixed(1)}%`
+                    const views = lp.views_count || 0
+                    const leads = lp.leads_count || 0
+                    const compras = lp.curso_id ? purchasesByCourse[lp.curso_id] || 0 : 0
+                    const taxa = views > 0 ? `${((leads / views) * 100).toFixed(1)}%` : '—'
 
                     return (
                       <div
@@ -510,6 +542,13 @@ export function AdminLandingPagesTab() {
                               {taxa}
                             </span>
                             <span className="text-[11px] text-slate-500">taxa</span>
+                          </div>
+
+                          <div>
+                            <span className="block text-base font-bold text-emerald-700">
+                              {compras}
+                            </span>
+                            <span className="text-[11px] text-slate-500">compras</span>
                           </div>
 
                           <span

@@ -1,6 +1,9 @@
 // src/pages/LandingPagePublicView.tsx
 import { useState, useEffect } from 'react'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
+import pb from '@/lib/pocketbase/client'
+import { LandingCheckoutSection } from '@/components/landing/LandingCheckoutSection'
+import { instructorSlug } from '@/services/publicInstructorProfile'
 import type { LandingPageRecord } from '@/types/landingPages'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
 import { ExitIntentPopup } from '@/components/common/ExitIntentPopup'
@@ -41,6 +44,8 @@ export default function LandingPagePublicView() {
   const [loading, setLoading] = useState(true)
   const [landing, setLanding] = useState<LandingPageRecord | null>(null)
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null)
+  // FRENTE C: nome do instrutor do curso vinculado (para o link do perfil público)
+  const [instructorName, setInstructorName] = useState('')
 
   // Formulário de Lead
   const [nome, setNome] = useState('')
@@ -89,6 +94,16 @@ export default function LandingPagePublicView() {
           }
 
           void trackLandingInteraction(page.id, 'view', chosenVariantId)
+        }
+
+        // FRENTE C: curso vinculado → nome do instrutor para o link do perfil
+        if (page?.curso_id) {
+          try {
+            const course = await pb.collection('courses').getOne(page.curso_id)
+            setInstructorName((course as { instructor_name?: string }).instructor_name || '')
+          } catch {
+            setInstructorName('')
+          }
         }
       } catch (err) {
         console.error('Erro ao carregar landing page:', err)
@@ -613,6 +628,30 @@ export default function LandingPagePublicView() {
                 </div>
               ))}
             </div>
+          </section>
+        )}
+
+        {/* CHECKOUT ASAAS PÚBLICO DA LANDING (FRENTE D) */}
+        {landing.curso_id && landing.status === 'publicada' && (
+          <LandingCheckoutSection
+            landingSlug={landing.slug}
+            accentColor={primaryColor}
+            priceDisplay={cfg.pagamento?.price_display}
+            ctaText={resolvedCtaText || 'GARANTIR MINHA VAGA'}
+          />
+        )}
+
+        {/* LINK PARA O PERFIL PÚBLICO DO INSTRUTOR (FRENTE C) */}
+        {instructorName && (
+          <section className="text-center">
+            <Link
+              to={`/comunidade/instrutor/${instructorSlug(instructorName)}`}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-full border-2 border-violet-200 bg-white text-xs font-black text-violet-800 shadow-sm hover:border-violet-400 hover:text-violet-950 transition"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Ver perfil do instrutor: {instructorName}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </section>
         )}
 

@@ -700,3 +700,77 @@ export function downloadLandingHtmlFile(page: LandingPageRecord): void {
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
 }
+
+// 17. DUPLICAR LANDING PAGE (cópia real em landing_pages com slug único)
+export async function duplicateLandingPage(
+  lp: LandingPageRecord,
+): Promise<LandingPageRecord | null> {
+  try {
+    const existing = await listLandingPages()
+    const taken = new Set(existing.map((p) => p.slug))
+    let n = 2
+    let slug = `${lp.slug}-2`
+    while (taken.has(slug)) {
+      n += 1
+      slug = `${lp.slug}-${n}`
+    }
+    return await pb.collection('landing_pages').create<LandingPageRecord>({
+      nome: `${lp.nome} (cópia)`,
+      slug,
+      tipo: lp.tipo,
+      curso_id: lp.curso_id || '',
+      status: 'rascunho',
+      modo_render: lp.modo_render || 'builder',
+      html_raw: lp.html_raw || '',
+      embed_url: lp.embed_url || '',
+      canonical_url: lp.canonical_url || '',
+      robots: lp.robots || '',
+      config: lp.config || DEFAULT_LANDING_CONFIG,
+      views_count: 0,
+      leads_count: 0,
+      clicks_count: 0,
+      owner: pb.authStore.record?.id || lp.owner || '',
+    })
+  } catch (err) {
+    console.error('Erro ao duplicar landing page:', err)
+    return null
+  }
+}
+
+// 18. CHECKOUT PÚBLICO DA LANDING (hook asaas_lp_checkout, rota /backend/v1)
+export interface LandingCheckoutPayload {
+  landing_slug: string
+  name: string
+  email: string
+  cpf: string
+  payment_method?: 'pix' | 'boleto'
+}
+
+export interface LandingCheckoutResponse {
+  success: boolean
+  payment_id: string
+  amount: number
+  method: string
+  due_date: string
+  course?: { id: string; title: string }
+  asaas?: {
+    payment_id: string
+    customer_id: string
+    invoice_url: string
+    bank_slip_url: string
+    bank_slip_code: string
+    pix_payload: string
+    pix_qrcode_image: string
+  }
+  message?: string
+}
+
+export async function createLandingCheckout(
+  payload: LandingCheckoutPayload,
+): Promise<LandingCheckoutResponse> {
+  // Convenção do projeto: pb.send() (fetch com path relativo falha com 405 aqui)
+  return pb.send<LandingCheckoutResponse>('/backend/v1/asaas/lp-checkout', {
+    method: 'POST',
+    body: payload,
+  })
+}
