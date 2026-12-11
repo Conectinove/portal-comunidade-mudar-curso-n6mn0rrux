@@ -1,4 +1,12 @@
 import { useState, useEffect, useMemo } from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
 import { Link } from 'react-router-dom'
 import {
   Award,
@@ -23,6 +31,8 @@ import {
   AlertCircle,
   MessageCircle,
   Settings,
+  FlaskConical,
+  BookOpen,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -51,6 +61,17 @@ type EmailSendResult = {
   email_error?: string
   code?: string
   new_certificate?: boolean
+}
+
+type SimulateCompletionResult = {
+  success: boolean
+  simulation_only?: boolean
+  will_trigger: boolean
+  delivery_mode: string
+  already_issued: boolean
+  total_lessons: number
+  completed_lessons: number
+  message: string
 }
 
 type WhatsAppSendResult = {
@@ -280,6 +301,80 @@ export function AdminCertificadosDashboardTab({
     }
   }
 
+  // ------------------------------------------------------------------
+  // Teste da emissão automática (dry-run seguro do hook certificates_delivery.js).
+  // Chama POST /backend/v1/certificates/simulate-completion — o endpoint NÃO emite
+  // nada, apenas responde SE a emissão dispararia (modo, certificado existente,
+  // progresso). O resultado é mostrado como vem, sem fingir emissão.
+  // ------------------------------------------------------------------
+  const [simulateOpen, setSimulateOpen] = useState(false)
+  const [simulating, setSimulating] = useState(false)
+  const [simulateResult, setSimulateResult] = useState<SimulateCompletionResult | null>(null)
+  const [simulateError, setSimulateError] = useState('')
+
+  const [studentOptions, setStudentOptions] = useState<{ id: string; name: string }[]>([])
+  const [loadingStudents, setLoadingStudents] = useState(false)
+  const [studentsLoaded, setStudentsLoaded] = useState(false)
+  const [simulateUserId, setSimulateUserId] = useState('')
+  const [simulateCourseId, setSimulateCourseId] = useState('')
+
+  // Alunos (para o select do teste) — carregados sob demanda, na primeira abertura.
+  const loadStudentOptions = async () => {
+    if (studentsLoaded) return
+    setLoadingStudents(true)
+    try {
+      const res = await pb.collection('users').getList(1, 200, {
+        sort: '-created',
+        fields: 'id,name',
+        requestKey: null,
+      })
+      setStudentOptions(res.items.map((u: any) => ({ id: u.id, name: u.name || u.email || u.id })))
+      setStudentsLoaded(true)
+    } catch (err) {
+      console.error('[AdminCertificadosDashboardTab] Erro ao carregar alunos:', err)
+      toast.error('Erro ao carregar a lista de alunos para o teste.')
+    } finally {
+      setLoadingStudents(false)
+    }
+  }
+
+  const openSimulateModal = () => {
+    setSimulateResult(null)
+    setSimulateError('')
+    setSimulateOpen(true)
+    void loadStudentOptions()
+    // Pré-seleciona o curso do primeiro certificado do histórico, como atalho.
+    if (simulateCourseId === '' && availableCourses.length > 0) {
+      setSimulateCourseId(availableCourses[0].id)
+    }
+  }
+
+  const handleRunSimulation = async () => {
+    if (simulating) return
+    if (!simulateUserId || !simulateCourseId) {
+      toast.error('Selecione um aluno e um curso para o teste.')
+      return
+    }
+    setSimulating(true)
+    setSimulateResult(null)
+    setSimulateError('')
+    try {
+      const res = await pb.send<SimulateCompletionResult>(
+        '/backend/v1/certificates/simulate-completion',
+        {
+          method: 'POST',
+          body: { user_id: simulateUserId, course_id: simulateCourseId },
+        },
+      )
+      setSimulateResult(res)
+    } catch (err: any) {
+      console.error('[AdminCertificadosDashboardTab] Erro na simulação:', err)
+      setSimulateError(err?.message || 'Erro ao executar o teste de emissão automática.')
+    } finally {
+      setSimulating(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho do Dashboard */}
@@ -309,6 +404,17 @@ export function AdminCertificadosDashboardTab({
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Atualizar
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={openSimulateModal}
+            className="rounded-xl text-xs font-bold gap-1.5"
+            aria-label="Testar emissão automática de certificado (simulação segura)"
+          >
+            <FlaskConical className={`w-3.5 h-3.5 ${simulating ? 'animate-pulse' : ''}`} />
+            Testar emissão automática
           </Button>
 
           {onNavigateToMarketing && (
@@ -786,6 +892,159 @@ export function AdminCertificadosDashboardTab({
         onClose={() => setPreviewModalOpen(false)}
         certificate={selectedCertificate}
       />
+
+      {/* Modal: Teste da emissão automática (dry-run seguro, NÃO emite) */}
+      <Dialog open={simulateOpen} onOpenChange={setSimulateOpen}>
+        <DialogContent className="sm:max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-black">
+              <FlaskConical className="w-4 h-4 text-violet-600" />
+              Testar emissão automática de certificado
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Simulação segura: <strong>nada é emitido ou marcado</strong>. A rota responde se a
+              emissão automática dispararia para este aluno neste curso, com o modo de entrega e o
+              progresso atual.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="simulate-student" className="text-xs font-bold">
+                Aluno
+              </Label>
+              <Select
+                value={simulateUserId}
+                onValueChange={setSimulateUserId}
+                disabled={loadingStudents || simulating}
+              >
+                <SelectTrigger id="simulate-student" className="w-full text-xs h-9 rounded-xl">
+                  <SelectValue
+                    placeholder={
+                      loadingStudents ? 'Carregando alunos…' : 'Selecione o aluno para o teste'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent className="max-h-64">
+                  {studentOptions.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="simulate-course" className="text-xs font-bold">
+                Curso
+              </Label>
+              <Select
+                value={simulateCourseId}
+                onValueChange={setSimulateCourseId}
+                disabled={simulating}
+              >
+                <SelectTrigger id="simulate-course" className="w-full text-xs h-9 rounded-xl">
+                  <BookOpen className="w-3 h-3 mr-1 text-muted-foreground shrink-0" />
+                  <SelectValue placeholder="Selecione o curso para o teste" />
+                </SelectTrigger>
+                <SelectContent className="max-h-64">
+                  {availableCourses.length === 0 && (
+                    <div className="px-3 py-2 text-[11px] text-muted-foreground">
+                      Nenhum curso no histórico de certificados — emita um certificado manual
+                      primeiro ou aguarde emissões.
+                    </div>
+                  )}
+                  {availableCourses.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {availableCourses.length === 0 && (
+                <p className="text-[11px] text-amber-600">
+                  A lista de cursos vem do histórico de certificados emitidos. Sem histórico, não há
+                  cursos para testar aqui.
+                </p>
+              )}
+            </div>
+
+            <Button
+              className="w-full rounded-xl text-xs font-bold gap-1.5"
+              onClick={() => void handleRunSimulation()}
+              disabled={simulating || !simulateUserId || !simulateCourseId}
+            >
+              <FlaskConical className={`w-3.5 h-3.5 ${simulating ? 'animate-pulse' : ''}`} />
+              {simulating ? 'Executando teste…' : 'Executar teste'}
+            </Button>
+
+            {simulateError && (
+              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-xs text-destructive space-y-1">
+                <p className="font-bold">Erro ao executar o teste</p>
+                <p>{simulateError}</p>
+              </div>
+            )}
+
+            {simulateResult && (
+              <div className="p-4 rounded-xl border border-border bg-muted/30 space-y-3">
+                <div className="flex items-center gap-2">
+                  {simulateResult.will_trigger ? (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-emerald-600">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Emissão dispararia
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-amber-600">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      Emissão NÃO dispararia
+                    </span>
+                  )}
+                  <Badge variant="outline" className="text-[10px] font-bold px-1.5 py-0">
+                    modo: {simulateResult.delivery_mode === 'manual' ? 'manual' : 'automático'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2 rounded-lg bg-background border border-border/60">
+                    <span className="block text-muted-foreground">Aulas do curso</span>
+                    <span className="font-black text-foreground">
+                      {simulateResult.total_lessons}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-background border border-border/60">
+                    <span className="block text-muted-foreground">Aulas concluídas</span>
+                    <span className="font-black text-foreground">
+                      {simulateResult.completed_lessons}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-background border border-border/60">
+                    <span className="block text-muted-foreground">Certificado já emitido?</span>
+                    <span className="font-black text-foreground">
+                      {simulateResult.already_issued ? 'Sim' : 'Não'}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-background border border-border/60">
+                    <span className="block text-muted-foreground">Progresso</span>
+                    <span className="font-black text-foreground">
+                      {simulateResult.total_lessons > 0
+                        ? Math.round(
+                            (simulateResult.completed_lessons / simulateResult.total_lessons) * 100,
+                          )
+                        : 0}
+                      %
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  {simulateResult.message}
+                </p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
