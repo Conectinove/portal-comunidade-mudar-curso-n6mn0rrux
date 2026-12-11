@@ -11,6 +11,7 @@ import {
 } from '@/services/courseCertificatesService'
 import { getStudentCourseProgress, type CourseProgressItem } from '@/services/courseProgressService'
 import { CertificateShareButtons } from '@/components/common/CertificateShareButtons'
+import { CertificateShareActions } from '@/components/common/CertificateShareActions'
 import {
   normalizeCertLayout,
   type CertificateCustomLayout,
@@ -326,6 +327,15 @@ export default function CertificadoConclusao() {
           courseTitle={progress?.courseTitle ?? 'Curso MudarCurso'}
           courseId={courseId ?? ''}
         />
+        {certCode ? (
+          <CertificateShareActions
+            className="mt-4 border-t pt-4"
+            code={certCode}
+            courseTitle={progress?.courseTitle ?? 'Curso MudarCurso'}
+            studentName={studentName}
+            isAuthenticated={pb.authStore.isValid}
+          />
+        ) : null}
       </section>
     </div>
   )

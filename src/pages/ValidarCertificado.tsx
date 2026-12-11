@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { verifyCertificateByCode } from '@/services/courseCertificatesService'
 import type { CertificateVerificationResult } from '@/services/courseCertificatesService'
+import { CertificateShareActions } from '@/components/common/CertificateShareActions'
+import pb from '@/lib/pocketbase/client'
 import {
   normalizeCertLayout,
   type CertificateCustomLayout,
@@ -142,6 +144,16 @@ export default function ValidarCertificadoPage() {
           >
             {l.titleText}
           </p>
+          {result.code && (
+            <div className="no-print mt-4 border-t pt-4">
+              <CertificateShareActions
+                code={result.code}
+                courseTitle={result.course_title}
+                studentName={result.student_name}
+                isAuthenticated={pb.authStore.isValid}
+              />
+            </div>
+          )}
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between gap-4">
               <dt className="font-semibold text-muted-foreground">Aluno</dt>
