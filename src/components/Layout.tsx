@@ -1353,8 +1353,9 @@ export default function Layout() {
               Avaliações dos Cursos
             </Link>
             <span>·</span>
-            <Link to="/validar" className="hover:text-[#7C3AED] hover:underline">
-              Validar Certificado
+            {/* Página pública de verificação de certificado (sem login) — caminho canônico pedido */}
+            <Link to="/verificar-certificado" className="hover:text-[#7C3AED] hover:underline">
+              Verificar Certificado
             </Link>
             <span>·</span>
             <a
