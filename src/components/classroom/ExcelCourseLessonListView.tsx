@@ -118,7 +118,7 @@ export const ExcelCourseLessonListView: React.FC<ExcelCourseLessonListViewProps>
         duration_minutes: lesson.duration_minutes || 15,
         track: lesson.track,
         course_id: lesson.course_id,
-        published: false,
+        published: true,
         material_url: lesson.material_url,
         video_url: lesson.video_url,
         content: lesson.content,

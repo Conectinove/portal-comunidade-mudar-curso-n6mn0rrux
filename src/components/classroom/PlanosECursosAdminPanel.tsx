@@ -166,7 +166,7 @@ export function PlanosECursosAdminPanel() {
         duration_minutes: 15,
         track: 'Informática',
         order: nextOrder,
-        published: false,
+        published: true,
         video_url: '',
         material_url: '',
         content: '',
@@ -174,7 +174,9 @@ export function PlanosECursosAdminPanel() {
       setLessons((prev) => [...prev, created])
       setEditorLesson(created)
       setEditorOpen(true)
-      toast.success(`Aula criada em "${selectedCourse.title}". Ela já aparece no cronograma.`)
+      toast.success(
+        `Aula criada e publicada em "${selectedCourse.title}". Já está visível no cronograma.`,
+      )
     } catch (err: any) {
       console.error('Erro ao criar aula:', err)
       toast.error(err?.message || 'Erro ao criar a aula.')
