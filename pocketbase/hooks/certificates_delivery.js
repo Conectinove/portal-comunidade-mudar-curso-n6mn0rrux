@@ -1,12 +1,18 @@
 // Envio de certificado por e-mail (automático ao concluir 100% do curso, ou manual pelo admin).
 // Configuração por curso: courses.certificate_delivery = 'auto' (padrão) | 'manual'.
-// - POST /backend/v1/certificates/send-email  { certificate_id }  (admin) — envio manual
-// Hooks automáticos em lesson_progress/classroom_lesson_progress (status='concluida').
-// Padrão de e-mail transacional: $app.newMailClient() (mesmo do asaas_webhook.js).
-// REGRA JSVM: NENHUMA função/variável de topo é acessada dentro de callbacks — tudo inline.
+// - POST /backend/v1/certificates/send { user_id, course_id } (admin) — emite (se faltar) e envia o e-mail.
+// Hooks automáticos em lesson_progress (create/update, status='concluida').
+// E-mail no padrão do notification_dispatcher.js: app_settings key 'email_marketing_config'
+// (provider webhook/brevo + apiKey), fallback env BREVO_API_KEY; registra em notification_logs.
+// REGRA JSVM: NENHUMA função/constante de topo é visível dentro dos callbacks — tudo duplicado inline.
+// REGRA JSVM: Collection não tem .set(); Record tem. e.requestInfo() (nunca $apis.requestInfo).
+
+// ---------------------------------------------------------------------------
+// ROTA ADMIN: emissão/envio manual
+// ---------------------------------------------------------------------------
 routerAdd(
   'POST',
-  '/backend/v1/certificates/send-email',
+  '/backend/v1/certificates/send',
   (e) => {
     const callerRole = (e.auth?.getString('role') || '').trim()
     if (callerRole !== 'admin_master' && callerRole !== 'admin') {
@@ -14,105 +20,287 @@ routerAdd(
     }
 
     const body = e.requestInfo().body || {}
-    const certId = String(body.certificate_id || '').trim()
-    if (!certId) return e.badRequestError('certificate_id é obrigatório')
-
-    let cert = null
-    try {
-      cert = $app.findRecordById('course_certificates', certId)
-    } catch (_) {
-      try {
-        cert = $app.findRecordById('certificates', certId)
-      } catch (err2) {
-        return e.notFoundError('Certificado não encontrado')
-      }
+    const userId = String(body.user_id || '').trim()
+    const courseId = String(body.course_id || '').trim()
+    if (!userId || !courseId) {
+      return e.badRequestError('user_id e course_id são obrigatórios')
     }
 
-    const userId = cert.getString('user')
+    let courseRec = null
+    let courseTitle = 'Curso'
+    try {
+      courseRec = $app.findRecordById('courses', courseId)
+      courseTitle = courseRec.getString('title') || courseTitle
+    } catch (_) {
+      return e.badRequestError('Curso não encontrado')
+    }
+
+    let studentName = ''
     let userEmail = ''
-    let studentName = cert.getString('student_name') || ''
     try {
       const u = $app.findRecordById('users', userId)
-      if (u) {
-        userEmail = u.getString('email') || ''
-        if (!studentName) studentName = u.getString('name') || ''
-      }
-    } catch (_) {}
-
+      studentName = u.getString('name') || ''
+      userEmail = u.getString('email') || ''
+    } catch (_) {
+      return e.badRequestError('Aluno não encontrado')
+    }
     if (!userEmail) return e.badRequestError('Aluno sem e-mail cadastrado')
 
-    const courseTitle = cert.getString('course_title') || cert.getString('track') || 'Curso'
-    const certCode = cert.getString('code') || cert.id
-    const siteUrl = ($os.getenv('SITE_URL') || '').trim() || 'https://comunidade.mudarcurso.com.br'
-    const certUrl = siteUrl + '/comunidade/certificados'
-
-    const message = new MailerMessage()
-    message.setFrom({
-      address: $os.getenv('MAILER_FROM') || 'nao-responder@mudarcurso.com.br',
-    })
-    message.setTo([{ address: userEmail }])
-    message.setSubject('🎓 Seu certificado está pronto: ' + courseTitle)
-    message.setHtml(
-      '<p>Olá' +
-        (studentName ? ', ' + studentName : '') +
-        '!</p>' +
-        '<p>Parabéns pela conclusão! 🎉 Seu certificado oficial do curso <strong>' +
-        courseTitle +
-        '</strong> já está disponível.</p>' +
-        '<p>• Curso: ' +
-        courseTitle +
-        '<br>' +
-        '• Código de verificação: <strong>' +
-        certCode +
-        '</strong></p>' +
-        '<div style="text-align:center;margin:24px 0 10px;"><a href="' +
-        certUrl +
-        '" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#ffffff;font-weight:bold;text-decoration:none;padding:12px 26px;border-radius:9999px;display:inline-block;font-size:14px;">Ver / baixar meu certificado</a></div>' +
-        '<p>Bons estudos!<br>Equipe MudarCurso</p>',
-    )
-    $app.newMailClient().send(message)
-
-    // Marca a data de envio (só existe em course_certificates)
+    // 1. Certificado em course_certificates (novo) — cria se faltar
+    let cert = null
+    let isNew = false
     try {
-      cert.set('emailed_at', new Date().toISOString())
-      $app.save(cert)
-    } catch (markErr) {
-      console.warn('[cert-email] Falha ao marcar emailed_at (não bloqueia):', markErr)
-    }
-
-    // Notificação in-app (idempotente: só se ainda não enviou antes)
-    try {
-      const notif = new Record($app.findCollectionByNameOrId('notifications'))
-      notif.set('user', userId)
-      notif.set('title', '🎓 Certificado enviado por e-mail!')
-      notif.set(
-        'body',
-        'Enviamos seu certificado do curso "' +
-          courseTitle +
-          '" (' +
-          certCode +
-          ') para ' +
-          userEmail +
-          '. Ele também está disponível em Meus Certificados.',
+      cert = $app.findFirstRecordByFilter(
+        'course_certificates',
+        'user = "' + userId + '" && course = "' + courseId + '" && certificate_type = "curso"',
       )
-      notif.set('read', false)
-      $app.save(notif)
-    } catch (nErr) {
-      console.warn('[cert-email] Falha na notificação in-app (não bloqueia):', nErr)
+    } catch (_) {}
+
+    if (!cert) {
+      let legacyCode = ''
+      try {
+        const legacy = $app.findFirstRecordByFilter(
+          'certificates',
+          'user = "' + userId + '" && course_id = "' + courseId + '"',
+        )
+        if (legacy) legacyCode = legacy.getString('code') || ''
+      } catch (_) {}
+
+      const rand1 = $security.randomString(4).toUpperCase()
+      const rand2 = $security.randomString(4).toUpperCase()
+      const certCode = legacyCode || 'MUDAR-' + rand1 + '-' + rand2
+
+      try {
+        const certCol = $app.findCollectionByNameOrId('course_certificates')
+        cert = new Record(certCol)
+        cert.set('user', userId)
+        cert.set('course', courseId)
+        cert.set('code', certCode)
+        cert.set('issued_at', new Date().toISOString())
+        cert.set('score', 100)
+        cert.set('student_name', studentName)
+        cert.set('course_title', courseTitle)
+        cert.set('instructor_name', courseRec.getString('instructor_name') || '')
+        cert.set('track', courseRec.getString('category') || 'Informática')
+        cert.set('duration_hours', courseRec.getInt('course_duration_hours') || 10)
+        cert.set('certificate_type', 'curso')
+        cert.set('metadata', { origem: 'manual_admin' })
+        $app.save(cert)
+        isNew = true
+      } catch (cerr) {
+        return e.badRequestError('Falha ao emitir certificado: ' + cerr)
+      }
+
+      // Espelho legado (compatibilidade com telas antigas) — não bloqueia
+      try {
+        const legacyCol = $app.findCollectionByNameOrId('certificates')
+        const legacy = new Record(legacyCol)
+        legacy.set('user', userId)
+        legacy.set('track', courseRec.getString('category') || 'Informática')
+        legacy.set('user_name', studentName)
+        legacy.set('student_name', studentName)
+        legacy.set('course_title', courseTitle)
+        legacy.set('course_id', courseId)
+        legacy.set('duration_hours', courseRec.getInt('course_duration_hours') || 10)
+        legacy.set('issued_at', new Date().toISOString())
+        legacy.set('code', certCode)
+        legacy.set('grade_percent', 100)
+        $app.save(legacy)
+      } catch (lerr) {
+        console.warn('[cert-send] Aviso ao espelhar em certificates:', lerr)
+      }
+
+      try {
+        const notif = new Record($app.findCollectionByNameOrId('notifications'))
+        notif.set('user', userId)
+        notif.set('title', '🏆 Certificado desbloqueado!')
+        notif.set(
+          'body',
+          'Parabéns! Seu certificado oficial do curso "' +
+            courseTitle +
+            '" (' +
+            certCode +
+            ') foi emitido e está disponível em Meus Certificados!',
+        )
+        notif.set('read', false)
+        $app.save(notif)
+      } catch (nerr) {
+        console.warn('[cert-send] Aviso na notificação in-app:', nerr)
+      }
     }
 
+    // 2. E-mail (idempotente: não reenvia se já enviado)
+    const alreadyEmailed = cert.getString('emailed_at') || ''
+    let emailSent = false
+    let emailError = ''
+    if (alreadyEmailed) {
+      emailSent = true
+      emailError = 'já_enviado_anteriormente'
+    } else {
+      // Preferências do aluno (não bloqueia)
+      let emailAllowed = true
+      try {
+        const prefs = $app.findFirstRecordByFilter(
+          'user_notification_prefs',
+          'user = "' + userId + '"',
+        )
+        if (
+          prefs &&
+          (prefs.getBool('channel_email') === false ||
+            prefs.getBool('notify_certificate_issued') === false)
+        ) {
+          emailAllowed = false
+        }
+      } catch (_) {}
+
+      if (!emailAllowed) {
+        emailError = 'aluno_optou_por_nao_receber_emails'
+      } else {
+        // Config do provedor (padrão notification_dispatcher)
+        let emailConfig = null
+        try {
+          const settingRec = $app.findFirstRecordByData(
+            'app_settings',
+            'key',
+            'email_marketing_config',
+          )
+          if (settingRec && settingRec.getString('value_text')) {
+            emailConfig = JSON.parse(settingRec.getString('value_text'))
+          }
+        } catch (_) {}
+        if (!emailConfig) {
+          emailConfig = {
+            provider: 'webhook',
+            apiKey: $os.getenv('BREVO_API_KEY') || '',
+            webhookUrl: $os.getenv('EMAIL_MARKETING_WEBHOOK_URL') || '',
+          }
+        }
+        const provider = (emailConfig.provider || 'webhook').toLowerCase().trim()
+        const apiKey = emailConfig.apiKey || ''
+        const webhookUrl = emailConfig.webhookUrl || ''
+        const certCode = cert.getString('code') || cert.id
+        const siteUrl =
+          ($os.getenv('SITE_URL') || '').trim() || 'https://comunidade.mudarcurso.com.br'
+        const certUrl = siteUrl + '/comunidade/certificados'
+        const subject = '🎓 Seu certificado está pronto: ' + courseTitle
+        const html =
+          '<div style="font-family:sans-serif;padding:20px;color:#1e1b4b;">' +
+          '<h2>Parabéns' +
+          (studentName ? ', ' + studentName : '') +
+          '! 🎉</h2>' +
+          '<p>Você concluiu 100% do curso <strong>' +
+          courseTitle +
+          '</strong>.</p>' +
+          '<p>• Código de verificação: <strong>' +
+          certCode +
+          '</strong></p>' +
+          '<div style="text-align:center;margin:24px 0 10px;"><a href="' +
+          certUrl +
+          '" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#ffffff;font-weight:bold;text-decoration:none;padding:12px 26px;border-radius:9999px;display:inline-block;font-size:14px;">Ver meu certificado</a></div>' +
+          '<p style="font-size:12px;color:#6b7280;">Portal Comunidade MudarCurso</p></div>'
+
+        try {
+          if (provider === 'brevo' && apiKey) {
+            const res = $http.send({
+              url: 'https://api.brevo.com/v3/smtp/email',
+              method: 'POST',
+              headers: {
+                'api-key': apiKey,
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+              },
+              body: JSON.stringify({
+                sender: { name: 'Comunidade MudarCurso', email: 'contato@mudarcurso.com.br' },
+                to: [{ email: userEmail, name: studentName }],
+                subject: subject,
+                htmlContent: html,
+              }),
+              timeout: 12,
+            })
+            emailSent = res.statusCode >= 200 && res.statusCode < 300
+            if (!emailSent) emailError = 'Brevo retornou status ' + res.statusCode
+          } else if (webhookUrl) {
+            const res = $http.send({
+              url: webhookUrl,
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                event: 'notify_certificate_issued',
+                title: subject,
+                message: 'Certificado ' + certCode + ' do curso ' + courseTitle,
+                contact: { email: userEmail, name: studentName },
+                portal: 'MudarCurso',
+                timestamp: new Date().toISOString(),
+              }),
+              timeout: 10,
+            })
+            emailSent = res.statusCode >= 200 && res.statusCode < 400
+            if (!emailSent) emailError = 'Webhook retornou HTTP ' + res.statusCode
+          } else {
+            emailError = 'Provedor de e-mail sem credenciais configuradas'
+          }
+        } catch (eErr) {
+          emailError = String(eErr)
+        }
+
+        if (emailSent) {
+          try {
+            cert.set('emailed_at', new Date().toISOString())
+            $app.save(cert)
+          } catch (mErr) {
+            console.warn('[cert-send] Aviso ao marcar emailed_at:', mErr)
+          }
+        }
+
+        // Log em notification_logs (não bloqueia)
+        try {
+          const logCol = $app.findCollectionByNameOrId('notification_logs')
+          const logRec = new Record(logCol)
+          logRec.set('user', userId)
+          logRec.set('channel', 'email')
+          logRec.set('event_type', 'notify_certificate_issued')
+          logRec.set('status', emailSent ? 'success' : 'failed')
+          logRec.set('title', subject)
+          logRec.set('message', emailSent ? 'Enviado via ' + provider : emailError)
+          logRec.set('metadata', {
+            provider: provider,
+            origem: isNew ? 'manual_admin_novo' : 'manual_admin',
+          })
+          $app.save(logRec)
+        } catch (logErr) {
+          console.warn('[cert-send] Aviso ao gravar notification_logs:', logErr)
+        }
+      }
+    }
+
+    if (emailError && !emailSent) {
+      return e.json(200, {
+        success: true,
+        email_sent: false,
+        email_error: emailError,
+        certificate_id: cert.id,
+        code: cert.getString('code'),
+        new_certificate: isNew,
+      })
+    }
     return e.json(200, {
       success: true,
+      email_sent: emailSent,
       email: userEmail,
-      code: certCode,
+      certificate_id: cert.id,
+      code: cert.getString('code'),
+      new_certificate: isNew,
     })
   },
   $apis.requireAuth(),
 )
 
 // ---------------------------------------------------------------------------
-// AUTOMÁTICO: ao concluir a última aula pendente, emite certificado (course_certificates
-// + espelho legado em certificates) e envia o e-mail — SE o curso estiver em modo 'auto'.
+// AUTOMÁTICO: ao concluir aula (lesson_progress status='concluida'), se o aluno
+// atinge 100% das aulas publicadas do curso:
+//  - modo 'auto' (padrão): cria course_certificates (type 'curso') + espelho
+//    legado + e-mail Brevo + notificação.
+//  - modo 'manual': NÃO emite nada automaticamente.
 // ---------------------------------------------------------------------------
 try {
   const onLessonCompleted = (e) => {
@@ -130,12 +318,12 @@ try {
       }
 
       let courseId = ''
-      let lessonTrack = ''
+      let lessonTrack = 'Informática'
       try {
         const l = $app.findRecordById('classroom_lessons', lessonId)
         if (l) {
-          courseId = l.getString('course_id') || l.getString('course') || ''
-          lessonTrack = l.getString('track') || ''
+          courseId = l.getString('course_id') || ''
+          if (l.getString('track')) lessonTrack = l.getString('track')
         }
       } catch (_) {}
       if (!courseId) {
@@ -143,31 +331,45 @@ try {
         return
       }
 
-      // 100% das aulas do curso concluídas?
+      // Modo de entrega do curso ('auto' padrão | 'manual')
+      let deliveryMode = 'auto'
+      try {
+        const courseRec = $app.findRecordById('courses', courseId)
+        deliveryMode = courseRec.getString('certificate_delivery') || 'auto'
+      } catch (_) {}
+      if (deliveryMode !== 'auto') {
+        // Manual: o admin emite pela rota /backend/v1/certificates/send
+        e.next()
+        return
+      }
+
+      // 100% das aulas publicadas concluídas? (mesmo critério do classroom_progress.js)
       let totalLessons = 0
       let completedCount = 0
       try {
         const allLessons = $app.findRecordsByFilter(
           'classroom_lessons',
-          'course_id = "' + courseId + '" || course = "' + courseId + '"',
-          '',
-          500,
+          'published = true && course_id = "' + courseId + '"',
+          'order',
+          0,
           0,
         )
         totalLessons = allLessons.length
         if (totalLessons > 0) {
-          const done = $app.findRecordsByFilter(
-            'lesson_progress',
-            'user = "' +
-              userId +
-              '" && status = "concluida" && (' +
-              allLessons.map((it) => 'lesson = "' + it.id + '"').join(' || ') +
-              ')',
-            '',
-            500,
-            0,
-          )
-          completedCount = done.length
+          for (let i = 0; i < allLessons.length; i++) {
+            const prog = $app.findRecordsByFilter(
+              'lesson_progress',
+              'user = "' +
+                userId +
+                '" && lesson = "' +
+                allLessons[i].id +
+                '" && status = "concluida"',
+              'created',
+              1,
+              0,
+            )
+            if (prog.length > 0) completedCount++
+          }
         }
       } catch (_) {}
       if (totalLessons <= 0 || completedCount < totalLessons) {
@@ -175,71 +377,54 @@ try {
         return
       }
 
-      // Já existe certificado deste curso para o aluno? (course_certificates OU certificates)
+      // Já existe certificado deste curso para o aluno? (novo OU legado)
       let existingCert = null
       try {
         existingCert = $app.findFirstRecordByFilter(
           'course_certificates',
-          'user = "' + userId + '" && course = "' + courseId + '"',
+          'user = "' + userId + '" && course = "' + courseId + '" && certificate_type = "curso"',
         )
       } catch (_) {}
+      let legacyCert = null
       try {
-        if (!existingCert) {
-          existingCert = $app.findFirstRecordByFilter(
-            'certificates',
-            'user = "' + userId + '" && course_id = "' + courseId + '"',
-          )
-        }
+        legacyCert = $app.findFirstRecordByFilter(
+          'certificates',
+          'user = "' + userId + '" && course_id = "' + courseId + '"',
+        )
       } catch (_) {}
-
       if (existingCert) {
-        // Certificado já existe: só garante e-mail se o modo for auto e ainda não enviado
-        const alreadyEmailed = existingCert.getString('emailed_at') || ''
-        if (!alreadyEmailed) {
-          try {
-            const cRec = $app.findRecordById('courses', courseId)
-            const mode = cRec.getString('certificate_delivery') || 'auto'
-            if (mode === 'auto') {
-              sendEmailInline(existingCert, cRec)
-            }
-          } catch (_) {}
-        }
+        // Já emitido (pelos hooks anteriores): nada a fazer — nunca duplica
         e.next()
         return
       }
 
-      // Modo do curso: 'auto' (padrão) ou 'manual'
-      let deliveryMode = 'auto'
-      try {
-        const courseRec = $app.findRecordById('courses', courseId)
-        deliveryMode = courseRec.getString('certificate_delivery') || 'auto'
-      } catch (_) {}
-
+      // Dados do aluno/curso
       let studentName = ''
       let userEmail = ''
       try {
         const u = $app.findRecordById('users', userId)
-        if (u) {
-          studentName = u.getString('name') || ''
-          userEmail = u.getString('email') || ''
-        }
+        studentName = u.getString('name') || ''
+        userEmail = u.getString('email') || ''
       } catch (_) {}
-
       let courseTitle = 'Curso'
       let courseDuration = 10
+      let courseCategory = lessonTrack
+      let instructorName = ''
       try {
         const courseRec = $app.findRecordById('courses', courseId)
         courseTitle = courseRec.getString('title') || courseTitle
-        courseDuration =
-          courseRec.getInt('course_duration_hours') || courseRec.getInt('duration_hours') || 10
+        courseDuration = courseRec.getInt('course_duration_hours') || 10
+        if (courseRec.getString('category')) courseCategory = courseRec.getString('category')
+        instructorName = courseRec.getString('instructor_name') || ''
       } catch (_) {}
 
+      const legacyCode = legacyCert ? legacyCert.getString('code') || '' : ''
       const rand1 = $security.randomString(4).toUpperCase()
       const rand2 = $security.randomString(4).toUpperCase()
-      const certCode = 'MUDAR-' + rand1 + '-' + rand2
+      const certCode = legacyCode || 'MUDAR-' + rand1 + '-' + rand2
       const issuedAt = new Date().toISOString()
 
-      // Cria na coleção oficial course_certificates
+      // 1. Cria na coleção oficial course_certificates
       let newCert = null
       try {
         const certCol = $app.findCollectionByNameOrId('course_certificates')
@@ -251,83 +436,197 @@ try {
         newCert.set('score', 100)
         newCert.set('student_name', studentName)
         newCert.set('course_title', courseTitle)
-        newCert.set('track', lessonTrack || 'Geral')
+        newCert.set('instructor_name', instructorName)
+        newCert.set('track', courseCategory)
         newCert.set('duration_hours', courseDuration)
         newCert.set('certificate_type', 'curso')
-        newCert.set('metadata', {
-          origem: deliveryMode === 'auto' ? 'auto_100pct' : 'manual_pending',
-        })
+        newCert.set('metadata', { origem: 'auto_100pct', lessons_count: totalLessons })
         $app.save(newCert)
       } catch (cerr) {
         console.warn('[cert-auto] Falha ao criar course_certificates:', cerr)
       }
-
-      // Espelho legado (compatibilidade com telas antigas)
-      try {
-        const legacyCol = $app.findCollectionByNameOrId('certificates')
-        const legacy = new Record(legacyCol)
-        legacy.set('user', userId)
-        legacy.set('track', courseTitle || lessonTrack || 'Curso')
-        legacy.set('user_name', studentName)
-        legacy.set('student_name', studentName)
-        legacy.set('course_title', courseTitle)
-        legacy.set('course_id', courseId)
-        legacy.set('duration_hours', courseDuration)
-        legacy.set('lessons_count', totalLessons)
-        legacy.set('issued_at', issuedAt)
-        legacy.set('code', certCode)
-        legacy.set('grade_percent', 100)
-        $app.save(legacy)
-      } catch (lerr) {
-        console.warn('[cert-auto] Aviso ao espelhar em certificates:', lerr)
+      if (!newCert) {
+        e.next()
+        return
       }
 
-      // Notificação in-app
+      // 2. Espelho legado (compatibilidade com telas antigas) — não bloqueia
+      if (!legacyCert) {
+        try {
+          const legacyCol = $app.findCollectionByNameOrId('certificates')
+          const legacy = new Record(legacyCol)
+          legacy.set('user', userId)
+          legacy.set('track', courseCategory)
+          legacy.set('user_name', studentName)
+          legacy.set('student_name', studentName)
+          legacy.set('course_title', courseTitle)
+          legacy.set('course_id', courseId)
+          legacy.set('duration_hours', courseDuration)
+          legacy.set('lessons_count', totalLessons)
+          legacy.set('issued_at', issuedAt)
+          legacy.set('code', certCode)
+          legacy.set('grade_percent', 100)
+          $app.save(legacy)
+        } catch (lerr) {
+          console.warn('[cert-auto] Aviso ao espelhar em certificates:', lerr)
+        }
+      }
+
+      // 3. Notificação in-app (sino)
       try {
         const notif = new Record($app.findCollectionByNameOrId('notifications'))
         notif.set('user', userId)
-        notif.set(
-          'title',
-          deliveryMode === 'auto'
-            ? '🎓 Seu certificado de ' + courseTitle + ' está pronto!'
-            : '🏆 Certificado desbloqueado!',
-        )
+        notif.set('title', '🏆 Certificado desbloqueado!')
         notif.set(
           'body',
-          deliveryMode === 'auto'
-            ? 'Parabéns! Você concluiu 100% do curso "' +
-                courseTitle +
-                '". Seu certificado (' +
-                certCode +
-                ') foi enviado para ' +
-                (userEmail || 'seu e-mail') +
-                ' e está em Meus Certificados.'
-            : 'Parabéns! Você concluiu 100% do curso "' +
-                courseTitle +
-                '". Seu certificado (' +
-                certCode +
-                ') aguarda aprovação e envio pelo time.',
+          'Parabéns! Você concluiu 100% do curso "' +
+            courseTitle +
+            '". Seu certificado oficial (' +
+            certCode +
+            ') foi emitido e está disponível em Meus Certificados!',
         )
         notif.set('read', false)
         $app.save(notif)
       } catch (nerr) {
-        console.warn('[cert-auto] Aviso na notificação:', nerr)
+        console.warn('[cert-auto] Aviso na notificação in-app:', nerr)
       }
 
-      // Envio do e-mail (somente se modo auto)
-      if (deliveryMode === 'auto') {
+      // 4. E-mail no padrão Brevo do notification_dispatcher (não bloqueia)
+      try {
+        // Preferências do aluno
+        let emailAllowed = true
         try {
-          $http.send({
-            url: 'http://127.0.0.1:8090/backend/v1/certificates/send-email',
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ certificate_id: newCert ? newCert.id : '' }),
-            timeout: 8,
-          })
-          console.log('[cert-auto] e-mail disparado para', userEmail)
-        } catch (sendErr) {
-          console.warn('[cert-auto] falha no disparo do e-mail (não bloqueia):', sendErr)
+          const prefs = $app.findFirstRecordByFilter(
+            'user_notification_prefs',
+            'user = "' + userId + '"',
+          )
+          if (
+            prefs &&
+            (prefs.getBool('channel_email') === false ||
+              prefs.getBool('notify_certificate_issued') === false)
+          ) {
+            emailAllowed = false
+          }
+        } catch (_) {}
+
+        if (emailAllowed && userEmail) {
+          let emailConfig = null
+          try {
+            const settingRec = $app.findFirstRecordByData(
+              'app_settings',
+              'key',
+              'email_marketing_config',
+            )
+            if (settingRec && settingRec.getString('value_text')) {
+              emailConfig = JSON.parse(settingRec.getString('value_text'))
+            }
+          } catch (_) {}
+          if (!emailConfig) {
+            emailConfig = {
+              provider: 'webhook',
+              apiKey: $os.getenv('BREVO_API_KEY') || '',
+              webhookUrl: $os.getenv('EMAIL_MARKETING_WEBHOOK_URL') || '',
+            }
+          }
+          const provider = (emailConfig.provider || 'webhook').toLowerCase().trim()
+          const apiKey = emailConfig.apiKey || ''
+          const webhookUrl = emailConfig.webhookUrl || ''
+          const siteUrl =
+            ($os.getenv('SITE_URL') || '').trim() || 'https://comunidade.mudarcurso.com.br'
+          const certUrl = siteUrl + '/comunidade/certificados'
+          const subject = '🎓 Seu certificado está pronto: ' + courseTitle
+          const html =
+            '<div style="font-family:sans-serif;padding:20px;color:#1e1b4b;">' +
+            '<h2>Parabéns' +
+            (studentName ? ', ' + studentName : '') +
+            '! 🎉</h2>' +
+            '<p>Você concluiu 100% do curso <strong>' +
+            courseTitle +
+            '</strong>.</p>' +
+            '<p>• Código de verificação: <strong>' +
+            certCode +
+            '</strong></p>' +
+            '<div style="text-align:center;margin:24px 0 10px;"><a href="' +
+            certUrl +
+            '" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#ffffff;font-weight:bold;text-decoration:none;padding:12px 26px;border-radius:9999px;display:inline-block;font-size:14px;">Ver meu certificado</a></div>' +
+            '<p style="font-size:12px;color:#6b7280;">Portal Comunidade MudarCurso</p></div>'
+
+          let emailSent = false
+          let emailError = ''
+          try {
+            if (provider === 'brevo' && apiKey) {
+              const res = $http.send({
+                url: 'https://api.brevo.com/v3/smtp/email',
+                method: 'POST',
+                headers: {
+                  'api-key': apiKey,
+                  'Content-Type': 'application/json',
+                  Accept: 'application/json',
+                },
+                body: JSON.stringify({
+                  sender: { name: 'Comunidade MudarCurso', email: 'contato@mudarcurso.com.br' },
+                  to: [{ email: userEmail, name: studentName }],
+                  subject: subject,
+                  htmlContent: html,
+                }),
+                timeout: 12,
+              })
+              emailSent = res.statusCode >= 200 && res.statusCode < 300
+              if (!emailSent) emailError = 'Brevo retornou status ' + res.statusCode
+            } else if (webhookUrl) {
+              const res = $http.send({
+                url: webhookUrl,
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  event: 'notify_certificate_issued',
+                  title: subject,
+                  message: 'Certificado ' + certCode + ' do curso ' + courseTitle,
+                  contact: { email: userEmail, name: studentName },
+                  portal: 'MudarCurso',
+                  timestamp: new Date().toISOString(),
+                }),
+                timeout: 10,
+              })
+              emailSent = res.statusCode >= 200 && res.statusCode < 400
+              if (!emailSent) emailError = 'Webhook retornou HTTP ' + res.statusCode
+            } else {
+              emailError = 'Provedor de e-mail sem credenciais configuradas'
+            }
+          } catch (eErr) {
+            emailError = String(eErr)
+          }
+
+          if (emailSent) {
+            try {
+              newCert.set('emailed_at', new Date().toISOString())
+              $app.save(newCert)
+            } catch (mErr) {
+              console.warn('[cert-auto] Aviso ao marcar emailed_at:', mErr)
+            }
+            console.log('[cert-auto] e-mail enviado (' + provider + ') para', userEmail)
+          } else {
+            console.warn('[cert-auto] e-mail NÃO enviado:', emailError)
+          }
+
+          // Log em notification_logs
+          try {
+            const logCol = $app.findCollectionByNameOrId('notification_logs')
+            const logRec = new Record(logCol)
+            logRec.set('user', userId)
+            logRec.set('channel', 'email')
+            logRec.set('event_type', 'notify_certificate_issued')
+            logRec.set('status', emailSent ? 'success' : 'failed')
+            logRec.set('title', subject)
+            logRec.set('message', emailSent ? 'Enviado via ' + provider : emailError)
+            logRec.set('metadata', { provider: provider, origem: 'auto_100pct' })
+            $app.save(logRec)
+          } catch (logErr) {
+            console.warn('[cert-auto] Aviso ao gravar notification_logs:', logErr)
+          }
         }
+      } catch (mailBlockErr) {
+        console.warn('[cert-auto] Aviso no bloco de e-mail:', mailBlockErr)
       }
     } catch (err) {
       console.warn('[cert-auto] Erro no hook de conclusão de aula:', err)
@@ -339,22 +638,12 @@ try {
   try {
     onRecordAfterCreateSuccess(onLessonCompleted, 'lesson_progress')
   } catch (regErr) {
-    console.warn('[cert-auto] erro ao registrar hook lesson_progress:', regErr)
+    console.warn('[cert-auto] erro ao registrar hook lesson_progress create:', regErr)
   }
   try {
     onRecordAfterUpdateSuccess(onLessonCompleted, 'lesson_progress')
   } catch (regErr2) {
     console.warn('[cert-auto] erro ao registrar hook lesson_progress update:', regErr2)
-  }
-  try {
-    onRecordAfterCreateSuccess(onLessonCompleted, 'classroom_lesson_progress')
-  } catch (regErr3) {
-    console.warn('[cert-auto] erro ao registrar hook classroom_lesson_progress:', regErr3)
-  }
-  try {
-    onRecordAfterUpdateSuccess(onLessonCompleted, 'classroom_lesson_progress')
-  } catch (regErr4) {
-    console.warn('[cert-auto] erro ao registrar hook classroom_lesson_progress update:', regErr4)
   }
 } catch (hookBindErr) {
   console.warn('[cert-auto] erro ao montar hooks de certificado:', hookBindErr)
