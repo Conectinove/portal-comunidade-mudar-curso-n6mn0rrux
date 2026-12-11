@@ -10,25 +10,21 @@ import {
   Wand2,
   ChevronDown,
   ChevronRight,
+  LayoutTemplate,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { EmptyState } from '@/components/design/PortalPrimitives'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { useAuth } from '@/contexts/AuthContext'
+import { canCreateContent } from '@/lib/embedPermissions'
+import { createClassroomLessonFull } from '@/services/community'
 import type { CourseRecord, ClassroomLessonRecord } from '@/types/community'
+import type { LandingPageRecord } from '@/types/landingPages'
 
 // Editor Avançado de Aula — MESMO motor da Sala de Aula (nada de segundo editor)
 const LessonAdvancedEditorModal = lazyWithRetry(() =>
@@ -37,24 +33,23 @@ const LessonAdvancedEditorModal = lazyWithRetry(() =>
   })),
 )
 
-const FONT_OPTIONS = [
-  'Inter',
-  'Montserrat',
-  'Poppins',
-  'Roboto',
-  'Open Sans',
-  'Lora',
-  'Merriweather',
-  'Playfair Display',
-]
+// Wizard de Configuração do Curso — MESMO da criação (persistência já existente)
+const CourseSetupWizardModal = lazyWithRetry(() =>
+  import('@/components/classroom/CourseSetupWizardModal').then((m) => ({
+    default: m.CourseSetupWizardModal,
+  })),
+)
 
 /**
  * Painel Admin Master em /planos-e-cursos (FRENTE 1):
  * criar novas aulas, editar aulas existentes no Editor Avançado, personalizar a
- * identidade visual do curso (cor/fonte/capa) e conectar conteúdos/landings.
- * Renderizado apenas para admin master — a visão do aluno não muda.
+ * identidade visual do curso pelo wizard e conectar conteúdos/landings.
+ * Renderizado apenas para quem pode criar conteúdo — a visão do aluno não muda.
  */
 export function PlanosECursosAdminPanel() {
+  const { user } = useAuth()
+  const canManageCourses = canCreateContent(user?.role)
+
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [selectedCourseId, setSelectedCourseId] = useState('')
@@ -67,12 +62,11 @@ export function PlanosECursosAdminPanel() {
   const [editorOpen, setEditorOpen] = useState(false)
   const [editorLesson, setEditorLesson] = useState<ClassroomLessonRecord | null>(null)
 
-  // Personalização do curso
-  const [customizeOpen, setCustomizeOpen] = useState(false)
-  const [customAccent, setCustomAccent] = useState('#6366f1')
-  const [customFont, setCustomFont] = useState('Inter')
-  const [customCover, setCustomCover] = useState('')
-  const [isSavingCustom, setIsSavingCustom] = useState(false)
+  // Wizard de configuração do curso (personalização + landing)
+  const [wizardOpen, setWizardOpen] = useState(false)
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
+  const [wizardLanding, setWizardLanding] = useState<LandingPageRecord | null>(null)
+  const [isOpeningWizard, setIsOpeningWizard] = useState(false)
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) || null
 
@@ -122,57 +116,52 @@ export function PlanosECursosAdminPanel() {
     }
   }, [selectedCourseId])
 
-  const openCustomize = (course: CourseRecord) => {
-    setCustomAccent(course.accent_color || '#6366f1')
-    setCustomFont(course.font_family || 'Inter')
-    setCustomCover(course.course_cover || '')
-    setCustomizeOpen(true)
+  // Bloco (c): personalização via wizard — MESMO da criação, com o curso certo
+  const openCustomizeWizard = () => {
+    if (!selectedCourse) return
+    setWizardLanding(null)
+    setWizardStep(1)
+    setWizardOpen(true)
   }
 
-  const handleSaveCustomize = async () => {
+  // Bloco (d): atalho de landing — "Editar no Wizard" abre na etapa 3 com o
+  // rascunho real de landing_pages do curso (sem link morto a partir de /lp/:slug).
+  const handleEditLandingInWizard = async () => {
     if (!selectedCourse) return
-    setIsSavingCustom(true)
+    setIsOpeningWizard(true)
     try {
-      const updated = await pb.collection('courses').update<CourseRecord>(
-        selectedCourse.id,
-        {
-          accent_color: customAccent.trim(),
-          font_family: customFont,
-          course_cover: customCover.trim(),
-        },
-        { requestKey: null },
-      )
-      setCourses((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)))
-      setCustomizeOpen(false)
-      toast.success(`Identidade visual de "${updated.title}" salva no banco.`)
-    } catch (err: any) {
-      console.error('Erro ao salvar identidade visual do curso:', err)
-      toast.error(err?.message || 'Erro ao salvar a identidade visual do curso.')
+      const lp = await pb
+        .collection('landing_pages')
+        .getFirstListItem<LandingPageRecord>(`curso_id = "${selectedCourse.id}"`, {
+          requestKey: null,
+        })
+        .catch(() => null)
+      setWizardLanding(lp)
+      setWizardStep(3)
+      setWizardOpen(true)
     } finally {
-      setIsSavingCustom(false)
+      setIsOpeningWizard(false)
     }
   }
 
+  // Bloco (a): nova aula → cria o registro e abre o Editor Avançado em cima dele
   const handleCreateLesson = async () => {
     if (!selectedCourse) return
     setIsCreatingLesson(true)
     try {
       const nextOrder = lessons.reduce((max, l) => Math.max(max, l.order || 0), 0) + 1
-      const created = await pb.collection('classroom_lessons').create<ClassroomLessonRecord>(
-        {
-          course_id: selectedCourse.id,
-          title: 'Nova aula',
-          description: '',
-          duration_minutes: 15,
-          track: 'Informática',
-          order: nextOrder,
-          published: false,
-          video_url: '',
-          material_url: '',
-          content: '',
-        },
-        { requestKey: null },
-      )
+      const created = await createClassroomLessonFull({
+        course_id: selectedCourse.id,
+        title: 'Nova aula',
+        description: '',
+        duration_minutes: 15,
+        track: 'Informática',
+        order: nextOrder,
+        published: false,
+        video_url: '',
+        material_url: '',
+        content: '',
+      })
       setLessons((prev) => [...prev, created])
       setEditorLesson(created)
       setEditorOpen(true)
@@ -185,9 +174,14 @@ export function PlanosECursosAdminPanel() {
     }
   }
 
+  // Bloco (b): editor avançado salva via updateClassroomLessonFull e devolve o registro
   const handleEditorSaved = (updated: ClassroomLessonRecord) => {
     setLessons((prev) => prev.map((l) => (l.id === updated.id ? { ...l, ...updated } : l)))
   }
+
+  // Guarda de permissão — convenção do portal (canCreateContent, NÃO isAdminMaster).
+  // Todos os hooks acima já rodaram: nada de early-return antes deles.
+  if (!canManageCourses) return null
 
   return (
     <section
@@ -262,10 +256,21 @@ export function PlanosECursosAdminPanel() {
                 size="sm"
                 variant="outline"
                 className="rounded-full font-bold"
-                onClick={() => selectedCourse && openCustomize(selectedCourse)}
+                onClick={openCustomizeWizard}
                 disabled={!selectedCourse}
               >
                 <Palette className="mr-1 h-3.5 w-3.5" /> Personalizar curso
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-full font-bold"
+                onClick={() => void handleEditLandingInWizard()}
+                disabled={isOpeningWizard || !selectedCourse}
+              >
+                <LayoutTemplate className="mr-1 h-3.5 w-3.5" />
+                {isOpeningWizard ? 'Abrindo…' : 'Editar no Wizard'}
               </Button>
               <Button asChild size="sm" variant="outline" className="rounded-full font-bold">
                 <Link to="/comunidade/sala-de-aula">
@@ -275,7 +280,7 @@ export function PlanosECursosAdminPanel() {
               {selectedCourse?.slug && (
                 <Button asChild size="sm" variant="outline" className="rounded-full font-bold">
                   <Link to={`/lp/${selectedCourse.slug}`}>
-                    <ExternalLink className="mr-1 h-3.5 w-3.5" /> Landing
+                    <ExternalLink className="mr-1 h-3.5 w-3.5" /> Ver landing
                   </Link>
                 </Button>
               )}
@@ -349,91 +354,29 @@ export function PlanosECursosAdminPanel() {
         </Suspense>
       )}
 
-      {/* Personalizar identidade visual do curso */}
-      <Dialog open={customizeOpen} onOpenChange={setCustomizeOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Personalizar curso</DialogTitle>
-            <DialogDescription>
-              Cor de destaque, fonte e capa de{' '}
-              {selectedCourse?.title ? `"${selectedCourse.title}"` : 'do curso'} — os mesmos campos
-              do wizard de criação.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-1">
-            <div className="space-y-1.5">
-              <Label htmlFor="pec-cor" className="text-xs font-bold">
-                Cor de destaque
-              </Label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="pec-cor-picker"
-                  type="color"
-                  value={customAccent}
-                  onChange={(ev) => setCustomAccent(ev.target.value)}
-                  className="h-9 w-12 cursor-pointer rounded-md border bg-background p-1"
-                  aria-label="Escolher cor de destaque do curso"
-                />
-                <Input
-                  id="pec-cor"
-                  value={customAccent}
-                  onChange={(ev) => setCustomAccent(ev.target.value)}
-                  className="rounded-full font-mono text-xs"
-                  aria-label="Código da cor de destaque"
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pec-fonte" className="text-xs font-bold">
-                Fonte do curso
-              </Label>
-              <select
-                id="pec-fonte"
-                value={customFont}
-                onChange={(ev) => setCustomFont(ev.target.value)}
-                className="w-full rounded-full border border-input bg-background px-3 py-2 text-sm"
-              >
-                {FONT_OPTIONS.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pec-capa" className="text-xs font-bold">
-                URL da capa
-              </Label>
-              <Input
-                id="pec-capa"
-                type="url"
-                value={customCover}
-                onChange={(ev) => setCustomCover(ev.target.value)}
-                placeholder="https://…"
-                className="rounded-full"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              className="rounded-full font-bold"
-              onClick={() => setCustomizeOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              className="rounded-full font-black"
-              onClick={() => void handleSaveCustomize()}
-              disabled={isSavingCustom}
-            >
-              {isSavingCustom ? 'Salvando…' : 'Salvar'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Wizard de Configuração do Curso — o MESMO da criação, com o curso certo
+          (etapa 1 = identidade/cor/fonte/capa · etapa 3 = landing) */}
+      {wizardOpen && (
+        <Suspense fallback={null}>
+          <CourseSetupWizardModal
+            open={wizardOpen}
+            courseId={selectedCourse?.id}
+            initialCourse={selectedCourse}
+            initialStep={wizardStep}
+            initialLanding={wizardLanding}
+            onClose={() => {
+              setWizardOpen(false)
+              setWizardLanding(null)
+            }}
+            onSaved={(updatedCourse) => {
+              setCourses((prev) =>
+                prev.map((c) => (c.id === updatedCourse.id ? { ...c, ...updatedCourse } : c)),
+              )
+              toast.success(`Curso "${updatedCourse.title}" atualizado pelo wizard.`)
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   )
 }

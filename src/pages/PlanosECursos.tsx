@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Crown,
@@ -28,6 +28,16 @@ import { FeedContentTypeFilter } from '@/components/feed/FeedContentTypeFilter'
 import { WishlistButton } from '@/components/course/WishlistButton'
 import { usePublicCourseReviews, getCourseRatingDisplay } from '@/services/publicCourseReviews'
 import { RatingBadge } from '@/components/ratings/RatingStars'
+import { canCreateContent } from '@/lib/embedPermissions'
+import { useAuth } from '@/contexts/AuthContext'
+import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
+
+// Painel Admin Master — mesmo motor de edição da Sala de Aula (carregamento lazy).
+const PlanosECursosAdminPanel = lazy(() =>
+  import('@/components/classroom/PlanosECursosAdminPanel').then((m) => ({
+    default: m.PlanosECursosAdminPanel,
+  })),
+)
 
 /**
  * Página "Planos e Cursos": plano Premium (R$ 29,90/mês — valor definido pelo usuário,
@@ -36,6 +46,11 @@ import { RatingBadge } from '@/components/ratings/RatingStars'
 export default function PlanosECursos() {
   const [courses, setCourses] = useState<CourseRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const { user } = useAuth()
+  // Convenção do portal (CentralPostAdvancedEditor): quem pode criar conteúdo
+  // vê a Edição Avançada — admin, admin_master, professor, aluno_premium, creator.
+  // useMemo ANTES de qualquer retorno antecipado (sem hooks condicionais).
+  const isAdminContentCreator = useMemo(() => canCreateContent(user?.role), [user?.role])
   // Nota média por curso — MESMA fonte da página /avaliacoes (course_reviews agregado).
   const { ratingsByCourse } = usePublicCourseReviews()
   const {
