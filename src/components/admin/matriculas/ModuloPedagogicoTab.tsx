@@ -49,6 +49,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
+import { AdminCertificadosDashboardTab } from '@/components/admin/AdminCertificadosDashboardTab'
 import pb from '@/lib/pocketbase/client'
 import { GestaoModuleSkeleton } from '@/components/admin/GestaoModuleSkeleton'
 import type {
@@ -1272,8 +1273,14 @@ export function ModuloPedagogicoIntegrado({
             </button>
           </div>
 
-          {/* Busca "Buscar aluno ou curso..." + Filtro "Todos os Cursos" */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+          {subTabTela2 === 'certificados' && <AdminCertificadosDashboardTab />}
+
+          {/* Busca "Buscar aluno ou curso..." + Filtro "Todos os Cursos" (somente fora de Certificados) */}
+          <div
+            className="flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4"
+            style={{ display: subTabTela2 === 'certificados' ? 'none' : undefined }}
+            hidden={subTabTela2 === 'certificados'}
+          >
             <div className="relative flex-1">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
