@@ -20,12 +20,7 @@ interface Props {
   ctaText: string
 }
 
-export default function LandingCheckoutSection({
-  landingSlug,
-  accentColor,
-  priceDisplay,
-  ctaText,
-}: Props) {
+export function LandingCheckoutSection({ landingSlug, accentColor, priceDisplay, ctaText }: Props) {
   const [step, setStep] = useState<CheckoutStep>('form')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
