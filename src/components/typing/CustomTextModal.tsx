@@ -51,6 +51,14 @@ interface CustomTextModalProps {
 const MIN_CHARS = CUSTOM_TEXT_MIN_CHARS
 const MAX_CHARS = CUSTOM_TEXT_MAX_CHARS
 
+/** Busca sem diferenciar maiúsculas nem acentos: "Comunicacao" acha "Comunicação". */
+function normalize(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
 export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextModalProps) {
   const [title, setTitle] = useState('')
   const [text, setText] = useState('')
@@ -105,11 +113,11 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     [savedTexts, ownUserId],
   )
 
-  // Busca pelo nome do texto (cliente-side)
+  // Busca pelo nome do texto (cliente-side), sem diferenciar maiúsculas nem acentos
   const filteredMyTexts = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    const q = normalize(search.trim())
     if (!q) return myTexts
-    return myTexts.filter((t) => t.title.toLowerCase().includes(q))
+    return myTexts.filter((t) => normalize(t.title).includes(q))
   }, [myTexts, search])
 
   const chars = text.trim().length
