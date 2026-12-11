@@ -1,9 +1,9 @@
 // Texto personalizado do Typing Lab: o aluno cola ou escreve um texto próprio
 // para treinar de imediato, e pode SALVÁ-LO com um nome para reutilizar depois
-// (coleção custom_typing_texts no PocketBase, restrita ao dono). Segue o mesmo
-// padrão do ImportContentModal (Dialog + destinos de treino).
-import { useCallback, useEffect, useState } from 'react'
-import { PenLine, Loader2, Keyboard, Save, Trash2, Library, FileText } from 'lucide-react'
+// (coleção custom_typing_texts no PocketBase). Migração 1775000503 adicionou o
+// compartilhamento com a turma. Segue o mesmo padrão do ImportContentModal.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { PenLine, Loader2, Keyboard, Save, Library, FileText, Search, X, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -17,18 +17,24 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { EmptyState } from '@/components/design/PortalPrimitives'
-import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { SavedTextRow } from './SavedTextRow'
 import {
   listCustomTypingTexts,
   saveCustomTypingText,
+  updateCustomTypingText,
   deleteCustomTypingText,
-  countCustomTypingTexts,
+  setCustomTypingTextShare,
+  listShareableClasses,
+  fetchCustomTextStatsBatch,
   CUSTOM_TEXT_MAX_CHARS,
   CUSTOM_TEXT_MAX_COUNT,
   CUSTOM_TEXT_MIN_CHARS,
   type CustomTypingText,
+  type CustomTextStats,
+  type ShareableClass,
 } from '@/services/customTypingTexts'
+import pb from '@/lib/pocketbase/client'
 
 export interface CustomTextPayload {
   title: string
@@ -52,23 +58,69 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
   const [loadingSaved, setLoadingSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  // Busca dentro de "Meus textos salvos" (cliente-side)
+  const [search, setSearch] = useState('')
+  // Editor de texto salvo: id do registro sendo editado (null = novo)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  // Compartilhamento com a turma
+  const [shareClasses, setShareClasses] = useState<ShareableClass[]>([])
+  const [sharingId, setSharingId] = useState<string | null>(null)
+  // Estatísticas de treino por título de texto
+  const [statsByTitle, setStatsByTitle] = useState<Record<string, CustomTextStats>>({})
+  const [ownUserId, setOwnUserId] = useState<string | undefined>(pb.authStore.record?.id)
 
   const refreshSaved = useCallback(async () => {
     setLoadingSaved(true)
     const list = await listCustomTypingTexts()
     setSavedTexts(list)
     setLoadingSaved(false)
+    setOwnUserId(pb.authStore.record?.id)
+
+    // Estatísticas das sessões reais (typing_sessions.licao = título do texto)
+    const stats = await fetchCustomTextStatsBatch(list.map((t) => t.title))
+    setStatsByTitle(stats)
   }, [])
 
-  // Abriu o modal → carrega os textos salvos do usuário logado.
+  // Abriu o modal → carrega os textos salvos + turmas compartilháveis.
   useEffect(() => {
     if (!open) return
     void refreshSaved()
+    void listShareableClasses().then(setShareClasses)
   }, [open, refreshSaved])
+
+  // Fechou o modal → limpa busca e modo edição.
+  useEffect(() => {
+    if (!open) {
+      setSearch('')
+      setEditingId(null)
+    }
+  }, [open])
+
+  const myTexts = useMemo(
+    () => savedTexts.filter((t) => t.userId === ownUserId),
+    [savedTexts, ownUserId],
+  )
+  const sharedWithMe = useMemo(
+    () => savedTexts.filter((t) => t.userId !== ownUserId),
+    [savedTexts, ownUserId],
+  )
+
+  // Busca pelo nome do texto (cliente-side)
+  const filteredMyTexts = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return myTexts
+    return myTexts.filter((t) => t.title.toLowerCase().includes(q))
+  }, [myTexts, search])
 
   const chars = text.trim().length
   const canApply = chars >= MIN_CHARS && chars <= MAX_CHARS
-  const atLimit = savedTexts.length >= CUSTOM_TEXT_MAX_COUNT
+  const atLimit = myTexts.length >= CUSTOM_TEXT_MAX_COUNT
+
+  const resetComposer = () => {
+    setTitle('')
+    setText('')
+    setEditingId(null)
+  }
 
   const handleApply = () => {
     const finalText = text.trim()
@@ -78,8 +130,7 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     }
     onApplyText({ title: title.trim() || 'Texto personalizado', text: finalText })
     onOpenChange(false)
-    setTitle('')
-    setText('')
+    resetComposer()
   }
 
   const handleSave = async () => {
@@ -89,21 +140,32 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
       return
     }
     setSaving(true)
-    const res = await saveCustomTypingText(title, finalText)
+    const res = editingId
+      ? await updateCustomTypingText(editingId, title, finalText)
+      : await saveCustomTypingText(title, finalText)
     setSaving(false)
     if (!res.ok) {
       toast.error(res.error ?? 'Não foi possível salvar o texto.')
       return
     }
-    toast.success('Texto salvo! Ele aparece na lista "Meus textos salvos".')
+    toast.success(
+      editingId ? 'Alterações salvas!' : 'Texto salvo! Ele aparece na lista "Meus textos salvos".',
+    )
+    resetComposer()
     await refreshSaved()
+  }
+
+  const handleStartEdit = (item: CustomTypingText) => {
+    setEditingId(item.id)
+    setTitle(item.title)
+    setText(item.content)
+    document.getElementById('custom-text-title')?.focus()
   }
 
   const handleApplySaved = (item: CustomTypingText) => {
     onApplyText({ title: item.title, text: item.content })
     onOpenChange(false)
-    setTitle('')
-    setText('')
+    resetComposer()
   }
 
   const handleDelete = async (item: CustomTypingText) => {
@@ -114,7 +176,20 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
       toast.error('Não foi possível excluir o texto. Tente novamente.')
       return
     }
+    if (editingId === item.id) setEditingId(null)
     toast.success('Texto excluído.')
+    await refreshSaved()
+  }
+
+  const handleShare = async (item: CustomTypingText, classId: string | null) => {
+    setSharingId(item.id)
+    const ok = await setCustomTypingTextShare(item.id, classId)
+    setSharingId(null)
+    if (!ok) {
+      toast.error('Não foi possível atualizar o compartilhamento. Tente novamente.')
+      return
+    }
+    toast.success(classId ? 'Texto compartilhado com a turma!' : 'Compartilhamento removido.')
     await refreshSaved()
   }
 
@@ -134,7 +209,9 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
 
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="custom-text-title">Nome do treino</Label>
+            <Label htmlFor="custom-text-title">
+              {editingId ? 'Editando texto salvo — nome do treino' : 'Nome do treino'}
+            </Label>
             <Input
               id="custom-text-title"
               value={title}
@@ -175,24 +252,39 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
           </div>
         </div>
 
-        <DialogFooter className="gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            className="min-h-[44px] rounded-xl text-xs font-bold"
-          >
-            Cancelar
-          </Button>
+        <DialogFooter className="gap-2 flex-wrap">
+          {editingId ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={resetComposer}
+              className="min-h-[44px] rounded-xl text-xs font-bold"
+            >
+              Cancelar edição
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="min-h-[44px] rounded-xl text-xs font-bold"
+            >
+              Fechar
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
             onClick={handleSave}
-            disabled={!canApply || saving || atLimit}
+            disabled={!canApply || saving || (atLimit && !editingId)}
             className="min-h-[44px] rounded-xl text-xs font-bold gap-1.5"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {atLimit ? 'Limite de salvos atingido' : 'Salvar texto'}
+            {editingId
+              ? 'Salvar alterações'
+              : atLimit
+                ? 'Limite de salvos atingido'
+                : 'Salvar texto'}
           </Button>
           <Button
             type="button"
@@ -209,7 +301,7 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
           </Button>
         </DialogFooter>
 
-        {/* Meus textos salvos: aplicar com um clique ou excluir */}
+        {/* Meus textos salvos + textos da turma (compartilhados por outra pessoa) */}
         <div className="space-y-2 border-t pt-3">
           <div className="flex items-center gap-2">
             <Library className="w-4 h-4 text-violet-600" />
@@ -217,61 +309,107 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
               Meus textos salvos
             </h3>
             <span className="text-[11px] font-bold text-neutral-500">
-              {savedTexts.length}/{CUSTOM_TEXT_MAX_COUNT}
+              {myTexts.length}/{CUSTOM_TEXT_MAX_COUNT}
             </span>
           </div>
 
+          {/* Busca pelo nome do texto (cliente-side) */}
+          {myTexts.length > 0 && (
+            <div className="relative">
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-400"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar meus textos salvos pelo nome..."
+                aria-label="Buscar meus textos salvos"
+                className="min-h-[40px] rounded-xl pl-9 pr-8 text-xs"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Limpar busca"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
           {loadingSaved ? (
             <SkeletonCardRows rows={2} />
-          ) : savedTexts.length === 0 ? (
+          ) : myTexts.length === 0 ? (
             <EmptyState
               icon={<FileText className="w-6 h-6 text-violet-400" />}
               title="Nenhum texto salvo ainda"
               description={`Escreva um texto acima e clique em "Salvar texto" para guardá-lo (limite de ${MAX_CHARS.toLocaleString('pt-BR')} caracteres por texto).`}
             />
+          ) : filteredMyTexts.length === 0 ? (
+            <p className="text-[11px] font-bold text-neutral-500 px-1 py-2">
+              Nenhum texto salvo com esse nome.{' '}
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="text-violet-600 dark:text-violet-400 underline"
+              >
+                Limpar busca
+              </button>
+            </p>
           ) : (
             <ul className="space-y-2 max-h-52 overflow-y-auto" aria-label="Meus textos salvos">
-              {savedTexts.map((item) => (
-                <li
+              {filteredMyTexts.map((item) => (
+                <SavedTextRow
                   key={item.id}
-                  className="flex items-center gap-2 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-black text-neutral-900 dark:text-neutral-100 truncate">
-                      {item.title}
-                    </p>
-                    <p className="text-[11px] text-neutral-500 truncate">
-                      {item.content.length.toLocaleString('pt-BR')} caracteres ·{' '}
-                      {new Date(item.created).toLocaleDateString('pt-BR')}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => handleApplySaved(item)}
-                    className="min-h-[36px] rounded-lg text-[11px] font-bold gap-1 bg-violet-600 hover:bg-violet-700 text-white"
-                  >
-                    <Keyboard className="w-3.5 h-3.5" />
-                    Treinar
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleDelete(item)}
-                    disabled={deletingId === item.id}
-                    aria-label={`Excluir texto salvo ${item.title}`}
-                    className="min-h-[36px] rounded-lg text-[11px] font-bold text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950"
-                  >
-                    {deletingId === item.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-3.5 h-3.5" />
-                    )}
-                  </Button>
-                </li>
+                  item={item}
+                  isMine
+                  stats={statsByTitle[item.title]}
+                  shareClasses={shareClasses}
+                  sharingId={sharingId}
+                  deletingId={deletingId}
+                  onApply={handleApplySaved}
+                  onEdit={handleStartEdit}
+                  onDelete={handleDelete}
+                  onShare={handleShare}
+                />
               ))}
             </ul>
+          )}
+
+          {/* Textos da turma: treinar apenas — sem editar/excluir/compartilhar */}
+          {sharedWithMe.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-violet-600" />
+                <h4 className="text-xs font-black text-neutral-900 dark:text-neutral-100">
+                  Textos da turma
+                </h4>
+                <span className="text-[11px] font-bold text-neutral-500">
+                  {sharedWithMe.length}
+                </span>
+              </div>
+              <ul className="space-y-2 max-h-40 overflow-y-auto" aria-label="Textos da turma">
+                {sharedWithMe.map((item) => (
+                  <SavedTextRow
+                    key={item.id}
+                    item={item}
+                    isMine={false}
+                    stats={statsByTitle[item.title]}
+                    shareClasses={[]}
+                    sharingId={null}
+                    deletingId={null}
+                    onApply={handleApplySaved}
+                    onEdit={() => {}}
+                    onDelete={() => {}}
+                    onShare={() => {}}
+                  />
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       </DialogContent>
