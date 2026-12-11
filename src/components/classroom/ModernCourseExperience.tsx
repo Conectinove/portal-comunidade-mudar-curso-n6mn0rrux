@@ -305,12 +305,12 @@ export function ModernCourseExperience({
   }
 
   // Agrupamento de aulas por módulo: prioriza vinculação real por module_id;
-  // para módulos legados sem module_id, usa mapeamento posicional sobre as aulas legadas
-  // É 100% resiliente a duplicatas de ID ou título
+  // para módulos legados sem module_id, usa fatiamento posicional sobre o pool RESTANTE
+  // (nunca reaproveita aulas já vinculadas a outro módulo) e anexa sobras ao último módulo,
+  // garantindo que TODA aula publicada do curso apareça no cronograma.
   const moduleLessonsMap = useMemo(() => {
     const map = new Map<number, ClassroomLessonRecord[]>()
 
-    // Função auxiliar para desduplicar lista de aulas por ID e por Título canônico
     const deduplicateLessons = (list: ClassroomLessonRecord[]) => {
       const seenIds = new Set<string>()
       const result: ClassroomLessonRecord[] = []
@@ -330,29 +330,43 @@ export function ModernCourseExperience({
       ),
     )
 
+    // 1ª passada: aulas explicitamente vinculadas pelo ID do módulo
+    const assignedIds = new Set<string>()
     sortedModules.forEach((m) => {
-      // 1. Aulas explicitamente vinculadas pelo ID do módulo
       const directLessons = deduplicateLessons(
-        availableLessons.filter((l) => (l as any).module_id === m.id),
+        availableLessons.filter((l) => (l as any).module_id === m.id && !assignedIds.has(l.id)),
       )
-
+      directLessons.forEach((l) => assignedIds.add(l.id))
       if (directLessons.length > 0) {
         map.set(m.order, directLessons)
-        return
       }
-
-      // 2. Fallback de fatiamento sequencial para módulos sem module_id estrito
-      let modLessons: ClassroomLessonRecord[] = []
-      if (m.order <= 10) {
-        const sliceStart = (m.order - 1) * 3
-        modLessons = availableLessons.slice(sliceStart, sliceStart + 3)
-      } else {
-        const sliceStart = (m.order - 1) * 3
-        modLessons = availableLessons.slice(sliceStart, sliceStart + 3)
-      }
-
-      map.set(m.order, deduplicateLessons(modLessons))
     })
+
+    // 2ª passada: módulos sem vínculo direto recebem fatias do pool restante (herança posicional)
+    const pool = availableLessons.filter((l) => !assignedIds.has(l.id))
+    let cursor = 0
+    sortedModules.forEach((m) => {
+      if (map.has(m.order)) return
+      const slice = pool.slice(cursor, cursor + 3)
+      cursor += slice.length
+      if (slice.length > 0) {
+        map.set(m.order, deduplicateLessons(slice))
+      }
+    })
+
+    // 3ª passada: aulas remanescentes (fora do fatiamento ou de módulo rascunho/inexistente)
+    // são anexadas ao último módulo visível — nenhuma aula do curso some do cronograma
+    if (sortedModules.length > 0) {
+      const rest = pool.slice(cursor)
+      if (rest.length > 0) {
+        const lastKey = sortedModules[sortedModules.length - 1].order
+        map.set(lastKey, deduplicateLessons([...(map.get(lastKey) || []), ...rest]))
+      }
+    } else if (availableLessons.length > 0) {
+      // Sem módulos cadastrados: todas as aulas ficam acessíveis na lista plana
+      map.set(0, availableLessons)
+    }
+
     return map
   }, [sortedModules, lessons])
 

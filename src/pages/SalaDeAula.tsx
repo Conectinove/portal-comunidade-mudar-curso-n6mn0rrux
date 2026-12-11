@@ -465,13 +465,14 @@ export default function SalaDeAula() {
     return allCourses.find((c) => c.id === selectedCourseId) || allCourses[0] || null
   }, [allCourses, selectedCourseId])
 
-  // Aulas do curso selecionado (se filtradas por curso, caso contrário fallback nas gerais)
+  // Aulas do curso selecionado. NUNCA vaza aulas de outro curso: se o filtro não
+  // encontra nada (aulas legadas sem course_id), devolve vazio e a UI mostra estado
+  // vazio tratado, em vez de mostrar o acervo completo misturado.
   const activeCourseLessons = useMemo(() => {
-    if (!selectedCourseId) return lessons
-    const filtered = lessons.filter(
+    if (!selectedCourseId) return []
+    return lessons.filter(
       (l) => l.course_id === selectedCourseId || (l as any).course === selectedCourseId,
     )
-    return filtered.length > 0 ? filtered : lessons
   }, [lessons, selectedCourseId])
 
   // Troca de curso selecionado na interface
