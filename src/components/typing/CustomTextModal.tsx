@@ -14,6 +14,7 @@ import {
   X,
   Users,
   FileDown,
+  CopyPlus,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -82,6 +83,8 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
   const [search, setSearch] = useState('')
   // Editor de texto salvo: id do registro sendo editado (null = novo)
   const [editingId, setEditingId] = useState<string | null>(null)
+  // Nome original do texto em edição (para avisar quando as stats não migram)
+  const [editingOriginalTitle, setEditingOriginalTitle] = useState('')
   // Compartilhamento com a turma
   const [shareClasses, setShareClasses] = useState<ShareableClass[]>([])
   const [sharingId, setSharingId] = useState<string | null>(null)
@@ -140,6 +143,7 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     setTitle('')
     setText('')
     setEditingId(null)
+    setEditingOriginalTitle('')
   }
 
   const handleApply = () => {
@@ -169,14 +173,40 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
       return
     }
     toast.success(
-      editingId ? 'Alterações salvas!' : 'Texto salvo! Ele aparece na lista "Meus textos salvos".',
+      editingId
+        ? title.trim() && title.trim() !== editingOriginalTitle
+          ? 'Alterações salvas! Os treinos já feitos continuam no histórico do nome antigo — o nome novo começa do zero.'
+          : 'Alterações salvas!'
+        : 'Texto salvo! Ele aparece na lista "Meus textos salvos".',
     )
+    resetComposer()
+    await refreshSaved()
+  }
+
+  // "Salvar como novo" no modo edição: cria um registro NOVO com o conteúdo
+  // atual e mantém o original intacto — o histórico de treinos do original
+  // (agregado por título) continua todo lá.
+  const handleSaveAsNew = async () => {
+    const finalText = text.trim()
+    if (finalText.length < MIN_CHARS) {
+      toast.error(`Escreva ou cole um texto com pelo menos ${MIN_CHARS} caracteres.`)
+      return
+    }
+    setSaving(true)
+    const res = await saveCustomTypingText(title, finalText)
+    setSaving(false)
+    if (!res.ok) {
+      toast.error(res.error ?? 'Não foi possível salvar o texto.')
+      return
+    }
+    toast.success('Novo texto salvo! O original continua na lista, com o histórico dele.')
     resetComposer()
     await refreshSaved()
   }
 
   const handleStartEdit = (item: CustomTypingText) => {
     setEditingId(item.id)
+    setEditingOriginalTitle(item.title)
     setTitle(item.title)
     setText(item.content)
     document.getElementById('custom-text-title')?.focus()
@@ -261,6 +291,13 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
               autoComplete="off"
               maxLength={80}
             />
+            {editingId && (
+              <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                As estatísticas (treinos, WPM, precisão) ficam ligadas ao NOME: se você mudar o
+                nome, o nome novo começa do zero e o histórico fica no nome antigo. Para manter o
+                histórico intacto, use "Salvar como novo".
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="custom-text-body">Seu texto</Label>
@@ -316,16 +353,31 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
             type="button"
             variant="outline"
             onClick={handleSave}
-            disabled={!canApply || saving || (atLimit && !editingId)}
+            disabled={!canApply || saving}
             className="min-h-[44px] rounded-xl text-xs font-bold gap-1.5"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {editingId
-              ? 'Salvar alterações'
-              : atLimit
-                ? 'Limite de salvos atingido'
-                : 'Salvar texto'}
+            {editingId ? 'Salvar alterações' : 'Salvar texto'}
           </Button>
+          {editingId && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleSaveAsNew}
+              disabled={!canApply || saving || atLimit}
+              aria-label="Salvar como um novo texto (mantém o original e o histórico dele)"
+              className="min-h-[44px] rounded-xl text-xs font-bold gap-1.5 text-violet-600 border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:border-violet-900 dark:hover:bg-violet-950"
+            >
+              <CopyPlus className="w-4 h-4" />
+              Salvar como novo
+            </Button>
+          )}
+          {!editingId && atLimit && (
+            <p className="text-[11px] font-bold text-red-600 dark:text-red-400 w-full">
+              Limite de {CUSTOM_TEXT_MAX_COUNT} textos salvos atingido — exclua um para salvar
+              outro.
+            </p>
+          )}
           <Button
             type="button"
             onClick={handleApply}
