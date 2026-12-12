@@ -26,7 +26,8 @@ export interface MagicAuthorBrainExperienceProps {
   lessons?: ClassroomLessonRecord[]
   modules?: CourseModuleRecord[]
   onOpenLegacyEditor?: () => void
-  onSaveLessonToCourse?: (title: string, htmlContent: string) => void
+  /** lessonId presente quando o item do Segundo Cérebro corresponde a uma aula real (lesson-<id>) */
+  onSaveLessonToCourse?: (title: string, htmlContent: string, lessonId?: string) => void
   /** Gate do MagicAuthor: só quem pode criar conteúdo conversa/salva aulas pelo agente */
   canCreateContent?: boolean
   /** Contexto do curso/trilha repassado ao prompt do agente */
@@ -248,7 +249,7 @@ export function MagicAuthorBrainExperience({
     setActiveItem(updated)
 
     if (onSaveLessonToCourse) {
-      onSaveLessonToCourse(title, htmlContent)
+      onSaveLessonToCourse(title, htmlContent, activeItem?.lessonId)
     }
   }
 
