@@ -3,6 +3,7 @@
 // Migração 1775000502 criou a coleção (dono-only); 1775000503 adicionou
 // compartilhamento com a turma (campo shared_with_class → course_classes) e
 // regras de leitura ampliadas (dono ou aluno matriculado na turma).
+// 1775000504 adicionou o campo category (texto opcional) para organizar a lista.
 import pb from '@/lib/pocketbase/client'
 
 export interface CustomTypingText {
@@ -11,6 +12,8 @@ export interface CustomTypingText {
   userId: string
   title: string
   content: string
+  /** Categoria livre (até 40 chars) definida pelo usuário; vazia = sem categoria. */
+  category?: string
   /** Id da turma (course_classes) com a qual o texto foi compartilhado, se houver. */
   sharedWithClassId?: string
   /** Nome da turma resolvido via expand de shared_with_class. */
@@ -37,6 +40,7 @@ function mapItem(item: any): CustomTypingText {
     userId: item.user,
     title: item.title ?? 'Texto personalizado',
     content: item.content ?? '',
+    category: (item.category || '').trim() || undefined,
     sharedWithClassId: item.shared_with_class || undefined,
     sharedWithClassName: item.expand?.shared_with_class?.name || undefined,
     created: item.created,
@@ -113,6 +117,7 @@ export async function countCustomTypingTexts(): Promise<number> {
 export async function saveCustomTypingText(
   title: string,
   content: string,
+  category?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const userId = pb.authStore.record?.id
   if (!userId) return { ok: false, error: 'Faça login para salvar textos personalizados.' }
@@ -144,6 +149,7 @@ export async function saveCustomTypingText(
         user: userId,
         title: (title.trim() || 'Texto personalizado').slice(0, 80),
         content: trimmed,
+        category: (category ?? '').trim().slice(0, 40),
       },
       { requestKey: null },
     )
@@ -155,13 +161,14 @@ export async function saveCustomTypingText(
 }
 
 /**
- * Atualiza um texto salvo do próprio usuário (editor): troca nome e/ou
- * conteúdo por cima do MESMO registro — nada de duplicar.
+ * Atualiza um texto salvo do próprio usuário (editor): troca nome, categoria
+ * e/ou conteúdo por cima do MESMO registro — nada de duplicar.
  */
 export async function updateCustomTypingText(
   id: string,
   title: string,
   content: string,
+  category?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const userId = pb.authStore.record?.id
   if (!userId) return { ok: false, error: 'Faça login para editar seus textos.' }
@@ -190,6 +197,7 @@ export async function updateCustomTypingText(
       {
         title: (title.trim() || 'Texto personalizado').slice(0, 80),
         content: trimmed,
+        category: (category ?? '').trim().slice(0, 40),
       },
       { requestKey: null },
     )

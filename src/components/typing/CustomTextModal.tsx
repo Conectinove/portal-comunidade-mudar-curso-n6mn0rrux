@@ -1,8 +1,9 @@
-// Texto personalizado do Typing Lab: o aluno cola, ESCREVE ou IMPORTA DE ARQUIVO
-// (.txt, .md, .docx, .pdf, .html, .json) um texto próprio para treinar de
-// imediato, e pode SALVÁ-LO com um nome para reutilizar depois (coleção
-// custom_typing_texts no PocketBase). Migração 1775000503 adicionou o
-// compartilhamento com a turma. Segue o mesmo padrão do ImportContentModal.
+// Texto personalizado do Typing Lab: o aluno cola, ESCREVE ou IMPORTA — de
+// ARQUIVO (.txt, .md, .docx, .pdf, .html, .json) ou de URL (rota server-side
+// /backend/v1/typing/fetch-url, que contorna o CORS) — um texto próprio para
+// treinar de imediato, e pode SALVÁ-LO com um nome e uma CATEGORIA para
+// reutilizar depois (coleção custom_typing_texts no PocketBase; 1775000503
+// adicionou compartilhamento com a turma; 1775000504, o campo category).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   PenLine,
@@ -17,6 +18,9 @@ import {
   FileDown,
   CopyPlus,
   Upload,
+  Link2,
+  Braces,
+  Tag,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -51,6 +55,8 @@ import {
 import pb from '@/lib/pocketbase/client'
 import { downloadCustomTextStatsPdf } from '@/lib/customTextStatsPdf'
 import { extractDocumentText, MAX_FILE_SIZE_BYTES } from '@/lib/documentTextExtractor'
+import { downloadCustomTextsJson } from '@/lib/customTextsJsonExport'
+import { fetchTypingTextFromUrl } from '@/services/typingUrlImport'
 
 export interface CustomTextPayload {
   title: string
@@ -84,6 +90,8 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
   const [deletingId, setDeletingId] = useState<string | null>(null)
   // Busca dentro de "Meus textos salvos" (cliente-side)
   const [search, setSearch] = useState('')
+  // Filtro por categoria (chips); '' = todas
+  const [categoryFilter, setCategoryFilter] = useState('')
   // Editor de texto salvo: id do registro sendo editado (null = novo)
   const [editingId, setEditingId] = useState<string | null>(null)
   // Nome original do texto em edição (para avisar quando as stats não migram)
@@ -97,6 +105,12 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
   // Importação de arquivo (.txt, .md, .docx, .pdf, .html, .json) para o campo de texto
   const [importing, setImporting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  // Importação de URL (server-side, contorna CORS)
+  const [urlValue, setUrlValue] = useState('')
+  const [importingUrl, setImportingUrl] = useState(false)
+  const [urlError, setUrlError] = useState('')
+  // Categoria do texto sendo composto/editado
+  const [category, setCategory] = useState('')
 
   const refreshSaved = useCallback(async () => {
     setLoadingSaved(true)
@@ -117,10 +131,11 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     void listShareableClasses().then(setShareClasses)
   }, [open, refreshSaved])
 
-  // Fechou o modal → limpa busca e modo edição.
+  // Fechou o modal → limpa busca, filtro de categoria e modo edição.
   useEffect(() => {
     if (!open) {
       setSearch('')
+      setCategoryFilter('')
       setEditingId(null)
     }
   }, [open])
@@ -134,12 +149,34 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     [savedTexts, ownUserId],
   )
 
-  // Busca pelo nome do texto (cliente-side), sem diferenciar maiúsculas nem acentos
+  // Categorias livres que o usuário já usou (datalist no seletor ao salvar/editar).
+  const categorySuggestions = useMemo(() => {
+    const set = new Set<string>()
+    for (const t of myTexts) {
+      const c = (t.category ?? '').trim()
+      if (c) set.add(c)
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  }, [myTexts])
+
+  // Categorias para os chips de filtro (as mesmas sugestões do datalist).
+  const availableCategoriesForFilter = categorySuggestions
+
+  // Busca pelo nome (cliente-side, sem maiúsculas nem acentos) combinada com o
+  // filtro de categoria ativo (chips) — a MESMA lista que PDF e JSON exportam.
   const filteredMyTexts = useMemo(() => {
     const q = normalize(search.trim())
-    if (!q) return myTexts
-    return myTexts.filter((t) => normalize(t.title).includes(q))
-  }, [myTexts, search])
+    const cat = categoryFilter.trim()
+    return myTexts.filter((t) => {
+      if (cat === '__sem__') {
+        if ((t.category ?? '').trim()) return false
+      } else if (cat && (t.category ?? '').trim() !== cat) {
+        return false
+      }
+      if (q && !normalize(t.title).includes(q)) return false
+      return true
+    })
+  }, [myTexts, search, categoryFilter])
 
   const chars = text.trim().length
   const canApply = chars >= MIN_CHARS && chars <= MAX_CHARS
@@ -148,6 +185,7 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
   const resetComposer = () => {
     setTitle('')
     setText('')
+    setCategory('')
     setEditingId(null)
     setEditingOriginalTitle('')
   }
@@ -171,8 +209,8 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     }
     setSaving(true)
     const res = editingId
-      ? await updateCustomTypingText(editingId, title, finalText)
-      : await saveCustomTypingText(title, finalText)
+      ? await updateCustomTypingText(editingId, title, finalText, category)
+      : await saveCustomTypingText(title, finalText, category)
     setSaving(false)
     if (!res.ok) {
       toast.error(res.error ?? 'Não foi possível salvar o texto.')
@@ -199,7 +237,7 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
       return
     }
     setSaving(true)
-    const res = await saveCustomTypingText(title, finalText)
+    const res = await saveCustomTypingText(title, finalText, category)
     setSaving(false)
     if (!res.ok) {
       toast.error(res.error ?? 'Não foi possível salvar o texto.')
@@ -215,6 +253,7 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     setEditingOriginalTitle(item.title)
     setTitle(item.title)
     setText(item.content)
+    setCategory(item.category ?? '')
     document.getElementById('custom-text-title')?.focus()
   }
 
@@ -297,9 +336,42 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     }
   }
 
+  // Importa o texto de uma URL (rota server-side /backend/v1/typing/fetch-url,
+  // que contorna o CORS do navegador). O texto cai no campo e segue pelos
+  // caminhos já existentes (treinar, salvar, editar), com o MESMO teto de
+  // 10.000 caracteres: acima disso a rota corta e avisa — nunca erro bruto.
+  const handleImportUrl = async () => {
+    const url = urlValue.trim()
+    if (!url) {
+      setUrlError('Cole a URL da página primeiro.')
+      return
+    }
+    setImportingUrl(true)
+    setUrlError('')
+    try {
+      const res = await fetchTypingTextFromUrl(url)
+      setText(res.text)
+      if (!title.trim() && res.title) setTitle(res.title.slice(0, 80))
+      if (res.truncated) {
+        toast.warning(
+          `A página tem ${res.totalLength.toLocaleString('pt-BR')} caracteres — apenas os ${MAX_CHARS.toLocaleString('pt-BR')} primeiros foram importados (limite do lab).`,
+        )
+      } else {
+        toast.success(
+          `Texto importado da URL (${res.text.length.toLocaleString('pt-BR')} caracteres).`,
+        )
+      }
+      setUrlValue('')
+    } catch (err: any) {
+      setUrlError(err?.message || 'Não foi possível importar o texto dessa URL.')
+    } finally {
+      setImportingUrl(false)
+    }
+  }
+
   // Exporta em PDF as estatísticas exatamente como exibidas na lista
-  // (mesma fonte fetchCustomTextStatsBatch): respeita a busca ativa e só
-  // existe com textos salvos — nunca gera um PDF vazio.
+  // (mesma fonte fetchCustomTextStatsBatch): respeita a busca ativa, o filtro
+  // de categoria e só existe com textos salvos — nunca gera um PDF vazio.
   const handleExportPdf = () => {
     if (myTexts.length === 0 || filteredMyTexts.length === 0) {
       toast.error('Nenhum texto para exportar.')
@@ -315,6 +387,29 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
       totalCount: myTexts.length,
       searchQuery: search.trim(),
     })
+  }
+
+  // Exporta os textos salvos em JSON (nome, conteúdo, categoria, datas),
+  // respeitando a busca e o filtro de categoria ativos — mesmos textos da lista.
+  const handleExportJson = () => {
+    if (myTexts.length === 0 || filteredMyTexts.length === 0) {
+      toast.error('Nenhum texto para exportar.')
+      return
+    }
+    const ok = downloadCustomTextsJson({
+      studentName: pb.authStore.record?.name || 'Aluno(a)',
+      rows: filteredMyTexts.map((t) => ({
+        nome: t.title,
+        conteudo: t.content,
+        categoria: (t.category ?? '').trim(),
+        criado_em: t.created,
+        atualizado_em: t.updated,
+      })),
+      totalCount: myTexts.length,
+      searchQuery: search.trim(),
+      categoryFilter: categoryFilter === '__sem__' ? 'Sem categoria' : categoryFilter.trim(),
+    })
+    if (ok) toast.success(`JSON baixado com ${filteredMyTexts.length} texto(s).`)
   }
 
   return (
@@ -409,6 +504,87 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
                 : canApply
                   ? ' · pronto para treinar'
                   : ` · mínimo ${MIN_CHARS}`}
+            </p>
+          </div>
+          {/* Importar de URL: campo colar URL + botão Importar. Server-side
+              (pb_hooks /backend/v1/typing/fetch-url) para contornar CORS.
+              Texto cai no campo "Seu texto" e flui pelo fluxo existente. */}
+          <div className="space-y-1.5 rounded-xl border border-violet-200 dark:border-violet-900 p-2.5 bg-violet-50/60 dark:bg-violet-950/30">
+            <div className="flex items-center gap-1.5">
+              <Link2 className="w-3.5 h-3.5 text-violet-600" />
+              <span className="text-[11px] font-black text-neutral-700 dark:text-neutral-300">
+                Importar texto de uma URL
+              </span>
+            </div>
+            <div className="flex gap-1.5">
+              <Input
+                type="url"
+                inputMode="url"
+                value={urlValue}
+                onChange={(e) => {
+                  setUrlValue(e.target.value)
+                  if (urlError) setUrlError('')
+                }}
+                placeholder="https://exemplo.com/pagina"
+                aria-label="URL da página para importar o texto"
+                className="min-h-[40px] rounded-xl text-xs flex-1"
+                autoComplete="off"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleImportUrl()}
+                disabled={importingUrl || !urlValue.trim()}
+                aria-label="Importar texto da URL informada"
+                className="min-h-[40px] rounded-xl text-[11px] font-bold gap-1.5 text-violet-600 border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:border-violet-900 dark:hover:bg-violet-950 shrink-0"
+              >
+                {importingUrl ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Link2 className="w-3.5 h-3.5" />
+                )}
+                {importingUrl ? 'Importando...' : 'Importar'}
+              </Button>
+            </div>
+            <p className="text-[11px] text-neutral-500">
+              Buscamos o texto da página no servidor (contorna bloqueios do navegador) e preenchemos
+              o campo "Seu texto". Limite de {MAX_CHARS.toLocaleString('pt-BR')} caracteres.
+            </p>
+          </div>
+          {urlError && (
+            <p className="text-[11px] font-bold text-red-600 dark:text-red-400" role="alert">
+              {urlError}
+            </p>
+          )}
+          {categorySuggestions.length > 0 && (
+            <p className="sr-only" id="custom-text-category-suggestions">
+              {categorySuggestions.join(', ')}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="custom-text-category">Categoria (opcional)</Label>
+            <Input
+              id="custom-text-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder="Ex: Notícias, Trabalho, Redação..."
+              className="min-h-[44px] rounded-xl"
+              autoComplete="off"
+              maxLength={40}
+              list="custom-text-category-options"
+              aria-describedby={
+                categorySuggestions.length > 0 ? 'custom-text-category-suggestions' : undefined
+              }
+            />
+            <datalist id="custom-text-category-options">
+              {categorySuggestions.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+            <p className="text-[11px] text-neutral-500">
+              Use categorias para organizar seus textos (ex: Notícias, Trabalho, Redação). Sugestões
+              vêm das categorias que você já usou.
             </p>
           </div>
         </div>
@@ -517,8 +693,70 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
             </div>
           )}
 
+          {/* Filtro por categoria (chips) — convive com a busca; PDF e JSON
+              exportam exatamente a lista filtrada. */}
+          {availableCategoriesForFilter.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Filtrar por categoria"
+            >
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('')}
+                aria-pressed={categoryFilter === ''}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors ${
+                  categoryFilter === ''
+                    ? 'bg-violet-600 text-white border-violet-600'
+                    : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-violet-300'
+                }`}
+              >
+                Todas
+              </button>
+              {availableCategoriesForFilter.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategoryFilter(categoryFilter === c ? '' : c)}
+                  aria-pressed={categoryFilter === c}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors ${
+                    categoryFilter === c
+                      ? 'bg-violet-600 text-white border-violet-600'
+                      : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-violet-300'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setCategoryFilter(categoryFilter === '__sem__' ? '' : '__sem__')}
+                aria-pressed={categoryFilter === '__sem__'}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors ${
+                  categoryFilter === '__sem__'
+                    ? 'bg-violet-600 text-white border-violet-600'
+                    : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400 hover:border-violet-300'
+                }`}
+              >
+                Sem categoria
+              </button>
+            </div>
+          )}
+
           {myTexts.length > 0 && (
-            <div className="flex items-center justify-end">
+            <div className="flex items-center justify-end gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleExportJson}
+                disabled={loadingSaved || filteredMyTexts.length === 0}
+                aria-label="Exportar textos salvos em JSON"
+                className="min-h-[36px] rounded-lg text-[11px] font-bold gap-1.5 text-violet-600 border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:border-violet-900 dark:hover:bg-violet-950"
+              >
+                <Braces className="w-3.5 h-3.5" />
+                Exportar JSON
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -544,13 +782,16 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
             />
           ) : filteredMyTexts.length === 0 ? (
             <p className="text-[11px] font-bold text-neutral-500 px-1 py-2">
-              Nenhum texto salvo com esse nome.{' '}
+              Nenhum texto salvo com essa busca/filtro.{' '}
               <button
                 type="button"
-                onClick={() => setSearch('')}
+                onClick={() => {
+                  setSearch('')
+                  setCategoryFilter('')
+                }}
                 className="text-violet-600 dark:text-violet-400 underline"
               >
-                Limpar busca
+                Limpar busca e filtro
               </button>
             </p>
           ) : (
