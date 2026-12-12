@@ -125,6 +125,9 @@ import { TypingWpmGoalCard } from '@/components/typing/TypingWpmGoalCard'
 import { TypingAccuracyGoalCard } from '@/components/typing/TypingAccuracyGoalCard'
 import { TypingBadgesHistoryCard } from '@/components/typing/TypingBadgesHistoryCard'
 import { TypingGroupChallengeCard } from '@/components/typing/TypingGroupChallengeCard'
+import TypingDailyGoalCard from '@/components/typing/TypingDailyGoalCard'
+import TypingCommunityComparisonCard from '@/components/typing/TypingCommunityComparisonCard'
+import TypingTrainingPlanCard from '@/components/typing/TypingTrainingPlanCard'
 import { getUserTypingTurmas } from '@/services/typingSpeedRankingService'
 import { TypingLevelingTracksView } from '@/components/typing/TypingLevelingTracksView'
 import { SessionAiFeedbackPanel } from '@/components/typing/SessionAiFeedbackPanel'
@@ -4586,6 +4589,15 @@ export default function TypingLabPage() {
             refreshKey={speedRankingRefresh}
             lastSessionAccuracy={lastSavedSession?.accuracy}
           />
+
+          {/* Meta diária (typing_daily_goals — progresso derivado das sessões reais) */}
+          <TypingDailyGoalCard userId={user?.id} refreshKey={speedRankingRefresh} />
+
+          {/* Comparação de WPM com a comunidade (mesmas sessões confiáveis dos rankings) */}
+          <TypingCommunityComparisonCard userId={user?.id} refreshKey={speedRankingRefresh} />
+
+          {/* Plano de treino pessoal (typing_training_plans — um plano ativo por vez) */}
+          <TypingTrainingPlanCard userId={user?.id} refreshKey={speedRankingRefresh} />
 
           {/* Histórico de medalhas (typing_badges — avalia e persiste após cada teste) */}
           <TypingBadgesHistoryCard userId={user?.id} refreshKey={speedRankingRefresh} />
