@@ -3,7 +3,18 @@
 // (coleção custom_typing_texts no PocketBase). Migração 1775000503 adicionou o
 // compartilhamento com a turma. Segue o mesmo padrão do ImportContentModal.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PenLine, Loader2, Keyboard, Save, Library, FileText, Search, X, Users } from 'lucide-react'
+import {
+  PenLine,
+  Loader2,
+  Keyboard,
+  Save,
+  Library,
+  FileText,
+  Search,
+  X,
+  Users,
+  FileDown,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -35,6 +46,7 @@ import {
   type ShareableClass,
 } from '@/services/customTypingTexts'
 import pb from '@/lib/pocketbase/client'
+import { downloadCustomTextStatsPdf } from '@/lib/customTextStatsPdf'
 
 export interface CustomTextPayload {
   title: string
@@ -201,6 +213,26 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     await refreshSaved()
   }
 
+  // Exporta em PDF as estatísticas exatamente como exibidas na lista
+  // (mesma fonte fetchCustomTextStatsBatch): respeita a busca ativa e só
+  // existe com textos salvos — nunca gera um PDF vazio.
+  const handleExportPdf = () => {
+    if (myTexts.length === 0 || filteredMyTexts.length === 0) {
+      toast.error('Nenhum texto para exportar.')
+      return
+    }
+    const rows = filteredMyTexts.map((t) => ({
+      title: t.title,
+      stats: statsByTitle[t.title] ?? { sessions: 0, bestWpm: 0, bestAccuracy: 0 },
+    }))
+    downloadCustomTextStatsPdf({
+      studentName: pb.authStore.record?.name || 'Aluno(a)',
+      rows,
+      totalCount: myTexts.length,
+      searchQuery: search.trim(),
+    })
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
@@ -321,7 +353,7 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
             </span>
           </div>
 
-          {/* Busca pelo nome do texto (cliente-side) */}
+          {/* Busca pelo nome do texto (cliente-side) + exportar PDF */}
           {myTexts.length > 0 && (
             <div className="relative">
               <Search
@@ -346,6 +378,23 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
+            </div>
+          )}
+
+          {myTexts.length > 0 && (
+            <div className="flex items-center justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleExportPdf}
+                disabled={loadingSaved || filteredMyTexts.length === 0}
+                aria-label="Exportar estatísticas dos textos salvos em PDF"
+                className="min-h-[36px] rounded-lg text-[11px] font-bold gap-1.5 text-violet-600 border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:border-violet-900 dark:hover:bg-violet-950"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                Exportar PDF
+              </Button>
             </div>
           )}
 
