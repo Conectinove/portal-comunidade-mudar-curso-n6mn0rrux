@@ -1,8 +1,9 @@
-// Texto personalizado do Typing Lab: o aluno cola ou escreve um texto próprio
-// para treinar de imediato, e pode SALVÁ-LO com um nome para reutilizar depois
-// (coleção custom_typing_texts no PocketBase). Migração 1775000503 adicionou o
+// Texto personalizado do Typing Lab: o aluno cola, ESCREVE ou IMPORTA DE ARQUIVO
+// (.txt, .md, .docx, .pdf, .html, .json) um texto próprio para treinar de
+// imediato, e pode SALVÁ-LO com um nome para reutilizar depois (coleção
+// custom_typing_texts no PocketBase). Migração 1775000503 adicionou o
 // compartilhamento com a turma. Segue o mesmo padrão do ImportContentModal.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   PenLine,
   Loader2,
@@ -15,6 +16,7 @@ import {
   Users,
   FileDown,
   CopyPlus,
+  Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -48,6 +50,7 @@ import {
 } from '@/services/customTypingTexts'
 import pb from '@/lib/pocketbase/client'
 import { downloadCustomTextStatsPdf } from '@/lib/customTextStatsPdf'
+import { extractDocumentText, MAX_FILE_SIZE_BYTES } from '@/lib/documentTextExtractor'
 
 export interface CustomTextPayload {
   title: string
@@ -91,6 +94,9 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
   // Estatísticas de treino por título de texto
   const [statsByTitle, setStatsByTitle] = useState<Record<string, CustomTextStats>>({})
   const [ownUserId, setOwnUserId] = useState<string | undefined>(pb.authStore.record?.id)
+  // Importação de arquivo (.txt, .md, .docx, .pdf, .html, .json) para o campo de texto
+  const [importing, setImporting] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const refreshSaved = useCallback(async () => {
     setLoadingSaved(true)
@@ -243,6 +249,54 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
     await refreshSaved()
   }
 
+  // Importa o texto de um arquivo para o campo do modal. A extração usa o
+  // utilitário compartilhado do portal (documentTextExtractor: .txt/.md leitura
+  // direta; .docx via Mammoth/JSZip sob demanda; .pdf/.html/.json também).
+  // O texto importado cai no campo e daí segue pelos caminhos já existentes
+  // (treinar agora, salvar como material, editar) — com o MESMO limite de
+  // caracteres, que bloqueia (aviso, nunca erro silencioso).
+  const handleImportFile = async (file: File | undefined) => {
+    if (!file) return
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      toast.error(
+        `O arquivo tem ${(file.size / (1024 * 1024)).toFixed(1)} MB e ultrapassa o limite de 10 MB. Selecione um arquivo menor ou cole o texto.`,
+      )
+      return
+    }
+    setImporting(true)
+    try {
+      const result = await extractDocumentText(file)
+      const imported = result.text.trim()
+      if (!imported) {
+        toast.error(
+          'O arquivo está vazio ou não tem texto legível. Verifique o conteúdo ou cole o texto manualmente.',
+        )
+        return
+      }
+      setText(imported)
+      if (!title.trim() && result.suggestedTitle) {
+        setTitle(result.suggestedTitle.slice(0, 80))
+      }
+      if (imported.length > MAX_CHARS) {
+        toast.warning(
+          `O arquivo tem ${imported.length.toLocaleString('pt-BR')} caracteres — acima do limite de ${MAX_CHARS.toLocaleString('pt-BR')}. Edite o texto no campo abaixo antes de treinar ou salvar.`,
+        )
+      } else {
+        toast.success(
+          `Texto importado de "${file.name}" (${imported.length.toLocaleString('pt-BR')} caracteres).`,
+        )
+      }
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          'Não foi possível ler o arquivo. Tente outro formato (.txt, .md ou .docx) ou cole o texto.',
+      )
+    } finally {
+      setImporting(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
   // Exporta em PDF as estatísticas exatamente como exibidas na lista
   // (mesma fonte fetchCustomTextStatsBatch): respeita a busca ativa e só
   // existe com textos salvos — nunca gera um PDF vazio.
@@ -272,8 +326,9 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
             Texto personalizado
           </DialogTitle>
           <DialogDescription>
-            Cole ou escreva o texto que você quer praticar — vale para todos os modos do
-            laboratório, inclusive a Corrida por tempo. Salve-o com um nome para reutilizar depois.
+            Cole, escreva ou importe de um arquivo (.txt, .md, .docx, .pdf, .html ou .json) o texto
+            que você quer praticar — vale para todos os modos do laboratório, inclusive a Corrida
+            por tempo. Salve-o com um nome para reutilizar depois.
           </DialogDescription>
         </DialogHeader>
 
@@ -300,7 +355,36 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
             )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="custom-text-body">Seu texto</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="custom-text-body">Seu texto</Label>
+              {/* Importar de arquivo: o texto cai no campo e segue pelos
+                  caminhos já existentes (treinar, salvar, editar). */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.md,.docx,.pdf,.html,.htm,.json"
+                className="hidden"
+                onChange={(e) => void handleImportFile(e.target.files?.[0])}
+                aria-hidden="true"
+                tabIndex={-1}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={importing}
+                aria-label="Importar texto de um arquivo (.txt, .md, .docx, .pdf, .html ou .json)"
+                className="min-h-[32px] rounded-lg text-[11px] font-bold gap-1.5 text-violet-600 border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:border-violet-900 dark:hover:bg-violet-950"
+              >
+                {importing ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                {importing ? 'Importando...' : 'Importar arquivo'}
+              </Button>
+            </div>
             <Textarea
               id="custom-text-body"
               value={text}
