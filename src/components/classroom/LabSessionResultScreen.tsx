@@ -1,7 +1,7 @@
 // src/components/classroom/LabSessionResultScreen.tsx
 // Tela final pós-sessão de digitação com métricas completas, gamificação e badge honesto de sincronização PocketBase.
 
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   Trophy,
   Zap,
@@ -15,7 +15,9 @@ import {
   Flame,
   ChevronRight,
   Eye,
+  Share2,
 } from 'lucide-react'
+import { shareTypingResult } from '@/lib/typingSessionShare'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
@@ -133,6 +135,23 @@ export function LabSessionResultScreen({
     const m = Math.floor(secs / 60)
     const s = secs % 60
     return `${m}:${s < 10 ? '0' : ''}${s}`
+  }
+
+  const [shareCopied, setShareCopied] = useState(false)
+
+  // Compartilhar resultado: Web Share API quando disponível, senão copia p/ clipboard.
+  const handleShare = async () => {
+    const ok = await shareTypingResult({
+      licao: session.licao,
+      wpm: session.wpm,
+      accuracy: session.accuracy,
+      durationSeconds: session.durationSeconds,
+      isPersonalBest: session.isPersonalBest,
+    })
+    if (ok === 'copied') {
+      setShareCopied(true)
+      window.setTimeout(() => setShareCopied(false), 2500)
+    }
   }
 
   // Desempenho geral para mensagem pedagógica
@@ -533,6 +552,19 @@ export function LabSessionResultScreen({
           >
             <Eye className="w-4 h-4 text-violet-600" />
             <span>Ver Relatório (Preview)</span>
+          </Button>
+
+          {/* Compartilhar resultado (Web Share → clipboard) */}
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={handleShare}
+            aria-label="Compartilhar resultado da sessão"
+            className="h-11 px-4 rounded-xl font-bold text-xs sm:text-sm gap-2 border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200"
+          >
+            <Share2 className="w-4 h-4 text-violet-600" />
+            <span>{shareCopied ? 'Copiado!' : 'Compartilhar'}</span>
           </Button>
         </div>
 
