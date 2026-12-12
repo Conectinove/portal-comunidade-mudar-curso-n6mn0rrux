@@ -1,7 +1,9 @@
 // Linha de um texto salvo no CustomTextModal (Lab de Digitação): treinar,
 // estatísticas de treino, editar/compartilhar/excluir quando é do próprio
 // usuário, ou apenas "da turma" quando foi compartilhado por outra pessoa.
-import { Loader2, Keyboard, Trash2, Pencil, Share2, Users, X } from 'lucide-react'
+// Mostra a CATEGORIA como badge (quando o texto tem uma; sem categoria não
+// exibe badge — o filtro "Sem categoria" cuida desses na lista).
+import { Loader2, Keyboard, Trash2, Pencil, Share2, Users, X, Tag } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,9 +47,20 @@ export function SavedTextRow({
     <li className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2 space-y-1.5">
       <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-black text-neutral-900 dark:text-neutral-100 truncate">
-            {item.title}
-          </p>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <p className="text-xs font-black text-neutral-900 dark:text-neutral-100 truncate">
+              {item.title}
+            </p>
+            {(item.category ?? '').trim() && (
+              <span
+                className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-violet-100 dark:bg-violet-950 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900 max-w-[120px]"
+                title={`Categoria: ${(item.category ?? '').trim()}`}
+              >
+                <Tag className="w-2.5 h-2.5" aria-hidden="true" />
+                <span className="truncate">{(item.category ?? '').trim()}</span>
+              </span>
+            )}
+          </div>
           <p className="text-[11px] text-neutral-500 truncate">
             {item.content.length.toLocaleString('pt-BR')} caracteres ·{' '}
             {new Date(item.created).toLocaleDateString('pt-BR')}

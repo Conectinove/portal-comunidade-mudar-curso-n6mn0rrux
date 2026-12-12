@@ -5,12 +5,103 @@
 // tags, decodifica entidades HTML comuns e normaliza whitespace.
 // Limite: mesmo teto de 10.000 caracteres dos textos salvos (o cliente mostra
 // o aviso existente de texto longo). URL válida: apenas http/https.
+//
+// IMPORTANTE (JSVM do PocketBase): callbacks de rota executam num pool de VM
+// separado — funções/constantes do TOPO do arquivo NÃO são visíveis dentro
+// deles. Por isso TODA a lógica (helpers de extração, limites, decode) vive
+// DENTRO do corpo do callback, inclusive nas duas rotas.
 routerAdd(
   'POST',
   '/backend/v1/typing/fetch-url',
   (e) => {
     const MAX_CHARS = 10000
     const MAX_BYTES = 2 * 1024 * 1024 // 2 MB de HTML
+
+    // --- helpers (dentro do callback, visíveis só nele — padrão do JSVM) ---
+
+    function decodeEntities(s) {
+      return String(s)
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#0?39;/g, "'")
+        .replace(/&apos;/gi, "'")
+        .replace(/&mdash;/gi, '—')
+        .replace(/&ndash;/gi, '–')
+        .replace(/&hellip;/gi, '…')
+        .replace(/&ldquo;/gi, '"')
+        .replace(/&rdquo;/gi, '"')
+        .replace(/&lsquo;/gi, "'")
+        .replace(/&rsquo;/gi, "'")
+        .replace(/&ccedil;/gi, 'ç')
+        .replace(/&atilde;/gi, 'ã')
+        .replace(/&otilde;/gi, 'õ')
+        .replace(/&aacute;/gi, 'á')
+        .replace(/&eacute;/gi, 'é')
+        .replace(/&iacute;/gi, 'í')
+        .replace(/&oacute;/gi, 'ó')
+        .replace(/&uacute;/gi, 'ú')
+        .replace(/&acirc;/gi, 'â')
+        .replace(/&ecirc;/gi, 'ê')
+        .replace(/&ocirc;/gi, 'ô')
+        .replace(/&agrave;/gi, 'à')
+        .replace(/&uuml;/gi, 'ü')
+        .replace(/&#(\d+);/g, function (_, n) {
+          try {
+            return String.fromCharCode(parseInt(n, 10))
+          } catch (_) {
+            return _
+          }
+        })
+        .replace(/&#x([0-9a-fA-F]+);/g, function (_, n) {
+          try {
+            return String.fromCharCode(parseInt(n, 16))
+          } catch (_) {
+            return _
+          }
+        })
+    }
+
+    function extractTitleTag(html) {
+      try {
+        const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)
+        if (m && m[1]) return decodeEntities(m[1]).replace(/\s+/g, ' ').trim().slice(0, 80)
+      } catch (_) {}
+      return ''
+    }
+
+    function extractMainText(html) {
+      let s = html
+      // remove cabeçalho/rodapé do documento e blocos não textuais
+      s = s.replace(/<!DOCTYPE[\s\S]*?>/gi, ' ')
+      s = s.replace(/<head[\s\S]*?<\/head>/gi, ' ')
+      s = s.replace(
+        /<(script|style|noscript|svg|iframe|canvas|template|form)[\s\S]*?<\/\1\s*>/gi,
+        ' ',
+      )
+      s = s.replace(/<(nav|footer|aside)[\s\S]*?<\/\1\s*>/gi, ' ')
+      s = s.replace(/<!--[\s\S]*?-->/g, ' ')
+      // quebras de bloco viram quebra de linha
+      s = s.replace(/<\/(p|div|section|article|h[1-6]|li|tr|blockquote|pre)>/gi, '\n')
+      s = s.replace(/<(br|hr)\s*\/?>/gi, '\n')
+      // remove todas as tags restantes
+      s = s.replace(/<[^>]+>/g, ' ')
+      s = decodeEntities(s)
+      // normaliza whitespace preservando quebras de linha
+      s = s.replace(/[ \t\u00a0]+/g, ' ')
+      s = s.replace(/ *\n */g, '\n')
+      s = s.replace(/\n{3,}/g, '\n\n')
+      // descarta linhas de 1 char (restos de menu), corta bordas
+      const lines = s
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.length > 1)
+      return lines.join('\n').trim()
+    }
+
+    // --- corpo da rota ---
 
     try {
       const auth = e.requestInfo().auth
@@ -95,86 +186,3 @@ routerAdd(
   },
   $apis.requireAuth(),
 )
-
-// --- extração de texto (helpers duplicados FORA do callback — no JSVM, os
-// helpers do callback não enxergam o topo do arquivo) ---
-
-function extractTitleTag(html) {
-  try {
-    const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)
-    if (m && m[1]) return decodeEntities(m[1]).replace(/\s+/g, ' ').trim().slice(0, 80)
-  } catch (_) {}
-  return ''
-}
-
-function extractMainText(html) {
-  let s = html
-  // remove cabeçalho/rodapé do documento e blocos não textuais
-  s = s.replace(/<!DOCTYPE[\s\S]*?>/gi, ' ')
-  s = s.replace(/<head[\s\S]*?<\/head>/gi, ' ')
-  s = s.replace(/<(script|style|noscript|svg|iframe|canvas|template|form)[\s\S]*?<\/\1\s*>/gi, ' ')
-  s = s.replace(/<(nav|footer|aside)[\s\S]*?<\/\1\s*>/gi, ' ')
-  s = s.replace(/<!--[\s\S]*?-->/g, ' ')
-  // quebras de bloco viram espaço/quebra de parágrafo
-  s = s.replace(/<\/(p|div|section|article|h[1-6]|li|tr|blockquote|pre)>/gi, '\n')
-  s = s.replace(/<(br|hr)\s*\/?>/gi, '\n')
-  // remove todas as tags restantes
-  s = s.replace(/<[^>]+>/g, ' ')
-  s = decodeEntities(s)
-  // normaliza whitespace preservando quebras de linha
-  s = s.replace(/[ \t\u00a0]+/g, ' ')
-  s = s.replace(/ *\n */g, '\n')
-  s = s.replace(/\n{3,}/g, '\n\n')
-  // descarta linhas de 1 char (restos de menu), corta bordas
-  const lines = s
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 1)
-  const text = lines.join('\n').trim()
-  return text
-}
-
-function decodeEntities(s) {
-  return String(s)
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&apos;/gi, "'")
-    .replace(/&mdash;/gi, '—')
-    .replace(/&ndash;/gi, '–')
-    .replace(/&hellip;/gi, '…')
-    .replace(/&ldquo;/gi, '"')
-    .replace(/&rdquo;/gi, '"')
-    .replace(/&lsquo;/gi, "'")
-    .replace(/&rsquo;/gi, "'")
-    .replace(/&ccedil;/gi, 'ç')
-    .replace(/&atilde;/gi, 'ã')
-    .replace(/&otilde;/gi, 'õ')
-    .replace(/&aacute;/gi, 'á')
-    .replace(/&eacute;/gi, 'é')
-    .replace(/&iacute;/gi, 'í')
-    .replace(/&oacute;/gi, 'ó')
-    .replace(/&uacute;/gi, 'ú')
-    .replace(/&acirc;/gi, 'â')
-    .replace(/&ecirc;/gi, 'ê')
-    .replace(/&ocirc;/gi, 'ô')
-    .replace(/&agrave;/gi, 'à')
-    .replace(/&uuml;/gi, 'ü')
-    .replace(/&#(\d+);/g, function (_, n) {
-      try {
-        return String.fromCharCode(parseInt(n, 10))
-      } catch (_) {
-        return _
-      }
-    })
-    .replace(/&#x([0-9a-fA-F]+);/g, function (_, n) {
-      try {
-        return String.fromCharCode(parseInt(n, 16))
-      } catch (_) {
-        return _
-      }
-    })
-}
