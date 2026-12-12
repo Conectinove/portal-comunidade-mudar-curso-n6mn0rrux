@@ -134,10 +134,25 @@ export function SavedTextRow({
         )}
       </div>
       {/* Estatística de desempenho (sessões reais gravadas com este texto) */}
-      {stats && stats.sessions > 0 && (
-        <p className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
-          {stats.sessions} treino{stats.sessions > 1 ? 's' : ''} · melhor WPM{' '}
-          {Math.round(stats.bestWpm)} · melhor precisão {Math.round(stats.bestAccuracy)}%
+      {/* Estado vazio honesto: texto nunca treinado mostra 0 treinos, sem números inventados. */}
+      {stats ? (
+        <p
+          className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400"
+          aria-label={`Desempenho de ${item.title}: ${stats.sessions} treinos`}
+        >
+          {stats.sessions} treino{stats.sessions > 1 ? 's' : ''}
+          {stats.sessions > 0 && (
+            <>
+              {' '}
+              · melhor WPM {Math.round(stats.bestWpm)} · melhor precisão{' '}
+              {Math.round(stats.bestAccuracy)}%
+            </>
+          )}
+          {stats.sessions === 0 && ' · ainda sem treinos com este texto'}
+        </p>
+      ) : (
+        <p className="text-[11px] font-bold text-neutral-400 dark:text-neutral-500">
+          Carregando desempenho…
         </p>
       )}
       {item.sharedWithClassId && isMine && (
