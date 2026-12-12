@@ -21,6 +21,7 @@ import {
   Link2,
   Braces,
   Tag,
+  HardDrive,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -57,6 +58,7 @@ import { downloadCustomTextStatsPdf } from '@/lib/customTextStatsPdf'
 import { extractDocumentText, MAX_FILE_SIZE_BYTES } from '@/lib/documentTextExtractor'
 import { downloadCustomTextsJson } from '@/lib/customTextsJsonExport'
 import { fetchTypingTextFromUrl } from '@/services/typingUrlImport'
+import GoogleDriveImportButton from './GoogleDriveImportButton'
 
 export interface CustomTextPayload {
   title: string
@@ -557,6 +559,37 @@ export function CustomTextModal({ open, onOpenChange, onApplyText }: CustomTextM
               {urlError}
             </p>
           )}
+          {/* Importar do Google Drive: cada aluno conecta a PRÓPRIA conta
+              (app connectors por usuário). O texto cai no campo "Seu texto"
+              e passa pelo mesmo teto de 10k caracteres dos demais imports. */}
+          <div className="space-y-1.5 rounded-xl border border-sky-200 dark:border-sky-900 p-2.5 bg-sky-50/60 dark:bg-sky-950/30">
+            <div className="flex items-center gap-1.5">
+              <HardDrive className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
+              <span className="text-[11px] font-black text-neutral-700 dark:text-neutral-300">
+                Importar texto do Google Drive
+              </span>
+            </div>
+            <GoogleDriveImportButton
+              onText={(imported, fileName) => {
+                setText(imported)
+                if (fileName && !title.trim())
+                  setTitle(fileName.replace(/\.[^.]+$/, '').slice(0, 80))
+                if (imported.length > MAX_CHARS) {
+                  toast.warning(
+                    `O documento tem ${imported.length.toLocaleString('pt-BR')} caracteres e passa do limite de ${MAX_CHARS.toLocaleString('pt-BR')} — ajuste o texto antes de treinar.`,
+                  )
+                } else {
+                  toast.success(
+                    `Texto importado de "${fileName}" (${imported.length.toLocaleString('pt-BR')} caracteres).`,
+                  )
+                }
+              }}
+            />
+            <p className="text-[11px] text-neutral-500">
+              Conecte sua conta do Google, escolha um documento de texto e ele preenche o campo "Seu
+              texto". Limite de {MAX_CHARS.toLocaleString('pt-BR')} caracteres.
+            </p>
+          </div>
           {categorySuggestions.length > 0 && (
             <p className="sr-only" id="custom-text-category-suggestions">
               {categorySuggestions.join(', ')}
