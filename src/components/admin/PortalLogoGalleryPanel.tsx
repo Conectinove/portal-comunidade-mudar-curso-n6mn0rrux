@@ -33,6 +33,34 @@ function makeId(): string {
   return 'logo_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 }
 
+/** Card padrão dos painéis internos: ícone + título + descrição no topo (mesmo layout do EdicaoAvancadaPortalModal) */
+const PanelCard: React.FC<{
+  icon: React.ReactNode
+  title: string
+  description?: React.ReactNode
+  badge?: React.ReactNode
+  children: React.ReactNode
+  className?: string
+}> = ({ icon, title, description, badge, children, className }) => (
+  <div className={`rounded-xl border bg-card p-4 space-y-3 ${className || ''}`}>
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start gap-2.5">
+        <div className="mt-0.5 shrink-0 [&>svg]:h-4 [&>svg]:w-4 text-purple-600 dark:text-purple-400">
+          {icon}
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+          {description && (
+            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{description}</p>
+          )}
+        </div>
+      </div>
+      {badge}
+    </div>
+    <div className="border-t pt-3">{children}</div>
+  </div>
+)
+
 /** Lê um arquivo de imagem e devolve um dataUrl base64 redimensionado (max 512px) */
 function fileToResizedDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
