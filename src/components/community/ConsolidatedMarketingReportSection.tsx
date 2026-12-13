@@ -1233,8 +1233,10 @@ export const ConsolidatedMarketingReportSection: React.FC<
             </div>
 
             {/* Tabela Matriz: Canal × Etapa do Funil × Custos × ROI */}
+            {/* No celular (<640px) a tabela rola horizontalmente com alinhamento
+                preservado (.table-scroll-mobile) — nenhuma coluna fica cortada */}
             <div className="overflow-x-auto rounded-2xl border border-border/60">
-              <table className="w-full text-left text-xs">
+              <table className="table-scroll-mobile w-full text-left text-xs">
                 <thead className="bg-muted/50 border-b border-border text-muted-foreground font-bold uppercase text-[10px]">
                   <tr>
                     <th className="py-3 px-3.5">Canal de Aquisição</th>
@@ -1626,7 +1628,7 @@ export const ConsolidatedMarketingReportSection: React.FC<
 
             {/* Tabela Profunda das 8 Plataformas */}
             <div className="overflow-x-auto rounded-2xl border border-border/60">
-              <table className="w-full text-left text-xs">
+              <table className="table-scroll-mobile w-full text-left text-xs">
                 <thead className="bg-muted/50 border-b border-border text-muted-foreground font-bold uppercase text-[10px]">
                   <tr>
                     <th className="py-3 px-3.5">Plataforma</th>

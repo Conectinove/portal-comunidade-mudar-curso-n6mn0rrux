@@ -35,6 +35,8 @@ interface MobileNavProps {
  * - flutuante: tab bar arredondada "solta" acima da borda inferior, com sombra;
  * - lateral: gaveta (Sheet) com o logo no topo e a lista completa de itens;
  * - simples: barra fixa atual (CSS .mobile-nav — comportamento original).
+ * A barra usa exatamente MOBILE_NAV_MAX_ITEMS (5) colunas no estilo simples, e
+ * todos os rótulos truncam em 1 linha (ellipsis) — nada quebra em 2 linhas.
  */
 export function MobileNav({ config, items, accentColor, sheetItems, ariaLabel }: MobileNavProps) {
   const location = useLocation()
@@ -125,7 +127,9 @@ export function MobileNav({ config, items, accentColor, sheetItems, ariaLabel }:
             <span className="relative inline-flex items-center justify-center">
               <item.icon />
             </span>
-            <span>{item.label}</span>
+            {/* Título completo para leitores de tela/tooltip; o rótulo visível
+                trunca com ellipsis (regra CSS .mobile-nav > a > span:last-child) */}
+            <span title={item.label}>{item.label}</span>
           </Link>
         )
       })}

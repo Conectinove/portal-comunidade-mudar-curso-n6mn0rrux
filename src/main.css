@@ -386,7 +386,8 @@
     @apply h-4 w-4 text-violet-500;
   }
   .app-main {
-    @apply mx-auto min-h-[calc(100vh-150px)] w-full max-w-[1240px] px-3.5 py-4 pb-32 sm:px-4 sm:py-6 sm:pb-16 lg:px-6 lg:pb-10;
+    /* pb-44: respiro suficiente para o FAB + MobileNav flutuante não cobrirem o fim da lista */
+    @apply mx-auto min-h-[calc(100vh-150px)] w-full max-w-[1240px] px-3.5 py-4 pb-44 sm:px-4 sm:py-6 sm:pb-16 lg:px-6 lg:pb-10;
   }
   .app-footer {
     @apply mx-auto hidden w-full max-w-[1500px] items-center justify-between border-t border-violet-100 px-6 py-7 text-xs font-bold text-muted-foreground sm:flex dark:border-[#332943];
@@ -401,11 +402,12 @@
     @apply hover:text-violet-600 hover:underline;
   }
   .fab-wrap {
-    @apply fixed bottom-24 right-5 z-40 lg:bottom-7 lg:right-7;
+    /* Colado acima da barra mobile (h-14 + margem) — deixa o conteúdo ao lado visível */
+    @apply fixed bottom-20 right-4 z-40 lg:bottom-7 lg:right-7;
   }
   .fab-button {
-    @apply relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-[0_10px_30px_rgba(168,85,247,.4)] transition hover:scale-105;
-    animation: pulse-fab 2.5s infinite;
+    /* Sem pulso contínuo: o brilho pulsante chamava atenção sobre o conteúdo dos cards */
+    @apply relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-pink-500 text-white shadow-[0_10px_30px_rgba(168,85,247,.4)] transition hover:scale-105 active:scale-95 motion-reduce:active:scale-100;
   }
   .fab-button svg {
     @apply h-6 w-6;
@@ -420,7 +422,9 @@
     @apply h-4 w-4 text-violet-500;
   }
   .mobile-nav {
-    @apply fixed inset-x-0 bottom-0 z-50 grid grid-cols-6 border-t border-violet-200/80 bg-white/95 px-1 pt-1.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(124,58,237,0.1)] backdrop-blur-xl dark:border-violet-900/60 dark:bg-[#0F0B1F]/95 sm:hidden;
+    /* Colunas flexíveis (grid-flow-col + auto-cols-fr): qualquer quantidade de
+       itens até MOBILE_NAV_MAX_ITEMS (5) divide a largura igualmente, sem aperto */
+    @apply fixed inset-x-0 bottom-0 z-50 grid grid-flow-col auto-cols-fr border-t border-violet-200/80 bg-white/95 px-1 pt-1.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(124,58,237,0.1)] backdrop-blur-xl dark:border-violet-900/60 dark:bg-[#0F0B1F]/95 sm:hidden;
   }
 
   /* Fade indicator para scroll horizontal de chips */
@@ -443,7 +447,7 @@
   .mobile-nav > a,
   .mobile-nav > button,
   .mobile-nav > [data-state] {
-    @apply flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[9px] font-extrabold text-muted-foreground transition-colors touch-target dark:text-violet-300/70;
+    @apply flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[9px] font-extrabold text-muted-foreground transition touch-target active:scale-95 motion-reduce:active:scale-100 dark:text-violet-300/70;
   }
   .mobile-nav a svg,
   .mobile-nav button svg {
@@ -456,13 +460,21 @@
     @apply scale-110 text-violet-600 dark:text-pink-400;
   }
 
+  /* Rótulos da barra mobile NUNCA quebram em 2 linhas: truncam com ellipsis
+     (o título completo fica no atributo title do link) */
+  .mobile-nav > a > span:last-child,
+  .mobile-nav > button > span:last-child,
+  .mobile-nav-flutuante > a > span:last-child {
+    @apply block max-w-full truncate leading-tight;
+  }
+
   /* Navegação mobile avançada (estilos GoodBarber). A cor de destaque configurada
      no portal chega como var(--mnav-accent) via style inline do <MobileNav>. */
   .mobile-nav-flutuante {
     @apply fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex items-stretch justify-around gap-0.5 rounded-[24px] border border-violet-200/70 bg-white/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_12px_40px_rgba(15,11,31,0.28)] backdrop-blur-xl dark:border-violet-900/60 dark:bg-[#0F0B1F]/95 sm:hidden motion-reduce:shadow-none;
   }
   .mobile-nav-flutuante > a {
-    @apply flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[9px] font-extrabold text-muted-foreground transition-colors touch-target dark:text-violet-300/70;
+    @apply flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[9px] font-extrabold text-muted-foreground transition touch-target active:scale-95 motion-reduce:active:scale-100 dark:text-violet-300/70;
   }
   .mobile-nav-flutuante > a svg {
     @apply h-[20px] w-[20px] transition-transform;
@@ -725,6 +737,14 @@
     display: block;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+  /* Em celulares, tabelas largas marcadas com .table-scroll-mobile rolam com o
+   ALINHAMENTO preservado (min-width de conteúdo) — sem colunas cortadas e sem
+   achatar as células (o hack display:block puro quebrava a largura real) */
+  table.table-scroll-mobile {
+    min-width: 42rem;
+    max-width: none;
+    width: fit-content;
   }
   .community-card pre,
   pre {
