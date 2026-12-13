@@ -26,6 +26,7 @@ import {
   getBasePaletteState,
   type PortalGlobalConfig,
 } from '@/services/portalConfigService'
+import { PortalLogoGalleryPanel } from '@/components/admin/PortalLogoGalleryPanel'
 import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'
 import { GoogleAnalyticsSettingsCard } from '@/components/admin/GoogleAnalyticsSettingsCard'
 import { EmailMarketingSettingsCard } from '@/components/admin/EmailMarketingSettingsCard'
@@ -555,6 +556,61 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
       })
     }
     reader.readAsDataURL(file)
+  }
+
+  // Ativar/remover/upload na galeria de logos: persiste na hora
+  // (portal_config + portal_logo_config global + favicon)
+  const handleGalleryChange = async (
+    gallery: PortalLogoGalleryItem[],
+    activeLogoId: string | null,
+  ) => {
+    const active = gallery.find((l) => l.id === activeLogoId) || null
+    const nextConfig: PortalGlobalConfig = {
+      ...config,
+      printed_materials: { ...materialData },
+      logoStudio: {
+        ...config.logoStudio,
+        gallery,
+        activeLogoId,
+        // Logo ativo também vira a imagem de exibição do modo "custom_image"
+        mode: active ? 'custom_image' : config.logoStudio.mode,
+        customImageUrl: active ? active.url : config.logoStudio.customImageUrl,
+      },
+      identity: {
+        ...config.identity,
+        faviconUrl:
+          config.logoStudio.syncFavicon && active ? active.url : config.identity?.faviconUrl,
+      },
+    }
+    setConfig(nextConfig)
+
+    setSaving(true)
+    try {
+      // Ativação (e não apenas remoção) atualiza também o canal global da logo
+      if (active) {
+        await savePortalLogoGlobal({
+          url: active.url,
+          alt: active.name || config.identity?.portalName || 'Logo Portal MudarCurso',
+        })
+      }
+      await savePortalConfig(nextConfig)
+
+      // Atualiza favicon na aba se configurado
+      if (config.logoStudio.syncFavicon && active && typeof document !== 'undefined') {
+        const existingFavicon = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
+        if (existingFavicon) {
+          existingFavicon.href = active.url
+        }
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao atualizar a galeria de logos',
+        description: err?.message || 'A logo está ativa na prévia, mas não foi gravada.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSaving(false)
+    }
   }
 
   // Aplicar logo gerada ou imagem oficial no Portal
@@ -1226,6 +1282,14 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                   </Button>
                 </div>
               </div>
+
+              {/* Galeria de múltiplos logos (persistida em portal_config.logoStudio.gallery) */}
+              <PortalLogoGalleryPanel
+                gallery={logoStudio.gallery || []}
+                activeLogoId={logoStudio.activeLogoId || null}
+                disabled={saving}
+                onChange={handleGalleryChange}
+              />
 
               {/* Se estiver no modo Imagem Oficial */}
               {logoStudio.mode === 'custom_image' ? (

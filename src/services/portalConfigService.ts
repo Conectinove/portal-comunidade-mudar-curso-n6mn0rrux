@@ -33,6 +33,16 @@ export interface PortalLogoStudioConfig {
   mode?: 'monogram' | 'custom_image' // Modo de exibição da logo: monograma vetorial ou imagem customizada
   customImageUrl?: string // URL da imagem oficial (upload ou anexo da marca)
   syncFavicon?: boolean // Se true, altera o favicon da aba do navegador para a logo da marca
+  gallery?: PortalLogoGalleryItem[] // Galeria de múltiplos logos enviados pelo admin
+  activeLogoId?: string | null // Id do logo ATIVO da galeria (null = legacy, usa customImageUrl)
+}
+
+/** Um item da galeria de logos do portal (base64 dataUrl ou URL pública) */
+export interface PortalLogoGalleryItem {
+  id: string
+  url: string // dataUrl base64 ou URL pública
+  name: string // Nome do arquivo enviado ou rótulo
+  createdAt?: string
 }
 
 export interface GoogleAdsPortalConfig {
@@ -535,9 +545,56 @@ export const DEFAULT_PORTAL_PRINTED_MATERIALS: PortalPrintedMaterialData = {
   workloadHours: 60,
 }
 
+/** Limite de logos na galeria (proteção contra value_text gigante em app_settings) */
+export const MAX_LOGO_GALLERY_ITEMS = 20
+
 const SETTING_KEY = 'portal_config'
+
+/**
+ * Normaliza a galeria de logos vinda do banco (tolerante a dados antigos/quebrados):
+ * aceita array ou JSON embutido, descarta itens inválidos e limita o tamanho.
+ */
+function normalizeLogoGallery(raw: unknown): PortalLogoGalleryItem[] {
+  let list: unknown = raw
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list)
+    } catch {
+      list = []
+    }
+  }
+  if (!Array.isArray(list)) return []
+  const seen = new Set<string>()
+  const out: PortalLogoGalleryItem[] = []
+  for (const item of list.slice(0, MAX_LOGO_GALLERY_ITEMS)) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as Record<string, unknown>
+    const url = typeof rec.url === 'string' ? rec.url : ''
+    if (!url) continue
+    let id = typeof rec.id === 'string' ? rec.id : ''
+    if (!id || seen.has(id)) id = (id || 'logo') + '_' + Math.random().toString(36).slice(2, 10)
+    seen.add(id)
+    out.push({
+      id,
+      url,
+      name: typeof rec.name === 'string' ? rec.name.slice(0, 80) : '',
+      createdAt: typeof rec.createdAt === 'string' ? rec.createdAt : undefined,
+    })
+  }
+  return out
+}
 const LOCAL_STORAGE_KEY = 'mc_portal_global_config'
 let cachedPortalConfig: PortalGlobalConfig | null = null
+
+/** Id do logo ativo da galeria (ou null quando o portal usa o fluxo legacy) */
+export function getActiveGalleryLogo(
+  config: PortalGlobalConfig | null | undefined,
+): PortalLogoGalleryItem | null {
+  const gallery = config?.logoStudio?.gallery || []
+  const activeId = config?.logoStudio?.activeLogoId
+  if (!activeId) return null
+  return gallery.find((l) => l.id === activeId) || null
+}
 
 export function applyGoogleAnalytics(measurementId?: string, enabled = true) {
   if (typeof document === 'undefined' || typeof window === 'undefined') return
@@ -704,6 +761,11 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
         logoStudio: {
           ...DEFAULT_PORTAL_CONFIG.logoStudio,
           ...(parsed.logoStudio || {}),
+          gallery: normalizeLogoGallery(parsed.logoStudio?.gallery),
+          activeLogoId:
+            typeof parsed.logoStudio?.activeLogoId === 'string'
+              ? parsed.logoStudio.activeLogoId
+              : null,
         },
         printed_materials: {
           ...DEFAULT_PORTAL_PRINTED_MATERIALS,
