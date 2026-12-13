@@ -23,10 +23,16 @@ import {
   DEFAULT_PORTAL_CONFIG,
   DEFAULT_PORTAL_PRINTED_MATERIALS,
   DEFAULT_ACCENT_COLOR,
+  DEFAULT_MOBILE_NAV,
+  MOBILE_NAV_STYLES,
+  MOBILE_NAV_CANDIDATES,
+  MOBILE_NAV_MAX_ITEMS,
   getBasePaletteState,
   type PortalGlobalConfig,
   type PortalLogoGalleryItem,
+  type MobileNavStyle,
 } from '@/services/portalConfigService'
+import { MobileNavStyleThumb } from '@/components/navigation/MobileNav'
 import { PortalLogoGalleryPanel } from '@/components/admin/PortalLogoGalleryPanel'
 import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'
 import { GoogleAnalyticsSettingsCard } from '@/components/admin/GoogleAnalyticsSettingsCard'
@@ -710,6 +716,28 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
       ...prev,
       sections: prev.sections.map((s) => (s.id === id ? { ...s, visible } : s)),
     }))
+  }
+
+  // ===== Menu mobile avançado (estilo + itens, persistidos em portal_config) =====
+  const handleSetMobileNavStyle = (style: MobileNavStyle) => {
+    setConfig((prev) => ({
+      ...prev,
+      mobileNavigation: { ...(prev.mobileNavigation ?? DEFAULT_MOBILE_NAV), style },
+    }))
+  }
+
+  const handleToggleMobileNavItem = (path: string, on: boolean) => {
+    setConfig((prev) => {
+      const current = prev.mobileNavigation ?? DEFAULT_MOBILE_NAV
+      if (!on) {
+        return {
+          ...prev,
+          mobileNavigation: { ...current, paths: current.paths.filter((p) => p !== path) },
+        }
+      }
+      if (current.paths.includes(path) || current.paths.length >= MOBILE_NAV_MAX_ITEMS) return prev
+      return { ...prev, mobileNavigation: { ...current, paths: [...current.paths, path] } }
+    })
   }
 
   // Impressão isolada de material
@@ -1801,6 +1829,87 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
               </div>
 
               <div className="space-y-2">
+                {/* ===== Estilo do menu mobile (<640px) — referência GoodBarber ===== */}
+                <div className="rounded-xl border bg-card p-3.5 space-y-3">
+                  <div>
+                    <div className="text-sm font-semibold text-foreground">
+                      Estilo do menu mobile
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      Como a barra inferior aparece em telas menores que 640px.
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {MOBILE_NAV_STYLES.map((style) => {
+                      const active = (config.mobileNavigation?.style ?? 'simples') === style
+                      return (
+                        <button
+                          key={style}
+                          type="button"
+                          onClick={() => handleSetMobileNavStyle(style)}
+                          aria-pressed={active}
+                          className={`rounded-xl border p-2 text-left transition-all focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:outline-none ${
+                            active
+                              ? 'border-violet-500 ring-2 ring-violet-500/30 bg-violet-50 dark:bg-violet-900/20'
+                              : 'border-violet-100 dark:border-violet-800 hover:bg-muted/30'
+                          }`}
+                        >
+                          <MobileNavStyleThumb style={style} />
+                          <span className="mt-1.5 flex items-center gap-1.5">
+                            {active && <Check className="h-3.5 w-3.5 text-violet-600" />}
+                            <span className="text-xs font-bold capitalize">
+                              {style === 'flutuante'
+                                ? 'Flutuante'
+                                : style === 'lateral'
+                                  ? 'Lateral (gaveta)'
+                                  : 'Simples (barra fixa)'}
+                            </span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-foreground">
+                      Itens da barra mobile
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      Até {MOBILE_NAV_MAX_ITEMS} itens na barra inferior; o restante fica na gaveta
+                      de navegação.
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {MOBILE_NAV_CANDIDATES.map((candidate) => {
+                      const paths = config.mobileNavigation?.paths ?? DEFAULT_MOBILE_NAV.paths
+                      const checked = paths.includes(candidate.path)
+                      const disabled = !checked && paths.length >= MOBILE_NAV_MAX_ITEMS
+                      return (
+                        <div
+                          key={candidate.path}
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl border bg-card"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-foreground truncate">
+                              {candidate.label}
+                            </div>
+                            <code className="text-[10px] text-muted-foreground">
+                              {candidate.path}
+                            </code>
+                          </div>
+                          <Switch
+                            checked={checked}
+                            disabled={disabled}
+                            aria-label={`Exibir ${candidate.label} no menu mobile`}
+                            onCheckedChange={(checked) =>
+                              handleToggleMobileNavItem(candidate.path, checked)
+                            }
+                          />
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+
                 {config.navigation.map((item, index) => (
                   <div
                     key={item.id}

@@ -109,7 +109,6 @@ export interface NavGroupSection {
 }
 
 // Ordem estrita por classificação solicitada pelo usuário:
->>>>>>>
 // 1) Comum a todos visitantes; 2) Alunos Premium; 3) Professores; 4) Vendedor; 5) Master
 const ALL_NAV_ITEMS: NavItem[] = [
   // 1. COMUM A TODOS VISITANTES
@@ -272,8 +271,6 @@ export default function Layout() {
 
   // Navegação mobile avançada: cor de destaque salva na aba Aparência
   const mobileAccentColor = portalGlobalConfig?.appearance?.accentColor || undefined
->>>>>>>
->>>>>>>
 
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
@@ -1413,203 +1410,181 @@ export default function Layout() {
         onOpenChange={setConvidarModalOpen}
       />
 
-      <nav className="mobile-nav" aria-label="Navegação móvel">
-        {mobileNavItems.map((item) => {
-          const active = matchesPath(location.pathname, item.path)
-          return (
-            <Link key={item.label} to={item.path} className={cn(active && 'active', 'relative')}>
-              <div className="relative inline-flex items-center justify-center">
-                <item.icon />
-              </div>
-              <span>{item.label}</span>
+      <MobileNav
+        config={portalGlobalConfig}
+        items={mobileNavItems}
+        accentColor={mobileAccentColor}
+        sheetItems={
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {/* Link do Planner 360 (dashboard vive em /comunidade) */}
+            <Link className="sheet-nav-item" to="/comunidade">
+              <Target />
+              Planner 360
             </Link>
-          )
-        })}
-        <Sheet>
-          <SheetTrigger asChild>
-            <button type="button">
-              <Menu />
-              <span>Mais</span>
-            </button>
-          </SheetTrigger>
-          <SheetContent
-            side="bottom"
-            className="rounded-t-[28px] border-violet-100 pb-[max(2.5rem,env(safe-area-inset-bottom))] max-h-[85vh] overflow-y-auto dark:border-violet-900"
-          >
-            <SheetHeader>
-              <SheetTitle>Explore a Comunidade</SheetTitle>
-            </SheetHeader>
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              {/* Link do Planner 360 (dashboard vive em /comunidade) */}
-              <Link className="sheet-nav-item" to="/comunidade">
-                <Target />
-                Planner 360
-              </Link>
-              <a
-                className="sheet-nav-item"
-                href="https://www.mudarcurso.com.br/planner-360.html?v=0"
-                target="_blank"
-                rel="noopener noreferrer"
+            <a
+              className="sheet-nav-item"
+              href="https://www.mudarcurso.com.br/planner-360.html?v=0"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Compass />
+              Planner 360 (Site)
+            </a>
+            {navItems
+              .filter((item) => !mobileNavItems.some((mobile) => mobile.path === item.path))
+              .map((item) =>
+                item.external ? (
+                  <a className="sheet-nav-item" href={item.path} key={item.label}>
+                    <item.icon />
+                    {item.label}
+                  </a>
+                ) : (
+                  <Link className="sheet-nav-item" to={item.path} key={item.label}>
+                    <item.icon />
+                    {item.label}
+                  </Link>
+                ),
+              )}
+            {(getUserPermissions(user).isProfessor || getUserPermissions(user).isAdminMaster) && (
+              <Link
+                className="sheet-nav-item text-violet-600 font-bold dark:text-violet-400"
+                to="/instructor"
               >
+                <Sparkles />
+                Painel do Instrutor
+              </Link>
+            )}
+            {permissions.canAccessManagement && (
+              <Link className="sheet-nav-item" to="/gestao">
+                <Sparkles />
+                Gestão
+              </Link>
+            )}
+            <Link className="sheet-nav-item" to="/comunidade/simulado">
+              <Zap />
+              Simulado (XP)
+            </Link>
+            {permissions.isPremium && (
+              <Link className="sheet-nav-item" to="/comunidade/certificados">
+                <Award />
+                Certificados
+              </Link>
+            )}
+            <Link className="sheet-nav-item" to="/validar">
+              <FileCheck2 />
+              Validar Certificado
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/ranking">
+              <Trophy />
+              Ranking
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/recompensas">
+              <Gift />
+              Recompensas
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/conquistas">
+              <BookOpenCheck />
+              Conquistas
+            </Link>
+            {user && (
+              <Link className="sheet-nav-item" to="/comunidade/humor">
                 <Compass />
-                Planner 360 (Site)
-              </a>
-              {navItems
-                .filter((item) => !mobileNavItems.some((mobile) => mobile.path === item.path))
-                .map((item) =>
-                  item.external ? (
-                    <a className="sheet-nav-item" href={item.path} key={item.label}>
-                      <item.icon />
-                      {item.label}
-                    </a>
-                  ) : (
-                    <Link className="sheet-nav-item" to={item.path} key={item.label}>
-                      <item.icon />
-                      {item.label}
-                    </Link>
-                  ),
-                )}
-              {(getUserPermissions(user).isProfessor || getUserPermissions(user).isAdminMaster) && (
-                <Link
-                  className="sheet-nav-item text-violet-600 font-bold dark:text-violet-400"
-                  to="/instructor"
-                >
-                  <Sparkles />
-                  Painel do Instrutor
-                </Link>
+                Humor
+              </Link>
+            )}
+            <Link className="sheet-nav-item" to="/comunidade/materiais">
+              <FileDown />
+              Materiais para Download
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/carreiras">
+              <Briefcase />
+              Carreiras & 114 Profissões
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/calendario">
+              <CalendarDays />
+              Calendário Unificado
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/indicacoes">
+              <UserPlus />
+              Indicações (Ganhe XP)
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/membros">
+              <UsersRound />
+              Membros
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/perfil">
+              <User />
+              Meu Perfil
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/notificacoes">
+              <Bell />
+              Central de Notificações
+              {unread > 0 && (
+                <span className="ml-auto inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 px-1.5 text-[10px] font-black text-white">
+                  {unread > 99 ? '99+' : unread}
+                </span>
               )}
-              {permissions.canAccessManagement && (
-                <Link className="sheet-nav-item" to="/gestao">
-                  <Sparkles />
-                  Gestão
-                </Link>
-              )}
-              <Link className="sheet-nav-item" to="/comunidade/simulado">
-                <Zap />
-                Simulado (XP)
-              </Link>
-              {permissions.isPremium && (
-                <Link className="sheet-nav-item" to="/comunidade/certificados">
-                  <Award />
-                  Certificados
-                </Link>
-              )}
-              <Link className="sheet-nav-item" to="/validar">
-                <FileCheck2 />
-                Validar Certificado
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/ranking">
-                <Trophy />
-                Ranking
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/recompensas">
-                <Gift />
-                Recompensas
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/conquistas">
-                <BookOpenCheck />
-                Conquistas
-              </Link>
-              {user && (
-                <Link className="sheet-nav-item" to="/comunidade/humor">
-                  <Compass />
-                  Humor
-                </Link>
-              )}
-              <Link className="sheet-nav-item" to="/comunidade/materiais">
-                <FileDown />
-                Materiais para Download
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/carreiras">
-                <Briefcase />
-                Carreiras & 114 Profissões
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/calendario">
-                <CalendarDays />
-                Calendário Unificado
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/indicacoes">
-                <UserPlus />
-                Indicações (Ganhe XP)
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/membros">
-                <UsersRound />
-                Membros
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/perfil">
-                <User />
-                Meu Perfil
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/notificacoes">
-                <Bell />
-                Central de Notificações
-                {unread > 0 && (
-                  <span className="ml-auto inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 px-1.5 text-[10px] font-black text-white">
-                    {unread > 99 ? '99+' : unread}
-                  </span>
-                )}
-              </Link>
-              <Link className="sheet-nav-item" to="/comunidade/minha-conta">
-                <ShieldCheck />
-                Minha Conta
-              </Link>
-              <div className="col-span-2 my-1 border-t border-violet-100/60 dark:border-violet-900/40 pt-2">
-                <ThemeCustomizer variant="inline" />
-              </div>
-              {permissions.isAdminMaster && (
-                <Link className="sheet-nav-item" to="/comunidade/configuracoes">
-                  <Settings />
-                  Configurações
-                </Link>
-              )}{' '}
-              <div className="col-span-2 my-2">
-                <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
-              </div>
-              {getUserPermissions(user).isAdminMaster && (
-                <>
-                  <Link
-                    className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
-                    to="/central"
-                  >
-                    <Sparkles className="text-pink-500" />
-                    Central de Comando
-                  </Link>
-                  <Link
-                    className="sheet-nav-item min-h-[44px] text-violet-600 font-black dark:text-violet-400"
-                    to="/comunidade/admin"
-                  >
-                    <ShieldCheck />
-                    Painel Admin Master
-                  </Link>
-                  <Link
-                    className="sheet-nav-item min-h-[44px] text-violet-600 font-black dark:text-violet-400"
-                    to="/comunidade/autorizacoes"
-                  >
-                    <KeyRound />
-                    Autorizações
-                  </Link>
-                </>
-              )}
-              {!user && (
-                <div className="col-span-2 mt-3 pt-3 border-t border-violet-100 dark:border-violet-900/60 flex gap-2">
-                  <Link
-                    to="/login?mode=login"
-                    className="flex-1 text-center py-2 rounded-2xl border border-violet-200 dark:border-violet-800 font-bold text-xs"
-                  >
-                    Entrar
-                  </Link>
-                  <Link
-                    to="/login?mode=signup"
-                    className="flex-1 text-center py-2 rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 text-white font-black text-xs shadow-sm"
-                  >
-                    Criar conta
-                  </Link>
-                </div>
-              )}
+            </Link>
+            <Link className="sheet-nav-item" to="/comunidade/minha-conta">
+              <ShieldCheck />
+              Minha Conta
+            </Link>
+            <div className="col-span-2 my-1 border-t border-violet-100/60 dark:border-violet-900/40 pt-2">
+              <ThemeCustomizer variant="inline" />
             </div>
-          </SheetContent>
-        </Sheet>
-      </nav>
+            {permissions.isAdminMaster && (
+              <Link className="sheet-nav-item" to="/comunidade/configuracoes">
+                <Settings />
+                Configurações
+              </Link>
+            )}{' '}
+            <div className="col-span-2 my-2">
+              <PwaInstallButton variant="sidebar" showWhenInstalled={true} />
+            </div>
+            {getUserPermissions(user).isAdminMaster && (
+              <>
+                <Link
+                  className="sheet-nav-item text-violet-600 font-black dark:text-violet-400"
+                  to="/central"
+                >
+                  <Sparkles className="text-pink-500" />
+                  Central de Comando
+                </Link>
+                <Link
+                  className="sheet-nav-item min-h-[44px] text-violet-600 font-black dark:text-violet-400"
+                  to="/comunidade/admin"
+                >
+                  <ShieldCheck />
+                  Painel Admin Master
+                </Link>
+                <Link
+                  className="sheet-nav-item min-h-[44px] text-violet-600 font-black dark:text-violet-400"
+                  to="/comunidade/autorizacoes"
+                >
+                  <KeyRound />
+                  Autorizações
+                </Link>
+              </>
+            )}
+            {!user && (
+              <div className="col-span-2 mt-3 pt-3 border-t border-violet-100 dark:border-violet-900/60 flex gap-2">
+                <Link
+                  to="/login?mode=login"
+                  className="flex-1 text-center py-2 rounded-2xl border border-violet-200 dark:border-violet-800 font-bold text-xs"
+                >
+                  Entrar
+                </Link>
+                <Link
+                  to="/login?mode=signup"
+                  className="flex-1 text-center py-2 rounded-2xl bg-gradient-to-r from-violet-600 to-pink-600 text-white font-black text-xs shadow-sm"
+                >
+                  Criar conta
+                </Link>
+              </div>
+            )}
+          </div>
+        }
+      />
     </div>
   )
 }

@@ -491,7 +491,7 @@
     color: var(--mnav-accent, #6b03ed);
     @apply bg-violet-100 dark:bg-violet-900/40;
   }
-  >>>>>>>.field-label {
+  .field-label {
     @apply block space-y-2 text-sm font-extrabold;
   }
   .field-with-icon {
