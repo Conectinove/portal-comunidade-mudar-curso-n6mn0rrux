@@ -1901,6 +1901,9 @@ export default function SalaDeAula() {
             lessons={lessons}
             progressMap={progressMap}
             isAdmin={canManageCourse}
+            externalSearch={courseSearch}
+            externalCategory={courseCategoryFilter}
+            externalStatus={courseStatusFilter}
             updatingId={updatingId}
             issuingTrack={issuingTrack}
             certificates={certificates}
