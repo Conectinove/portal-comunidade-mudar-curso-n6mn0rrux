@@ -25,6 +25,7 @@ import {
   DEFAULT_ACCENT_COLOR,
   getBasePaletteState,
   type PortalGlobalConfig,
+  type PortalLogoGalleryItem,
 } from '@/services/portalConfigService'
 import { PortalLogoGalleryPanel } from '@/components/admin/PortalLogoGalleryPanel'
 import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'

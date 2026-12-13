@@ -1,10 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
-import pb from '@/lib/pocketbase/client'
+import React, { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { PanelCard } from '@/components/admin/ConfiguracoesShared'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,20 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import {
-  Check,
-  Eye,
-  FileUp,
-  ImageIcon,
-  Loader2,
-  RotateCcw,
-  Trash2,
-  Upload,
-} from 'lucide-react'
-import {
-  MAX_LOGO_GALLERY_ITEMS,
-  type PortalLogoGalleryItem,
-} from '@/services/portalConfigService'
+import { Check, Eye, FileUp, ImageIcon, Loader2, RotateCcw, Trash2, Upload } from 'lucide-react'
+import { MAX_LOGO_GALLERY_ITEMS, type PortalLogoGalleryItem } from '@/services/portalConfigService'
 
 /** Tamanho máximo por imagem enviada (500 KB em base64 — value_text do app_settings) */
 const MAX_FILE_BYTES = 500 * 1024
@@ -175,8 +161,8 @@ export function PortalLogoGalleryPanel({
       description={
         <>
           Envie múltiplas versões da marca e escolha qual está <strong>ativa</strong>. O logo ativo
-          alimenta o cabeçalho, rodapé, favicon e materiais impressos. Recomendado: PNG
-          transparente ou SVG, até 2 MB.
+          alimenta o cabeçalho, rodapé, favicon e materiais impressos. Recomendado: PNG transparente
+          ou SVG, até 2 MB.
         </>
       }
       badge={
@@ -242,7 +228,10 @@ export function PortalLogoGalleryPanel({
             </p>
           </div>
         ) : (
-          <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" aria-label="Logos enviados">
+          <ul
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"
+            aria-label="Logos enviados"
+          >
             {gallery.map((item) => {
               const isActive = item.id === activeLogoId
               return (
@@ -400,9 +389,8 @@ export function PortalLogoGalleryPanel({
           <AlertDialogHeader>
             <AlertDialogTitle className="text-sm">Remover logo da galeria?</AlertDialogTitle>
             <AlertDialogDescription>
-              A versão "
-              {gallery.find((l) => l.id === pendingRemoveId)?.name || 'sem nome'}" será apagada
-              permanentemente.{' '}
+              A versão "{gallery.find((l) => l.id === pendingRemoveId)?.name || 'sem nome'}" será
+              apagada permanentemente.{' '}
               {pendingRemoveId === activeLogoId
                 ? 'Como ela é a logo ativa, a primeira restante da galeria assume automaticamente.'
                 : 'As demais logos não são afetadas.'}
