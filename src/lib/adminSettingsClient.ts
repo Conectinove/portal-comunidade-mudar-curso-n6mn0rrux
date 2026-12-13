@@ -21,6 +21,7 @@ export type AdminSettingsKey =
   | 'compliance'
   | 'avancado'
   | 'github'
+  | 'dev_portal'
 
 export interface AdminSectionState {
   savedAt?: string

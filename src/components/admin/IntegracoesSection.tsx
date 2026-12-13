@@ -6,6 +6,8 @@
  * - WhatsApp: owner_number + phone_number_id gravados em app_settings key='whatsapp_config'
  *   com value_text = {"owner_number":"...","phone_number_id":"..."} — formato exato lido
  *   pelo asaas_webhook ao notificar o owner de uma venda confirmada.
+ * - Portal do Desenvolvedor (réplica MudarCurso OS): API Explorer, abas API/Webhooks/Agentes/
+ *   MCP/Configurações, grade 2×3 "Configurações do desenvolvedor" e Edição avançada.
  *
  * Frontend usa pb.send() — fetch com path relativo falha (405) neste projeto.
  */
@@ -32,6 +34,7 @@ import {
   ShieldCheck,
   TriangleAlert,
 } from 'lucide-react'
+import { DeveloperPortalSection } from './DeveloperPortalSection'
 
 type AsaasStatus = {
   configured: boolean
@@ -179,6 +182,9 @@ export function IntegracoesSection() {
 
   return (
     <div className="space-y-6">
+      {/* --------------------- Portal do Desenvolvedor ----------------------- */}
+      <DeveloperPortalSection />
+
       {/* ------------------------------- Asaas ------------------------------- */}
       <Card>
         <CardHeader>
