@@ -296,8 +296,10 @@ routerAdd('POST', '/backend/v1/notifications/scheduled/cancel', (e) => {
       resp = e.json(403, { success: false, message: 'Acesso restrito à administração.' })
       return resp
     }
-    const data = e.requestInfo().body || {}
-    const id = ((data.id || '') + '').toString().trim()
+    const info = e.requestInfo()
+    const data = info.body || {}
+    const q = info.query || {}
+    const id = ((data.id || q.id || '') + '').toString().trim()
     if (!id) {
       resp = e.json(400, { success: false, message: 'Parâmetro id é obrigatório.' })
       return resp
