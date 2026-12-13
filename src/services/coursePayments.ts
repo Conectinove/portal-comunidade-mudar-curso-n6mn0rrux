@@ -16,13 +16,15 @@ async function pbGet<T>(path: string): Promise<T> {
   return pb.send<T>(path, { method: 'GET' })
 }
 
+export type CoursePaymentMethod = 'pix' | 'cartao' | 'credito' | 'boleto'
+
 export interface CoursePaymentRecord {
   id: string
   user: string
   course: string
   amount: number
   currency?: string
-  method: 'pix' | 'cartao' | 'boleto'
+  method: CoursePaymentMethod
   status: 'pending' | 'confirmed' | 'expired' | 'refunded' | 'cancelled'
   asaas_payment_id?: string
   asaas_customer_id?: string
@@ -33,6 +35,7 @@ export interface CoursePaymentRecord {
   pix_qrcode_image?: string
   paid_at?: string
   attempts?: number
+  installments?: number
   metadata?: Record<string, unknown> | string
   created: string
   updated: string
@@ -49,7 +52,7 @@ export interface CoursePaymentRecord {
 
 export interface CourseCheckoutPayload {
   course_id: string
-  method: 'pix' | 'cartao' | 'boleto'
+  method: CoursePaymentMethod
   installments?: number
   name?: string
   email?: string
@@ -64,7 +67,7 @@ export interface CourseCheckoutResponse {
   status?: 'pending' | 'confirmed' | 'expired' | 'refunded' | 'cancelled'
   amount?: number
   currency?: string
-  method?: 'pix' | 'cartao' | 'boleto'
+  method?: CoursePaymentMethod
   is_configured?: boolean
   asaas_payment_id?: string
   asaas_customer_id?: string

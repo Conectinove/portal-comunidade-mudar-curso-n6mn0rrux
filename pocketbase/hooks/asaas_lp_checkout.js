@@ -17,7 +17,20 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
   const studentEmail = (body.email || body.student_email || '').trim().toLowerCase()
   const rawCpf = (body.cpf || body.student_cpf || '').toString()
   const cleanCpf = rawCpf.replace(/\D/g, '')
+  // FRENTE 3: methodParam → billingType Asaas ('cartao'/'credit_card' → CREDIT_CARD).
   const methodParam = (body.payment_method || 'pix').toString().toLowerCase()
+  let billingType = 'PIX'
+  if (methodParam === 'boleto' || methodParam === 'bank_slip') billingType = 'BOLETO'
+  if (
+    methodParam === 'cartao' ||
+    methodParam === 'cartão' ||
+    methodParam === 'credit_card' ||
+    methodParam === 'credito' ||
+    methodParam === 'crédito' ||
+    methodParam === 'CREDIT_CARD'
+  ) {
+    billingType = 'CREDIT_CARD'
+  }
   // FRENTE 3: cartão com parcelamento (installmentCount/totalValue — Asaas).
   const installmentsParam = parseInt(body.installments || body.installment_count || 1, 10) || 1
   const installments = Math.min(12, Math.max(1, installmentsParam))
@@ -33,7 +46,7 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
   if (!landingSlug) {
     return e.badRequestError('landing_slug é obrigatório.')
   }
-  if (methodParam === 'cartao' || methodParam === 'cartão' || methodParam === 'credit_card') {
+  if (billingType === 'CREDIT_CARD') {
     if (!cardHolderName || !cardNumberDigits || !cardExpiryMonth || !cardExpiryYear || !cardCcv) {
       return e.badRequestError('Dados do cartão incompletos (número, validade, CVV e titular).')
     }
@@ -267,6 +280,22 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
   }
 
   const dueDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  let methodLabel = 'pix'
+  if (billingType === 'BOLETO') methodLabel = 'boleto'
+  if (billingType === 'CREDIT_CARD') methodLabel = 'credito'
+  // Docs Asaas: cartão exige remoteIp do pagador e timeout mínimo de 60s.
+  let payerRemoteIp = ''
+  try {
+    const ri = e.requestInfo()
+    payerRemoteIp =
+      (ri &&
+        (ri.remoteIp ||
+          (ri.headers && (ri.headers['x-forwarded-for'] || ri.headers['cf-connecting-ip'])))) ||
+      ''
+  } catch (_) {}
+  if (payerRemoteIp && payerRemoteIp.indexOf(',') > -1) {
+    payerRemoteIp = payerRemoteIp.split(',')[0].trim()
+  }
   let asaasPaymentId = ''
   let invoiceUrl = ''
   let bankSlipUrl = ''
@@ -282,22 +311,66 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
         'Content-Type': 'application/json',
         access_token: asaasApiKey,
       },
-      body: JSON.stringify({
-        customer: asaasCustomerId,
-        billingType: billingType,
-        value: amount,
-        dueDate: dueDate,
-        description: 'Curso: ' + course.getString('title') + ' (landing ' + landingSlug + ')',
-      }),
-      timeout: 25,
+      body: JSON.stringify(
+        billingType === 'CREDIT_CARD'
+          ? {
+              customer: asaasCustomerId,
+              billingType: 'CREDIT_CARD',
+              // Docs Asaas — cobrança parcelada: installmentCount + totalValue (o TOTAL; Asaas
+              // divide) OU installmentValue (valor da parcela). NUNCA os dois juntos e NUNCA
+              // com value; em 1x, apenas value. Enviar totalValue = amount*installments
+              // cobraria N× o preço do produto.
+              ...(installments > 1
+                ? {
+                    installmentCount: installments,
+                    installmentValue: Math.round((amount / installments) * 100) / 100,
+                  }
+                : { value: amount }),
+              dueDate: dueDate,
+              description: 'Curso: ' + course.getString('title') + ' (landing ' + landingSlug + ')',
+              remoteIp: payerRemoteIp || undefined,
+              creditCard: {
+                holderName: cardHolderName,
+                number: cardNumberDigits,
+                expiryMonth: cardExpiryMonth,
+                expiryYear: cardExpiryYear,
+                ccv: cardCcv,
+              },
+              creditCardHolderInfo: {
+                name: studentName,
+                email: studentEmail,
+                cpfCnpj: cleanCpf,
+                postalCode: payerPostalCode,
+                addressNumber: payerAddressNumber,
+                phone: payerPhone,
+                mobilePhone: payerPhone,
+              },
+            }
+          : {
+              customer: asaasCustomerId,
+              billingType: billingType,
+              value: amount,
+              dueDate: dueDate,
+              description: 'Curso: ' + course.getString('title') + ' (landing ' + landingSlug + ')',
+            },
+      ),
+      timeout: 60,
     })
     if (payRes.statusCode >= 200 && payRes.statusCode < 300) {
       asaasPaymentId = payRes.json?.id || ''
       invoiceUrl = payRes.json?.invoiceUrl || payRes.json?.bankSlipUrl || ''
       bankSlipUrl = payRes.json?.bankSlipUrl || ''
     } else {
+      // Recusa do Asaas (HTTP 400) não persiste course_payments — resposta imediata ao frontend.
+      let refusalMsg = 'Gateway recusou a cobrança. Tente outro meio de pagamento.'
+      try {
+        const errs = payRes.json && payRes.json.errors
+        if (errs && errs.length > 0 && errs[0].description) {
+          refusalMsg = 'Pagamento recusado: ' + errs[0].description
+        }
+      } catch (_) {}
       console.log('lp-checkout: erro Asaas payments:', payRes.body)
-      return e.badRequestError('Gateway recusou a cobrança. Tente outro meio de pagamento.')
+      return e.badRequestError(refusalMsg)
     }
 
     if (asaasPaymentId && billingType === 'PIX') {
@@ -346,7 +419,8 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
     paymentRecord.set('course', course.id)
     paymentRecord.set('amount', amount)
     paymentRecord.set('currency', 'BRL')
-    paymentRecord.set('method', billingType === 'PIX' ? 'pix' : 'boleto')
+    paymentRecord.set('method', methodLabel)
+    if (billingType === 'CREDIT_CARD') paymentRecord.set('installments', installments)
     paymentRecord.set('status', 'pending')
     paymentRecord.set('asaas_payment_id', asaasPaymentId)
     paymentRecord.set('asaas_customer_id', asaasCustomerId)
@@ -362,6 +436,8 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
         origem: 'landing_page',
         landing_id: landing.id,
         landing_slug: landingSlug,
+        method: methodLabel,
+        installments: billingType === 'CREDIT_CARD' ? installments : 1,
         coupon_code: couponApplied ? couponApplied.code : '',
         coupon_discount: couponApplied ? couponApplied.discount_amount : 0,
       }),
@@ -386,7 +462,8 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
     payment_id: paymentRecord.id,
     original_amount: originalAmount,
     amount: amount,
-    method: billingType === 'PIX' ? 'pix' : 'boleto',
+    method: methodLabel,
+    installments: billingType === 'CREDIT_CARD' ? installments : 1,
     due_date: dueDate,
     coupon_applied: couponApplied,
     coupon_rejected: couponRejected,

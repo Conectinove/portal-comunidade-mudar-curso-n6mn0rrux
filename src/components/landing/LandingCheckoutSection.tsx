@@ -17,8 +17,16 @@ import {
   LandingCouponSummary,
   type LandingCouponFeedback,
 } from '@/components/landing/LandingCouponSummary'
+import {
+  LandingCardForm,
+  EMPTY_CARD_DATA,
+  parseCardExpiry,
+  validateCardFields,
+  type CardFormData,
+} from '@/components/landing/LandingCardForm'
 
-type CheckoutStep = 'form' | 'pix' | 'boleto'
+type CheckoutStep = 'form' | 'pix' | 'boleto' | 'card_ok'
+type PaymentMethod = 'pix' | 'boleto' | 'credito'
 
 interface Props {
   landingSlug: string
@@ -40,9 +48,12 @@ export function LandingCheckoutSection({
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [cpf, setCpf] = useState('')
-  const [method, setMethod] = useState<'pix' | 'boleto'>('pix')
+  const [method, setMethod] = useState<PaymentMethod>('pix')
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<LandingCheckoutResponse | null>(null)
+  // FRENTE 3: cartão de crédito (número/validade/CVV/titular/CEP/telefone + parcelas)
+  const [cardData, setCardData] = useState<CardFormData>(EMPTY_CARD_DATA)
+  const [installments, setInstallments] = useState(1)
 
   // FRENTE 1: cupom de desconto (validação real via /backend/v1/coupons/validate)
   const basePrice = priceNumeric ?? 0
@@ -98,8 +109,21 @@ export function LandingCheckoutSection({
       toast.error('Preencha nome, e-mail e CPF válidos (11 dígitos).')
       return
     }
+    if (method === 'credito') {
+      const cardError = validateCardFields(cardData)
+      if (cardError) {
+        toast.error(cardError)
+        return
+      }
+      const parsedExpiry = parseCardExpiry(cardData.card_expiry)
+      if (!parsedExpiry) {
+        toast.error('Validade do cartão incompleta.')
+        return
+      }
+    }
     setSubmitting(true)
     try {
+      const expiry = method === 'credito' ? parseCardExpiry(cardData.card_expiry) : null
       const res = await createLandingCheckout({
         landing_slug: landingSlug,
         name: name.trim(),
@@ -107,6 +131,19 @@ export function LandingCheckoutSection({
         cpf: cpf,
         payment_method: method,
         coupon: appliedCoupon?.code,
+        ...(method === 'credito' && expiry
+          ? {
+              installments,
+              card_holder_name: cardData.card_holder_name.trim(),
+              card_number: cardData.card_number.replace(/\D/g, ''),
+              card_expiry_month: expiry.month,
+              card_expiry_year: expiry.year,
+              card_ccv: cardData.card_ccv.replace(/\D/g, ''),
+              postal_code: cardData.postal_code.replace(/\D/g, ''),
+              address_number: cardData.address_number.trim(),
+              phone: cardData.phone.replace(/\D/g, ''),
+            }
+          : {}),
       })
       setResult(res)
       // Se o backend rejeitou o cupom na hora de cobrar (expirou, esgotou…),
@@ -121,6 +158,20 @@ export function LandingCheckoutSection({
           state: 'invalid',
           message: res.coupon_rejected.message || 'Cupom não pôde ser aplicado.',
         })
+      }
+      // Cartão: processamento imediato — mostra a fatura (invoiceUrl) na própria landing
+      // em vez de redirecionar (o pagador precisa ver o comprovante do parcelamento).
+      if (method === 'credito') {
+        if (res.success) {
+          setStep('card_ok')
+          toast.success(
+            installments > 1 ? `Pagamento aprovado em ${installments}x!` : 'Pagamento aprovado!',
+          )
+          return
+        }
+        // res.success false: mensagem do backend (recusa) já vem em res.message
+        toast.error(res.message || 'Pagamento recusado. Verifique os dados do cartão.')
+        return
       }
       // FRENTE 2: pós-compra cai na página /obrigado com o token da cobrança
       // (asaas_payment_id — o mesmo ref que o hook public-summary aceita),
@@ -227,6 +278,41 @@ export function LandingCheckoutSection({
     )
   }
 
+  // ---- PASSO 2: CARTÃO APROVADO (comprovante com a fatura) ----
+  if (step === 'card_ok' && result) {
+    return (
+      <div
+        id="checkout"
+        className="max-w-xl mx-auto p-8 rounded-3xl bg-white border-2 shadow-2xl space-y-5 text-center"
+        style={{ borderColor: accentColor }}
+      >
+        <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+          <CheckCircle2 className="h-6 w-6" />
+        </div>
+        <h3 className="text-xl font-black text-violet-950">Pagamento aprovado!</h3>
+        <p className="text-xs text-violet-800/80">
+          {installments > 1
+            ? `Parcelado em ${installments}x de R$ ${(result.amount / installments).toFixed(2)}`
+            : 'Pagamento à vista confirmado'}{' '}
+          · Total: <strong>R$ {result.amount.toFixed(2)}</strong>
+        </p>
+        {result.asaas?.invoice_url && (
+          <a
+            href={result.asaas.invoice_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 underline"
+          >
+            Ver fatura completa no Asaas
+          </a>
+        )}
+        <p className="text-[11px] text-slate-500">
+          Sua matrícula no curso já está sendo liberada. Acesse a comunidade para começar.
+        </p>
+      </div>
+    )
+  }
+
   // ---- PASSO 1: FORMULÁRIO DE COMPRA ----
   return (
     <section
@@ -308,11 +394,12 @@ export function LandingCheckoutSection({
         </div>
         <div>
           <span className="block text-xs font-bold text-violet-950 mb-1">Forma de pagamento</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(['pix', 'boleto'] as const).map((m) => (
+          <div className="grid grid-cols-3 gap-2">
+            {(['pix', 'boleto', 'credito'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
+                aria-pressed={method === m}
                 onClick={() => setMethod(m)}
                 className={`py-3 rounded-xl text-xs font-bold border-2 transition ${
                   method === m
@@ -320,11 +407,23 @@ export function LandingCheckoutSection({
                     : 'border-slate-200 text-slate-500 hover:border-violet-200'
                 }`}
               >
-                {m === 'pix' ? 'Pix (aprovação imediata)' : 'Boleto bancário'}
+                {m === 'pix' ? 'Pix' : m === 'boleto' ? 'Boleto' : 'Cartão de crédito'}
               </button>
             ))}
           </div>
         </div>
+
+        {/* FRENTE 3: formulário do cartão + parcelamento (só quando Cartão selecionado) */}
+        {method === 'credito' && (
+          <LandingCardForm
+            data={cardData}
+            onChange={setCardData}
+            installments={installments}
+            onInstallmentsChange={setInstallments}
+            finalPrice={finalPrice}
+            accentColor={accentColor}
+          />
+        )}
 
         {/* FRENTE 1: CUPOM + RESUMO DO PEDIDO (com desconto aplicado ao valor) */}
         <LandingCouponSummary

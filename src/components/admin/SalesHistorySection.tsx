@@ -28,7 +28,7 @@ const RANGE_LABELS: Record<RangeFilter, string> = {
 const METHOD_LABELS: Record<string, string> = {
   pix: 'Pix',
   cartao: 'Cartão',
-  boleto: 'Boleto',
+  credito: 'Cartão',
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -271,6 +271,7 @@ export function SalesHistorySection() {
                     <td className="px-2 py-2.5">
                       <Badge variant="outline" className="text-[11px] font-bold">
                         {METHOD_LABELS[p.method] || p.method || '—'}
+                        {p.method === 'credito' && p.installments > 1 && ` (${p.installments}x)`}
                       </Badge>
                     </td>
                     <td className="px-2 py-2.5">

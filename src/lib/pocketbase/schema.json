@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T05:14:40.655Z",
+  "generatedAt": "2026-12-13T05:36:08.473Z",
   "collections": [
     {
       "name": "users",
@@ -13717,7 +13717,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["pix", "cartao", "boleto"]
+          "selectValues": ["pix", "cartao", "boleto", "credito"]
         },
         {
           "name": "status",
@@ -13799,6 +13799,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "installments",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

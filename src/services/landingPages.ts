@@ -743,8 +743,19 @@ export interface LandingCheckoutPayload {
   name: string
   email: string
   cpf: string
-  payment_method?: 'pix' | 'boleto'
+  payment_method?: 'pix' | 'boleto' | 'credito'
   coupon?: string
+  // FRENTE 3: cartão de crédito com parcelamento em até 12x (campos planos —
+  // o hook asaas_lp_checkout.js lê exatamente estes nomes no body)
+  installments?: number
+  card_holder_name?: string
+  card_number?: string
+  card_expiry_month?: string
+  card_expiry_year?: string
+  card_ccv?: string
+  postal_code?: string
+  address_number?: string
+  phone?: string
 }
 
 export interface LandingCheckoutCouponInfo {
@@ -760,6 +771,7 @@ export interface LandingCheckoutResponse {
   amount: number
   original_amount?: number
   method: string
+  installments?: number
   due_date: string
   course?: { id: string; title: string }
   coupon_applied?: LandingCheckoutCouponInfo | null
