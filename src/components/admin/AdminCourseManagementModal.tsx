@@ -674,7 +674,11 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
 
           {/* Pílulas de Navegação */}
           <div className="pt-4">
-            <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full">
+            <Tabs
+              value={activeTab}
+              onValueChange={(val) => setActiveTab(val as any)}
+              className="w-full"
+            >
               <TabsList className="grid grid-cols-5 w-full h-10 p-1 bg-muted/80 rounded-xl">
                 <TabsTrigger value="visao_geral" className="rounded-lg text-xs font-bold">
                   Visão Geral
@@ -933,12 +937,14 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                     </div>
                   </div>
                 </div>
-              )}
+              </div>
+            </div>
+          )}
 
-              {/* TAB 2: PREÇOS & COMISSÕES */}
-              {activeTab === 'precos' && (
-                <div className="mt-0 space-y-6">
-                <div className="p-4 rounded-2xl border border-border bg-card space-y-4">
+          {/* TAB 2: PREÇOS & COMISSÕES */}
+          {activeTab === 'precos' && (
+            <div className="mt-0 space-y-6">
+              <div className="p-4 rounded-2xl border border-border bg-card space-y-4">
                 <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
                   <PriceIcon className="w-4 h-4 text-emerald-500" />
                   <span>Precificação & Desconto</span>
