@@ -2269,6 +2269,83 @@ export async function updatePortalLogo(logoConfig: PortalLogoConfig): Promise<vo
   )
 }
 
+/* ========================================================================= */
+/* SEGUIR MEMBROS (coleção user_follows)                                     */
+/* ========================================================================= */
+
+/** Verifica se o usuário logado já segue o membro informado. */
+export async function isFollowingUser(targetUserId: string): Promise<boolean> {
+  const userId = pb.authStore.record?.id
+  if (!userId || userId === targetUserId) return false
+  try {
+    await pb
+      .collection('user_follows')
+      .getFirstListItem(`follower = "${userId}" && following = "${targetUserId}"`, {
+        fields: 'id',
+      })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Alterna seguir/deixar de seguir. Retorna o novo estado (true = seguindo). */
+export async function toggleFollow(targetUserId: string): Promise<boolean> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new CommunityApiError('Faça login para seguir membros.')
+  if (userId === targetUserId) throw new CommunityApiError('Você não pode seguir a si mesmo.')
+  try {
+    const existing = await pb
+      .collection('user_follows')
+      .getFirstListItem(`follower = "${userId}" && following = "${targetUserId}"`, {
+        fields: 'id',
+      })
+    await pb.collection('user_follows').delete(existing.id)
+    return false
+  } catch (err) {
+    if (err instanceof ClientResponseError && err.status !== 404) throw err
+    await pb.collection('user_follows').create({ follower: userId, following: targetUserId })
+    return true
+  }
+}
+
+/** Ids de quem o usuário logado (ou informado) segue. */
+export async function listFollowingIds(userId?: string): Promise<string[]> {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid) return []
+  try {
+    const rows = await pb
+      .collection<{ id: string; following: string }>('user_follows')
+      .getFullList({
+        filter: `follower = "${uid}"`,
+        fields: 'id,following',
+      })
+    return rows.map((r) => r.following)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Feed "Seguindo": posts de quem o usuário segue, com filtro server-side em
+ * chunks de ids (nunca client-side) — mesma estratégia do feed principal.
+ */
+export async function listFollowingFeed(perPage = 30): Promise<PostRecord[]> {
+  const ids = await listFollowingIds()
+  if (ids.length === 0) return []
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50))
+  const authorFilter = chunks
+    .map((chunk) => `author in (${chunk.map((id) => `"${id}"`).join(',')})`)
+    .join(' || ')
+  const result = await pb.collection<PostRecord>('posts').getList(1, perPage, {
+    filter: `(${authorFilter}) && hidden != true`,
+    sort: '-created',
+    expand: 'author,community',
+  })
+  return result.items
+}
+
 export async function listCertificates(): Promise<CertificateRecord[]> {
   const userId = pb.authStore.record?.id
   if (!userId) return []
