@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T05:39:26.023Z",
+  "generatedAt": "2026-12-13T06:09:35.592Z",
   "collections": [
     {
       "name": "users",
@@ -3318,6 +3318,12 @@
         {
           "name": "custom_layout",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "included_in_plan",
+          "type": "bool",
           "required": false,
           "system": false
         }
@@ -13803,6 +13809,18 @@
         {
           "name": "installments",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "coupon_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "receipt_sent",
+          "type": "bool",
           "required": false,
           "system": false
         }
