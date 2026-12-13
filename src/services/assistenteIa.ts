@@ -5,18 +5,18 @@ import pb from '@/lib/pocketbase/client'
 
 export interface AssistenteChatResponse {
   reply: string
-  thread_id: string
+  conversation_id?: string
 }
 
 export async function sendAssistenteMessage(
   message: string,
-  threadId?: string,
+  conversationId?: string,
 ): Promise<AssistenteChatResponse> {
   return pb.send<AssistenteChatResponse>('/backend/v1/assistente-ia/chat', {
     method: 'POST',
     body: {
       message,
-      thread_id: threadId || pb.authStore.record?.id || 'default',
+      conversation_id: conversationId || undefined,
     },
   })
 }
