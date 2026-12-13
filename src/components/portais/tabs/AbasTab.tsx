@@ -3,14 +3,14 @@ import { GripVertical, ArrowUp, ArrowDown, MonitorPlay, Loader2 } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
-import { savePortalConfig } from '@/services/portalConfigService'
-import type { PortalNavigationItem } from '@/services/portalConfigService'
+import { getPortalConfig, savePortalConfig } from '@/services/portalConfigService'
+import type { PortalNavItemConfig } from '@/services/portalConfigService'
 
 interface AbasTabProps {
-  portalId: string
-  navigation: PortalNavigationItem[]
-  onChange: (next: PortalNavigationItem[]) => void
-  onDirty: () => void
+  portalId?: string
+  navigation?: PortalNavItemConfig[]
+  onChange?: (next: PortalNavItemConfig[]) => void
+  onDirty?: () => void
 }
 
 /**
@@ -20,7 +20,12 @@ interface AbasTabProps {
  *  - Preview ao vivo ao lado, na ordem/visibilidade/título ATUAIS (estado não
  *    salvo, atualiza enquanto arrasta), com o mesmo visual da navegação.
  */
-export const AbasTab: React.FC<AbasTabProps> = ({ portalId, navigation, onChange, onDirty }) => {
+export const AbasTab: React.FC<AbasTabProps> = ({
+  portalId,
+  navigation = [],
+  onChange = () => {},
+  onDirty = () => {},
+}) => {
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [overIndex, setOverIndex] = useState<number | null>(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -50,7 +55,9 @@ export const AbasTab: React.FC<AbasTabProps> = ({ portalId, navigation, onChange
     setFeedback(null)
     try {
       // order = i + 1 (1-based), igual ao padrão do portalConfigService
-      await savePortalConfig(portalId, {
+      const current = await getPortalConfig()
+      await savePortalConfig({
+        ...current,
         navigation: navigation.map((item, i) => ({ ...item, order: i + 1 })),
       })
       setFeedback({ kind: 'ok', text: 'Ordem das abas salva.' })
