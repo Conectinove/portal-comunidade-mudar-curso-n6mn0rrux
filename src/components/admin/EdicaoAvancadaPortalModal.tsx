@@ -31,6 +31,7 @@ import {
   type PortalGlobalConfig,
   type PortalLogoGalleryItem,
   type MobileNavStyle,
+  type PortalMobileNavSubItem,
 } from '@/services/portalConfigService'
 import { MobileNavStyleThumb } from '@/components/navigation/MobileNav'
 import { Moon, Sun } from 'lucide-react'
@@ -774,6 +775,32 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
       }
       if (current.paths.includes(path) || current.paths.length >= MOBILE_NAV_MAX_ITEMS) return prev
       return { ...prev, mobileNavigation: { ...current, paths: [...current.paths, path] } }
+    })
+  }
+
+  // Submenus hierárquicos MDS 1.1: por path do item pai, gravados em
+  // config.mobileNavigation.submenus — normalizados no load (sobrevive a F5).
+  const handleSetNavSubmenu = (parentPath: string, subitems: PortalMobileNavSubItem[]) => {
+    setConfig((prev) => {
+      const current = prev.mobileNavigation ?? DEFAULT_MOBILE_NAV
+      const submenus = { ...(current.submenus ?? {}) }
+      if (subitems.length > 0) submenus[parentPath] = subitems
+      else delete submenus[parentPath]
+      return { ...prev, mobileNavigation: { ...current, submenus } }
+    })
+  }
+
+  const handleMoveNavSubmenu = (parentPath: string, index: number, delta: number) => {
+    setConfig((prev) => {
+      const current = prev.mobileNavigation ?? DEFAULT_MOBILE_NAV
+      const list = [...(current.submenus?.[parentPath] ?? [])]
+      const target = index + delta
+      if (target < 0 || target >= list.length) return prev
+      ;[list[index], list[target]] = [list[target], list[index]]
+      return {
+        ...prev,
+        mobileNavigation: { ...current, submenus: { ...current.submenus, [parentPath]: list } },
+      }
     })
   }
 
@@ -1997,6 +2024,13 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       )
                     })}
                   </div>
+                  {/* ===== Submenus hierárquicos MDS 1.1 (gaveta/lateral) ===== */}
+                  <NavSubmenuEditor
+                    paths={config.mobileNavigation?.paths ?? DEFAULT_MOBILE_NAV.paths}
+                    submenus={config.mobileNavigation?.submenus ?? {}}
+                    onSetSubitems={handleSetNavSubmenu}
+                    onMove={handleMoveNavSubmenu}
+                  />
                 </div>
 
                 {config.navigation.map((item, index) => (

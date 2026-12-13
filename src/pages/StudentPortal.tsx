@@ -56,6 +56,9 @@ import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { canAccessAdvancedEdition } from '@/lib/roles'
 import { ContinueLearningCard } from '@/components/classroom/ContinueLearningCard'
+import { MdsHero } from '@/components/design/MdsHero'
+import { MDS_CARD_TITLE } from '@/lib/designTokens'
+import { cn } from '@/lib/utils'
 import { StudentCourseProgressSection } from '@/components/student/StudentCourseProgressSection'
 
 import { StudentWishlistSection } from '@/components/student/StudentWishlistSection'
@@ -847,21 +850,22 @@ export default function StudentPortal() {
                 <Skeleton className="h-4 w-80 bg-violet-50 dark:bg-zinc-800/60" />
               </div>
             ) : (
-              <div>
-                <h1 className="font-display text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">
-                  {greeting.title}{' '}
-                  <span className="text-violet-700 dark:text-violet-400">Bem-vindo de volta!</span>
-                </h1>
-                <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 mt-1 flex items-center gap-2 flex-wrap">
-                  <span>{greeting.subtitle}</span>
-                  {studentPerformance && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-violet-300 bg-violet-100/70 dark:bg-violet-950/60 px-2 py-0.5 rounded-md">
-                      🔥 {studentPerformance.streak || 0} dias de ofensiva • ⭐{' '}
-                      {studentPerformance.xpTotal || 0} XP
+              <MdsHero
+                eyebrow={greeting.subtitle}
+                title={
+                  <>
+                    {greeting.title}{' '}
+                    <span className="text-violet-700 dark:text-violet-400">
+                      Bem-vindo de volta!
                     </span>
-                  )}
-                </p>
-              </div>
+                  </>
+                }
+                subtitle={
+                  studentPerformance
+                    ? `🔥 ${studentPerformance.streak || 0} dias de ofensiva • ⭐ ${studentPerformance.xpTotal || 0} XP`
+                    : undefined
+                }
+              />
             )}
           </div>
 
@@ -1374,13 +1378,13 @@ export default function StudentPortal() {
                 <Badge className="bg-white/20 text-white font-extrabold text-[11px] hover:bg-white/30 backdrop-blur-xs">
                   {portalConfig?.heroBadge || 'Sala de Aula Planner 360'}
                 </Badge>
-                <div className="text-xl sm:text-2xl font-black tracking-tight">
+                <div>
                   <EditableInlineText
                     value={portalConfig?.plannerTitle || 'Sala de Aula Planner 360'}
                     onSave={(val) => handleUpdateText('plannerTitle', val)}
                     isEditMode={canEditAdvanced && advancedEditMode}
                     tag="h2"
-                    className="font-display inline-block"
+                    className={cn(MDS_CARD_TITLE, 'font-display inline-block')}
                   />
                 </div>
                 <div>

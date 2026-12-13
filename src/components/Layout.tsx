@@ -46,6 +46,7 @@ import {
   TrendingUp,
   Video,
   MessageSquare,
+  ChevronRight,
 } from 'lucide-react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { NewsletterBand } from '@/components/common/NewsletterBand'
@@ -89,6 +90,7 @@ import { trackNavigationClick } from '@/services/portalAnalyticsService'
 import { getStoredMenuLayout, type MenuLayoutPreference } from '@/services/portfolio'
 import { usePortalConfig } from '@/hooks/usePortalConfig'
 import { MobileNav } from '@/components/navigation/MobileNav'
+import { SidebarNav, type SidebarNavItem } from '@/components/navigation/SidebarNav'
 
 export type AccessTier = 'comum' | 'premium' | 'professor' | 'vendedor' | 'master'
 
@@ -256,6 +258,24 @@ export default function Layout() {
       return oa - ob
     })
   }, [permissions, portalGlobalConfig])
+
+  // Itens hierárquicos MDS 1.1 para SidebarNav (tablet/desktop/gaveta mobile):
+  // navItems já filtrado por tier + submenus salvos em portalGlobalConfig.mobileNavigation.
+  const sidebarItems: SidebarNavItem[] = useMemo(() => {
+    const submenus = portalGlobalConfig?.mobileNavigation?.submenus
+    return navItems.map((item) => {
+      const subs = submenus?.[item.path]
+      if (!subs || subs.length === 0) return { ...item }
+      return {
+        ...item,
+        children: subs.map((sub) => ({
+          label: sub.label,
+          path: sub.path,
+          icon: ChevronRight,
+        })),
+      }
+    })
+  }, [navItems, portalGlobalConfig])
 
   // Barra inferior mobile (<640px): as 5 abas principais respeitando rótulo e
   // visibilidade salvos em portal_config (aba Abas do painel /portais).
@@ -1203,44 +1223,7 @@ export default function Layout() {
             aria-label="Rail lateral tablet"
           >
             <div className="flex flex-col gap-1 max-h-[calc(100vh-140px)] overflow-y-auto scrollbar-none">
-              {navItems.map((item) => {
-                const Icon = item.icon
-                const active =
-                  !item.external && matchesPath(location.pathname, item.path, item.exact)
-                return item.external ? (
-                  <a
-                    key={item.label}
-                    href={item.path}
-                    className={cn(
-                      'flex items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-bold transition duration-150 ease-out whitespace-nowrap',
-                      'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
-                    )}
-                    title={item.label}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="opacity-0 group-hover/rail:opacity-100 transition-opacity duration-200">
-                      {item.label}
-                    </span>
-                  </a>
-                ) : (
-                  <Link
-                    key={item.label}
-                    to={item.path}
-                    className={cn(
-                      'flex items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-bold transition duration-150 ease-out whitespace-nowrap',
-                      active
-                        ? 'bg-violet-600 text-white shadow-xs font-black'
-                        : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
-                    )}
-                    title={item.label}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="opacity-0 group-hover/rail:opacity-100 transition-opacity duration-200">
-                      {item.label}
-                    </span>
-                  </Link>
-                )
-              })}
+              <SidebarNav items={sidebarItems} ariaLabel="Rail lateral tablet" />
             </div>
           </aside>
 
@@ -1252,38 +1235,7 @@ export default function Layout() {
               </span>
             </div>
             <div className="flex flex-col gap-1 max-h-[calc(100vh-140px)] overflow-y-auto scrollbar-none pr-1">
-              {navItems.map((item) => {
-                const Icon = item.icon
-                const active =
-                  !item.external && matchesPath(location.pathname, item.path, item.exact)
-                return item.external ? (
-                  <a
-                    key={item.label}
-                    href={item.path}
-                    className={cn(
-                      'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-extrabold transition duration-150 ease-out',
-                      'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{item.label}</span>
-                  </a>
-                ) : (
-                  <Link
-                    key={item.label}
-                    to={item.path}
-                    className={cn(
-                      'flex items-center gap-3 rounded-2xl px-3 py-2 text-xs font-extrabold transition duration-150 ease-out',
-                      active
-                        ? 'bg-violet-600 text-white shadow-xs font-black'
-                        : 'text-muted-foreground hover:bg-violet-50 hover:text-foreground dark:hover:bg-white/5',
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{item.label}</span>
-                  </Link>
-                )
-              })}
+              <SidebarNav items={sidebarItems} ariaLabel="Menu Lateral Vertical" />
             </div>
           </aside>
 
@@ -1424,6 +1376,7 @@ export default function Layout() {
         config={portalGlobalConfig}
         items={mobileNavItems}
         accentColor={mobileAccentColor}
+        drawerItems={sidebarItems}
         sheetItems={
           <div className="mt-1 grid grid-cols-2 gap-2">
             {/* Link do Planner 360 (dashboard vive em /comunidade) */}

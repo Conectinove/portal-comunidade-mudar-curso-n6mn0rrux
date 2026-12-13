@@ -47,6 +47,8 @@ import { StudentProfileHeader } from '@/components/community/StudentProfileHeade
 import { StudentMetricsCards } from '@/components/student/StudentMetricsCards'
 import { EmptyState } from '@/components/design/PortalPrimitives'
 import { cn } from '@/lib/utils'
+import { MDS_BODY, MDS_CARD_TITLE } from '@/lib/designTokens'
+import { MdsHero } from '@/components/design/MdsHero'
 
 const METRIC_CARD_CLASS =
   'rounded-2xl border border-violet-100/90 bg-white/80 p-3 shadow-xs transition-colors duration-200 dark:border-violet-900/40 dark:bg-card/80'
@@ -784,14 +786,11 @@ export default function DashboardAluno() {
           }
         >
           <div className="space-y-0.5">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2">
-              <span>{pageCust?.bannerTitle}</span>
-            </h1>
-            {pageCust?.bannerSubtitle && (
-              <p className="text-xs sm:text-sm text-muted-foreground font-medium">
-                {pageCust.bannerSubtitle}
-              </p>
-            )}
+            <MdsHero
+              size="planner"
+              title={pageCust?.bannerTitle}
+              subtitle={pageCust?.bannerSubtitle}
+            />
           </div>
         </div>
       )}
@@ -826,10 +825,10 @@ export default function DashboardAluno() {
                         Trilha: {nextLessonToContinue.track}
                       </span>
                     </div>
-                    <h2 className="mt-1 truncate text-base font-black sm:text-lg text-white">
+                    <h2 className={cn(MDS_CARD_TITLE, 'mt-1 truncate text-white')}>
                       {nextLessonToContinue.title}
                     </h2>
-                    <p className="mt-0.5 text-xs text-white/80 line-clamp-1">
+                    <p className={cn(MDS_BODY, 'mt-0.5 text-white/80 line-clamp-1')}>
                       Módulo: {nextLessonToContinue.module || 'Fundamentos'} · Duração:{' '}
                       {nextLessonToContinue.duration_minutes || 15} min
                     </p>

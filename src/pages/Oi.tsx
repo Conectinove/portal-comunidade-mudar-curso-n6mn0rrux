@@ -8,8 +8,15 @@ import { MemberAvatar } from '@/components/community/CommunityUI'
 import { RedditCreatePostModal } from '@/components/community/RedditCreatePostModal'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { MdsHero } from '@/components/design/MdsHero'
 import { OiFeedSearch } from '@/components/feed/OiFeedSearch'
-import { CARD_BASE, SECTION_TITLE, SECTION_SUB } from '@/lib/designTokens'
+import {
+  CARD_BASE,
+  SECTION_TITLE,
+  SECTION_SUB,
+  MDS_CARD_TITLE,
+  MDS_BTN_PRIMARY,
+} from '@/lib/designTokens'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { getUserPermissions } from '@/lib/roles'
@@ -227,6 +234,18 @@ export default function Oi() {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pb-44 pt-4 sm:pb-16">
+      {/* ---------- Hero MDS 1.1 (peso 900, gradiente radial) ---------- */}
+      <MdsHero
+        className="mb-5"
+        eyebrow="Comunidade MudarCurso"
+        title={user?.name ? `Oi, ${user.name.split(' ')[0]}!` : 'Oi! 👋'}
+        subtitle="O que está acontecendo na comunidade agora: publique, siga membros e participe das comunidades."
+        actions={
+          <button type="button" onClick={openComposer} className={MDS_BTN_PRIMARY}>
+            Criar publicação
+          </button>
+        }
+      />
       {/* ---------- Nav sticky de 3 abas com sublinhado animado ---------- */}
       <div className="sticky top-0 z-30 mb-4 -mx-4 border-b border-border/60 bg-background/85 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
         <nav className="flex" aria-label="Abas do feed">
@@ -384,7 +403,7 @@ export default function Oi() {
                     {c.icon || '👥'}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-foreground">
+                    <p className={cn(MDS_CARD_TITLE, 'truncate text-foreground')}>
                       {c.display_name || c.name}
                     </p>
                     <p className={cn(SECTION_SUB, 'line-clamp-2')}>{c.description || '—'}</p>

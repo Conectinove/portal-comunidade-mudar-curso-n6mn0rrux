@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { EmptyState, MemberAvatar } from '@/components/community/CommunityUI'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
+import { MDS_BODY, MDS_CARD_TITLE } from '@/lib/designTokens'
+import { cn } from '@/lib/utils'
 import { listMemberPosts } from '@/services/community'
 import { getPublicStudentProfile } from '@/services/publicProfileService'
 import { useAuth } from '@/contexts/AuthContext'
@@ -132,10 +134,19 @@ export function MembroPerfilPage() {
             <MemberAvatar user={member} size="xl" className="h-20 w-20" />
           </div>
           <div className="min-w-0 flex-1 pt-2 sm:pt-0">
-            <h1 className="truncate text-xl font-extrabold text-foreground">
+            <h1
+              className={cn(
+                MDS_CARD_TITLE,
+                'text-2xl font-black tracking-tight truncate text-foreground',
+              )}
+            >
               {member.name || 'Membro'}
             </h1>
-            {member.bio && <p className="mt-1 text-sm text-muted-foreground">{member.bio}</p>}
+            {member.bio && (
+              <p className={cn(MDS_BODY, 'mt-1 text-sm text-muted-foreground sm:text-base')}>
+                {member.bio}
+              </p>
+            )}
           </div>
           {isMe && (
             <Button asChild variant="outline" size="sm" className="shrink-0">
@@ -166,7 +177,7 @@ export function MembroPerfilPage() {
 
       {/* Posts do membro */}
       <section aria-label="Publicações do membro" className="mt-6">
-        <h2 className="mb-3 text-base font-bold text-foreground">Publicações</h2>
+        <h2 className={cn(MDS_CARD_TITLE, 'mb-3 text-foreground')}>Publicações</h2>
         {posts.length === 0 ? (
           <EmptyState
             icon={<Pencil className="h-5 w-5" />}
