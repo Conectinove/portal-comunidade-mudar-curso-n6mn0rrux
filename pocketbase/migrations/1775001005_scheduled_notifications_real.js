@@ -35,11 +35,22 @@ migrate(
           { name: 'scheduled_at', type: 'date', required: true },
           { name: 'sent', type: 'bool' },
           { name: 'sent_at', type: 'date' },
-          { name: 'status', type: 'select', maxSelect: 1, values: ['scheduled', 'sent', 'error', 'cancelled'] },
+          {
+            name: 'status',
+            type: 'select',
+            maxSelect: 1,
+            values: ['scheduled', 'sent', 'error', 'cancelled'],
+          },
           { name: 'error', type: 'text' },
           { name: 'audience', type: 'select', maxSelect: 1, values: ['all', 'admins'] },
           { name: 'email_enabled', type: 'bool' },
-          { name: 'created_by', type: 'relation', collectionId: usersCol.id, maxSelect: 1, cascadeDelete: false },
+          {
+            name: 'created_by',
+            type: 'relation',
+            collectionId: usersCol.id,
+            maxSelect: 1,
+            cascadeDelete: false,
+          },
           { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
           { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
         ],
@@ -64,7 +75,12 @@ migrate(
     ensureField({ name: 'scheduled_at', type: 'date', required: true })
     ensureField({ name: 'sent', type: 'bool' })
     ensureField({ name: 'sent_at', type: 'date' })
-    ensureField({ name: 'status', type: 'select', maxSelect: 1, values: ['scheduled', 'sent', 'error', 'cancelled'] })
+    ensureField({
+      name: 'status',
+      type: 'select',
+      maxSelect: 1,
+      values: ['scheduled', 'sent', 'error', 'cancelled'],
+    })
     ensureField({ name: 'error', type: 'text' })
     ensureField({ name: 'audience', type: 'select', maxSelect: 1, values: ['all', 'admins'] })
     ensureField({ name: 'email_enabled', type: 'bool' })
@@ -72,7 +88,13 @@ migrate(
     ensureField({ name: 'updated', type: 'autodate', onCreate: true, onUpdate: true })
     try {
       const usersCol = app.findCollectionByNameOrId('users')
-      ensureField({ name: 'created_by', type: 'relation', collectionId: usersCol.id, maxSelect: 1, cascadeDelete: false })
+      ensureField({
+        name: 'created_by',
+        type: 'relation',
+        collectionId: usersCol.id,
+        maxSelect: 1,
+        cascadeDelete: false,
+      })
     } catch (e) {}
     app.save(col)
   },
