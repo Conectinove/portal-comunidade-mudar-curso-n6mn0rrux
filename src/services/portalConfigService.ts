@@ -715,6 +715,43 @@ export function applyGoogleAnalytics(measurementId?: string, enabled = true) {
   document.head.appendChild(script)
 }
 
+// Converte um hex (#RRGGBB) em um triplet HSL "h s% l%" compatível com hsl(var(--primary)).
+// Clamp de luminosidade (42–60%) garante contraste com texto branco no modo claro e no escuro.
+export function hexToHslTriplet(hex: string): string | null {
+  const clean = normalizeHexColor(hex)
+  if (!clean) return null
+  const m = /^#?([0-9a-f]{6})$/i.exec(clean)
+  if (!m) return null
+  const int = parseInt(m[1], 16)
+  const r = ((int >> 16) & 255) / 255
+  const g = ((int >> 8) & 255) / 255
+  const b = (int & 255) / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  let h = 0
+  const l = (max + min) / 2
+  let s = 0
+  if (max !== min) {
+    const d = max - min
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+    switch (max) {
+      case r:
+        h = (g - b) / d + (g < b ? 6 : 0)
+        break
+      case g:
+        h = (b - r) / d + 2
+        break
+      default:
+        h = (r - g) / d + 4
+    }
+    h /= 6
+  }
+  const hDeg = Math.round(h * 360)
+  const sPct = Math.round(s * 100)
+  const lClamped = Math.min(60, Math.max(42, Math.round(l * 100)))
+  return `${hDeg} ${sPct}% ${lClamped}%`
+}
+
 export function applyPortalConfigToDom(config: PortalGlobalConfig) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
@@ -736,6 +773,16 @@ export function applyPortalConfigToDom(config: PortalGlobalConfig) {
       root.style.setProperty('--accent-from', palette.accentFrom || accent)
       root.style.setProperty('--accent-to', palette.accentTo || def.accentTo)
       root.setAttribute('data-color-theme', def.key)
+    }
+  } else {
+    // Sem paleta base escolhida: a cor de destaque personalizada vira a primária
+    // do portal inteiro (botões primários, anel de foco, links, pílula ativa, FAB).
+    const accentHsl = hexToHslTriplet(accent)
+    if (accentHsl) {
+      root.style.setProperty('--primary', accentHsl)
+      root.style.setProperty('--ring', accentHsl)
+      root.style.setProperty('--sidebar-primary', accentHsl)
+      root.style.setProperty('--sidebar-ring', accentHsl)
     }
   }
 
