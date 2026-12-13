@@ -49,9 +49,19 @@ export function generatePedagogicalContentForBlock(params: {
   current_content?: string
   prompt?: string
   module_title?: string
+  course_title?: string
 }): GeneratedBlockData {
   const type = (params.block_type || 'paragraph').toLowerCase()
-  const title = (params.module_title || 'Módulo de Aprendizagem').trim()
+  const rawTitle = (params.module_title || 'Módulo de Aprendizagem').trim()
+  const courseTitle = (params.course_title || '').trim()
+  // Separar "Curso — Módulo" quando o chamador envia o título composto:
+  // o tema do CURSO é o contexto primário para gerar o conteúdo por curso.
+  const parts = rawTitle.split('—')
+  const title = courseTitle
+    ? rawTitle
+    : parts.length > 1
+      ? `${parts[0].trim()} — ${parts.slice(1).join('—').trim()}`
+      : rawTitle
   const current = (params.current_content || '').trim()
 
   const isWindows = /windows|sistema|computador|desktop|atalho|painel/i.test(title + ' ' + current)

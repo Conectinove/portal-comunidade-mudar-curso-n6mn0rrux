@@ -2118,11 +2118,12 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                                     <Bot className="w-3 h-3" />
                                     IA: {cl.professor_ia || 'TREINADO'}
                                   </span>
-                                  {cl.lab_config?.enabled && (
+                                  {(cl.lab_config?.tasks?.length || 0) > 0 && (
                                     <>
                                       <span>·</span>
                                       <span className="text-purple-600 font-medium">
-                                        Lab Ativo ({cl.lab_config.tasks?.length || 0} tarefas)
+                                        Lab Ativo ({cl.lab_config.tasks.length}{' '}
+                                        {cl.lab_config.tasks.length === 1 ? 'tarefa' : 'tarefas'})
                                       </span>
                                     </>
                                   )}
@@ -2131,26 +2132,24 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              {!isCurrentLesson && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => {
-                                    // Troca aula ativa no editor disparando recarga via onSaved ou atualização interna
-                                    setTitle(cl.title || '')
-                                    setDescription(cl.description || '')
-                                    setDurationMinutes(cl.duration_minutes || 15)
-                                    setTrack(cl.track || 'Informática')
-                                    setOrder(cl.order || 1)
-                                    setContentHtml(cl.content || '')
-                                    setActiveTab('basico')
-                                  }}
-                                  className="h-8 text-xs font-semibold text-neutral-600 hover:text-indigo-600 hover:bg-indigo-50"
-                                >
-                                  Carregar no Editor
-                                </Button>
-                              )}
+                              <Button
+                                type="button"
+                                variant={isCurrentLesson ? 'outline' : 'ghost'}
+                                size="sm"
+                                onClick={() => {
+                                  // Troca aula ativa no editor disparando recarga via onSaved ou atualização interna
+                                  setTitle(cl.title || '')
+                                  setDescription(cl.description || '')
+                                  setDurationMinutes(cl.duration_minutes || 15)
+                                  setTrack(cl.track || 'Informática')
+                                  setOrder(cl.order || 1)
+                                  setContentHtml(cl.content || '')
+                                  setActiveTab('basico')
+                                }}
+                                className="h-8 text-xs font-semibold text-neutral-600 hover:text-indigo-600 hover:bg-indigo-50"
+                              >
+                                {isCurrentLesson ? 'Recarregar no Editor' : 'Carregar no Editor'}
+                              </Button>
                             </div>
                           </div>
                         )

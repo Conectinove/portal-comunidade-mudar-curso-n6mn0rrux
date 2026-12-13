@@ -2844,7 +2844,12 @@ export function MagicAuthorModal({
                               onMoveUp={() => handleMoveBlockUp(idx)}
                               onMoveDown={() => handleMoveBlockDown(idx)}
                               onDelete={() => handleDeleteBlock(blk.id)}
-                              moduleTitle={activeModule.title}
+                              moduleTitle={
+                                currentCourseTitle || courseTitle
+                                  ? `${currentCourseTitle || courseTitle} — ${activeModule.title}`
+                                  : activeModule.title
+                              }
+                              courseTitle={currentCourseTitle || courseTitle || ''}
                               isDisabled={blkDisabled}
                               onToggleDisabled={() => handleToggleBlockDisabled(blk.id)}
                               onImportContent={() => handleOpenDocumentImport(blk.id)}

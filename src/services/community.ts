@@ -10914,6 +10914,7 @@ export async function regenerateMagicAuthorBlock(params: {
   current_content?: string
   prompt?: string
   module_title?: string
+  course_title?: string
 }): Promise<RegenerateMagicAuthorBlockResponse> {
   try {
     const res = await fetch(`${backendUrl}/backend/v1/turbo-ai/regenerate-block`, {

@@ -56,6 +56,7 @@ export interface MagicAuthorBlockItemProps {
   onMoveDown: () => void
   onDelete: () => void
   moduleTitle?: string
+  courseTitle?: string
   isDisabled?: boolean
   onToggleDisabled?: () => void
   onImportContent?: () => void
@@ -107,6 +108,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
   onMoveDown,
   onDelete,
   moduleTitle,
+  courseTitle,
   isDisabled,
   onToggleDisabled,
   onImportContent,
@@ -174,6 +176,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
         current_content: currentContent,
         prompt: `Aprimore e aprofunde este bloco didático com foco pedagógico, linguagem clara e motivadora em português brasileiro.`,
         module_title: moduleTitle || 'Módulo do Curso',
+        course_title: courseTitle || '',
       })
 
       if (res?.success && (res.regenerated_content || res.structured_data)) {
@@ -305,6 +308,7 @@ export const MagicAuthorBlockItem: React.FC<MagicAuthorBlockItemProps> = ({
           block_type: block.type,
           current_content: currentContent,
           module_title: moduleTitle,
+          course_title: courseTitle,
         })
         const text = fallback.text
         const data = fallback.structured_data

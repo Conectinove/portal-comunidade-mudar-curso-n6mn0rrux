@@ -1066,6 +1066,7 @@ routerAdd('POST', '/backend/v1/turbo-ai/regenerate-block', (e) => {
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
     const moduleTitle =
       typeof body.module_title === 'string' ? body.module_title.trim() : 'Módulo de Estudo'
+    const courseTitle = typeof body.course_title === 'string' ? body.course_title.trim() : ''
 
     const isStructuredJson = [
       'quiz',
@@ -1086,6 +1087,7 @@ routerAdd('POST', '/backend/v1/turbo-ai/regenerate-block', (e) => {
     const userPrompt =
       'Você é o assistente pedagógico avançado oficial do editor de cursos MagicAuthor.\n' +
       'O professor acionou a geração/regeneração com IA para enriquecer este bloco didático.\n' +
+      (courseTitle ? '- Curso: ' + courseTitle + '\n' : '') +
       '- Módulo: ' +
       moduleTitle +
       '\n' +
