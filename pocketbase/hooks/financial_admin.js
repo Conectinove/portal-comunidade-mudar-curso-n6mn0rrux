@@ -10,8 +10,13 @@
 // Convenções do projeto (JSVM v0.23+): toda a lógica DENTRO de cada callback
 // (declarações de topo não são visíveis nos callbacks); filtros/sort/limit
 // literais no findRecordsByFilter; sem e.requestInfo().pathParams; $os.getenv
-// para segredos. WhatsApp só envia com whatsapp_config (owner_number +
-// phone_number_id) preenchida; sem config → loga aviso e pula sem quebrar.
+// para segredos.
+// Transporte WhatsApp = WATI (mesmo padrão de financial_send_reminder.js):
+// config lida da COLEÇÃO whatsapp_config (endpoint + access_token), com
+// fallback para env (WATI_API_ENDPOINT/WATI_ACCESS_TOKEN) e para app_settings
+// key='whatsapp_config' campo value_text (JSON com endpoint/access_token).
+// E-mail é enviado incondicionalmente ANTES do WhatsApp e nunca é bloqueado
+// por canal ausente.
 
 routerAdd(
   'GET',
@@ -408,34 +413,60 @@ routerAdd(
       }
     }
 
-    // Estado do WhatsApp (só leitura — nada é enviado aqui)
+    // Estado do WhatsApp — WATI (só leitura — nada é enviado aqui).
+    // Fonte: coleção whatsapp_config (endpoint/access_token) → env → app_settings value_text.
     let waConfigured = false
     let waReason = null
     try {
-      const recs = $app.findRecordsByFilter(
-        'app_settings',
-        "key = 'whatsapp_config'",
-        '-created',
-        1,
-        0,
-      )
-      if (recs.length > 0) {
-        const raw = recs[0].getString('value') || ''
-        const parsed = raw ? JSON.parse(raw) : null
-        const owner = ((parsed && parsed.owner_number) || '').toString().trim()
-        const phoneId = ((parsed && parsed.phone_number_id) || '').toString().trim()
-        const token = ($os.getenv('WHATSAPP_TOKEN') || '').trim()
-        if (!owner || !phoneId) {
-          waConfigured = false
-          waReason = 'whatsapp_config incompleta (owner_number/phone_number_id)'
-        } else if (!token) {
-          waConfigured = false
-          waReason = 'WHATSAPP_TOKEN não configurado no servidor'
-        } else {
-          waConfigured = true
-        }
+      let wUrl = ''
+      let wTok = ''
+      let cfgRows = []
+      try {
+        cfgRows = $app.findRecordsByFilter('whatsapp_config', "id != ''", 'key', 15, 0)
+      } catch (errCol) {
+        cfgRows = []
+        console.warn('[financeiro] erro ao ler coleção whatsapp_config: ' + errCol)
+      }
+      for (const wrec of cfgRows) {
+        const k = (wrec.getString('key') || '').trim()
+        const v = (wrec.getString('value') || '').trim()
+        if (k === 'endpoint' && !wUrl) wUrl = v
+        if (k === 'access_token' && !wTok) wTok = v
+      }
+      if (!wUrl) {
+        wUrl = ($os.getenv('WATI_API_ENDPOINT') || $os.getenv('WHATSAPP_ENDPOINT') || '').trim()
+      }
+      if (!wTok) {
+        wTok = ($os.getenv('WATI_ACCESS_TOKEN') || $os.getenv('WHATSAPP_TOKEN') || '').trim()
+      }
+      if (!wUrl || !wTok) {
+        try {
+          const fb = $app.findRecordsByFilter(
+            'app_settings',
+            "key = 'whatsapp_config'",
+            '-created',
+            1,
+            0,
+          )
+          if (fb.length > 0) {
+            const raw = fb[0].getString('value_text') || ''
+            const parsed = raw ? JSON.parse(raw) : null
+            const fbUrl = ((parsed && parsed.endpoint) || '').toString().trim()
+            const fbTok = ((parsed && parsed.access_token) || '').toString().trim()
+            if (fbUrl && fbTok) {
+              wUrl = fbUrl
+              wTok = fbTok
+            }
+          }
+        } catch (_) {}
+      }
+      if (wUrl && wTok) {
+        // Token normalizado (remove prefixo 'Bearer ' se existir) e endpoint com barra final
+        wTok = wTok.replace(/^Bearer\s+/i, '').trim()
+        if (!/\/$/.test(wUrl)) wUrl += '/'
+        waConfigured = true
       } else {
-        waReason = 'whatsapp_config ausente'
+        waReason = 'whatsapp_config ausente ou sem endpoint/access_token (WATI)'
       }
     } catch (err) {
       waReason = 'whatsapp_config ilegível: ' + err
@@ -539,33 +570,61 @@ routerAdd(
       })
     }
 
-    // Carrega e valida a config do WhatsApp (padrão do projeto: sem config → avisa e pula;
-    // e-mail segue sendo enviado — o canal não configurado nunca bloqueia o outro)
+    // Carrega e valida a config WATI (padrão do projeto: sem config → avisa e pula;
+    // e-mail segue sendo enviado — o canal não configurado nunca bloqueia o outro).
+    // Fonte: coleção whatsapp_config (endpoint/access_token) → env → app_settings value_text.
     let waCfg = null
     let waReason = null
     try {
-      const recs = $app.findRecordsByFilter(
-        'app_settings',
-        "key = 'whatsapp_config'",
-        '-created',
-        1,
-        0,
-      )
-      if (recs.length > 0) {
-        const raw = recs[0].getString('value') || ''
-        const parsed = raw ? JSON.parse(raw) : null
-        const owner = ((parsed && parsed.owner_number) || '').toString().trim()
-        const phoneId = ((parsed && parsed.phone_number_id) || '').toString().trim()
-        const token = ($os.getenv('WHATSAPP_TOKEN') || '').trim()
-        if (!owner || !phoneId) {
-          waReason = 'whatsapp_config incompleta (owner_number/phone_number_id)'
-        } else if (!token) {
-          waReason = 'WHATSAPP_TOKEN não configurado no servidor'
-        } else {
-          waCfg = { phoneId: phoneId, token: token }
-        }
+      let wUrl = ''
+      let wTok = ''
+      let cfgRows = []
+      try {
+        cfgRows = $app.findRecordsByFilter('whatsapp_config', "id != ''", 'key', 15, 0)
+      } catch (errCol) {
+        cfgRows = []
+        console.warn('[financeiro] erro ao ler coleção whatsapp_config: ' + errCol)
+      }
+      for (const wrec of cfgRows) {
+        const k = (wrec.getString('key') || '').trim()
+        const v = (wrec.getString('value') || '').trim()
+        if (k === 'endpoint' && !wUrl) wUrl = v
+        if (k === 'access_token' && !wTok) wTok = v
+      }
+      if (!wUrl) {
+        wUrl = ($os.getenv('WATI_API_ENDPOINT') || $os.getenv('WHATSAPP_ENDPOINT') || '').trim()
+      }
+      if (!wTok) {
+        wTok = ($os.getenv('WATI_ACCESS_TOKEN') || $os.getenv('WHATSAPP_TOKEN') || '').trim()
+      }
+      if (!wUrl || !wTok) {
+        try {
+          const fb = $app.findRecordsByFilter(
+            'app_settings',
+            "key = 'whatsapp_config'",
+            '-created',
+            1,
+            0,
+          )
+          if (fb.length > 0) {
+            const raw = fb[0].getString('value_text') || ''
+            const parsed = raw ? JSON.parse(raw) : null
+            const fbUrl = ((parsed && parsed.endpoint) || '').toString().trim()
+            const fbTok = ((parsed && parsed.access_token) || '').toString().trim()
+            if (fbUrl && fbTok) {
+              wUrl = fbUrl
+              wTok = fbTok
+            }
+          }
+        } catch (_) {}
+      }
+      if (wUrl && wTok) {
+        // Token normalizado (remove prefixo 'Bearer ' se existir) e endpoint com barra final
+        wTok = wTok.replace(/^Bearer\s+/i, '').trim()
+        if (!/\/$/.test(wUrl)) wUrl += '/'
+        waCfg = { endpoint: wUrl, token: wTok }
       } else {
-        waReason = 'whatsapp_config ausente'
+        waReason = 'whatsapp_config ausente ou sem endpoint/access_token (WATI)'
       }
     } catch (err) {
       waReason = 'whatsapp_config ilegível: ' + err
@@ -656,37 +715,36 @@ routerAdd(
         }
       }
 
-      // ---- WhatsApp (Cloud API) — só quando a config completa existir
+      // ---- WhatsApp (WATI) — só quando a config completa existir
       if (waCfg && item.student_phone) {
-        try {
-          const res = $http.send({
-            url:
-              'https://graph.facebook.com/v20.0/' + encodeURIComponent(waCfg.phoneId) + '/messages',
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: 'Bearer ' + waCfg.token,
-            },
-            body: JSON.stringify({
-              messaging_product: 'whatsapp',
-              to: item.student_phone,
-              type: 'text',
-              text: { body: msg },
-            }),
-            timeout: 20,
-          })
-          if (res.statusCode >= 200 && res.statusCode < 300) {
-            ok = true
-          } else {
-            sendErr =
-              'HTTP ' +
-              res.statusCode +
-              (res.json && res.json.error && res.json.error.message
-                ? ': ' + res.json.error.message
-                : '')
+        const cleanPhone = (item.student_phone || '').replace(/\D/g, '')
+        if (cleanPhone && cleanPhone.length >= 10) {
+          const normalizedPhone = cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone
+          try {
+            const res = $http.send({
+              url:
+                waCfg.endpoint +
+                'api/v1/sendSessionMessage/' +
+                normalizedPhone +
+                '?messageText=' +
+                encodeURIComponent(msg),
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer ' + waCfg.token,
+                accept: '*/*',
+              },
+              timeout: 15,
+            })
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+              ok = true
+            } else {
+              sendErr = 'WATI HTTP ' + res.statusCode + ': ' + ((res.raw || '') + '').slice(0, 120)
+            }
+          } catch (err) {
+            sendErr = String(err)
           }
-        } catch (err) {
-          sendErr = String(err)
+        } else {
+          sendErr = 'telefone inválido'
         }
       }
 
@@ -787,28 +845,55 @@ cronAdd('financeiro_lembretes_diario', '0 7 * * *', () => {
     let waCfg = null
     let waReason = null
     try {
-      const recs = $app.findRecordsByFilter(
-        'app_settings',
-        "key = 'whatsapp_config'",
-        '-created',
-        1,
-        0,
-      )
-      if (recs.length > 0) {
-        const raw = recs[0].getString('value') || ''
-        const parsed = raw ? JSON.parse(raw) : null
-        const owner = ((parsed && parsed.owner_number) || '').toString().trim()
-        const phoneId = ((parsed && parsed.phone_number_id) || '').toString().trim()
-        const token = ($os.getenv('WHATSAPP_TOKEN') || '').trim()
-        if (!owner || !phoneId) {
-          waReason = 'whatsapp_config incompleta (owner_number/phone_number_id)'
-        } else if (!token) {
-          waReason = 'WHATSAPP_TOKEN não configurado no servidor'
-        } else {
-          waCfg = { phoneId: phoneId, token: token }
-        }
+      let wUrl = ''
+      let wTok = ''
+      let cfgRows = []
+      try {
+        cfgRows = $app.findRecordsByFilter('whatsapp_config', "id != ''", 'key', 15, 0)
+      } catch (errCol) {
+        cfgRows = []
+        console.warn('[financeiro][cron] erro ao ler coleção whatsapp_config: ' + errCol)
+      }
+      for (const wrec of cfgRows) {
+        const k = (wrec.getString('key') || '').trim()
+        const v = (wrec.getString('value') || '').trim()
+        if (k === 'endpoint' && !wUrl) wUrl = v
+        if (k === 'access_token' && !wTok) wTok = v
+      }
+      if (!wUrl) {
+        wUrl = ($os.getenv('WATI_API_ENDPOINT') || $os.getenv('WHATSAPP_ENDPOINT') || '').trim()
+      }
+      if (!wTok) {
+        wTok = ($os.getenv('WATI_ACCESS_TOKEN') || $os.getenv('WHATSAPP_TOKEN') || '').trim()
+      }
+      if (!wUrl || !wTok) {
+        try {
+          const fb = $app.findRecordsByFilter(
+            'app_settings',
+            "key = 'whatsapp_config'",
+            '-created',
+            1,
+            0,
+          )
+          if (fb.length > 0) {
+            const raw = fb[0].getString('value_text') || ''
+            const parsed = raw ? JSON.parse(raw) : null
+            const fbUrl = ((parsed && parsed.endpoint) || '').toString().trim()
+            const fbTok = ((parsed && parsed.access_token) || '').toString().trim()
+            if (fbUrl && fbTok) {
+              wUrl = fbUrl
+              wTok = fbTok
+            }
+          }
+        } catch (_) {}
+      }
+      if (wUrl && wTok) {
+        // Token normalizado (remove prefixo 'Bearer ' se existir) e endpoint com barra final
+        wTok = wTok.replace(/^Bearer\s+/i, '').trim()
+        if (!/\/$/.test(wUrl)) wUrl += '/'
+        waCfg = { endpoint: wUrl, token: wTok }
       } else {
-        waReason = 'whatsapp_config ausente'
+        waReason = 'whatsapp_config ausente ou sem endpoint/access_token (WATI)'
       }
     } catch (errWa) {
       waReason = 'whatsapp_config ilegível: ' + errWa
@@ -968,30 +1053,29 @@ cronAdd('financeiro_lembretes_diario', '0 7 * * *', () => {
         }
       }
 
-      // ---- WhatsApp (Cloud API) — só quando a config completa existir
-      if (waCfg && studentPhone) {
+      // ---- WhatsApp (WATI) — só quando a config completa existir
+      if (waCfg && studentPhone && studentPhone.length >= 10) {
+        const normalizedPhone = studentPhone.startsWith('55') ? studentPhone : '55' + studentPhone
         try {
           const res = $http.send({
             url:
-              'https://graph.facebook.com/v20.0/' + encodeURIComponent(waCfg.phoneId) + '/messages',
+              waCfg.endpoint +
+              'api/v1/sendSessionMessage/' +
+              normalizedPhone +
+              '?messageText=' +
+              encodeURIComponent(msg),
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json',
               Authorization: 'Bearer ' + waCfg.token,
+              accept: '*/*',
             },
-            body: JSON.stringify({
-              messaging_product: 'whatsapp',
-              to: studentPhone,
-              type: 'text',
-              text: { body: msg },
-            }),
-            timeout: 20,
+            timeout: 15,
           })
           if (res.statusCode >= 200 && res.statusCode < 300) {
             waSent++
             anySent = true
           } else {
-            lastError = 'HTTP ' + res.statusCode
+            lastError = 'WATI HTTP ' + res.statusCode + ': ' + ((res.raw || '') + '').slice(0, 120)
           }
         } catch (errSend) {
           lastError = String(errSend)
@@ -1088,28 +1172,52 @@ routerAdd(
     let waConfigured = false
     let waReason = null
     try {
-      const recs = $app.findRecordsByFilter(
-        'app_settings',
-        "key = 'whatsapp_config'",
-        '-created',
-        1,
-        0,
-      )
-      if (recs.length > 0) {
-        const raw = recs[0].getString('value') || ''
-        const parsed = raw ? JSON.parse(raw) : null
-        const owner = ((parsed && parsed.owner_number) || '').toString().trim()
-        const phoneId = ((parsed && parsed.phone_number_id) || '').toString().trim()
-        const token = ($os.getenv('WHATSAPP_TOKEN') || '').trim()
-        if (owner && phoneId && token) {
-          waConfigured = true
-        } else if (!owner || !phoneId) {
-          waReason = 'whatsapp_config incompleta (owner_number/phone_number_id)'
-        } else {
-          waReason = 'WHATSAPP_TOKEN não configurado no servidor'
-        }
+      let wUrl = ''
+      let wTok = ''
+      let cfgRows = []
+      try {
+        cfgRows = $app.findRecordsByFilter('whatsapp_config', "id != ''", 'key', 15, 0)
+      } catch (errCol) {
+        cfgRows = []
+        console.warn('[financeiro] erro ao ler coleção whatsapp_config: ' + errCol)
+      }
+      for (const wrec of cfgRows) {
+        const k = (wrec.getString('key') || '').trim()
+        const v = (wrec.getString('value') || '').trim()
+        if (k === 'endpoint' && !wUrl) wUrl = v
+        if (k === 'access_token' && !wTok) wTok = v
+      }
+      if (!wUrl) {
+        wUrl = ($os.getenv('WATI_API_ENDPOINT') || $os.getenv('WHATSAPP_ENDPOINT') || '').trim()
+      }
+      if (!wTok) {
+        wTok = ($os.getenv('WATI_ACCESS_TOKEN') || $os.getenv('WHATSAPP_TOKEN') || '').trim()
+      }
+      if (!wUrl || !wTok) {
+        try {
+          const fb = $app.findRecordsByFilter(
+            'app_settings',
+            "key = 'whatsapp_config'",
+            '-created',
+            1,
+            0,
+          )
+          if (fb.length > 0) {
+            const raw = fb[0].getString('value_text') || ''
+            const parsed = raw ? JSON.parse(raw) : null
+            const fbUrl = ((parsed && parsed.endpoint) || '').toString().trim()
+            const fbTok = ((parsed && parsed.access_token) || '').toString().trim()
+            if (fbUrl && fbTok) {
+              wUrl = fbUrl
+              wTok = fbTok
+            }
+          }
+        } catch (_) {}
+      }
+      if (wUrl && wTok) {
+        waConfigured = true
       } else {
-        waReason = 'whatsapp_config ausente'
+        waReason = 'whatsapp_config ausente ou sem endpoint/access_token (WATI)'
       }
     } catch (err) {
       waReason = 'whatsapp_config ilegível: ' + err
