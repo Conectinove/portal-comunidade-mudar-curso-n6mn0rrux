@@ -1,4 +1,4 @@
-// Painel de Lembretes de Parcelas por WhatsApp — Frente 3 (/gestao)
+// Painel de Lembretes de Parcelas por E-mail e WhatsApp — Frente 3 (/gestao)
 // Rotas reais do hook pocketbase/hooks/financial_admin.js:
 //   GET  /backend/v1/financeiro/installments-due?window_days=N
 //   POST /backend/v1/financeiro/send-installment-reminders  (body: window_days)
@@ -77,22 +77,23 @@ export function LembretesParcelasPanel() {
         whatsapp_reason?: string
         message?: string
       }
+      const emailSent = Number(data.email_sent) || 0
+      const emailFailed = Number(data.email_failed) || 0
       if (data.whatsapp_configured === false) {
         setWhatsappOk(false)
         setWhatsappDetail(data.whatsapp_reason || '')
-        toast({
-          title: 'WhatsApp não configurado',
-          description: data.message || 'Preencha a configuração em Integrações.',
-          variant: 'destructive',
-        })
       } else {
-        toast({
-          title: data.success ? 'Lembretes enviados' : 'Nenhum lembrete enviado',
-          description: data.message || `${data.sent || 0} enviados, ${data.skipped || 0} pulados.`,
-          variant: data.success ? 'default' : 'destructive',
-        })
-        load()
+        setWhatsappOk(true)
+        setWhatsappDetail('')
       }
+      toast({
+        title: data.success ? 'Lembretes enviados' : 'Nenhum lembrete enviado',
+        description:
+          data.message ||
+          `${emailSent} e-mail(s) enviado(s), ${data.sent || 0} WhatsApp(s), ${data.skipped || 0} pulado(s).`,
+        variant: data.success ? 'default' : 'destructive',
+      })
+      load()
     } catch (err) {
       console.error(err)
       toast({ title: 'Erro', description: 'Falha ao disparar lembretes.', variant: 'destructive' })
@@ -106,7 +107,9 @@ export function LembretesParcelasPanel() {
       <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
         <div className="flex items-center gap-2">
           <Bell className="h-5 w-5 text-amber-500" />
-          <CardTitle className="text-base font-black">Lembretes de parcelas por WhatsApp</CardTitle>
+          <CardTitle className="text-base font-black">
+            Lembretes de parcelas por E-mail e WhatsApp
+          </CardTitle>
         </div>
         <div className="flex items-center gap-2">
           <select
@@ -136,7 +139,9 @@ export function LembretesParcelasPanel() {
           <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <p className="font-bold">WhatsApp não configurado — nada será enviado.</p>
+              <p className="font-bold">
+                WhatsApp não configurado — os lembretes por e-mail seguem sendo enviados.
+              </p>
               <p className="mt-0.5">
                 {whatsappDetail ||
                   'Preencha owner_number e phone_number_id em Configurações → Integrações.'}
@@ -189,8 +194,8 @@ export function LembretesParcelasPanel() {
           </div>
         )}
         <p className="text-xs text-muted-foreground">
-          O lembrete usa o nome do aluno, curso, valor e data da parcela. Envio real apenas com a
-          configuração completa do WhatsApp (owner_number + phone_number_id) em Configurações →
+          Cada envio manda e-mail transacional ao aluno (mailer do portal) e tenta WhatsApp quando a
+          configuração completa (owner_number + phone_number_id) existir em Configurações →
           Integrações.
         </p>
       </CardContent>

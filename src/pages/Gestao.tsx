@@ -86,6 +86,7 @@ import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompa
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { FinancialDashboard } from '@/components/admin/FinancialDashboard'
+import RelatorioFinanceiroCursoPanel from '@/components/admin/RelatorioFinanceiroCursoPanel'
 import { RenovacoesPanel } from '@/components/admin/RenovacoesPanel'
 import { LembretesParcelasPanel } from '@/components/admin/LembretesParcelasPanel'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
@@ -2994,6 +2995,7 @@ export default function Gestao() {
         {isAdmin && (
           <TabsContent value="dashboard-financeiro" className="space-y-6">
             <FinancialDashboard />
+            <RelatorioFinanceiroCursoPanel />
           </TabsContent>
         )}
 

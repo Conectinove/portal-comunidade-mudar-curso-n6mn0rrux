@@ -517,6 +517,7 @@ routerAdd(
         due.push({
           enrollment_id: enr.id,
           student_name: enr.getString('student_name') || 'Aluno',
+          student_email: (enr.getString('student_email') || '').trim(),
           student_phone: (enr.getString('student_phone') || '').replace(/\D/g, ''),
           course_id: enr.getString('course') || '',
           installment_number: Number(inst.number) || 0,
@@ -532,12 +533,14 @@ routerAdd(
       return e.json(200, {
         success: true,
         sent: 0,
+        email_sent: 0,
         skipped: 0,
         message: 'Nenhuma parcela a vencer na janela de ' + windowDays + ' dia(s).',
       })
     }
 
-    // Carrega e valida a config do WhatsApp (padrão do projeto: sem config → avisa e pula)
+    // Carrega e valida a config do WhatsApp (padrão do projeto: sem config → avisa e pula;
+    // e-mail segue sendo enviado — o canal não configurado nunca bloqueia o outro)
     let waCfg = null
     let waReason = null
     try {
@@ -568,21 +571,6 @@ routerAdd(
       waReason = 'whatsapp_config ilegível: ' + err
     }
 
-    if (!waCfg) {
-      console.warn('[financeiro] lembretes NÃO enviados: ' + waReason)
-      return e.json(200, {
-        success: false,
-        sent: 0,
-        skipped: due.length,
-        whatsapp_configured: false,
-        whatsapp_reason: waReason,
-        message:
-          'WhatsApp não configurado (' +
-          waReason +
-          '). Configure em /gestao → Configurações → Integrações. Nenhum lembrete foi enviado.',
-      })
-    }
-
     function fmtBrlLocal(v) {
       return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',')
     }
@@ -598,13 +586,11 @@ routerAdd(
     }
 
     let sent = 0
+    let emailSent = 0
+    let emailFailed = 0
     let skipped = 0
     let lastError = ''
     for (const item of due) {
-      if (!item.student_phone) {
-        skipped++
-        continue
-      }
       let courseTitle = 'seu curso'
       try {
         const course = $app.findRecordById('courses', item.course_id)
@@ -627,35 +613,81 @@ routerAdd(
 
       let ok = false
       let sendErr = ''
-      try {
-        const res = $http.send({
-          url:
-            'https://graph.facebook.com/v20.0/' + encodeURIComponent(waCfg.phoneId) + '/messages',
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + waCfg.token,
-          },
-          body: JSON.stringify({
-            messaging_product: 'whatsapp',
-            to: item.student_phone,
-            type: 'text',
-            text: { body: msg },
-          }),
-          timeout: 20,
-        })
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          ok = true
-        } else {
-          sendErr =
-            'HTTP ' +
-            res.statusCode +
-            (res.json && res.json.error && res.json.error.message
-              ? ': ' + res.json.error.message
-              : '')
+
+      // ---- E-mail transacional (mailer do PocketBase) — sempre que houver e-mail
+      if (item.student_email) {
+        try {
+          const message = new MailerMessage()
+          message.setFrom({
+            address: $os.getenv('MAILER_FROM') || 'nao-responder@mudarcurso.com.br',
+          })
+          message.setTo([{ address: item.student_email }])
+          message.setSubject(
+            'Lembrete: parcela ' +
+              (item.installment_number || 1) +
+              ' vence em ' +
+              fmtDateLocal(item.due_date) +
+              ' — ' +
+              courseTitle,
+          )
+          message.setHtml(
+            '<p>Olá, <strong>' +
+              item.student_name +
+              '</strong>!</p>' +
+              '<p>Passando para lembrar que a <strong>parcela ' +
+              (item.installment_number || 1) +
+              '</strong> do curso <strong>"' +
+              courseTitle +
+              '"</strong> no valor de <strong>' +
+              fmtBrlLocal(item.amount) +
+              '</strong> vence em <strong>' +
+              fmtDateLocal(item.due_date) +
+              '</strong>.</p>' +
+              '<p>Qualquer dúvida, responda este e-mail. 💙</p>' +
+              '<p style="color:#888;font-size:12px">Portal Comunidade MudarCurso</p>',
+          )
+          $app.newMailClient().send(message)
+          emailSent++
+        } catch (mailErr) {
+          emailFailed++
+          console.warn(
+            '[financeiro] falha ao enviar e-mail p/ ' + item.student_email + ': ' + mailErr,
+          )
         }
-      } catch (err) {
-        sendErr = String(err)
+      }
+
+      // ---- WhatsApp (Cloud API) — só quando a config completa existir
+      if (waCfg && item.student_phone) {
+        try {
+          const res = $http.send({
+            url:
+              'https://graph.facebook.com/v20.0/' + encodeURIComponent(waCfg.phoneId) + '/messages',
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer ' + waCfg.token,
+            },
+            body: JSON.stringify({
+              messaging_product: 'whatsapp',
+              to: item.student_phone,
+              type: 'text',
+              text: { body: msg },
+            }),
+            timeout: 20,
+          })
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            ok = true
+          } else {
+            sendErr =
+              'HTTP ' +
+              res.statusCode +
+              (res.json && res.json.error && res.json.error.message
+                ? ': ' + res.json.error.message
+                : '')
+          }
+        } catch (err) {
+          sendErr = String(err)
+        }
       }
 
       if (ok) {
@@ -667,6 +699,8 @@ routerAdd(
         } catch (errSave) {
           console.warn('[financeiro] falha ao marcar lembrete enviado: ' + errSave)
         }
+      } else if (!item.student_phone || !waCfg) {
+        skipped++
       } else {
         skipped++
         lastError = sendErr || 'erro desconhecido'
@@ -676,15 +710,36 @@ routerAdd(
       }
     }
 
+    // Marca último disparo também quando só o e-mail saiu (evita reenvio em dobro)
+    if (sent === 0 && emailSent > 0) {
+      for (const item of due) {
+        if (!item.student_email) continue
+        try {
+          const enr = $app.findRecordById('enrollments', item.enrollment_id)
+          enr.set('last_reminder_sent_at', new Date().toISOString())
+          $app.save(enr)
+        } catch (_) {}
+      }
+    }
+
+    const parts = []
+    if (emailSent > 0) parts.push(emailSent + ' e-mail(s) enviado(s)')
+    if (emailFailed > 0) parts.push(emailFailed + ' e-mail(s) falhado(s)')
+    if (sent > 0) parts.push(sent + ' WhatsApp(s) enviado(s)')
+    if (!waCfg) parts.push('WhatsApp não configurado (' + waReason + ')')
+
+    const anySent = sent > 0 || emailSent > 0
     return e.json(200, {
-      success: sent > 0,
+      success: anySent,
       sent: sent,
+      email_sent: emailSent,
+      email_failed: emailFailed,
       skipped: skipped,
-      whatsapp_configured: true,
-      message:
-        sent > 0
-          ? sent + ' lembrete(s) enviado(s) por WhatsApp (' + skipped + ' pulado(s)).'
-          : 'Nenhum lembrete enviado. Último erro: ' + lastError,
+      whatsapp_configured: Boolean(waCfg),
+      whatsapp_reason: waCfg ? null : waReason,
+      message: anySent
+        ? parts.join(' · ') + ' (' + skipped + ' sem contato/pulado(s)).'
+        : 'Nenhum lembrete enviado. ' + parts.join(' · '),
     })
   },
   $apis.requireAuth(),

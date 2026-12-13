@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Sparkles, Loader2, Copy, Check, Users, BookOpen, Settings } from 'lucide-react'
+import { AulaGeradaPreview } from '@/components/admin/AulaGeradaPreview'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -327,31 +328,21 @@ export const IAAssistenteCursoPanel: React.FC<IAAssistenteCursoPanelProps> = ({
               {gerando ? 'Gerando...' : 'Gerar conteúdo com IA'}
             </Button>
             {conteudoGerado && (
-              <div className="space-y-2 rounded-2xl border border-violet-200 bg-violet-50/50 p-3 dark:border-violet-900 dark:bg-violet-950/30">
-                <Label htmlFor="ia-curso-resultado" className="text-xs font-bold">
-                  Conteúdo gerado
-                </Label>
-                <Textarea
-                  id="ia-curso-resultado"
-                  value={conteudoGerado}
-                  onChange={(e) => setConteudoGerado(e.target.value)}
-                  className="min-h-[140px] rounded-xl text-xs bg-background"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => void handleSalvarConteudo()}
-                  disabled={salvando || !conteudoGerado.trim()}
-                  className="rounded-xl text-xs font-bold gap-1.5"
-                >
-                  {salvando ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" />
-                  )}
-                  Salvar na aula
-                </Button>
-              </div>
+              <AulaGeradaPreview
+                content={conteudoGerado}
+                onChange={setConteudoGerado}
+                lessonTitle={
+                  (
+                    lessonList.find((l) => l.id === selectedLessonId) ||
+                    lessonList[0] || { title: 'Aula' }
+                  ).title
+                }
+                courseTitle={courseTitle}
+                saving={salvando}
+                onSalvar={() => void handleSalvarConteudo()}
+                onRegenerar={() => void handleGerarConteudo()}
+                onDescartar={() => setConteudoGerado('')}
+              />
             )}
           </div>
         )}
