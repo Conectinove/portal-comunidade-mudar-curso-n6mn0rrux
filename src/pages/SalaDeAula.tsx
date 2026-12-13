@@ -561,6 +561,35 @@ export default function SalaDeAula() {
     setPlayerOpen(true)
   }
 
+  // Aplica o resultado do MagicAuthor na aula-alvo (aula indicada no payload ou aula aberta no player)
+  const handleMagicAuthorSave = async (payload?: {
+    lessonId?: string
+    contentHtml?: string
+    title?: string
+    description?: string
+    labConfig?: any
+    quizConfig?: any
+  }) => {
+    const targetId = payload?.lessonId || lessonToPlay?.id
+    if (targetId && payload?.contentHtml) {
+      try {
+        const existing = lessons.find((l) => l.id === targetId)
+        const existingTags = Array.isArray(existing?.tags) ? [...existing.tags] : []
+        if (!existingTags.includes('MagicAuthor')) {
+          existingTags.push('MagicAuthor')
+        }
+        await updateClassroomLessonFull(targetId, {
+          content: payload.contentHtml,
+          tags: existingTags,
+        })
+        toast.success('Conteúdo do MagicAuthor aplicado na aula com sucesso!')
+      } catch {
+        toast.error('Não foi possível salvar o conteúdo na aula-alvo.')
+      }
+    }
+    await loadData()
+  }
+
   // Carregamento no padrão do portal: skeletons de cards (PortalPrimitives)
   if (loading)
     return (
@@ -663,7 +692,8 @@ export default function SalaDeAula() {
             lessons={activeCourseLessons}
             courseSlug={activeCourse?.slug || undefined}
             courseTitle={activeCourse?.title || headerSettings.title}
-            onSave={() => void loadData()}
+            onSave={handleMagicAuthorSave}
+            targetLesson={lessonToPlay}
             onNavigateToCourseHome={() => {
               setViewMode('modern')
               void loadData()
@@ -1493,6 +1523,18 @@ export default function SalaDeAula() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end md:flex-1 pb-1 sm:pb-0">
+            {/* MagicAuthor Segundo Cérebro: Admin Master E professor (canCreateContent) */}
+            {(canManageCourse || perms.canCreateContent) && (
+              <Button
+                onClick={() => setMagicAuthorOpen(true)}
+                size="sm"
+                className="h-11 min-h-[44px] rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-black shadow-sm whitespace-nowrap"
+                title="Abrir MagicAuthor — Segundo Cérebro (Genspark)"
+              >
+                <Sparkles className="mr-1.5 h-3.5 w-3.5 text-yellow-300" />
+                MagicAuthor Segundo Cérebro
+              </Button>
+            )}
             {canManageCourse && (
               <>
                 <Button
@@ -1521,15 +1563,6 @@ export default function SalaDeAula() {
                 >
                   <span className="mr-1.5">🎨</span>
                   Padronizar Catálogo
-                </Button>
-                <Button
-                  onClick={() => setMagicAuthorOpen(true)}
-                  size="sm"
-                  className="h-11 min-h-[44px] rounded-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-black shadow-sm whitespace-nowrap"
-                  title="Abrir MagicAuthor — Segundo Cérebro (Genspark)"
-                >
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5 text-yellow-300" />
-                  MagicAuthor Segundo Cérebro
                 </Button>
                 <Button
                   onClick={() => setTurboModalOpen(true)}
@@ -1672,6 +1705,7 @@ export default function SalaDeAula() {
             onOpenAdvancedEditor={(lesson) => openAdvancedEditor(lesson, 'incorporar')}
             onPlayLesson={(lesson) => openPlayer(lesson)}
             onOpenMagicAuthor={() => setMagicAuthorOpen(true)}
+            canCreateContent={perms.canCreateContent}
             onOpenCourseSettings={() => setCourseSettingsModalOpen(true)}
             onOpenLabPractical={() => setLabPracticalConfigOpen(true)}
             onOpenCreationModal={() => setCreationModalOpen(true)}

@@ -151,6 +151,8 @@ interface ModernCourseExperienceProps {
   onPlayLesson?: (lesson: ClassroomLessonRecord) => void
   onOpenMagicAuthor?: () => void
   onOpenCourseSettings?: () => void
+  /** Professor (canCreateContent): libera o MagicAuthor sem conceder os demais controles de admin */
+  canCreateContent?: boolean
   /** Exclusivo Admin Master / Sala de Aula: abre o Labs Prático diretamente */
   onOpenLabPractical?: () => void
   onOpenCreationModal?: () => void
@@ -175,6 +177,7 @@ export function ModernCourseExperience({
   onOpenMagicAuthor,
   onOpenCourseSettings,
   onOpenLabPractical,
+  canCreateContent = false,
   onOpenCreationModal,
 }: ModernCourseExperienceProps) {
   // Módulo selecionado/expandido (por padrão Módulo 1)
@@ -2957,7 +2960,8 @@ export function ModernCourseExperience({
             </span>
 
             {/* Botões de Ação Admin / Demo idênticos ao Print 3 */}
-            {isAdmin && (
+            {/* MagicAuthor: Admin Master E professor (canCreateContent) */}
+            {(isAdmin || canCreateContent) && (
               <>
                 <Button
                   size="sm"
