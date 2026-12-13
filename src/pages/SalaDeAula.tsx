@@ -857,6 +857,9 @@ export default function SalaDeAula() {
               void loadData()
               toast.success('Aula atualizada com sucesso!')
             }}
+            canCreateContent={perms.canCreateContent}
+            courseTitle={activeCourse?.title || undefined}
+            courseSlug={activeCourse?.slug || undefined}
           />
         </Suspense>
       )}
@@ -1890,7 +1893,6 @@ export default function SalaDeAula() {
             onOpenMagicAuthor={() => setMagicAuthorOpen(true)}
             canCreateContent={perms.canCreateContent}
             onOpenCourseSettings={() => setCourseSettingsModalOpen(true)}
-            onOpenLabPractical={() => setLabPracticalConfigOpen(true)}
             onOpenCreationModal={() => setCreationModalOpen(true)}
           />
         ) : (

@@ -2299,9 +2299,11 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
               <Save className="w-3.5 h-3.5 mr-1 text-neutral-500" />
               {isSavingLanding
                 ? 'Salvando landing...'
-                : resolvedCourseId
-                  ? 'Salvar alterações'
-                  : 'Salvar Rascunho'}
+                : resolvedCourseId && currentStep === 3
+                  ? 'Salvar Rascunho'
+                  : resolvedCourseId
+                    ? 'Salvar alterações'
+                    : 'Salvar Rascunho'}
             </Button>
 
             {currentStep < 3 ? (
