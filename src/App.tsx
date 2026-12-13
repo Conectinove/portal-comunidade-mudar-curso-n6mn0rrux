@@ -31,6 +31,7 @@ const Forum = lazy(() => import('@/pages/Forum'))
 const Eventos = lazy(() => import('@/pages/Eventos'))
 const Feed = lazy(() => import('@/pages/Feed'))
 const Oi = lazy(() => import('@/pages/Oi'))
+const MembroPerfil = lazy(() => import('@/pages/MembroPerfil'))
 const CommunityChat = lazy(() => import('@/pages/CommunityChat'))
 const ExploreCommunitiesPage = lazy(() => import('@/pages/ExploreCommunitiesPage'))
 const Grupos = lazy(() => import('@/pages/Grupos'))
@@ -398,6 +399,7 @@ export default function App() {
                   <Route path="/comunidade/central/:section" element={<CentralPlaceholderPage />} />
                   <Route path="/comunidade/feed" element={<Feed />} />{' '}
                   <Route path="/oi" element={<Oi />} />{' '}
+                  <Route path="/membro/:id" element={<MembroPerfil />} />
                   <Route path="/comunidade/chat" element={<CommunityChat />} />
                   <Route path="/comunidade/explorar" element={<ExploreCommunitiesPage />} />
                   <Route path="/comunidade/sala-de-aula" element={<SalaDeAula />} />

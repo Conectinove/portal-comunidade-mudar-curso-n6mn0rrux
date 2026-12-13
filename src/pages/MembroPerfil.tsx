@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { EmptyState, MemberAvatar } from '@/components/community/CommunityUI'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
-import { listMemberStats, listUserPosts, searchUsersPublic } from '@/services/community'
+import { listMemberPosts } from '@/services/community'
+import { getPublicStudentProfile } from '@/services/publicProfileService'
 import { useAuth } from '@/contexts/AuthContext'
 import type { PostRecord, UserRecord } from '@/types/community'
 
@@ -33,26 +34,37 @@ export function MembroPerfilPage() {
     setNotFound(false)
     void (async () => {
       try {
-        // 1) Perfil público (hook public_profile.js — campos seguros de users)
+        // 1) Perfil público via hook /backend/v1/public-profiles/:id (campos seguros de users)
         let found: UserRecord | null = null
         try {
-          found = await searchUsersPublic('', 1, id)
+          const data = await getPublicStudentProfile(id)
+          found = {
+            ...data.profile,
+            xp_total: Number(data.profile.xp_total || 0),
+            streak: Number(data.profile.streak || 0),
+          } as unknown as UserRecord
         } catch {
           found = null
         }
 
-        // 2) Posts públicos do membro + agregação server-side de curtidas/comentários
-        const [postsRes, statsRes] = await Promise.all([
-          listUserPosts(id, 1, 50),
-          listMemberStats(id),
-        ])
+        // 2) Posts do membro (já enriquecidos com likes_count/comments_count)
+        let memberPosts: PostRecord[] = []
+        try {
+          memberPosts = await listMemberPosts(id)
+        } catch {
+          memberPosts = []
+        }
         if (cancelled) return
-        // Fallback do perfil via autor do primeiro post (quando o hook público não retornou)
-        const profile =
-          found || (postsRes.items[0]?.expand?.author as UserRecord | undefined) || null
-        setMember(profile)
-        setPosts(postsRes.items)
-        setStats(statsRes)
+
+        setMember(found)
+        setPosts(memberPosts)
+        // Stats agregadas client-side a partir dos posts enriquecidos
+        setStats({
+          posts: memberPosts.length,
+          likes: memberPosts.reduce((sum, p) => sum + (p.likes_count || 0), 0),
+          comments: memberPosts.reduce((sum, p) => sum + (p.comments_count || 0), 0),
+        })
+        if (!found) setNotFound(true)
       } catch {
         if (!cancelled) setNotFound(true)
       } finally {

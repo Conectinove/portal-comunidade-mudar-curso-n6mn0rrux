@@ -858,14 +858,24 @@ function RedditPostCardComponent({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {/* Ícone da comunidade no post */}
-            <div
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white font-black text-[11px] shadow-2xs"
-              style={{
-                backgroundColor: post.expand?.community?.theme_color || '#8b5cf6',
-              }}
-            >
-              {post.expand?.community?.icon || 'MC'}
-            </div>
+            {author?.id ? (
+              <Link
+                to={`/membro/${author.id}`}
+                aria-label={`Perfil de ${author.name || 'membro'}`}
+                className="h-7 w-7 shrink-0 rounded-full [&>span]:h-7 [&>span]:w-7 [&_img]:h-7 [&_img]:w-7"
+              >
+                <MemberAvatar user={author} size="sm" />
+              </Link>
+            ) : (
+              <div
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white font-black text-[11px] shadow-2xs"
+                style={{
+                  backgroundColor: post.expand?.community?.theme_color || '#8b5cf6',
+                }}
+              >
+                {post.expand?.community?.icon || 'MC'}
+              </div>
+            )}
             <div className="min-w-0 flex items-center gap-1.5 text-xs flex-wrap">
               <Link
                 to={
@@ -878,9 +888,18 @@ function RedditPostCardComponent({
                 {post.expand?.community?.display_name || 'r/mudarcurso'}
               </Link>
               <span className="text-muted-foreground">•</span>
-              <span className="text-muted-foreground truncate max-w-[140px]">
-                u/{author?.name?.toLowerCase().replace(/\s+/g, '_') || 'aluno'}
-              </span>
+              {author?.id ? (
+                <Link
+                  to={`/membro/${author.id}`}
+                  className="text-muted-foreground truncate max-w-[140px] hover:underline hover:text-foreground"
+                >
+                  u/{author?.name?.toLowerCase().replace(/\s+/g, '_') || 'aluno'}
+                </Link>
+              ) : (
+                <span className="text-muted-foreground truncate max-w-[140px]">
+                  u/{author?.name?.toLowerCase().replace(/\s+/g, '_') || 'aluno'}
+                </span>
+              )}
               <span className="text-muted-foreground">•</span>
               <span className="text-[11px] text-muted-foreground whitespace-nowrap">
                 {relativeTime(post.created)}
@@ -1556,13 +1575,31 @@ function RedditPostCardComponent({
                 return (
                   <div key={item.id} className="space-y-2">
                     <div className="flex gap-2.5">
-                      <MemberAvatar user={item.expand?.author} size="sm" />
+                      {item.expand?.author?.id ? (
+                        <Link
+                          to={`/membro/${item.expand.author.id}`}
+                          aria-label={`Perfil de ${item.expand.author.name || 'membro'}`}
+                        >
+                          <MemberAvatar user={item.expand.author} size="sm" />
+                        </Link>
+                      ) : (
+                        <MemberAvatar user={item.expand?.author} size="sm" />
+                      )}
                       <div className="flex-1 rounded-2xl bg-white p-3 text-xs shadow-2xs dark:bg-[#1E1B4B] border border-violet-100/50 dark:border-white/5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <strong className="font-black text-foreground">
-                              {item.expand?.author?.name || 'Membro'}
-                            </strong>
+                            {item.expand?.author?.id ? (
+                              <Link
+                                to={`/membro/${item.expand.author.id}`}
+                                className="font-black text-foreground hover:underline"
+                              >
+                                {item.expand?.author?.name || 'Membro'}
+                              </Link>
+                            ) : (
+                              <strong className="font-black text-foreground">
+                                {item.expand?.author?.name || 'Membro'}
+                              </strong>
+                            )}
                             {isPending && (
                               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                                 Pendente
@@ -1683,13 +1720,31 @@ function RedditPostCardComponent({
 
                           return (
                             <div key={reply.id} className="flex gap-2">
-                              <MemberAvatar user={reply.expand?.author} size="sm" />
+                              {reply.expand?.author?.id ? (
+                                <Link
+                                  to={`/membro/${reply.expand.author.id}`}
+                                  aria-label={`Perfil de ${reply.expand.author.name || 'membro'}`}
+                                >
+                                  <MemberAvatar user={reply.expand.author} size="sm" />
+                                </Link>
+                              ) : (
+                                <MemberAvatar user={reply.expand?.author} size="sm" />
+                              )}
                               <div className="flex-1 rounded-2xl bg-white/90 p-2.5 text-xs shadow-2xs dark:bg-[#1E1B4B]/80 border border-violet-100/40 dark:border-white/5">
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-1.5">
-                                    <strong className="font-black text-foreground">
-                                      {reply.expand?.author?.name || 'Membro'}
-                                    </strong>
+                                    {reply.expand?.author?.id ? (
+                                      <Link
+                                        to={`/membro/${reply.expand.author.id}`}
+                                        className="font-black text-foreground hover:underline"
+                                      >
+                                        {reply.expand?.author?.name || 'Membro'}
+                                      </Link>
+                                    ) : (
+                                      <strong className="font-black text-foreground">
+                                        {reply.expand?.author?.name || 'Membro'}
+                                      </strong>
+                                    )}
                                     {isReplyPending && (
                                       <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                                         Pendente
@@ -1854,13 +1909,31 @@ function RedditPostCardComponent({
                   return (
                     <div key={item.id} className="space-y-2">
                       <div className="flex gap-2.5">
-                        <MemberAvatar user={item.expand?.author} size="sm" />
+                        {item.expand?.author?.id ? (
+                          <Link
+                            to={`/membro/${item.expand.author.id}`}
+                            aria-label={`Perfil de ${item.expand.author.name || 'membro'}`}
+                          >
+                            <MemberAvatar user={item.expand.author} size="sm" />
+                          </Link>
+                        ) : (
+                          <MemberAvatar user={item.expand?.author} size="sm" />
+                        )}
                         <div className="flex-1 rounded-2xl bg-white p-3 text-xs shadow-2xs dark:bg-[#1E1B4B] border border-violet-100/50 dark:border-white/5">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <strong className="font-black text-foreground">
-                                {item.expand?.author?.name || 'Membro'}
-                              </strong>
+                              {item.expand?.author?.id ? (
+                                <Link
+                                  to={`/membro/${item.expand.author.id}`}
+                                  className="font-black text-foreground hover:underline"
+                                >
+                                  {item.expand?.author?.name || 'Membro'}
+                                </Link>
+                              ) : (
+                                <strong className="font-black text-foreground">
+                                  {item.expand?.author?.name || 'Membro'}
+                                </strong>
+                              )}
                               {isPending && (
                                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                                   Pendente
@@ -1969,12 +2042,30 @@ function RedditPostCardComponent({
                         <div className="ml-8 space-y-2 border-l-2 border-violet-200 pl-3 pt-1 dark:border-violet-900/60">
                           {replies.map((reply) => (
                             <div key={reply.id} className="flex gap-2">
-                              <MemberAvatar user={reply.expand?.author} size="sm" />
+                              {reply.expand?.author?.id ? (
+                                <Link
+                                  to={`/membro/${reply.expand.author.id}`}
+                                  aria-label={`Perfil de ${reply.expand.author.name || 'membro'}`}
+                                >
+                                  <MemberAvatar user={reply.expand.author} size="sm" />
+                                </Link>
+                              ) : (
+                                <MemberAvatar user={reply.expand?.author} size="sm" />
+                              )}
                               <div className="flex-1 rounded-2xl bg-white/90 p-2.5 text-xs shadow-2xs dark:bg-[#1E1B4B]/80 border border-violet-100/40 dark:border-white/5">
                                 <div className="flex items-center justify-between gap-2">
-                                  <strong className="font-black text-foreground">
-                                    {reply.expand?.author?.name || 'Membro'}
-                                  </strong>
+                                  {reply.expand?.author?.id ? (
+                                    <Link
+                                      to={`/membro/${reply.expand.author.id}`}
+                                      className="font-black text-foreground hover:underline"
+                                    >
+                                      {reply.expand?.author?.name || 'Membro'}
+                                    </Link>
+                                  ) : (
+                                    <strong className="font-black text-foreground">
+                                      {reply.expand?.author?.name || 'Membro'}
+                                    </strong>
+                                  )}
                                   <span className="text-[10px] text-muted-foreground">
                                     {relativeTime(reply.created)}
                                   </span>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LoaderCircle, Plus, Search, Sparkles, TrendingUp, Users, X } from 'lucide-react'
+import { LoaderCircle, Plus, Sparkles, TrendingUp, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { MemberAvatar } from '@/components/community/CommunityUI'
 import { RedditCreatePostModal } from '@/components/community/RedditCreatePostModal'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
+import { OiFeedSearch } from '@/components/feed/OiFeedSearch'
 import { CARD_BASE, SECTION_TITLE, SECTION_SUB } from '@/lib/designTokens'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageMeta } from '@/hooks/usePageMeta'
@@ -103,7 +104,6 @@ export default function Oi() {
   const [communities, setCommunities] = useState<CommunityRecord[]>([])
   const [activeChip, setActiveChip] = useState<string | null>(null)
   const [composerOpen, setComposerOpen] = useState(false)
-  const [query, setQuery] = useState('')
 
   /* --------------------------- Carga ------------------------------ */
 
@@ -165,20 +165,13 @@ export default function Oi() {
     if (activeChip) {
       list = list.filter((p) => postMatchesChip(p, activeChip))
     }
-    const q = query.trim().toLowerCase()
-    if (q.length >= 2) {
-      list = list.filter(
-        (p) =>
-          (p.content || '').toLowerCase().includes(q) || (p.title || '').toLowerCase().includes(q),
-      )
-    }
-    if (tab === 'para-voce' && !activeChip && q.length < 2) {
+    if (tab === 'para-voce' && !activeChip) {
       return list.sort(
         (a, b) => engagementScore(b) * recencyBoost(b) - engagementScore(a) * recencyBoost(a),
       )
     }
     return list.sort((a, b) => new Date(b.created).getTime() - new Date(a.created).getTime())
-  }, [posts, tab, followingIds, activeChip, query])
+  }, [posts, tab, followingIds, activeChip])
 
   const visiblePosts = filteredPosts.slice(0, visibleCount)
   const remaining = Math.max(0, filteredPosts.length - visibleCount)
@@ -338,10 +331,16 @@ export default function Oi() {
             {popularPosts.map((post) => (
               <article key={`pop-${post.id}`} className={cn(CARD_BASE, 'w-64 shrink-0 p-3')}>
                 <div className="mb-2 flex items-center gap-2">
-                  <MemberAvatar user={post.expand?.author} size="sm" />
-                  <span className="min-w-0 truncate text-xs font-medium">
-                    {post.expand?.author?.name || 'Membro'}
-                  </span>
+                  <Link
+                    to={post.expand?.author?.id ? `/membro/${post.expand.author.id}` : '#'}
+                    aria-label={`Perfil de ${post.expand?.author?.name || 'membro'}`}
+                    className="flex min-w-0 items-center gap-2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#6B03ED]"
+                  >
+                    <MemberAvatar user={post.expand?.author} size="sm" />
+                    <span className="min-w-0 truncate text-xs font-medium">
+                      {post.expand?.author?.name || 'Membro'}
+                    </span>
+                  </Link>
                   <span
                     className="ml-auto shrink-0 rounded-full bg-[#6B03ED]/10 px-2 py-0.5 text-[10px] font-semibold text-[#6B03ED] dark:bg-[#6B03ED]/25 dark:text-purple-200"
                     aria-label={`${post.likes_count || 0} curtidas`}
@@ -358,27 +357,8 @@ export default function Oi() {
         </section>
       )}
 
-      {/* ---------- Busca rápida ---------- */}
-      {tab !== 'comunidades' && (
-        <div className="relative mb-4">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              resetPaging()
-            }}
-            placeholder="Buscar no feed..."
-            aria-label="Buscar no feed"
-            autoComplete="off"
-            className="w-full rounded-full border border-border/60 bg-background py-2 pl-9 pr-4 text-sm outline-none transition-colors focus:border-[#6B03ED] focus-visible:ring-2 focus-visible:ring-[#6B03ED]/30"
-          />
-        </div>
-      )}
+      {/* ---------- Busca (posts + membros, em abas) ---------- */}
+      {tab !== 'comunidades' && <OiFeedSearch className="mb-4" />}
 
       {/* ---------- Conteúdo por aba ---------- */}
       {tab === 'comunidades' ? (
@@ -434,7 +414,11 @@ export default function Oi() {
               <h3 className={cn(SECTION_TITLE, 'mb-2 text-sm')}>Membros mais ativos</h3>
               <div className={cn(CARD_BASE, 'divide-y divide-border/60')}>
                 {suggestedAuthors.map((author) => (
-                  <div key={author.id} className="flex items-center gap-3 p-3">
+                  <Link
+                    key={author.id}
+                    to={`/membro/${author.id}`}
+                    className="flex items-center gap-3 p-3 transition-colors hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#6B03ED]"
+                  >
                     <MemberAvatar user={author} size="sm" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{author.name || 'Membro'}</p>
@@ -442,7 +426,7 @@ export default function Oi() {
                         <p className="truncate text-xs text-muted-foreground">{author.bio}</p>
                       ) : null}
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </section>
@@ -473,11 +457,9 @@ export default function Oi() {
               icon={<Sparkles className="h-6 w-6" />}
               title="Nada por aqui ainda"
               desc={
-                query.trim().length >= 2
-                  ? 'Nenhuma publicação corresponde à sua busca.'
-                  : activeChip
-                    ? `Nenhuma publicação com #${activeChip} ainda.`
-                    : 'Seja o primeiro a publicar algo!'
+                activeChip
+                  ? `Nenhuma publicação com #${activeChip} ainda.`
+                  : 'Seja o primeiro a publicar algo!'
               }
               action={
                 <Button size="sm" onClick={openComposer}>

@@ -80,5 +80,7 @@ onRecordAfterCreateSuccess((e) => {
     $app.save(notif)
   } catch (err) {
     console.warn('post_comment_inapp_notify falhou (comentário preservado): ' + err)
+  } finally {
+    e.next()
   }
 }, 'post_comments')

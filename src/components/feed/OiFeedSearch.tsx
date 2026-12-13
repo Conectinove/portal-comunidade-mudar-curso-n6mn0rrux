@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { EmptyState, MemberAvatar } from '@/components/community/CommunityUI'
 import { RedditPostCard } from '@/components/community/RedditPostCard'
-import { searchPosts, searchUsersPublic } from '@/services/community'
+import { listMembers, searchPosts } from '@/services/community'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 import type { PostRecord, UserRecord } from '@/types/community'
@@ -38,13 +38,10 @@ export function OiFeedSearch() {
     setLoading(true)
     setFailed(false)
     try {
-      const [postsRes, usersRes] = await Promise.all([
-        searchPosts(q, 1, 20),
-        searchUsersPublic(q, 20),
-      ])
+      const [postsRes, membersRes] = await Promise.all([searchPosts(q, 20), listMembers(1, q)])
       if (current !== reqId.current) return
-      setPosts(postsRes.items)
-      setMembers(usersRes)
+      setPosts(postsRes)
+      setMembers((membersRes.items || []) as unknown as UserRecord[])
       setSearched(q)
     } catch {
       if (current === reqId.current) setFailed(true)
