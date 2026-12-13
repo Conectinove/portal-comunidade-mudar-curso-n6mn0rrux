@@ -117,7 +117,7 @@ async function loadDeliveryLogs(): Promise<DeliveryLog[]> {
     integration_name: String(r.integration_name || '—'),
     status: String(r.status || '—'),
     created: String(r.created || ''),
-    resumo: String(r.message || r.summary || ''),
+    resumo: String(r.event_type || r.error_message || r.message || ''),
   }))
 }
 
