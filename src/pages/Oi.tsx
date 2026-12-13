@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { LoaderCircle, Plus, Search, Sparkles, TrendingUp, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -84,6 +84,7 @@ function postMatchesChip(post: PostRecord, chip: string): boolean {
 
 export default function Oi() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const perms = getUserPermissions(user)
   const canPost = perms.canCreateContent
 
@@ -194,6 +195,18 @@ export default function Oi() {
 
   /* --------------------------- Ações ------------------------------ */
 
+  // Sem login, o compositor dispara o fluxo de auth do portal: /login com
+  // ?redirect=/oi, para voltar ao feed após entrar (equivalente ao openAuth
+  // do Ctlabs, usando o mecanismo nativo deste portal).
+  const openComposer = useCallback(() => {
+    if (!user) {
+      toast.info('Faça login para publicar no feed.')
+      navigate('/login?mode=login&redirect=%2Foi')
+      return
+    }
+    setComposerOpen(true)
+  }, [user, navigate])
+
   const handleCreated = useCallback((created: PostRecord) => {
     setPosts((prev) => [created, ...prev])
     setVisibleCount((c) => c + 1)
@@ -253,25 +266,23 @@ export default function Oi() {
       </div>
 
       {/* ---------- Barra de compor ---------- */}
-      {canPost ? (
-        <button
-          onClick={() => setComposerOpen(true)}
-          aria-label="Criar nova publicação"
-          className={cn(
-            CARD_BASE,
-            'mb-4 flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-muted/40',
-            'focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#6B03ED]',
-          )}
-        >
-          <MemberAvatar user={user} size="sm" />
-          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            O que está acontecendo?
-          </span>
-          <span className="shrink-0 rounded-full bg-[#6B03ED] px-4 py-1.5 text-xs font-semibold text-white">
-            Publicar
-          </span>
-        </button>
-      ) : null}
+      <button
+        onClick={openComposer}
+        aria-label="Criar nova publicação"
+        className={cn(
+          CARD_BASE,
+          'mb-4 flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-muted/40',
+          'focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#6B03ED]',
+        )}
+      >
+        <MemberAvatar user={user} size="sm" />
+        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          {user ? 'O que está acontecendo?' : 'Faça login para publicar no feed...'}
+        </span>
+        <span className="shrink-0 rounded-full bg-[#6B03ED] px-4 py-1.5 text-xs font-semibold text-white">
+          Publicar
+        </span>
+      </button>
 
       {/* ---------- Chips "Em alta" (carrossel horizontal sem scrollbar) ---------- */}
       <section className="mb-5" aria-label="Hashtags em alta">
@@ -469,11 +480,9 @@ export default function Oi() {
                     : 'Seja o primeiro a publicar algo!'
               }
               action={
-                canPost ? (
-                  <Button size="sm" onClick={() => setComposerOpen(true)}>
-                    Criar publicação
-                  </Button>
-                ) : undefined
+                <Button size="sm" onClick={openComposer}>
+                  Criar publicação
+                </Button>
               }
             />
           )}
@@ -501,16 +510,14 @@ export default function Oi() {
       )}
 
       {/* ---------- FAB de nova publicação (apenas mobile, acima da MobileNav) ---------- */}
-      {canPost && (
-        <Button
-          onClick={() => setComposerOpen(true)}
-          size="icon"
-          aria-label="Nova publicação"
-          className="fixed bottom-20 right-4 z-40 h-14 w-14 rounded-full bg-[#6B03ED] text-white shadow-lg shadow-[#6B03ED]/30 hover:bg-[#5a02c9] sm:hidden motion-reduce:transition-none"
-        >
-          <Plus className="h-6 w-6" aria-hidden />
-        </Button>
-      )}
+      <Button
+        onClick={openComposer}
+        size="icon"
+        aria-label="Nova publicação"
+        className="fixed bottom-20 right-4 z-40 h-14 w-14 rounded-full bg-[#6B03ED] text-white shadow-lg shadow-[#6B03ED]/30 hover:bg-[#5a02c9] sm:hidden motion-reduce:transition-none"
+      >
+        <Plus className="h-6 w-6" aria-hidden />
+      </Button>
 
       {/* ---------- Modal de criação (reuso do feed da comunidade) ---------- */}
       <RedditCreatePostModal

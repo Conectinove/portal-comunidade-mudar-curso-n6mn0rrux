@@ -449,7 +449,8 @@ export default function Layout() {
     location.pathname === '/comunidade/feed' ||
     location.pathname === '/comunidade/eventos' ||
     location.pathname === '/comunidade/ranking' ||
-    location.pathname === '/comunidade/conquistas'
+    location.pathname === '/comunidade/conquistas' ||
+    location.pathname === '/oi'
 
   // Se o usuário não estiver logado e não for embed nem rota pública, redirecionar para /login
   if (!user && !isEmbed && !isPublicRoute)
