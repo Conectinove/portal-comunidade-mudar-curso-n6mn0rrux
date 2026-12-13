@@ -134,7 +134,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
 
   // Etapa 1: Nome do Curso e Identidade
   const [title, setTitle] = useState('')
-  const [slug, setSlug] = useState(courseSlug)
+  const [slug, setSlug] = useState(courseSlug ?? '')
   // Slug digitado/ajustado à mão deixa de acompanhar o nome automaticamente
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(Boolean(courseSlug))
   const [description, setDescription] = useState('')
@@ -303,7 +303,7 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   // ---------- Consistência nome × slug × descrição ----------
   // Quando o modal é aberto com courseSlug (ex.: modal de aula), o slug é FIXO
   // no slug REAL do curso da aula — não deriva do nome nem é editável.
-  const isSlugLocked = Boolean(courseSlug.trim())
+  const isSlugLocked = Boolean(courseSlug?.trim() ?? '')
   const slugSuggestion = slugifyTitle(title)
   const slugDiverged =
     !isSlugLocked &&
@@ -611,7 +611,10 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
   /** Cria ou atualiza o registro em landing_pages do curso atual (rascunho, exceto publish). */
   const upsertLandingDraft = async (cursoId: string | null, publish: boolean) => {
     const effectiveSlug =
-      slugifyTitle(slug.trim()) || slugifyTitle(title.trim()) || slugifyTitle(courseSlug) || 'curso'
+      slugifyTitle(slug.trim()) ||
+      slugifyTitle(title.trim()) ||
+      slugifyTitle(courseSlug || '') ||
+      'curso'
     const payloadNome = `Landing · ${title.trim() || 'Curso Prático'}`
 
     let existing: LandingPageRecord | null = null
