@@ -846,3 +846,5 @@ export function GestaoFinanceiroTab() {
     </div>
   )
 }
+
+export default GestaoFinanceiroTab

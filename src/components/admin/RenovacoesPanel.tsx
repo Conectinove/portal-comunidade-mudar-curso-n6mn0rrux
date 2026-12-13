@@ -290,3 +290,5 @@ export function RenovacoesPanel() {
     </Card>
   )
 }
+
+export default RenovacoesPanel

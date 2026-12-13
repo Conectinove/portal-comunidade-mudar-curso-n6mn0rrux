@@ -206,3 +206,5 @@ function RefreshSpin() {
     />
   )
 }
+
+export default LembretesParcelasPanel
