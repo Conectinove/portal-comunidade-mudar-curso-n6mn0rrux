@@ -50,25 +50,20 @@ const AREAS: { key: AreaKey; label: string; icon: React.ReactNode }[] = [
   { key: 'configuracao', label: 'Configuração geral', icon: <Settings className="h-3.5 w-3.5" /> },
 ]
 
-async function gerarTextoComIA(
-  prompt: string,
-  courseTitle: string,
-  courseSlug: string,
-): Promise<string> {
-  const data = (await pb.send('/backend/v1/turbo-ai/generate', {
+async function gerarTextoComIA(lessonTitle: string, additionalContext: string): Promise<string> {
+  const data = (await pb.send('/backend/v1/turbo-ai/generate-lesson-content', {
     method: 'POST',
     body: {
-      prompt,
-      type: 'texto',
-      course_title: courseTitle,
-      course_slug: courseSlug,
+      lesson_title: lessonTitle,
+      content_type: 'aula_completa',
+      additional_context: additionalContext,
     },
   })) as Record<string, unknown>
 
-  const raw = data?.content ?? data?.text ?? data?.html ?? data?.result ?? data?.data ?? data
+  const raw = data?.content ?? data?.text ?? data?.html ?? data?.result
   if (typeof raw === 'string' && raw.trim()) return raw
   try {
-    return JSON.stringify(raw, null, 2)
+    return JSON.stringify(data ?? {}, null, 2)
   } catch {
     return String(raw ?? '')
   }
@@ -102,38 +97,12 @@ export const IAAssistenteCursoPanel: React.FC<IAAssistenteCursoPanelProps> = ({
   const [copiado, setCopiado] = useState(false)
 
   // Hooks ANTES de qualquer retorno condicional (regra do projeto)
+  // Aulas vêm sempre da Gestão (coleção class_lessons) — fallback em classroom_lessons
+  // foi removido: filtrava por class_id (campo inexistente) e salvava na coleção errada.
   useEffect(() => {
     if (!open) return
-    if (lessons && lessons.length > 0) {
-      setLessonList(lessons)
-      return
-    }
-    if (!classId) return
-    let ativo = true
-    pb.collection('classroom_lessons')
-      .getFullList({
-        filter: `class_id = "${classId}"`,
-        sort: 'order',
-        requestKey: null,
-      })
-      .then((items) => {
-        if (!ativo) return
-        setLessonList(
-          items.map((l) => ({
-            id: l.id,
-            title: String((l as Record<string, unknown>).title ?? 'Aula'),
-            order: Number((l as Record<string, unknown>).order ?? 0),
-            summary: String((l as Record<string, unknown>).summary ?? ''),
-          })),
-        )
-      })
-      .catch(() => {
-        if (ativo) setLessonList([])
-      })
-    return () => {
-      ativo = false
-    }
-  }, [open, classId, lessons])
+    setLessonList(lessons || [])
+  }, [open, lessons])
 
   useEffect(() => {
     if (!open || area !== 'alunos') return
@@ -198,14 +167,14 @@ export const IAAssistenteCursoPanel: React.FC<IAAssistenteCursoPanelProps> = ({
     setGerando(true)
     setConteudoGerado('')
     try {
-      const prompt = [
+      const contextoIA = [
         `Curso: ${courseTitle} (${courseSlug}).`,
         `Aula: ${aula.title}.`,
         briefingConteudo.trim()
           ? `Instruções do professor: ${briefingConteudo.trim()}`
           : 'Gere o conteúdo completo da aula em português do Brasil, com introdução, tópicos e fechamento prático.',
       ].join(' ')
-      const texto = await gerarTextoComIA(prompt, courseTitle, courseSlug)
+      const texto = await gerarTextoComIA(aula.title, contextoIA)
       setConteudoGerado(texto)
     } catch (err) {
       console.warn('IA do Curso (conteúdo) falhou:', err)
@@ -244,14 +213,14 @@ export const IAAssistenteCursoPanel: React.FC<IAAssistenteCursoPanelProps> = ({
     setGerando(true)
     setMensagemGerada('')
     try {
-      const prompt = [
+      const contextoIA = [
         `Curso: ${courseTitle} (${courseSlug}).`,
         `Escreva uma mensagem de feedback/acompanhamento para o aluno ${aluno.nome}, em português do Brasil, tom acolhedor e profissional.`,
         contextoAluno.trim() ? `Contexto: ${contextoAluno.trim()}` : '',
       ]
         .filter(Boolean)
         .join(' ')
-      const texto = await gerarTextoComIA(prompt, courseTitle, courseSlug)
+      const texto = await gerarTextoComIA(`Mensagem para o aluno ${aluno.nome}`, contextoIA)
       setMensagemGerada(texto)
     } catch (err) {
       console.warn('IA do Curso (alunos) falhou:', err)
