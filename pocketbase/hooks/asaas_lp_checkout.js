@@ -284,14 +284,14 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
   if (billingType === 'BOLETO') methodLabel = 'boleto'
   if (billingType === 'CREDIT_CARD') methodLabel = 'credito'
   // Docs Asaas: cartão exige remoteIp do pagador e timeout mínimo de 60s.
+  // JSVM v0.23+: requestInfo() NÃO tem remoteIp — o IP vem dos headers
+  // (x-forwarded-for / x-real-ip), mesmo padrão de landing_pages_system.js.
   let payerRemoteIp = ''
   try {
     const ri = e.requestInfo()
+    const h = (ri && ri.headers) || {}
     payerRemoteIp =
-      (ri &&
-        (ri.remoteIp ||
-          (ri.headers && (ri.headers['x-forwarded-for'] || ri.headers['cf-connecting-ip'])))) ||
-      ''
+      h['x-forwarded-for'] || h['X-Forwarded-For'] || h['x-real-ip'] || h['X-Real-IP'] || ''
   } catch (_) {}
   if (payerRemoteIp && payerRemoteIp.indexOf(',') > -1) {
     payerRemoteIp = payerRemoteIp.split(',')[0].trim()
