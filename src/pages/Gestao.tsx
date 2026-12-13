@@ -53,6 +53,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { ModalTrancarCancelarMatricula } from '@/components/admin/matriculas/ModalTrancarCancelarMatricula'
+import { IAAssistenteCursoPanel } from '@/components/admin/IAAssistenteCursoPanel'
 import { CourseSettingsModal } from '@/components/classroom/CourseSettingsModal'
 import { AdminCourseManagementModal } from '@/components/admin/AdminCourseManagementModal'
 import { GestaoModuleSkeleton } from '@/components/admin/GestaoModuleSkeleton'
@@ -267,6 +268,8 @@ export default function Gestao() {
   const isProfessor = perms.isProfessor
   const canAccessGestao = perms.canAccessManagement
   const isAdmin = isAdminMaster
+  // Edição avançada com IA na gestão do curso: mesma gate da Sala de Aula (canCreateContent)
+  const canUseAdvancedEditor = perms.canCreateContent
   // Edição Avançada do Portal: admin_master e vendedor (perfis administrativos)
   const canEditPortal = canAccessAdvancedEdition(user)
 
@@ -483,6 +486,7 @@ export default function Gestao() {
   const [selectedCourseForReport, setSelectedCourseForReport] = useState<CourseRecord | null>(null)
   const [magicAuthorModalOpen, setMagicAuthorModalOpen] = useState(false)
   const [magicAuthorSelectedLessonId, setMagicAuthorSelectedLessonId] = useState<string>('')
+  const [iaCursoOpen, setIaCursoOpen] = useState(false)
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false)
   const [adminCourseManagementOpen, setAdminCourseManagementOpen] = useState(false)
   const [modalTrancarOpen, setModalTrancarOpen] = useState(false)
@@ -2002,6 +2006,17 @@ export default function Gestao() {
                       </Button>
                     </div>
                   )}
+                  {canUseAdvancedEditor && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIaCursoOpen(true)}
+                      className="rounded-xl border-pink-300 text-pink-700 hover:bg-pink-50 dark:border-pink-800 dark:text-pink-300 text-xs font-bold gap-1.5 h-9"
+                      title="Editar aula, falar com alunos e configurar o curso com ajuda da IA"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" /> IA do Curso
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     onClick={() => {
@@ -3433,7 +3448,8 @@ export default function Gestao() {
                     ) as any)
                   : null
               }
-              courseSlug="gestao-professor"
+              courseSlug={activeCourse?.slug || 'gestao-professor'}
+              courseTitle={activeCourse?.title || activeClass?.name || 'Gestão do curso'}
               onSave={async (payload) => {
                 if (payload && (payload.lessonId || magicAuthorSelectedLessonId)) {
                   const targetId = payload.lessonId || magicAuthorSelectedLessonId
@@ -3498,6 +3514,30 @@ export default function Gestao() {
         onCourseUpdated={async () => {
           const refreshed = await listCourses()
           setCourses(refreshed)
+        }}
+      />
+
+      {/* Modal IA do Curso (conteúdo, alunos e configuração geral) */}
+      <IAAssistenteCursoPanel
+        open={iaCursoOpen}
+        onOpenChange={setIaCursoOpen}
+        courseTitle={activeCourse?.title || activeClass?.name || 'Gestão do curso'}
+        courseSlug={activeCourse?.slug || 'gestao-professor'}
+        courseId={activeCourse?.id}
+        classId={selectedClassId}
+        lessons={lessons.map((l) => ({
+          id: l.id,
+          title: l.title,
+          order: l.order,
+          summary: l.summary,
+        }))}
+        canCreateContent={canUseAdvancedEditor}
+        onOpenAdminManagement={() => setAdminCourseManagementOpen(true)}
+        onOpenCourseSettings={() => setCourseSettingsOpen(true)}
+        onLessonUpdated={(updated) => {
+          setLessons((prev) =>
+            prev.map((l) => (l.id === updated.id ? { ...l, summary: updated.summary } : l)),
+          )
         }}
       />
 
