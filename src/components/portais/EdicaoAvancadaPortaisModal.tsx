@@ -24,6 +24,8 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { extractIframeSrc } from '@/services/portalCustomPagesService'
+import { getPortalConfig } from '@/services/portalConfigService'
+import type { PortalNavItemConfig } from '@/services/portalConfigService'
 import { CustomPagesSection } from './CustomPagesSection'
 import { PortalEmbedViewerModal } from './PortalEmbedViewerModal'
 import GeralTab from './tabs/GeralTab'
@@ -74,9 +76,21 @@ export const EdicaoAvancadaPortaisModal: React.FC<EdicaoAvancadaPortaisModalProp
 }) => {
   const [activeTab, setActiveTab] = useState<AdvancedTabId>('geral')
   const [previewUrl, setPreviewUrl] = useState<{ url: string; name: string } | null>(null)
+  const [navItems, setNavItems] = useState<PortalNavItemConfig[]>([])
 
   useEffect(() => {
-    if (open) setActiveTab('geral')
+    if (!open) return
+    setActiveTab('geral')
+    let cancelled = false
+    getPortalConfig()
+      .then((config) => {
+        if (cancelled) return
+        setNavItems([...(config.navigation || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)))
+      })
+      .catch((err) => console.warn('[EdicaoAvancadaPortais] Falha ao carregar navegação:', err))
+    return () => {
+      cancelled = true
+    }
   }, [open])
 
   if (!open) return null
@@ -137,7 +151,7 @@ export const EdicaoAvancadaPortaisModal: React.FC<EdicaoAvancadaPortaisModalProp
             className="flex-1 overflow-y-auto px-6 py-5 min-h-0"
           >
             {activeTab === 'geral' && <GeralTab />}
-            {activeTab === 'abas' && <AbasTab />}
+            {activeTab === 'abas' && <AbasTab navigation={navItems} onChange={setNavItems} />}
             {activeTab === 'aparencia' && <PlaceholderTab label="Aparência" />}
             {activeTab === 'modulos' && <PlaceholderTab label="Módulos" />}
             {activeTab === 'pedagogico' && <PlaceholderTab label="Pedagógico" />}
