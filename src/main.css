@@ -455,7 +455,43 @@
   .mobile-nav a.active svg {
     @apply scale-110 text-violet-600 dark:text-pink-400;
   }
-  .field-label {
+
+  /* Navegação mobile avançada (estilos GoodBarber). A cor de destaque configurada
+     no portal chega como var(--mnav-accent) via style inline do <MobileNav>. */
+  .mobile-nav-flutuante {
+    @apply fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex items-stretch justify-around gap-0.5 rounded-[24px] border border-violet-200/70 bg-white/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_12px_40px_rgba(15,11,31,0.28)] backdrop-blur-xl dark:border-violet-900/60 dark:bg-[#0F0B1F]/95 sm:hidden motion-reduce:shadow-none;
+  }
+  .mobile-nav-flutuante > a {
+    @apply flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[9px] font-extrabold text-muted-foreground transition-colors touch-target dark:text-violet-300/70;
+  }
+  .mobile-nav-flutuante > a svg {
+    @apply h-[20px] w-[20px] transition-transform;
+  }
+  .mobile-nav-flutuante > a.active {
+    color: var(--mnav-accent, #6b03ed);
+    @apply bg-violet-100 shadow-sm dark:bg-violet-900/40;
+  }
+  .mobile-nav-flutuante > a.active svg {
+    @apply scale-110;
+    color: var(--mnav-accent, #6b03ed);
+  }
+
+  /* Gaveta lateral (estilo "lateral"): barra reduzida a um único botão */
+  .mobile-nav.mobile-nav-lateral {
+    @apply grid-cols-1;
+  }
+  .mobile-nav.mobile-nav-lateral > button {
+    @apply w-full;
+  }
+  .mobile-nav.mobile-nav-lateral svg {
+    @apply h-[22px] w-[22px];
+  }
+  /* Gaveta aberta: item ativo usa a cor de destaque do portal */
+  .sheet-side-nav-item.active {
+    color: var(--mnav-accent, #6b03ed);
+    @apply bg-violet-100 dark:bg-violet-900/40;
+  }
+  >>>>>>>.field-label {
     @apply block space-y-2 text-sm font-extrabold;
   }
   .field-with-icon {

@@ -88,6 +88,7 @@ import { AccessibilityQuickControl } from '@/components/common/AccessibilityQuic
 import { trackNavigationClick } from '@/services/portalAnalyticsService'
 import { getStoredMenuLayout, type MenuLayoutPreference } from '@/services/portfolio'
 import { usePortalConfig } from '@/hooks/usePortalConfig'
+import { MobileNav } from '@/components/navigation/MobileNav'
 
 export type AccessTier = 'comum' | 'premium' | 'professor' | 'vendedor' | 'master'
 
@@ -108,6 +109,7 @@ export interface NavGroupSection {
 }
 
 // Ordem estrita por classificação solicitada pelo usuário:
+>>>>>>>
 // 1) Comum a todos visitantes; 2) Alunos Premium; 3) Professores; 4) Vendedor; 5) Master
 const ALL_NAV_ITEMS: NavItem[] = [
   // 1. COMUM A TODOS VISITANTES
@@ -267,6 +269,11 @@ export default function Layout() {
       })
       .filter((item): item is (typeof mobileItems)[number] => item !== null)
   }, [portalGlobalConfig])
+
+  // Navegação mobile avançada: cor de destaque salva na aba Aparência
+  const mobileAccentColor = portalGlobalConfig?.appearance?.accentColor || undefined
+>>>>>>>
+>>>>>>>
 
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
