@@ -243,6 +243,14 @@ export type MobileNavStyle = 'simples' | 'flutuante' | 'lateral'
 export interface PortalMobileNavigationConfig {
   style: MobileNavStyle
   paths: string[] // Itens exibidos na barra mobile (paths das rotas, na ordem da barra)
+  /** Submenus hierárquicos por path do item pai (menu lateral/gaveta MDS 1.1) */
+  submenus?: Record<string, PortalMobileNavSubItem[]>
+}
+
+/** Subitem expansível de um item do menu lateral (MDS 1.1) */
+export interface PortalMobileNavSubItem {
+  label: string
+  path: string
 }
 
 export const MOBILE_NAV_STYLES: MobileNavStyle[] = ['flutuante', 'lateral', 'simples']
@@ -284,7 +292,22 @@ export function normalizeMobileNavigation(raw: unknown): PortalMobileNavigationC
         .filter((p): p is string => typeof p === 'string' && known.has(p))
         .slice(0, MOBILE_NAV_MAX_ITEMS)
     : DEFAULT_MOBILE_NAV.paths
-  return { style, paths: Array.from(new Set(paths)) }
+  const submenus: Record<string, PortalMobileNavSubItem[]> = {}
+  if (rec.submenus && typeof rec.submenus === 'object') {
+    for (const [parent, list] of Object.entries(rec.submenus as Record<string, unknown>)) {
+      if (!Array.isArray(list)) continue
+      const items = list
+        .map((entry) => {
+          const e = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>
+          const label = typeof e.label === 'string' ? e.label : ''
+          const path = typeof e.path === 'string' ? e.path : ''
+          return label && path ? { label, path } : null
+        })
+        .filter((sub): sub is PortalMobileNavSubItem => sub !== null)
+      if (items.length > 0) submenus[parent] = items
+    }
+  }
+  return { style, paths: Array.from(new Set(paths)), submenus }
 }
 
 export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
