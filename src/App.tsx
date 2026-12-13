@@ -78,6 +78,7 @@ const SeriesPublicView = lazy(() => import('@/pages/SeriesPublicView'))
 const CoursePublicLandingView = lazy(() => import('@/pages/CoursePublicLandingView'))
 const Catalogo = lazy(() => import('@/pages/Catalogo'))
 const PlanosECursos = lazy(() => import('@/pages/PlanosECursos'))
+const CursosPublicos = lazy(() => import('@/pages/CursosPublicos'))
 const CourseDetail = lazy(() => import('@/pages/CourseDetail'))
 const Avaliacoes = lazy(() => import('@/pages/Avaliacoes'))
 const PublicInstructorProfile = lazy(() => import('@/pages/PublicInstructorProfile'))
@@ -116,6 +117,8 @@ function RouteTitleManager() {
       defaultTitle = `Quiz Vocacional & Teste de Carreira — 101 Profissões · ${brand}`
     else if (path === '/catalogo') defaultTitle = `Catálogo de Cursos — MudarCurso · ${brand}`
     else if (path === '/planos-e-cursos') defaultTitle = `Planos e Cursos — MudarCurso · ${brand}`
+    else if (path === '/cursos') defaultTitle = `Cursos Publicados — MudarCurso · ${brand}`
+    else if (path === '/cursos') defaultTitle = `Cursos Publicados — MudarCurso · ${brand}`
     else if (path === '/portais') defaultTitle = `Portais Mudar Curso · ${brand}`
     else if (path.startsWith('/curso/')) defaultTitle = `Detalhes do Curso · ${brand}`
     else if (path.startsWith('/cursos/')) defaultTitle = `Curso Oficial · ${brand}`
@@ -298,6 +301,8 @@ export default function App() {
                 <Route path="/aluno/:codigo" element={<TelaPublicaAluno />} />
                 <Route path="/catalogo" element={<Catalogo />} />
                 <Route path="/planos-e-cursos" element={<PlanosECursos />} />
+                {/* Página pública de cursos publicados (sem login) */}
+                <Route path="/cursos" element={<CursosPublicos />} />
                 <Route path="/portais" element={<Portais />} />
                 <Route path="/marketplace-digital" element={<LandingMarketplaceDigital />} />
                 <Route path="/afiliados" element={<LandingAfiliados />} />

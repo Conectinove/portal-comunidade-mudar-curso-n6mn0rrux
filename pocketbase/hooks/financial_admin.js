@@ -50,13 +50,19 @@ routerAdd(
       // Última cobrança confirmada/pendente desta matrícula (para valor e status)
       let lastPayment = null
       try {
-        const pays = $app.findRecordsByFilter(
-          'course_payments',
-          'enrollment = "' + enr.id + '"',
-          '-created',
-          1,
-          0,
-        )
+        // course_payments não tem campo enrollment (verificado no schema live);
+        // a matrícula guarda o id do pagamento Asaas mais recente.
+        const enrAsaasId = (enr.getString('asaas_payment_id') || '').trim()
+        let pays = []
+        if (enrAsaasId) {
+          pays = $app.findRecordsByFilter(
+            'course_payments',
+            'asaas_payment_id = "' + enrAsaasId + '"',
+            '-created',
+            1,
+            0,
+          )
+        }
         if (pays.length > 0) lastPayment = pays[0]
       } catch (_) {}
 

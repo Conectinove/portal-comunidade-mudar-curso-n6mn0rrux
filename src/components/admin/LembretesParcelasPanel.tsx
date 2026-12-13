@@ -1,4 +1,7 @@
 // Painel de Lembretes de Parcelas por WhatsApp — Frente 3 (/gestao)
+// Rotas reais do hook pocketbase/hooks/financial_admin.js:
+//   GET  /backend/v1/financeiro/installments-due?window_days=N
+//   POST /backend/v1/financeiro/send-installment-reminders  (body: window_days)
 import { useCallback, useEffect, useState } from 'react'
 import { Bell, CalendarClock, MessageCircle, Send, AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,10 +13,10 @@ import { formatBRL } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
 
 interface PendingReminder {
-  id: string
+  enrollment_id: string
   installment_number: number
-  installment_amount: number
-  installment_due_date: string
+  amount: number
+  due_date: string
   student_name: string
   student_phone: string
   course_title: string
@@ -31,23 +34,23 @@ export function LembretesParcelasPanel() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await pb.send('/backend/v1/financial/reminders', {
-        method: 'GET',
-        query: { days: String(daysWindow) },
-      })
+      const res = await pb.send(
+        '/backend/v1/financeiro/installments-due?window_days=' + encodeURIComponent(daysWindow),
+        { method: 'GET' },
+      )
       const data = res as {
-        reminders?: PendingReminder[]
+        items?: PendingReminder[]
         whatsapp_configured?: boolean
-        whatsapp_detail?: string
+        whatsapp_reason?: string
       }
-      setItems(data.reminders || [])
+      setItems(data.items || [])
       setWhatsappOk(Boolean(data.whatsapp_configured))
-      setWhatsappDetail(data.whatsapp_detail || '')
+      setWhatsappDetail(data.whatsapp_reason || '')
     } catch (err) {
       console.error('Erro ao carregar lembretes', err)
       toast({
         title: 'Erro',
-        description: 'Não foi possível carregar os lembretes pendentes.',
+        description: 'Não foi possível carregar as parcelas a vencer.',
         variant: 'destructive',
       })
     } finally {
@@ -62,28 +65,31 @@ export function LembretesParcelasPanel() {
   async function sendAll() {
     setSending(true)
     try {
-      const res = await pb.send('/backend/v1/financial/reminders/send', {
+      const res = await pb.send('/backend/v1/financeiro/send-installment-reminders', {
         method: 'POST',
-        body: { days: daysWindow },
+        body: { window_days: daysWindow },
       })
       const data = res as {
         sent?: number
         skipped?: number
+        success?: boolean
         whatsapp_configured?: boolean
-        detail?: string
+        whatsapp_reason?: string
+        message?: string
       }
       if (data.whatsapp_configured === false) {
         setWhatsappOk(false)
-        setWhatsappDetail(data.detail || '')
+        setWhatsappDetail(data.whatsapp_reason || '')
         toast({
           title: 'WhatsApp não configurado',
-          description: data.detail || 'Preencha a configuração em Integrações.',
+          description: data.message || 'Preencha a configuração em Integrações.',
           variant: 'destructive',
         })
       } else {
         toast({
-          title: 'Lembretes enviados',
-          description: `${data.sent || 0} enviados, ${data.skipped || 0} pulados.`,
+          title: data.success ? 'Lembretes enviados' : 'Nenhum lembrete enviado',
+          description: data.message || `${data.sent || 0} enviados, ${data.skipped || 0} pulados.`,
+          variant: data.success ? 'default' : 'destructive',
         })
         load()
       }
@@ -153,21 +159,19 @@ export function LembretesParcelasPanel() {
           <div className="space-y-2">
             {items.map((r) => (
               <div
-                key={r.id}
+                key={r.enrollment_id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold">{r.student_name}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {r.course_title} · Parcela {r.installment_number} ·{' '}
-                    {formatBRL(r.installment_amount)}
+                    {r.course_title} · Parcela {r.installment_number} · {formatBRL(r.amount)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="gap-1">
                     <CalendarClock className="h-3 w-3" />
-                    vence{' '}
-                    {new Date(r.installment_due_date + 'T00:00:00').toLocaleDateString('pt-BR')}
+                    vence {new Date(r.due_date + 'T00:00:00').toLocaleDateString('pt-BR')}
                   </Badge>
                   {r.student_phone ? (
                     <Badge variant="secondary" className="gap-1">
