@@ -232,7 +232,58 @@ export interface PortalGlobalConfig {
   printed_materials?: PortalPrintedMaterialData
   external_lms_webhook?: string
   modules?: PortalModulesConfig
+  mobileNavigation?: PortalMobileNavigationConfig
   updated_at?: string
+}
+
+/** Estilo da navegação mobile (<640px): simples = barra atual, flutuante = pílula, lateral = gaveta */
+export type MobileNavStyle = 'simples' | 'flutuante' | 'lateral'
+
+export interface PortalMobileNavigationConfig {
+  style: MobileNavStyle
+  paths: string[] // Itens exibidos na barra mobile (paths das rotas, na ordem da barra)
+}
+
+export const MOBILE_NAV_STYLES: MobileNavStyle[] = ['flutuante', 'lateral', 'simples']
+
+/** Máximo de itens na barra mobile (a barra ainda tem o botão "Mais") */
+export const MOBILE_NAV_MAX_ITEMS = 5
+
+/** Itens que podem aparecer na navegação mobile */
+export const MOBILE_NAV_CANDIDATES: Array<{ path: string; label: string }> = [
+  { path: '/dashboard', label: 'Dashboard' },
+  { path: '/comunidade/feed', label: 'Feed' },
+  { path: '/comunidade/eventos', label: 'Eventos' },
+  { path: '/comunidade/grupos', label: 'Grupos' },
+  { path: '/comunidade/ranking', label: 'Ranking' },
+  { path: '/comunidade/recompensas', label: 'Recompensas' },
+  { path: '/comunidade/assistente', label: 'Assistente' },
+]
+
+export const DEFAULT_MOBILE_NAV: PortalMobileNavigationConfig = {
+  style: 'simples',
+  paths: [
+    '/dashboard',
+    '/comunidade/feed',
+    '/comunidade/eventos',
+    '/comunidade/ranking',
+    '/comunidade/assistente',
+  ],
+}
+
+/** Normaliza a config da navegação mobile: estilo inválido ⇒ simples; paths desconhecidos descartados */
+export function normalizeMobileNavigation(raw: unknown): PortalMobileNavigationConfig {
+  const rec = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const style = MOBILE_NAV_STYLES.includes(rec.style as MobileNavStyle)
+    ? (rec.style as MobileNavStyle)
+    : 'simples'
+  const known = new Set(MOBILE_NAV_CANDIDATES.map((c) => c.path))
+  const paths = Array.isArray(rec.paths)
+    ? rec.paths
+        .filter((p): p is string => typeof p === 'string' && known.has(p))
+        .slice(0, MOBILE_NAV_MAX_ITEMS)
+    : DEFAULT_MOBILE_NAV.paths
+  return { style, paths: Array.from(new Set(paths)) }
 }
 
 export const DEFAULT_PORTAL_NAV_ITEMS: PortalNavItemConfig[] = [
@@ -513,6 +564,7 @@ export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
   },
   navigation: DEFAULT_PORTAL_NAV_ITEMS,
   sections: DEFAULT_PORTAL_SECTIONS,
+  mobileNavigation: { ...DEFAULT_MOBILE_NAV, paths: [...DEFAULT_MOBILE_NAV.paths] },
   modules: { ...DEFAULT_PORTAL_MODULES },
   logoStudio: {
     text: 'MUDARCURSO',
@@ -779,6 +831,7 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
           typeof parsed.external_lms_webhook === 'string'
             ? parsed.external_lms_webhook
             : DEFAULT_PORTAL_CONFIG.external_lms_webhook,
+        mobileNavigation: normalizeMobileNavigation(parsed.mobileNavigation),
       }
 
       cachedPortalConfig = merged
