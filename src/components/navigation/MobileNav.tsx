@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Menu as MenuIcon } from 'lucide-react'
+import { Menu as MenuIcon, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
   MOBILE_NAV_MAX_ITEMS,
@@ -10,6 +10,7 @@ import {
 } from '@/services/portalConfigService'
 import { BrandLogo } from '@/components/common/BrandLogo'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { SidebarNav, type SidebarNavItem } from '@/components/navigation/SidebarNav'
 
 /** Item da barra mobile, já resolvido (ícone + rótulo custom da aba Abas) */
 export interface MobileNavItem {
@@ -27,24 +28,34 @@ interface MobileNavProps {
   accentColor?: string
   /** Conteúdo extra da gaveta "Mais" (planner, perfil, admin, tema…) */
   sheetItems?: React.ReactNode
+  /** Itens hierárquicos MDS 1.1 (submenus expansíveis) para a gaveta lateral */
+  drawerItems?: SidebarNavItem[]
   ariaLabel?: string
 }
 
 /**
  * Navegação inferior mobile (<640px) com 3 estilos — referência GoodBarber:
  * - flutuante: tab bar arredondada "solta" acima da borda inferior, com sombra;
- * - lateral: gaveta (Sheet) com o logo no topo e a lista completa de itens;
+ * - lateral: gaveta MDS 1.1 (78% + backdrop-filter) com a lista hierárquica
+ *   (drawerItems, com submenus expansíveis) e os itens da barra como fallback;
  * - simples: barra fixa atual (CSS .mobile-nav — comportamento original).
  * A barra usa exatamente MOBILE_NAV_MAX_ITEMS (5) colunas no estilo simples, e
  * todos os rótulos truncam em 1 linha (ellipsis) — nada quebra em 2 linhas.
  */
-export function MobileNav({ config, items, accentColor, sheetItems, ariaLabel }: MobileNavProps) {
+export function MobileNav({
+  config,
+  items,
+  accentColor,
+  sheetItems,
+  drawerItems,
+  ariaLabel,
+}: MobileNavProps) {
   const location = useLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const mobileNav = normalizeMobileNavigation(config?.mobileNavigation)
   const style: MobileNavStyle = mobileNav.style
   const isFloating = style === 'flutuante'
-  const accent = accentColor || 'var(--primary-portal-accent, #6B03ED)'
+  const accent = accentColor || 'var(--mds-purple, #7626E8)'
   // Ordem salva em mobileNavigation.paths, respeitando o máximo de itens;
   // paths sem item correspondente (rota oculta na aba Abas) são descartados.
   const visibleItems = mobileNav.paths
@@ -52,8 +63,13 @@ export function MobileNav({ config, items, accentColor, sheetItems, ariaLabel }:
     .filter((it): it is MobileNavItem => Boolean(it))
     .slice(0, MOBILE_NAV_MAX_ITEMS)
 
-  // ===== Estilo "lateral": gaveta com logo + lista de itens =====
+  // ===== Estilo "lateral": gaveta MDS 1.1 (78% + fundo desfocado) =====
   if (style === 'lateral') {
+    const navItems: SidebarNavItem[] =
+      drawerItems && drawerItems.length > 0
+        ? drawerItems
+        : visibleItems.map((it) => ({ ...it, children: undefined }))
+
     return (
       <nav
         className="mobile-nav mobile-nav-lateral grid-cols-1"
@@ -69,37 +85,31 @@ export function MobileNav({ config, items, accentColor, sheetItems, ariaLabel }:
           </SheetTrigger>
           <SheetContent
             side="left"
-            className="w-[82vw] max-w-[320px] border-violet-100 dark:border-violet-900"
+            className="mds-drawer w-[78%] max-w-[340px] border-[var(--mds-border)] p-0"
           >
-            <SheetHeader className="border-b border-violet-100/60 pb-3 dark:border-violet-900/40">
+            <SheetHeader className="border-b border-[var(--mds-border)] px-4 pb-3 pt-4">
               <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
-              <div className="flex items-center gap-2 pt-1">
-                <BrandLogo variant="responsive" size="sm" interactive={false} />
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <BrandLogo variant="responsive" size="sm" interactive={false} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Fechar menu"
+                  className="mds-btn mds-btn-secondary !min-h-[36px] !rounded-full !px-2.5"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             </SheetHeader>
-            <div className="mt-2 flex flex-col gap-1 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-              {visibleItems.map((item) => {
-                const active = location.pathname.startsWith(item.path)
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setDrawerOpen(false)}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-extrabold transition-colors',
-                      active
-                        ? 'text-white shadow-sm'
-                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                    )}
-                    style={active ? { backgroundColor: accent } : undefined}
-                  >
-                    <item.icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                )
-              })}
-              {sheetItems}
+            <div className="flex-1 overflow-y-auto px-3 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              <SidebarNav
+                items={navItems}
+                onNavigate={() => setDrawerOpen(false)}
+                ariaLabel="Menu de navegação"
+              />
+              {sheetItems && <div className="mt-3">{sheetItems}</div>}
             </div>
           </SheetContent>
         </Sheet>

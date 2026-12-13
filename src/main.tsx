@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './main.css'
 import './styles/slim-density.css'
+import './styles/mds.css'
 import { registerServiceWorker } from './lib/pwa/registerServiceWorker'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 

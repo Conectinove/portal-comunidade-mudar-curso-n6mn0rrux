@@ -1,0 +1,311 @@
+/**
+ * MDS 1.1 — Premium Pearl UI (MUDAR OS BRASIL 2027)
+ * Design system aplicado ao portal inteiro via CSS custom properties.
+ * Modo claro: fundo pérola #FAF9FC · Modo escuro: Premium Dark #141222.
+ * Respeita prefers-reduced-motion e o ajuste de "reduzir animações" da
+ * AccessibilityQuickControl (classe .reduce-motion no <html>).
+ */
+
+:root {
+  /* Cores MDS 1.1 */
+  --mds-purple: #7626e8;
+  --mds-pink: #fa4d98;
+  --mds-gradient: linear-gradient(110deg, #7626e8, #ed408e);
+  --mds-bg: #faf9fc;
+  --mds-bg-alt: #fcfbfe;
+  --mds-card: #ffffff;
+  --mds-text: #19152d;
+  --mds-text-secondary: #536179;
+  --mds-border: #e9e3f2;
+  --mds-shadow: 0 8px 26px #7626e809;
+  --mds-shadow-hover: 0 8px 24px #7626e817;
+
+  /* Formas */
+  --mds-radius-card: 22px;
+  --mds-radius-hero: 25px;
+  --mds-radius-control: 14px;
+
+  /* Motion */
+  --mds-transition: 260ms;
+  --mds-enter-duration: 450ms;
+  --mds-float-duration: 5s;
+
+  /* Tipografia */
+  --mds-font-hero: clamp(30px, 6vw, 52px);
+  --mds-font-hero-planner: clamp(36px, 8vw, 72px);
+  --mds-nav-size: 14px;
+  --mds-nav-weight: 650;
+  --mds-card-title-size: 18px;
+  --mds-top-ident-size: 11px;
+  --mds-top-ident-weight: 750;
+  --mds-brand-side-size: 21px;
+  --mds-font-amplified: 19px;
+
+  /* Escala de fonte ampliada (acessibilidade — 100% = padrão) */
+  --mds-font-scale: 1;
+
+  color-scheme: light;
+}
+
+/* ===== Modo escuro Premium Dark ===== */
+.dark {
+  --mds-bg: #141222;
+  --mds-bg-alt: #1a1729;
+  --mds-card: #1e1a30;
+  --mds-text: #f2effa;
+  --mds-text-secondary: #a49cbd;
+  --mds-border: #2e285d;
+  --mds-shadow: 0 8px 26px #0a071404;
+  --mds-shadow-hover: 0 8px 24px #7626e833;
+  color-scheme: dark;
+}
+
+/* ===== Superfícies ===== */
+.mds-surface {
+  background: var(--mds-card);
+  border: 1px solid var(--mds-border);
+  border-radius: var(--mds-radius-card);
+  box-shadow: var(--mds-shadow);
+  transition:
+    transform var(--mds-transition) ease,
+    box-shadow var(--mds-transition) ease;
+}
+.mds-surface-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--mds-shadow-hover);
+}
+
+/* ===== Hero MDS (padrão da captura do Planner 360) ===== */
+.mds-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--mds-radius-hero);
+  border: 1px solid var(--mds-border);
+  background: var(--mds-card);
+  box-shadow: var(--mds-shadow);
+  padding: 1.5rem;
+}
+.mds-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 90% at 92% 0%, rgba(250, 77, 152, 0.14), transparent 62%),
+    radial-gradient(55% 85% at 4% 100%, rgba(118, 38, 232, 0.1), transparent 60%);
+}
+.mds-hero > * {
+  position: relative;
+}
+.mds-hero-eyebrow {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mds-purple);
+}
+.mds-hero-title {
+  font-weight: 900;
+  font-size: var(--mds-font-hero);
+  line-height: 1.05;
+  letter-spacing: -1.6px;
+  color: var(--mds-text);
+}
+.mds-hero-subtitle {
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--mds-text-secondary);
+}
+
+/* ===== Botões ===== */
+.mds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  border-radius: var(--mds-radius-control);
+  font-size: 14px;
+  font-weight: 650;
+  padding: 0 1.25rem;
+  cursor: pointer;
+  transition:
+    transform 220ms ease,
+    filter 220ms ease,
+    background-color 220ms ease;
+}
+.mds-btn:active {
+  transform: scale(0.98);
+}
+.mds-btn-primary {
+  background: var(--mds-gradient);
+  color: #fff;
+  border: none;
+  box-shadow: 0 8px 24px #7626e833;
+}
+.mds-btn-primary:hover {
+  filter: brightness(1.06);
+}
+.mds-btn-secondary {
+  background: var(--mds-bg-alt);
+  color: var(--mds-text);
+  border: 1px solid var(--mds-border);
+}
+.mds-btn-secondary:hover {
+  background: var(--mds-border);
+}
+
+/* ===== Navegação (itens em pílula, padrão da captura da gaveta) ===== */
+.mds-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  border-radius: var(--mds-radius-control);
+  padding: 0.625rem 0.875rem;
+  font-size: var(--mds-nav-size);
+  font-weight: var(--mds-nav-weight);
+  color: var(--mds-text-secondary);
+  border: 1px solid transparent;
+  transition:
+    background-color var(--mds-transition) ease,
+    color var(--mds-transition) ease,
+    border-color var(--mds-transition) ease;
+}
+.mds-nav-item:hover {
+  background: color-mix(in srgb, var(--mds-purple) 7%, transparent);
+  color: var(--mds-text);
+}
+/* Item ativo: pílula com contorno roxo e fundo lilás (captura do Planner 360) */
+.mds-nav-item[data-active='true'] {
+  color: var(--mds-purple);
+  border-color: var(--mds-purple);
+  background: linear-gradient(110deg, rgba(118, 38, 232, 0.08), rgba(237, 64, 142, 0.06));
+  box-shadow: var(--mds-shadow);
+}
+.dark .mds-nav-item[data-active='true'] {
+  color: #c9a8ff;
+  border-color: #8b4df0;
+  background: linear-gradient(110deg, rgba(118, 38, 232, 0.22), rgba(237, 64, 142, 0.14));
+}
+.mds-nav-item:focus-visible {
+  outline: 2px solid var(--mds-purple);
+  outline-offset: 2px;
+}
+.mds-nav-group-label {
+  font-size: var(--mds-top-ident-size);
+  font-weight: var(--mds-top-ident-weight);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mds-text-secondary);
+  padding: 0.75rem 0.875rem 0.375rem;
+}
+
+/* ===== Entrada suave (translateY 12px → none, 450ms) ===== */
+@media (prefers-reduced-motion: no-preference) {
+  .mds-enter {
+    animation: mds-enter var(--mds-enter-duration) ease both;
+  }
+  .mds-float {
+    animation: mds-float var(--mds-float-duration) ease-in-out infinite;
+  }
+}
+@keyframes mds-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mds-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* ===== Fonte ampliada (acessibilidade 19px) ===== */
+html[style*='--mds-font-scale'] body {
+  font-size: calc(16px * var(--mds-font-scale));
+}
+
+/* ===== Gaveta mobile (78% + backdrop blur) ===== */
+.mds-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  background: rgba(20, 18, 34, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.mds-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 80;
+  width: 78%;
+  max-width: 340px;
+  background: color-mix(in srgb, var(--mds-card) 92%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-right: 1px solid var(--mds-border);
+  box-shadow: 24px 0 60px rgba(20, 18, 34, 0.18);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mds-drawer {
+    animation: mds-drawer-in 280ms ease both;
+  }
+}
+@keyframes mds-drawer-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* ===== Reduced motion (sistema + toggle do portal) ===== */
+@media (prefers-reduced-motion: reduce) {
+  .mds-enter,
+  .mds-float,
+  .mds-drawer {
+    animation: none;
+  }
+  .mds-surface,
+  .mds-surface-hover:hover,
+  .mds-btn,
+  .mds-nav-item {
+    transition: none;
+  }
+  .mds-surface-hover:hover {
+    transform: none;
+  }
+}
+html.reduce-motion .mds-enter,
+html.reduce-motion .mds-float,
+html.reduce-motion .mds-drawer {
+  animation: none;
+}
+html.reduce-motion .mds-surface,
+html.reduce-motion .mds-surface-hover:hover,
+html.reduce-motion .mds-btn,
+html.reduce-motion .mds-nav-item {
+  transition: none;
+}
+html.reduce-motion .mds-surface-hover:hover {
+  transform: none;
+}
