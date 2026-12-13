@@ -1,5 +1,8 @@
 import pb from '@/lib/pocketbase/client'
-import { applyColorTheme, type ColorThemeKey } from '@/lib/accessibility'
+import { applyColorTheme, COLOR_THEMES, type ColorThemeKey } from '@/lib/accessibility'
+import { normalizeHexColor } from '@/lib/colorValidation'
+
+const COLOR_THEME_KEYS = COLOR_THEMES.map((t) => t.key) as ColorThemeKey[]
 
 export interface PortalNavItemConfig {
   id: string
@@ -199,6 +202,7 @@ export interface PortalGlobalConfig {
     colorTheme: ColorThemeKey
     defaultThemeMode: 'light' | 'dark' | 'system'
     heroStyle: 'padrao' | 'gradiente' | 'minimalista'
+    basePalette?: ColorThemeKey | null // Paleta Visual Base escolhida (fonte da verdade; null = customizada)
   }
   identity: {
     portalName: string
@@ -415,12 +419,54 @@ export const DEFAULT_PORTAL_FORUM_CONFIG: PortalForumThemeConfig = {
   showRepliesCount: true,
 }
 
+// Padrão global da cor de destaque do portal (#6B03ED)
+export const DEFAULT_ACCENT_COLOR = '#6B03ED'
+
+/** Estado derivado da paleta visual base escolhida (ou null quando nenhuma customização) */
+export interface BasePaletteState {
+  colorTheme: ColorThemeKey | null
+  accentFrom: string | null
+  accentTo: string | null
+}
+
+/**
+ * Resolve o estado derivado da Paleta Visual Base a partir da config.
+ * Regra (camadas independentes): appearance.basePalette é a fonte da verdade
+ * quando presente; fallback heurístico só para configs antigas sem o campo,
+ * comparando a cor de destaque com a accentFrom da paleta.
+ */
+export function getBasePaletteState(
+  config: PortalGlobalConfig | null | undefined,
+): BasePaletteState {
+  const appearance: Partial<PortalGlobalConfig['appearance']> | undefined = config?.appearance
+  const stored = appearance?.basePalette as ColorThemeKey | undefined
+
+  if (stored && COLOR_THEME_KEYS.includes(stored)) {
+    const def = COLOR_THEMES.find((t) => t.key === stored) || null
+    return {
+      colorTheme: def ? def.key : null,
+      accentFrom: def?.accentFrom || null,
+      accentTo: def?.accentTo || null,
+    }
+  }
+
+  // Heurística de compatibilidade: config antiga onde a cor de destaque = accentFrom da paleta
+  const accent = normalizeHexColor(appearance?.accentColor) || DEFAULT_ACCENT_COLOR
+  const match = COLOR_THEMES.find((t) => normalizeHexColor(t.accentFrom) === accent)
+  if (match && (stored === undefined || appearance?.colorTheme === match.key)) {
+    return { colorTheme: match.key, accentFrom: match.accentFrom, accentTo: match.accentTo }
+  }
+
+  return { colorTheme: null, accentFrom: null, accentTo: null }
+}
+
 export const DEFAULT_PORTAL_CONFIG: PortalGlobalConfig = {
   appearance: {
-    accentColor: '#6B03ED',
+    accentColor: DEFAULT_ACCENT_COLOR,
     colorTheme: 'padrao',
     defaultThemeMode: 'system',
     heroStyle: 'padrao',
+    basePalette: 'padrao',
   },
   identity: {
     portalName: 'MudarCurso',
@@ -540,13 +586,24 @@ export function applyPortalConfigToDom(config: PortalGlobalConfig) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
 
-  if (config.appearance?.accentColor) {
-    root.style.setProperty('--primary-portal-accent', config.appearance.accentColor)
-    root.style.setProperty('--accent-from', config.appearance.accentColor)
-  }
+  const accent = normalizeHexColor(config.appearance?.accentColor) || DEFAULT_ACCENT_COLOR
+  // Cor de destaque global (fonte da verdade: appearance.accentColor)
+  root.style.setProperty('--primary-portal-accent', accent)
+  root.style.setProperty('--accent-from', accent)
 
-  if (config.appearance?.colorTheme) {
-    applyColorTheme(config.appearance.colorTheme)
+  // Paleta Visual Base: aplica primária/anel/gradiente da paleta escolhida.
+  // Nunca sobrescreve as preferências pessoais de acessibilidade do usuário
+  // (applyColorTheme grava o tema no localStorage pessoal).
+  const palette = getBasePaletteState(config)
+  if (palette.colorTheme) {
+    const def = COLOR_THEMES.find((t) => t.key === palette.colorTheme)
+    if (def) {
+      root.style.setProperty('--primary', def.primary)
+      root.style.setProperty('--ring', def.ring)
+      root.style.setProperty('--accent-from', palette.accentFrom || accent)
+      root.style.setProperty('--accent-to', palette.accentTo || def.accentTo)
+      root.setAttribute('data-color-theme', def.key)
+    }
   }
 
   // Favicon dinâmico
@@ -603,13 +660,22 @@ export async function getPortalConfig(): Promise<PortalGlobalConfig> {
       .getFirstListItem(`key = "${SETTING_KEY}"`, { requestKey: null })
 
     if (record?.value_text) {
-      const parsed = JSON.parse(record.value_text) as Partial<PortalGlobalConfig>
+      let parsed: Partial<PortalGlobalConfig>
+      try {
+        parsed = JSON.parse(record.value_text) as Partial<PortalGlobalConfig>
+      } catch {
+        console.warn('[portalConfigService] value_text de portal_config é JSON inválido')
+        parsed = {}
+      }
       const merged: PortalGlobalConfig = {
         ...DEFAULT_PORTAL_CONFIG,
         ...parsed,
         appearance: {
           ...DEFAULT_PORTAL_CONFIG.appearance,
           ...(parsed.appearance || {}),
+          basePalette:
+            (parsed.appearance as PortalGlobalConfig['appearance'] | undefined)?.basePalette ??
+            null, // config antiga sem o campo ⇒ nenhuma paleta aplicada (heurística cobre compat)
         },
         identity: {
           ...DEFAULT_PORTAL_CONFIG.identity,

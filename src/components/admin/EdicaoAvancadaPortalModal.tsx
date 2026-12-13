@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -16,11 +16,13 @@ import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import { usePortalLogo } from '@/hooks/usePortalLogo'
 import { COLOR_THEMES, type ColorThemeKey } from '@/lib/accessibility'
+import { isValidHexColor } from '@/lib/colorValidation'
 import {
   getPortalConfig,
   savePortalConfig,
   DEFAULT_PORTAL_CONFIG,
-  DEFAULT_PORTAL_PRINTED_MATERIALS,
+  DEFAULT_ACCENT_COLOR,
+  getBasePaletteState,
   type PortalGlobalConfig,
 } from '@/services/portalConfigService'
 import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'
@@ -59,10 +61,11 @@ import {
   ArrowUp,
   ArrowDown,
   BarChart3,
-  ExternalLink,
   MessageSquare,
   Upload,
   GraduationCap,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react'
 import logoOficialMudarCurso from '@/assets/logo-m-mudarcurso-icone-roxo-2-5a6a9.png'
 
@@ -70,6 +73,82 @@ interface EdicaoAvancadaPortalModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved?: () => void
+}
+
+/** Card padrão dos painéis internos: ícone + título + descrição no topo */
+const PanelCard: React.FC<{
+  icon: React.ReactNode
+  title: string
+  description?: string
+  badge?: React.ReactNode
+  children: React.ReactNode
+  className?: string
+}> = ({ icon, title, description, badge, children, className }) => (
+  <div className={`rounded-xl border bg-card p-4 space-y-3 ${className || ''}`}>
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start gap-2.5">
+        <div className="mt-0.5 shrink-0 [&>svg]:h-4 [&>svg]:w-4 text-purple-600 dark:text-purple-400">
+          {icon}
+        </div>
+        <div>
+          <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+          {description && (
+            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{description}</p>
+          )}
+        </div>
+      </div>
+      {badge}
+    </div>
+    <div className="border-t pt-3">{children}</div>
+  </div>
+)
+
+/** Par campo de cor: swatch (input color) + input hex com validação inline + contador opcional */
+const ColorField: React.FC<{
+  id: string
+  label: string
+  description?: string
+  value: string
+  fallback: string
+  onChange: (hex: string) => void
+  maxLength?: number
+}> = ({ id, label, description, value, fallback, onChange, maxLength = 7 }) => {
+  const trimmed = (value || '').trim()
+  const invalid = trimmed.length > 0 && !isValidHexColor(trimmed)
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs font-semibold">
+        {label}
+      </Label>
+      {description && <p className="text-[11px] text-muted-foreground">{description}</p>}
+      <div className="flex items-center gap-1.5">
+        <input
+          type="color"
+          aria-label={`${label} — seletor visual`}
+          value={isValidHexColor(trimmed) ? trimmed : fallback}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-8 h-8 rounded border p-0 cursor-pointer bg-background shrink-0"
+        />
+        <Input
+          id={id}
+          value={trimmed}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={fallback}
+          maxLength={maxLength}
+          aria-invalid={invalid || undefined}
+          className={`text-xs uppercase font-mono h-8 ${invalid ? 'border-destructive focus-visible:ring-destructive' : ''}`}
+        />
+      </div>
+      <div className="min-h-[14px]">
+        {invalid && (
+          <p className="text-[11px] text-destructive flex items-center gap-1">
+            <AlertTriangle className="w-3 h-3" /> Formato inválido — use #RGB ou #RRGGBB (ex:
+            #6B03ED).
+          </p>
+        )}
+      </div>
+    </div>
+  )
 }
 
 export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps> = ({
@@ -92,7 +171,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
     | 'materiais'
     | 'analytics'
   >('aparencia')
-  const [, setLoading] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
 
   // Estado geral da configuração
@@ -100,6 +179,9 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
   const [emailMarketingConfig, setEmailMarketingConfig] = useState<EmailMarketingConfig>(
     DEFAULT_EMAIL_MARKETING_CONFIG,
   )
+
+  // Confirmação do Redefinir
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false)
 
   // Estado da aba Materiais Impressos
   const [selectedTemplateId, setSelectedTemplateId] =
@@ -112,6 +194,15 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
   // Canvas / Logo preview ref
   const logoCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const [generatedLogoDataUrl, setGeneratedLogoDataUrl] = useState<string>('')
+
+  const accentColor = config.appearance?.accentColor || DEFAULT_ACCENT_COLOR
+  const paletteState = useMemo(() => getBasePaletteState(config), [config])
+
+  // ===== Preview ao vivo: aplica no DOM a cada alteração (persistência só no Salvar) =====
+  useEffect(() => {
+    if (!open) return
+    import('@/services/portalConfigService').then((m) => m.applyPortalConfigToDom(config))
+  }, [config, open])
 
   // Carrega configuração salva
   useEffect(() => {
@@ -250,6 +341,15 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
   // Salvar tudo (inclui os dados do material impresso da aba Materiais)
   const handleSaveAll = async () => {
+    if (accentColor && !isValidHexColor(accentColor)) {
+      toast({
+        title: 'Cor de destaque inválida',
+        description: 'Corrija o campo de cor na aba Aparência antes de salvar.',
+        variant: 'destructive',
+      })
+      setActiveTab('aparencia')
+      return
+    }
     setSaving(true)
     try {
       const [res, emRes] = await Promise.all([
@@ -279,6 +379,96 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
         description: err?.message || 'Falha na gravação.',
         variant: 'destructive',
       })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Redefinir: volta ao padrão (com confirmação) e aplica na hora
+  const handleResetConfirm = () => {
+    const resetConfig: PortalGlobalConfig = {
+      ...DEFAULT_PORTAL_CONFIG,
+      appearance: { ...DEFAULT_PORTAL_CONFIG.appearance },
+      updated_at: undefined,
+    }
+    setConfig(resetConfig)
+    setMaterialData({
+      ...DEFAULT_PORTAL_PRINTED_MATERIALS,
+      date: new Date().toLocaleDateString('pt-BR'),
+    })
+    setConfirmResetOpen(false)
+    import('@/services/portalConfigService').then((m) => m.applyPortalConfigToDom(resetConfig))
+    toast({
+      title: 'Valores Padrão Restaurados',
+      description: 'Clique em Salvar para persistir o padrão do portal.',
+    })
+  }
+
+  // Aplicar imediatamente (preview ao vivo persistido — usado pela prévia e pela paleta)
+  const handleApplyNow = async () => {
+    setSaving(true)
+    try {
+      const res = await savePortalConfig({ ...config, printed_materials: { ...materialData } })
+      toast({
+        title: 'Prévia aplicada no portal!',
+        description: res.persistedInCloud
+          ? 'Alterações gravadas no banco e visíveis para todos os usuários.'
+          : 'Alterações visíveis neste navegador (falha de rede ao gravar no banco).',
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao aplicar',
+        description: err?.message || 'Falha ao gravar.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Aplicar preset da Paleta Rápida: cor no input + aplicada no portal (e persistida)
+  const handleQuickPalette = async (hex: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      appearance: { ...prev.appearance, accentColor: hex },
+    }))
+    setSaving(true)
+    try {
+      await savePortalConfig({
+        ...config,
+        appearance: { ...config.appearance, accentColor: hex },
+        printed_materials: { ...materialData },
+      })
+      toast({
+        title: 'Paleta aplicada!',
+        description: `Cor de destaque global alterada para ${hex} em todo o portal.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Prévia aplicada — falha ao gravar',
+        description: err?.message || 'A cor está ativa neste navegador, mas não foi gravada.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Selecionar Paleta Visual Base: marca e aplica imediatamente (persistida no Salvar ou aqui)
+  const handleSelectBasePalette = async (themeKey: ColorThemeKey) => {
+    setConfig((prev) => ({
+      ...prev,
+      appearance: { ...prev.appearance, colorTheme: themeKey, basePalette: themeKey },
+    }))
+    setSaving(true)
+    try {
+      await savePortalConfig({
+        ...config,
+        appearance: { ...config.appearance, colorTheme: themeKey, basePalette: themeKey },
+        printed_materials: { ...materialData },
+      })
+    } catch {
+      // silencioso: o toast do save acontece no Salvar / aplicar geral
     } finally {
       setSaving(false)
     }
@@ -522,20 +712,39 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
     { name: 'Grafite Escuro', hex: '#0F172A' },
   ]
 
+  const visibleTabs: Array<{ value: typeof activeTab; label: string; icon: React.ReactNode }> = [
+    { value: 'aparencia', label: 'Aparência', icon: <Palette className="w-3.5 h-3.5" /> },
+    { value: 'identidade', label: 'Identidade', icon: <Type className="w-3.5 h-3.5" /> },
+    { value: 'logo', label: 'Logo', icon: <ImageIcon className="w-3.5 h-3.5" /> },
+    { value: 'forum', label: 'Fórum', icon: <MessageSquare className="w-3.5 h-3.5" /> },
+    { value: 'navegacao', label: 'Navegação', icon: <Compass className="w-3.5 h-3.5" /> },
+    { value: 'secoes', label: 'Seções', icon: <Layout className="w-3.5 h-3.5" /> },
+    ...(isMaster
+      ? [
+          {
+            value: 'analytics' as const,
+            label: 'Analytics',
+            icon: <BarChart3 className="w-3.5 h-3.5" />,
+          },
+        ]
+      : []),
+    { value: 'materiais', label: 'Materiais', icon: <Printer className="w-3.5 h-3.5" /> },
+  ]
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden bg-background">
         <DialogHeader className="p-6 pb-4 border-b bg-muted/30">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md"
-                style={{ backgroundColor: config.appearance?.accentColor || '#6B03ED' }}
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md shrink-0"
+                style={{ backgroundColor: accentColor }}
               >
                 <Sliders className="w-5 h-5" />
               </div>
-              <div>
-                <DialogTitle className="text-xl font-bold flex items-center gap-2">
+              <div className="min-w-0">
+                <DialogTitle className="text-xl font-bold flex items-center gap-2 flex-wrap">
                   Edição Avançada do Portal
                   <Badge
                     variant="outline"
@@ -550,24 +759,12 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                 </DialogDescription>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setConfig({
-                    ...DEFAULT_PORTAL_CONFIG,
-                    printed_materials: { ...DEFAULT_PORTAL_PRINTED_MATERIALS },
-                  })
-                  setMaterialData({
-                    ...DEFAULT_PORTAL_PRINTED_MATERIALS,
-                    date: new Date().toLocaleDateString('pt-BR'),
-                  })
-                  toast({
-                    title: 'Valores Padrão Restaurados',
-                    description: 'Clique em Salvar para persistir.',
-                  })
-                }}
+                onClick={() => setConfirmResetOpen(true)}
+                disabled={saving}
                 className="text-xs h-8"
               >
                 <RotateCcw className="w-3.5 h-3.5 mr-1" />
@@ -578,9 +775,13 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                 onClick={handleSaveAll}
                 disabled={saving}
                 className="text-xs h-8 text-white font-semibold shadow-sm"
-                style={{ backgroundColor: config.appearance?.accentColor || '#6B03ED' }}
+                style={{ backgroundColor: accentColor }}
               >
-                <Save className="w-3.5 h-3.5 mr-1" />
+                {saving ? (
+                  <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5 mr-1" />
+                )}
                 {saving ? 'Gravando...' : 'Salvar Alterações'}
               </Button>
             </div>
@@ -591,51 +792,36 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             onValueChange={(v) => setActiveTab(v as any)}
             className="w-full mt-4"
           >
-            <TabsList className="grid grid-cols-4 sm:grid-cols-8 h-auto gap-1 bg-muted/60 p-1">
-              <TabsTrigger value="aparencia" className="text-xs gap-1.5 py-1.5">
-                <Palette className="w-3.5 h-3.5" />
-                Aparência
-              </TabsTrigger>
-              <TabsTrigger value="identidade" className="text-xs gap-1.5 py-1.5">
-                <Type className="w-3.5 h-3.5" />
-                Identidade
-              </TabsTrigger>
-              <TabsTrigger value="logo" className="text-xs gap-1.5 py-1.5">
-                <ImageIcon className="w-3.5 h-3.5" />
-                Logo
-              </TabsTrigger>
-              <TabsTrigger value="forum" className="text-xs gap-1.5 py-1.5">
-                <MessageSquare className="w-3.5 h-3.5" />
-                Fórum
-              </TabsTrigger>
-              <TabsTrigger value="navegacao" className="text-xs gap-1.5 py-1.5">
-                <Compass className="w-3.5 h-3.5" />
-                Navegação
-              </TabsTrigger>
-              <TabsTrigger value="secoes" className="text-xs gap-1.5 py-1.5">
-                <Layout className="w-3.5 h-3.5" />
-                Seções
-              </TabsTrigger>
-              {isMaster && (
-                <TabsTrigger value="analytics" className="text-xs gap-1.5 py-1.5">
-                  <BarChart3 className="w-3.5 h-3.5" />
-                  Analytics
-                </TabsTrigger>
-              )}
-              <TabsTrigger value="materiais" className="text-xs gap-1.5 py-1.5">
-                <Printer className="w-3.5 h-3.5" />
-                Materiais
-              </TabsTrigger>
-            </TabsList>
+            {/* Mobile (<768px): scroll horizontal; Desktop: grade completa */}
+            <div className="overflow-x-auto -mx-1 px-1 pb-1 md:overflow-visible md:mx-0 md:px-0">
+              <TabsList className="inline-flex md:grid md:grid-cols-8 h-auto gap-1 bg-muted/60 p-1 w-max md:w-full">
+                {visibleTabs.map((tab) => (
+                  <TabsTrigger
+                    key={tab.value}
+                    value={tab.value}
+                    className="text-xs gap-1.5 py-1.5 whitespace-nowrap"
+                  >
+                    {tab.icon}
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
           </Tabs>
         </DialogHeader>
 
         {/* Conteúdo rolável */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {activeTab === 'aparencia' && (
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {loading && (
+            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin" /> Carregando configuração do portal...
+            </div>
+          )}
+
+          {!loading && activeTab === 'aparencia' && (
             <div className="space-y-6 animate-in fade-in-50 duration-200">
               <div className="rounded-xl border p-4 bg-muted/20 space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h4 className="text-sm font-semibold flex items-center gap-2">
                       <Palette className="w-4 h-4 text-purple-600" />
@@ -643,13 +829,14 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     </h4>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Define a cor mestra aplicada em botões principais, destaques, bordas ativas e
-                      temas (padrão #6B03ED).
+                      temas (padrão {DEFAULT_ACCENT_COLOR}).
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={config.appearance?.accentColor || '#6B03ED'}
+                      aria-label="Cor de destaque global — seletor visual"
+                      value={isValidHexColor(accentColor) ? accentColor : DEFAULT_ACCENT_COLOR}
                       onChange={(e) =>
                         setConfig((prev) => ({
                           ...prev,
@@ -659,17 +846,32 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       className="w-10 h-10 rounded-lg cursor-pointer border p-0.5 bg-background shadow-xs"
                     />
                     <Input
-                      value={config.appearance?.accentColor || '#6B03ED'}
+                      aria-label="Cor de destaque global (hex)"
+                      value={accentColor}
                       onChange={(e) =>
                         setConfig((prev) => ({
                           ...prev,
                           appearance: { ...prev.appearance, accentColor: e.target.value },
                         }))
                       }
-                      className="w-28 text-xs font-mono uppercase"
+                      aria-invalid={
+                        (accentColor.trim().length > 0 && !isValidHexColor(accentColor)) ||
+                        undefined
+                      }
+                      className={`w-28 text-xs font-mono uppercase ${
+                        accentColor.trim().length > 0 && !isValidHexColor(accentColor)
+                          ? 'border-destructive focus-visible:ring-destructive'
+                          : ''
+                      }`}
                     />
                   </div>
                 </div>
+                {accentColor.trim().length > 0 && !isValidHexColor(accentColor) && (
+                  <p className="text-[11px] text-destructive flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" /> Formato inválido — use #RGB ou #RRGGBB
+                    (ex: {DEFAULT_ACCENT_COLOR}). O Salvar bloqueia cores inválidas.
+                  </p>
+                )}
 
                 <div>
                   <Label className="text-xs text-muted-foreground block mb-2">
@@ -677,18 +879,13 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                   </Label>
                   <div className="flex flex-wrap gap-2">
                     {PALETTES_SUGGESTIONS.map((item) => {
-                      const isSelected =
-                        config.appearance?.accentColor?.toLowerCase() === item.hex.toLowerCase()
+                      const isSelected = accentColor.trim().toLowerCase() === item.hex.toLowerCase()
                       return (
                         <button
                           key={item.hex}
                           type="button"
-                          onClick={() =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              appearance: { ...prev.appearance, accentColor: item.hex },
-                            }))
-                          }
+                          onClick={() => void handleQuickPalette(item.hex)}
+                          aria-pressed={isSelected}
                           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all ${
                             isSelected
                               ? 'ring-2 ring-purple-600 ring-offset-1 border-transparent shadow-xs'
@@ -705,6 +902,52 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     })}
                   </div>
                 </div>
+
+                {/* Prévia ao vivo com a cor vigente */}
+                <div className="pt-3 border-t">
+                  <Label className="text-xs font-semibold block mb-2">
+                    Prévia ao vivo (aplicada em tempo real)
+                  </Label>
+                  <div className="rounded-xl border bg-background p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 space-y-2">
+                      <div
+                        className="h-2 rounded-full w-full"
+                        style={{
+                          background: `linear-gradient(90deg, ${isValidHexColor(accentColor) ? accentColor : DEFAULT_ACCENT_COLOR}, transparent)`,
+                        }}
+                      />
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        Assim que uma opção é alterada aqui, o portal inteiro reflete a mudança na
+                        hora. Clique em <strong>Salvar Alterações</strong> (ou em um preset da
+                        paleta) para gravar a mudança no banco e mantê-la após recarregar.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        size="sm"
+                        className="text-xs text-white pointer-events-none"
+                        style={{ backgroundColor: accentColor }}
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      >
+                        Botão Principal
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs pointer-events-none"
+                        style={{
+                          borderColor: accentColor,
+                          color: accentColor,
+                        }}
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      >
+                        Destaque
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="rounded-xl border p-4 bg-muted/20 space-y-3">
@@ -714,32 +957,38 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     Paleta Visual Base (Acessibilidade & Estilo)
                   </h4>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Selecione o esquema cromático adotado para os componentes base da comunidade.
+                    Selecione o esquema cromático adotado para os componentes base da comunidade. A
+                    escolha é aplicada e persistida no portal.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {(Object.keys(COLOR_THEMES) as ColorThemeKey[]).map((themeKey) => {
                     const t = COLOR_THEMES[themeKey]
-                    const isSelected = (config.appearance?.colorTheme || 'padrao') === themeKey
+                    const isSelected = paletteState.colorTheme === themeKey
                     return (
                       <button
                         key={themeKey}
                         type="button"
-                        onClick={() =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            appearance: { ...prev.appearance, colorTheme: themeKey },
-                          }))
-                        }
+                        onClick={() => void handleSelectBasePalette(themeKey)}
+                        aria-pressed={isSelected}
                         className={`text-left p-2.5 rounded-xl border transition-all ${
                           isSelected
                             ? 'border-purple-600 bg-purple-500/10 ring-1 ring-purple-600'
                             : 'hover:bg-muted/60'
                         }`}
                       >
-                        <div className="text-xs font-bold text-foreground">{t.label}</div>
-                        <div className="text-[10px] text-muted-foreground line-clamp-1 mt-0.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="text-xs font-bold text-foreground">{t.label}</div>
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border shrink-0"
+                            style={{
+                              background: `linear-gradient(135deg, ${t.accentFrom}, ${t.accentTo})`,
+                            }}
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <div className="text-[10px] text-muted-foreground line-clamp-2 mt-0.5">
                           {t.description}
                         </div>
                       </button>
@@ -757,7 +1006,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     Forma visual como o topo do portal é renderizado para os alunos.
                   </p>
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {[
                     {
                       id: 'padrao',
@@ -799,12 +1048,15 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             </div>
           )}
 
-          {activeTab === 'identidade' && (
+          {!loading && activeTab === 'identidade' && (
             <div className="space-y-4 animate-in fade-in-50 duration-200">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Nome de Exibição do Portal</Label>
+                  <Label htmlFor="id-portal-name" className="text-xs font-semibold">
+                    Nome de Exibição do Portal
+                  </Label>
                   <Input
+                    id="id-portal-name"
                     value={config.identity?.portalName || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
@@ -812,16 +1064,25 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                         identity: { ...prev.identity, portalName: e.target.value },
                       }))
                     }
+                    maxLength={60}
                     placeholder="MudarCurso"
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    Aparece no título de páginas, no topo de navegação e em comunicados.
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] text-muted-foreground">
+                      Aparece no título de páginas, no topo de navegação e em comunicados.
+                    </p>
+                    <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
+                      {(config.identity?.portalName || '').length}/60
+                    </span>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Slogan Oficial (Tagline)</Label>
+                  <Label htmlFor="id-portal-tagline" className="text-xs font-semibold">
+                    Slogan Oficial (Tagline)
+                  </Label>
                   <Input
+                    id="id-portal-tagline"
                     value={config.identity?.tagline || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
@@ -833,17 +1094,26 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                         },
                       }))
                     }
+                    maxLength={120}
                     placeholder="Descubra maneiras criativas de gerar renda."
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    Exibido abaixo da logo e em cards de apresentação.
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] text-muted-foreground">
+                      Exibido abaixo da logo e em cards de apresentação.
+                    </p>
+                    <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
+                      {(config.identity?.tagline || '').length}/120
+                    </span>
+                  </div>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Texto do Rodapé Oficial</Label>
+                <Label htmlFor="id-portal-footer" className="text-xs font-semibold">
+                  Texto do Rodapé Oficial
+                </Label>
                 <Textarea
+                  id="id-portal-footer"
                   value={config.identity?.footerText || ''}
                   onChange={(e) =>
                     setConfig((prev) => ({
@@ -852,14 +1122,28 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     }))
                   }
                   rows={2}
+                  maxLength={300}
                   placeholder="Portal MudarCurso · Educação que transforma e gera resultados práticos."
                 />
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] text-muted-foreground">
+                    Aparece em todas as páginas, abaixo da navegação principal.
+                  </p>
+                  <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
+                    {(config.identity?.footerText || '').length}/300
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">E-mail de Suporte / Contato</Label>
+                  <Label htmlFor="id-portal-email" className="text-xs font-semibold">
+                    E-mail de Suporte / Contato
+                  </Label>
                   <Input
+                    id="id-portal-email"
+                    type="email"
+                    autoComplete="off"
                     value={config.identity?.contactEmail || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
@@ -871,8 +1155,13 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Telefone / WhatsApp Oficial</Label>
+                  <Label htmlFor="id-portal-phone" className="text-xs font-semibold">
+                    Telefone / WhatsApp Oficial
+                  </Label>
                   <Input
+                    id="id-portal-phone"
+                    type="tel"
+                    autoComplete="off"
                     value={config.identity?.contactPhone || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
@@ -887,7 +1176,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             </div>
           )}
 
-          {activeTab === 'logo' && (
+          {!loading && activeTab === 'logo' && (
             <div className="space-y-6 animate-in fade-in-50 duration-200">
               {/* Seletor de modo da logo: Imagem Oficial vs Monograma */}
               <div className="flex flex-col sm:flex-row items-center justify-between p-3.5 rounded-xl border bg-gradient-to-r from-purple-500/10 via-pink-500/5 to-transparent gap-3">
@@ -941,25 +1230,26 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
               {logoStudio.mode === 'custom_image' ? (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <div className="lg:col-span-7 space-y-4">
-                    <div className="p-4 rounded-xl border bg-card space-y-3">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-xs font-bold">
-                          Logo Oficial da Marca (M Roxo + Ícone)
-                        </Label>
+                    <PanelCard
+                      icon={<ImageIcon />}
+                      title="Logo Oficial da Marca (M Roxo + Ícone)"
+                      description={
+                        <>
+                          A logo oficial da MudarCurso com o &ldquo;M&rdquo; roxo e o selo de
+                          comunidade foi pré-carregada. Você também pode enviar outra versão (PNG
+                          transparente, SVG, etc.).
+                        </>
+                      }
+                      badge={
                         <Badge
                           variant="outline"
                           className="text-[10px] text-purple-600 border-purple-300"
                         >
                           Disponível
                         </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        A logo oficial da MudarCurso com o &ldquo;M&rdquo; roxo e o selo de
-                        comunidade foi pré-carregada. Você também pode enviar outra versão (PNG
-                        transparente, SVG, etc.).
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-3 pt-2">
+                      }
+                    >
+                      <div className="flex flex-wrap items-center gap-3">
                         <Button
                           type="button"
                           variant="outline"
@@ -989,11 +1279,17 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                           </span>
                         </label>
                       </div>
-                    </div>
+                    </PanelCard>
 
-                    <div className="p-4 rounded-xl border bg-card space-y-3">
+                    <PanelCard
+                      icon={<ImageIcon />}
+                      title="Favicon da Aba do Navegador"
+                      description="Sincroniza automaticamente o ícone da aba do navegador com a logo da marca configurada."
+                    >
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs font-bold">Favicon da Aba do Navegador</Label>
+                        <span className="text-xs text-muted-foreground">
+                          {(logoStudio.syncFavicon ?? true) ? 'Ativado' : 'Desativado'}
+                        </span>
                         <Switch
                           checked={logoStudio.syncFavicon ?? true}
                           onCheckedChange={(checked) =>
@@ -1004,11 +1300,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                           }
                         />
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Sincroniza automaticamente o ícone da aba do navegador com a logo da marca
-                        configurada.
-                      </p>
-                    </div>
+                    </PanelCard>
                   </div>
 
                   <div className="lg:col-span-5 flex flex-col justify-between rounded-xl border p-4 bg-muted/20">
@@ -1027,6 +1319,8 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                         <img
                           src={logoStudio.customImageUrl || logoOficialMudarCurso}
                           alt="Logo MudarCurso Preview"
+                          width={96}
+                          height={96}
                           className="max-h-24 w-auto object-contain drop-shadow-md rounded-xl"
                         />
                       </div>
@@ -1040,7 +1334,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                         onClick={handleApplyLogoToPortal}
                         disabled={saving}
                         className="w-full text-xs font-semibold text-white shadow-xs"
-                        style={{ backgroundColor: config.appearance?.accentColor || '#6B03ED' }}
+                        style={{ backgroundColor: accentColor }}
                       >
                         <Check className="w-3.5 h-3.5 mr-1.5" />
                         Aplicar Imagem no Portal (Topo & Rodapé)
@@ -1052,10 +1346,13 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                 /* Modo Monograma Inteligente */
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <div className="lg:col-span-7 space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Texto da Marca</Label>
+                        <Label htmlFor="logo-text" className="text-xs font-semibold">
+                          Texto da Marca
+                        </Label>
                         <Input
+                          id="logo-text"
                           value={logoStudio.text || ''}
                           onChange={(e) =>
                             setConfig((prev) => ({
@@ -1063,12 +1360,16 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                               logoStudio: { ...prev.logoStudio, text: e.target.value },
                             }))
                           }
+                          maxLength={24}
                           placeholder="MUDARCURSO"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Subtítulo / Legenda</Label>
+                        <Label htmlFor="logo-subtitle" className="text-xs font-semibold">
+                          Subtítulo / Legenda
+                        </Label>
                         <Input
+                          id="logo-subtitle"
                           value={logoStudio.subtitle || ''}
                           onChange={(e) =>
                             setConfig((prev) => ({
@@ -1076,6 +1377,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                               logoStudio: { ...prev.logoStudio, subtitle: e.target.value },
                             }))
                           }
+                          maxLength={40}
                           placeholder="Comunidade Oficial"
                         />
                       </div>
@@ -1111,92 +1413,48 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Cor de Destaque</Label>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="color"
-                            value={logoStudio.primaryColor || '#6B03ED'}
-                            onChange={(e) =>
-                              setConfig((prev) => ({
-                                ...prev,
-                                logoStudio: { ...prev.logoStudio, primaryColor: e.target.value },
-                              }))
-                            }
-                            className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
-                          />
-                          <Input
-                            value={logoStudio.primaryColor || '#6B03ED'}
-                            onChange={(e) =>
-                              setConfig((prev) => ({
-                                ...prev,
-                                logoStudio: { ...prev.logoStudio, primaryColor: e.target.value },
-                              }))
-                            }
-                            className="text-xs uppercase font-mono h-8"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Fundo do Emblema</Label>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="color"
-                            value={logoStudio.bgColor || '#0F0B1F'}
-                            onChange={(e) =>
-                              setConfig((prev) => ({
-                                ...prev,
-                                logoStudio: { ...prev.logoStudio, bgColor: e.target.value },
-                              }))
-                            }
-                            className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
-                          />
-                          <Input
-                            value={logoStudio.bgColor || '#0F0B1F'}
-                            onChange={(e) =>
-                              setConfig((prev) => ({
-                                ...prev,
-                                logoStudio: { ...prev.logoStudio, bgColor: e.target.value },
-                              }))
-                            }
-                            className="text-xs uppercase font-mono h-8"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Cor do Texto</Label>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="color"
-                            value={logoStudio.textColor || '#0F172A'}
-                            onChange={(e) =>
-                              setConfig((prev) => ({
-                                ...prev,
-                                logoStudio: { ...prev.logoStudio, textColor: e.target.value },
-                              }))
-                            }
-                            className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
-                          />
-                          <Input
-                            value={logoStudio.textColor || '#0F172A'}
-                            onChange={(e) =>
-                              setConfig((prev) => ({
-                                ...prev,
-                                logoStudio: { ...prev.logoStudio, textColor: e.target.value },
-                              }))
-                            }
-                            className="text-xs uppercase font-mono h-8"
-                          />
-                        </div>
-                      </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <ColorField
+                        id="logo-primary-color"
+                        label="Cor de Destaque"
+                        value={logoStudio.primaryColor || ''}
+                        fallback="#6B03ED"
+                        onChange={(hex) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            logoStudio: { ...prev.logoStudio, primaryColor: hex },
+                          }))
+                        }
+                      />
+                      <ColorField
+                        id="logo-bg-color"
+                        label="Fundo do Emblema"
+                        value={logoStudio.bgColor || ''}
+                        fallback="#0F0B1F"
+                        onChange={(hex) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            logoStudio: { ...prev.logoStudio, bgColor: hex },
+                          }))
+                        }
+                      />
+                      <ColorField
+                        id="logo-text-color"
+                        label="Cor do Texto"
+                        value={logoStudio.textColor || ''}
+                        fallback="#0F172A"
+                        onChange={(hex) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            logoStudio: { ...prev.logoStudio, textColor: hex },
+                          }))
+                        }
+                      />
                     </div>
 
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold">Tipografia Oficial</Label>
-                      <div className="grid grid-cols-5 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                         {(['Poppins', 'Inter', 'Lato', 'Montserrat', 'Quicksand'] as const).map(
                           (font) => (
                             <button
@@ -1251,7 +1509,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                         onClick={handleApplyLogoToPortal}
                         disabled={saving}
                         className="w-full text-xs font-semibold text-white shadow-xs"
-                        style={{ backgroundColor: config.appearance?.accentColor || '#6B03ED' }}
+                        style={{ backgroundColor: accentColor }}
                       >
                         <Check className="w-3.5 h-3.5 mr-1.5" />
                         Aplicar no Portal (Topo & Rodapé)
@@ -1284,7 +1542,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             </div>
           )}
 
-          {activeTab === 'forum' && (
+          {!loading && activeTab === 'forum' && (
             <div className="space-y-6 animate-in fade-in-50 duration-200">
               <div className="rounded-xl border p-5 bg-gradient-to-br from-indigo-500/5 to-purple-500/5 space-y-4">
                 <div className="flex items-start justify-between gap-4">
@@ -1306,8 +1564,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Título do Banner do Fórum</Label>
+                    <Label htmlFor="forum-banner-title" className="text-xs font-semibold">
+                      Título do Banner do Fórum
+                    </Label>
                     <Input
+                      id="forum-banner-title"
                       value={config.forum?.bannerTitle || ''}
                       onChange={(e) =>
                         setConfig((prev) => ({
@@ -1318,47 +1579,38 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                           },
                         }))
                       }
+                      maxLength={80}
                       placeholder="Fórum da Comunidade"
                     />
+                    <span className="text-[10px] text-muted-foreground block text-right">
+                      {(config.forum?.bannerTitle || '').length}/80
+                    </span>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Cor de Destaque do Fórum</Label>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="color"
-                        value={config.forum?.accentColor || '#6B03ED'}
-                        onChange={(e) =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            forum: {
-                              ...prev.forum!,
-                              accentColor: e.target.value,
-                            },
-                          }))
-                        }
-                        className="w-8 h-8 rounded border p-0 cursor-pointer bg-background"
-                      />
-                      <Input
-                        value={config.forum?.accentColor || '#6B03ED'}
-                        onChange={(e) =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            forum: {
-                              ...prev.forum!,
-                              accentColor: e.target.value,
-                            },
-                          }))
-                        }
-                        className="text-xs uppercase font-mono h-8"
-                      />
-                    </div>
-                  </div>
+                  <ColorField
+                    id="forum-accent-color"
+                    label="Cor de Destaque do Fórum"
+                    description="Botões e bordas específicas do fórum (independente da cor global)."
+                    value={config.forum?.accentColor || ''}
+                    fallback="#6B03ED"
+                    onChange={(hex) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        forum: {
+                          ...prev.forum!,
+                          accentColor: hex,
+                        },
+                      }))
+                    }
+                  />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Subtítulo / Mensagem do Fórum</Label>
+                  <Label htmlFor="forum-banner-subtitle" className="text-xs font-semibold">
+                    Subtítulo / Mensagem do Fórum
+                  </Label>
                   <Textarea
+                    id="forum-banner-subtitle"
                     value={config.forum?.bannerSubtitle || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
@@ -1370,13 +1622,17 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       }))
                     }
                     rows={2}
+                    maxLength={200}
                     placeholder="Tire dúvidas das aulas, compartilhe insights e fortaleça sua rede de contatos."
                   />
+                  <span className="text-[10px] text-muted-foreground block text-right">
+                    {(config.forum?.bannerSubtitle || '').length}/200
+                  </span>
                 </div>
 
                 <div className="space-y-2 pt-2 border-t">
                   <Label className="text-xs font-semibold">Estilo dos Cards de Tópico</Label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() =>
@@ -1470,7 +1726,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             </div>
           )}
 
-          {activeTab === 'navegacao' && (
+          {!loading && activeTab === 'navegacao' && (
             <div className="space-y-4 animate-in fade-in-50 duration-200">
               <div className="rounded-lg bg-blue-500/10 border border-blue-500/20 p-3 text-xs text-blue-700 dark:text-blue-300">
                 Configure os itens principais do menu da comunidade. Você pode renomear, ocultar ou
@@ -1482,24 +1738,25 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                 {config.navigation.map((item, index) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between p-3 rounded-xl border bg-card hover:bg-muted/20 transition-all gap-3"
+                    className="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-xl border bg-card hover:bg-muted/20 transition-all gap-3"
                   >
-                    <div className="flex items-center gap-3 flex-1">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
                       <Badge
                         variant="outline"
-                        className="w-6 h-6 p-0 flex items-center justify-center text-xs"
+                        className="w-6 h-6 p-0 flex items-center justify-center text-xs shrink-0"
                       >
                         {index + 1}
                       </Badge>
-                      <div className="flex-1 max-w-xs">
+                      <div className="flex-1 max-w-xs min-w-0">
                         <Input
+                          aria-label={`Rótulo do item ${index + 1} (padrão: ${item.originalLabel})`}
                           value={item.label}
                           onChange={(e) => handleRenameNavItem(item.id, e.target.value)}
                           className="h-8 text-xs font-medium"
                           placeholder={item.originalLabel}
                         />
                       </div>
-                      <div className="text-[11px] text-muted-foreground hidden sm:block">
+                      <div className="text-[11px] text-muted-foreground hidden md:block truncate">
                         Rota:{' '}
                         <code className="text-[10px] bg-muted px-1 py-0.5 rounded">
                           {item.path}
@@ -1512,6 +1769,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Mover ${item.label || item.originalLabel} para cima`}
                           disabled={index === 0}
                           onClick={() => handleMoveNavItem(index, 'up')}
                           className="h-7 w-7"
@@ -1521,6 +1779,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Mover ${item.label || item.originalLabel} para baixo`}
                           disabled={index === config.navigation.length - 1}
                           onClick={() => handleMoveNavItem(index, 'down')}
                           className="h-7 w-7"
@@ -1545,7 +1804,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             </div>
           )}
 
-          {activeTab === 'secoes' && (
+          {!loading && activeTab === 'secoes' && (
             <div className="space-y-4 animate-in fade-in-50 duration-200">
               <div className="rounded-lg bg-purple-500/10 border border-purple-500/20 p-3 text-xs text-purple-700 dark:text-purple-300">
                 Ative ou desative a visibilidade global dos módulos da comunidade para todos os
@@ -1558,7 +1817,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     key={section.id}
                     className="p-3.5 rounded-xl border bg-card flex items-start justify-between gap-3 hover:bg-muted/20 transition-all"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-xs font-bold text-foreground">{section.title}</div>
                       <div className="text-[11px] text-muted-foreground mt-0.5">
                         {section.description}
@@ -1574,7 +1833,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             </div>
           )}
 
-          {isMaster && activeTab === 'analytics' && (
+          {!loading && isMaster && activeTab === 'analytics' && (
             <div className="space-y-6 animate-in fade-in-50 duration-200">
               {/* Card Dedicado Google Analytics 4 */}
               <GoogleAnalyticsSettingsCard
@@ -1646,10 +1905,13 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
                 <div className="space-y-3 pt-2 border-t">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">
+                    <Label htmlFor="lms-webhook-url" className="text-xs font-medium">
                       URL de Webhook da Plataforma Externa
                     </Label>
                     <Input
+                      id="lms-webhook-url"
+                      type="url"
+                      autoComplete="off"
                       placeholder="https://sua-plataforma.com/api/webhooks/mudarcurso"
                       value={config.external_lms_webhook || ''}
                       onChange={(e) =>
@@ -1727,7 +1989,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
             </div>
           )}
 
-          {activeTab === 'materiais' && (
+          {!loading && activeTab === 'materiais' && (
             <div className="space-y-6 animate-in fade-in-50 duration-200">
               <div>
                 <Label className="text-xs font-bold mb-2 block">
@@ -1781,7 +2043,7 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       size="sm"
                       onClick={handlePrintMaterial}
                       className="text-xs h-8 text-white font-semibold shadow-xs"
-                      style={{ backgroundColor: config.appearance?.accentColor || '#6B03ED' }}
+                      style={{ backgroundColor: accentColor }}
                     >
                       <Printer className="w-3.5 h-3.5 mr-1" />
                       Imprimir / Gerar PDF
@@ -1791,8 +2053,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Nome da Escola / Instituição</Label>
+                    <Label htmlFor="mat-school" className="text-[11px]">
+                      Nome da Escola / Instituição
+                    </Label>
                     <Input
+                      id="mat-school"
                       value={materialData.schoolName}
                       onChange={(e) =>
                         setMaterialData((prev) => ({ ...prev, schoolName: e.target.value }))
@@ -1801,8 +2066,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Instrutor / Diretor</Label>
+                    <Label htmlFor="mat-instructor" className="text-[11px]">
+                      Instrutor / Diretor
+                    </Label>
                     <Input
+                      id="mat-instructor"
                       value={materialData.instructorName}
                       onChange={(e) =>
                         setMaterialData((prev) => ({ ...prev, instructorName: e.target.value }))
@@ -1811,8 +2079,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Título do Curso / Evento</Label>
+                    <Label htmlFor="mat-course" className="text-[11px]">
+                      Título do Curso / Evento
+                    </Label>
                     <Input
+                      id="mat-course"
                       value={materialData.courseTitle}
                       onChange={(e) =>
                         setMaterialData((prev) => ({ ...prev, courseTitle: e.target.value }))
@@ -1825,8 +2096,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                 {selectedTemplateId === 'certificado' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div className="space-y-1">
-                      <Label className="text-[11px]">Nome do Aluno (Certificado)</Label>
+                      <Label htmlFor="mat-student" className="text-[11px]">
+                        Nome do Aluno (Certificado)
+                      </Label>
                       <Input
+                        id="mat-student"
                         value={materialData.studentName || ''}
                         onChange={(e) =>
                           setMaterialData((prev) => ({ ...prev, studentName: e.target.value }))
@@ -1835,8 +2109,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]">Carga Horária (Horas)</Label>
+                      <Label htmlFor="mat-workload" className="text-[11px]">
+                        Carga Horária (Horas)
+                      </Label>
                       <Input
+                        id="mat-workload"
                         type="number"
                         value={materialData.workloadHours || 60}
                         onChange={(e) =>
@@ -1853,8 +2130,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Cidade - UF</Label>
+                    <Label htmlFor="mat-city" className="text-[11px]">
+                      Cidade - UF
+                    </Label>
                     <Input
+                      id="mat-city"
                       value={materialData.cityState}
                       onChange={(e) =>
                         setMaterialData((prev) => ({ ...prev, cityState: e.target.value }))
@@ -1863,8 +2143,13 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px]">WhatsApp / Contato</Label>
+                    <Label htmlFor="mat-phone" className="text-[11px]">
+                      WhatsApp / Contato
+                    </Label>
                     <Input
+                      id="mat-phone"
+                      type="tel"
+                      autoComplete="off"
                       value={materialData.contactPhone}
                       onChange={(e) =>
                         setMaterialData((prev) => ({ ...prev, contactPhone: e.target.value }))
@@ -1873,8 +2158,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Data</Label>
+                    <Label htmlFor="mat-date" className="text-[11px]">
+                      Data
+                    </Label>
                     <Input
+                      id="mat-date"
                       value={materialData.date}
                       onChange={(e) =>
                         setMaterialData((prev) => ({ ...prev, date: e.target.value }))
@@ -1885,8 +2173,11 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Texto Complementar / Mensagem</Label>
+                  <Label htmlFor="mat-additional" className="text-[11px]">
+                    Texto Complementar / Mensagem
+                  </Label>
                   <Textarea
+                    id="mat-additional"
                     value={materialData.additionalText}
                     onChange={(e) =>
                       setMaterialData((prev) => ({ ...prev, additionalText: e.target.value }))
@@ -1925,6 +2216,40 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
           )}
         </div>
       </DialogContent>
+
+      {/* Confirmação do Redefinir (AlertDialog, foco preso + Escape) */}
+      <Dialog open={confirmResetOpen} onOpenChange={setConfirmResetOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <AlertTriangle className="w-4 h-4 text-amber-500" />
+              Redefinir configurações do portal?
+            </DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">
+              Todas as 8 abas voltam aos valores padrão de fábrica (cor de destaque{' '}
+              {DEFAULT_ACCENT_COLOR}, textos de identidade originais, navegação e seções
+              restauradas). O portal é rebaixado imediatamente ao padrão nesta prévia. Clique em
+              &ldquo;Salvar Alterações&rdquo; depois para persistir.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setConfirmResetOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={handleResetConfirm}
+              className="text-white font-semibold"
+            >
+              <RotateCcw className="w-3.5 h-3.5 mr-1" />
+              Redefinir tudo
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   )
 }
+
+export default EdicaoAvancadaPortalModal
