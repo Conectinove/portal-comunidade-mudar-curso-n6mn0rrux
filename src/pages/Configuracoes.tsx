@@ -13,7 +13,6 @@ import {
   Globe,
   Scale,
   SlidersHorizontal,
-  Github,
   Plug,
   KeyRound,
   Lock,
@@ -37,7 +36,6 @@ import {
   PersonalNotificationsPanel,
 } from '@/components/admin/ConfiguracoesNotificationsPanels'
 import { SeoPanel } from '@/components/admin/ConfiguracoesSeoPanel'
-import { ComingSoonPanel } from '@/components/admin/ConfiguracoesShared'
 import { AdvancedIntegrationsSection } from '@/components/community/AdvancedIntegrationsSection'
 import { IntegracoesSection } from '@/components/admin/IntegracoesSection'
 import { FerramentasMcpPanel } from '@/components/community/FerramentasMcpPanel'
@@ -78,7 +76,6 @@ type SectionId =
   | 'seo'
   | 'compliance'
   | 'avancado'
-  | 'github'
 
 interface SectionDef {
   id: SectionId
@@ -87,7 +84,7 @@ interface SectionDef {
   description: string
 }
 
-// 11 seções do menu (Notificações & WhatsApp desdobra em 3 subabas de conteúdo).
+// Seções do menu (Notificações & WhatsApp desdobra em 3 subabas de conteúdo).
 const SECTIONS: SectionDef[] = [
   {
     id: 'aparencia',
@@ -168,15 +165,7 @@ const SECTIONS: SectionDef[] = [
     icon: SlidersHorizontal,
     description: 'Opções avançadas e experimentais do portal.',
   },
-  {
-    id: 'github',
-    label: 'GitHub',
-    icon: Github,
-    description: 'Integração com repositórios e versionamento de conteúdo.',
-  },
 ]
-
-const PLACEHOLDER_IDS: SectionId[] = ['github']
 
 /** IDs do menu cujo conteúdo são os subpainéis de notificação. */
 const NOTIF_IDS: SectionId[] = ['whatsapp', 'alunos', 'saques', 'pessoais']
@@ -334,16 +323,6 @@ export default function Configuracoes() {
           {active === 'carreiras' && <CarreirasPanel />}
           {active === 'compliance' && <CompliancePanel />}
           {active === 'avancado' && <AvancadoPanel />}
-          {PLACEHOLDER_IDS.includes(active) && (
-            <ComingSoonPanel
-              icon={(() => {
-                const Icon = SECTIONS.find((s) => s.id === active)!.icon
-                return <Icon className="h-5 w-5" />
-              })()}
-              title={SECTIONS.find((s) => s.id === active)!.label}
-              description={SECTIONS.find((s) => s.id === active)!.description}
-            />
-          )}
         </div>
       </div>
 
