@@ -12,7 +12,7 @@
 //
 // PocketBase v0.23+: e.requestInfo() nas rotas; Record direto (Collection não tem .set()).
 
-onRecordAfterUpdateSuccess('course_reviews').add((e) => {
+onRecordAfterUpdateSuccess((e) => {
   try {
     const record = e.record
     if (!record) return
@@ -59,5 +59,7 @@ onRecordAfterUpdateSuccess('course_reviews').add((e) => {
     $app.save(notif)
   } catch (err) {
     console.warn('[push_notify] falha ao notificar resposta de avaliação:', err)
+  } finally {
+    e.next()
   }
-})
+}, 'course_reviews')
