@@ -65,6 +65,11 @@ export function ModalEditarAula({
 
   const isCreating = !lesson
 
+  // Lista filtrada: um item null na prop allLessons (aula deletada / fetch parcial) não pode quebrar o modal
+  const safeAllLessons = (allLessons || []).filter(
+    (l): l is ClassLessonRecord => !!l && typeof l === 'object',
+  )
+
   const [title, setTitle] = useState('')
   const [order, setOrder] = useState<number>(1)
   const [durationMinutes, setDurationMinutes] = useState<number>(90)
@@ -112,7 +117,9 @@ export function ModalEditarAula({
       } else {
         // Modo criação: calcula próxima ordem na turma
         const nextOrder =
-          allLessons.length > 0 ? Math.max(...allLessons.map((l) => Number(l.order) || 0)) + 1 : 1
+          safeAllLessons.length > 0
+            ? Math.max(...safeAllLessons.map((l) => Number(l.order) || 0)) + 1
+            : 1
         setTitle('')
         setOrder(nextOrder)
         setDurationMinutes(90)
@@ -128,11 +135,10 @@ export function ModalEditarAula({
   if (!open) return null
 
   // Ordena aulas da turma por 'order'
-  const currentClassLessons = (allLessons.length > 0 ? allLessons : [])
-    .slice()
-    .sort((a, b) => (a.order || 0) - (b.order || 0))
+  const currentClassLessons = safeAllLessons.slice().sort((a, b) => (a.order || 0) - (b.order || 0))
 
-  const currentIndex = currentClassLessons.findIndex((l) => l.id === lesson.id)
+  // lesson pode ser null (modo criação) — comparar sem acessar .id de null
+  const currentIndex = currentClassLessons.findIndex((l) => l?.id === lesson?.id)
   const canMoveUp = currentIndex > 0
   const canMoveDown = currentIndex >= 0 && currentIndex < currentClassLessons.length - 1
 
