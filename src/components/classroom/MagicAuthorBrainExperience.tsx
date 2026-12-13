@@ -33,6 +33,8 @@ export interface MagicAuthorBrainExperienceProps {
   /** Contexto do curso/trilha repassado ao prompt do agente */
   courseTitle?: string
   courseSlug?: string
+  /** Aula-alvo: novos itens do cérebro ficam vinculados a ela (reabrem no contexto certo) */
+  targetLessonId?: string
 }
 
 export function MagicAuthorBrainExperience({
@@ -45,6 +47,7 @@ export function MagicAuthorBrainExperience({
   canCreateContent = true,
   courseTitle,
   courseSlug,
+  targetLessonId,
 }: MagicAuthorBrainExperienceProps) {
   // Visão ativa: 'home' (Segundo Cérebro) ou 'editor' (Chat + Preview ao vivo)
   const [currentScreen, setCurrentScreen] = useState<'home' | 'editor'>('home')
@@ -69,10 +72,10 @@ export function MagicAuthorBrainExperience({
   // Carregar itens recentes ao abrir
   useEffect(() => {
     if (open) {
-      const loaded = loadBrainItems(lessons)
+      const loaded = loadBrainItems(lessons, { courseSlug, lessonId: targetLessonId })
       setItems(loaded)
     }
-  }, [open, lessons])
+  }, [open, lessons, courseSlug, targetLessonId])
 
   if (!open) return null
 
@@ -94,6 +97,8 @@ export function MagicAuthorBrainExperience({
       createdAt: new Date().toISOString(),
       modifiedAt:
         'Hoje ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      courseSlug,
+      lessonId: targetLessonId,
       contentHtml: `<div class="max-w-3xl mx-auto p-8 rounded-3xl bg-slate-900 text-white font-sans border border-zinc-700">
         <h2 class="text-2xl font-bold text-white"># Nova Nota em Branco</h2>
         <p class="text-xs text-slate-300 mt-2">Escreva livremente suas ideias, estruture tópicos ou use a IA à esquerda para expandir.</p>
@@ -134,6 +139,8 @@ export function MagicAuthorBrainExperience({
               'Hoje ' +
               new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
             source: 'drive',
+            courseSlug,
+            lessonId: targetLessonId,
           }
           saveBrainItem(newItem)
           setItems((prev) => [newItem, ...prev])
@@ -204,6 +211,8 @@ export function MagicAuthorBrainExperience({
       modifiedAt:
         'Hoje ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
       source: 'drive',
+      courseSlug,
+      lessonId: targetLessonId,
     }
     saveBrainItem(newAiItem)
     setItems((prev) => [newAiItem, ...prev])
@@ -243,6 +252,8 @@ export function MagicAuthorBrainExperience({
       contentHtml: htmlContent,
       modifiedAt:
         'Hoje ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      courseSlug,
+      lessonId: activeItem?.lessonId || targetLessonId,
     }
     saveBrainItem(updated)
     setItems((prev) => [updated, ...prev.filter((i) => i.id !== updated.id)])

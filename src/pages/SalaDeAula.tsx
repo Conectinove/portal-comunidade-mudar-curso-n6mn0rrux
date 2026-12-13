@@ -35,7 +35,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Suspense } from 'react'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { LessonEditorModal } from '@/components/classroom/LessonEditorModal'
-import { updateClassroomLessonFull } from '@/services/community'
+import { updateClassroomLessonFull, createClassroomLessonForModule } from '@/services/community'
 import { LessonPlayerModal } from '@/components/classroom/LessonPlayerModal'
 import { ExcelCourseLessonListView } from '@/components/classroom/ExcelCourseLessonListView'
 import { ModernCourseExperience } from '@/components/classroom/ModernCourseExperience'
@@ -585,6 +585,27 @@ export default function SalaDeAula() {
         toast.success('Conteúdo do MagicAuthor aplicado na aula com sucesso!')
       } catch {
         toast.error('Não foi possível salvar o conteúdo na aula-alvo.')
+      }
+    } else if (payload?.contentHtml && payload?.title) {
+      // Modo Segundo Cérebro sem aula-alvo: cria a aula nova no curso ativo
+      try {
+        const created = await createClassroomLessonForModule({
+          title: payload.title,
+          description: payload.description || 'Conteúdo criado no MagicAuthor — Segundo Cérebro.',
+          duration_minutes: 10,
+          track: activeCourse?.title || 'Informática',
+          course_id: activeCourse?.id || '',
+          module_id: courseModules?.[0]?.id || '',
+          content: payload.contentHtml,
+        })
+        if (created?.id) {
+          await updateClassroomLessonFull(created.id, { tags: ['MagicAuthor'] }).catch(() => {})
+        }
+        toast.success('Aula do Segundo Cérebro salva no curso com sucesso!', {
+          description: 'Ela já aparece no catálogo deste curso.',
+        })
+      } catch {
+        toast.error('Não foi possível salvar a aula do Segundo Cérebro no curso.')
       }
     }
     await loadData()

@@ -3,6 +3,12 @@ import type { ClassroomLessonRecord, CourseModuleRecord } from '@/types/communit
 
 const STORAGE_KEY = 'magicauthor_brain_recent_items_v1'
 
+/** Contexto do curso/aula em que o Segundo Cérebro está aberto. */
+export interface BrainContextFilter {
+  courseSlug?: string
+  lessonId?: string
+}
+
 export const INITIAL_BRAIN_ITEMS: MagicAuthorBrainItem[] = [
   {
     id: 'brain-1',
@@ -110,8 +116,20 @@ function readSavedItems(): MagicAuthorBrainItem[] {
   return []
 }
 
-export function loadBrainItems(lessons: ClassroomLessonRecord[] = []): MagicAuthorBrainItem[] {
+export function loadBrainItems(
+  lessons: ClassroomLessonRecord[] = [],
+  context?: BrainContextFilter,
+): MagicAuthorBrainItem[] {
   const saved = readSavedItems()
+
+  // Contexto por curso: itens de OUTROS cursos saem da lista; itens sem curso
+  // (legados) continuam visíveis. Itens do curso atual vêm primeiro.
+  let orderedSaved = saved
+  if (context?.courseSlug) {
+    const noCurso = saved.filter((i) => !i.courseSlug)
+    const doCurso = saved.filter((i) => i.courseSlug === context.courseSlug)
+    orderedSaved = [...doCurso, ...noCurso]
+  }
 
   // Mesclar com lições existentes se fornecidas
   const lessonItems: MagicAuthorBrainItem[] = lessons.slice(0, 15).map((l) => ({
@@ -126,7 +144,7 @@ export function loadBrainItems(lessons: ClassroomLessonRecord[] = []): MagicAuth
     contentHtml: l.content || undefined,
   }))
 
-  const combined = [...saved, ...lessonItems]
+  const combined = [...orderedSaved, ...lessonItems]
   // Deduplicar por id
   const map = new Map<string, MagicAuthorBrainItem>()
   combined.forEach((item) => {

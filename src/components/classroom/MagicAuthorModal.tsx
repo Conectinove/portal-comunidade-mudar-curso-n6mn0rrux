@@ -1936,6 +1936,7 @@ export function MagicAuthorModal({
         canCreateContent={perms.canCreateContent}
         courseTitle={currentCourseTitle || currentCourseSlug || courseSlug || ''}
         courseSlug={currentCourseSlug}
+        targetLessonId={targetLesson?.id}
         onOpenLegacyEditor={() => setExperienceMode('blocks')}
         onSaveLessonToCourse={(title, htmlContent) => {
           if (onSave) {
