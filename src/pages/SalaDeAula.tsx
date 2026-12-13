@@ -1723,33 +1723,20 @@ export default function SalaDeAula() {
             )}
             {canManageCourse && (
               <>
-                <Button
-                  onClick={() => setLabPracticalConfigOpen(true)}
-                  size="sm"
-                  className="h-11 min-h-[44px] rounded-full bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-xs border border-violet-500/30 whitespace-nowrap"
-                  title="Configuração do Laboratório de Digitação CtOnline (Labs Prático)"
-                >
-                  <span className="mr-1.5">⚙️</span>
-                  Configuração do Laboratório
-                </Button>
-                <Button
-                  onClick={() => setWizardOpen(true)}
-                  size="sm"
-                  className="h-11 min-h-[44px] rounded-full bg-gradient-to-r from-violet-600 to-purple-600 hover:opacity-95 text-white text-xs font-black shadow-xs whitespace-nowrap"
-                  title="Abrir Wizard de Configuração do Curso (Sequência Completa: Nome → Certificado/Carteirinha/Onboarding → Landing Page)"
-                >
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5 text-yellow-300" />
-                  Wizard do Curso
-                </Button>
+                {/* Entrada ÚNICA de configuração na barra da Sala (dedupe:
+                    antes existiam "⚙️ Configuração do Laboratório" e
+                    "⚙️ Configurações do Curso" lado a lado). A configuração
+                    do Lab CtOnline continua acessível pela aba Lab do editor
+                    de aulas e pela visão moderna do curso. */}
                 <Button
                   onClick={() => setCourseSettingsModalOpen(true)}
                   size="sm"
                   variant="outline"
                   className="h-11 min-h-[44px] rounded-full text-xs font-bold border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 whitespace-nowrap"
-                  title="Configurações gerais do curso (cabeçalho, cores, mensagens)"
+                  title="Configurações do curso e do Laboratório CtOnline (cabeçalho, cores, mensagens, Labs)"
                 >
                   <span className="mr-1.5">⚙️</span>
-                  Configurações do Curso
+                  Configurações
                 </Button>
                 <Button
                   onClick={() => setStandardizeCatalogOpen(true)}

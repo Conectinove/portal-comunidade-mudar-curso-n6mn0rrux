@@ -2137,7 +2137,7 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                                 variant={isCurrentLesson ? 'outline' : 'ghost'}
                                 size="sm"
                                 onClick={() => {
-                                  // Troca aula ativa no editor disparando recarga via onSaved ou atualização interna
+                                  // Carrega a aula listada (incluindo a atual) no editor, sempre indo para a aba Básico
                                   setTitle(cl.title || '')
                                   setDescription(cl.description || '')
                                   setDurationMinutes(cl.duration_minutes || 15)
@@ -2145,10 +2145,15 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                                   setOrder(cl.order || 1)
                                   setContentHtml(cl.content || '')
                                   setActiveTab('basico')
+                                  setSuccessNotice(
+                                    isCurrentLesson
+                                      ? 'Aula atual recarregada no editor.'
+                                      : `Aula "${cl.title || 'sem título'}" carregada no editor — clique em Salvar para persistir as trocas.`,
+                                  )
                                 }}
                                 className="h-8 text-xs font-semibold text-neutral-600 hover:text-indigo-600 hover:bg-indigo-50"
                               >
-                                {isCurrentLesson ? 'Recarregar no Editor' : 'Carregar no Editor'}
+                                Carregar no Editor
                               </Button>
                             </div>
                           </div>
