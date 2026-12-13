@@ -47,7 +47,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/hooks/use-toast'
 import type { CourseRecord } from '@/types/community'
 import pb from '@/lib/pocketbase/client'
@@ -674,11 +674,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
 
           {/* Pílulas de Navegação */}
           <div className="pt-4">
-            <Tabs
-              value={activeTab}
-              onValueChange={(val) => setActiveTab(val as any)}
-              className="w-full"
-            >
+            <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full">
               <TabsList className="grid grid-cols-5 w-full h-10 p-1 bg-muted/80 rounded-xl">
                 <TabsTrigger value="visao_geral" className="rounded-lg text-xs font-bold">
                   Visão Geral
@@ -703,7 +699,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
         {/* Conteúdo scrollável */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {activeTab === 'visao_geral' && (
-            <TabsContent value="visao_geral" forceMount className="mt-0 space-y-6">
+            <div className="mt-0 space-y-6">
               {/* 6 KPIs Reais */}
               <div>
                 <h4 className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider mb-3">
@@ -937,14 +933,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                     </div>
                   </div>
                 </div>
-              </div>
-            </TabsContent>
-          )}
+              )}
 
-          {/* TAB 2: PREÇOS & COMISSÕES */}
-          {activeTab === 'precos' && (
-            <TabsContent value="precos" forceMount className="mt-0 space-y-6">
-              <div className="p-4 rounded-2xl border border-border bg-card space-y-4">
+              {/* TAB 2: PREÇOS & COMISSÕES */}
+              {activeTab === 'precos' && (
+                <div className="mt-0 space-y-6">
+                <div className="p-4 rounded-2xl border border-border bg-card space-y-4">
                 <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
                   <PriceIcon className="w-4 h-4 text-emerald-500" />
                   <span>Precificação & Desconto</span>
@@ -1194,12 +1188,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                   </div>
                 </div>
               </div>
-            </TabsContent>
+            </div>
           )}
 
           {/* TAB 3: CONTEÚDO */}
           {activeTab === 'conteudo' && (
-            <TabsContent value="conteudo" forceMount className="mt-0 space-y-4">
+            <div className="mt-0 space-y-4">
               <div className="p-4 rounded-2xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
@@ -1230,12 +1224,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                   </Button>
                 </div>
               </div>
-            </TabsContent>
+            </div>
           )}
 
           {/* TAB 4: ALUNOS & AVALIAÇÕES */}
           {activeTab === 'alunos' && (
-            <TabsContent value="alunos" forceMount className="mt-0 space-y-6">
+            <div className="mt-0 space-y-6">
               <div className="p-4 rounded-2xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
@@ -1438,12 +1432,12 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                   </div>
                 )}
               </div>
-            </TabsContent>
+            </div>
           )}
 
           {/* TAB 5: CONFIGURAÇÕES */}
           {activeTab === 'config' && (
-            <TabsContent value="config" forceMount className="mt-0 space-y-4">
+            <div className="mt-0 space-y-4">
               <div className="p-4 rounded-2xl border border-border bg-card space-y-4">
                 <h4 className="text-xs font-extrabold text-foreground flex items-center gap-2">
                   <Settings className="w-4 h-4 text-primary" />
@@ -1496,7 +1490,7 @@ export const AdminCourseManagementModal: React.FC<AdminCourseManagementModalProp
                   </div>
                 </div>
               </div>
-            </TabsContent>
+            </div>
           )}
         </div>
 
