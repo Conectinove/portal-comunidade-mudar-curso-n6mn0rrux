@@ -2297,7 +2297,11 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
               className="rounded-xl text-xs font-bold border-neutral-300 dark:border-neutral-700"
             >
               <Save className="w-3.5 h-3.5 mr-1 text-neutral-500" />
-              {isSavingLanding ? 'Salvando landing...' : 'Salvar Rascunho'}
+              {isSavingLanding
+                ? 'Salvando landing...'
+                : resolvedCourseId
+                  ? 'Salvar alterações'
+                  : 'Salvar Rascunho'}
             </Button>
 
             {currentStep < 3 ? (
@@ -2320,7 +2324,11 @@ export const CourseSetupWizardModal: React.FC<CourseSetupWizardModalProps> = ({
                 className="rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:opacity-95 text-white shadow-md shadow-pink-500/20"
               >
                 <CheckCircle2 className="w-4 h-4 mr-1.5" />
-                {isSaving ? 'Publicando...' : 'Publicar Curso Completo'}
+                {isSaving
+                  ? 'Publicando...'
+                  : resolvedCourseId
+                    ? 'Salvar alterações'
+                    : 'Publicar Curso Completo'}
               </Button>
             )}
           </div>
