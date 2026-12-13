@@ -23,6 +23,7 @@ routerAdd(
     const q = e.requestInfo().query || {}
     const courseId = (q.course_id || '').toString().trim()
     const period = (q.period || 'month').toString().trim()
+    const methodParam = ((q.method || 'todos') + '').toString().trim().toLowerCase()
 
     // Janela: pré-definida (dia/semana/mês) ou custom (from/to)
     const now = new Date()
@@ -61,52 +62,40 @@ routerAdd(
       label = 'últimos 30 dias'
     }
 
-    // Pagamentos confirmados na janela, com filtro por curso quando informado
+    // Pagamentos confirmados na janela, com filtros combinados (curso + método)
     const CONFIRMED = ['pago', 'confirmed', 'paid', 'received']
+
+    // Grupo de métodos brutos que compõem cada opção de filtro (valores reais
+    // gravados em course_payments.method, incluindo variações do Asaas)
+    const METHOD_GROUPS = {
+      pix: ['pix'],
+      cartao: ['cartao', 'cartão', 'credit_card', 'credito', 'card'],
+      boleto: ['boleto', 'slip'],
+    }
+    const methodVals = METHOD_GROUPS[methodParam] || null // null = todos
+
+    let filter =
+      'created >= "' +
+      new Date(fromMs).toISOString() +
+      '" && created <= "' +
+      new Date(toMs).toISOString() +
+      '"'
+    if (courseId) filter += ' && course = "' + courseId + '"'
+    if (methodVals) {
+      const parts = []
+      for (const mv of methodVals) parts.push('method = "' + mv + '"')
+      filter += ' && (' + parts.join(' || ') + ')'
+    }
+
     let payments = []
     try {
-      if (courseId) {
-        payments = $app.findRecordsByFilter(
-          'course_payments',
-          'course = "' +
-            courseId +
-            '" && created >= "' +
-            new Date(fromMs).toISOString() +
-            '" && created <= "' +
-            new Date(toMs).toISOString() +
-            '"',
-          '-created',
-          2000,
-          0,
-        )
-      } else {
-        payments = $app.findRecordsByFilter(
-          'course_payments',
-          'created >= "' +
-            new Date(fromMs).toISOString() +
-            '" && created <= "' +
-            new Date(toMs).toISOString() +
-            '"',
-          '-created',
-          2000,
-          0,
-        )
-      }
+      payments = $app.findRecordsByFilter('course_payments', filter, '-created', 2000, 0)
     } catch (err) {
       console.warn('[financeiro-report] erro ao ler course_payments: ' + err)
     }
 
-    // Agregação
+    // Agregação (lookup map construída com new Map — padrão do projeto)
     const byCourse = new Map()
-    const methodLabel = {
-      pix: 'pix',
-      boleto: 'boleto',
-      cartao: 'cartao',
-      cartão: 'cartao',
-      credit_card: 'cartao',
-      credito: 'cartao',
-      card: 'cartao',
-    }
     let totalRevenue = 0
     let confirmedCount = 0
     let pendingCount = 0
@@ -132,7 +121,7 @@ routerAdd(
       const bucket = bucketFor(p.getString('course') || '_sem_curso')
       if (CONFIRMED.indexOf(status) !== -1) {
         const rawMethod = (p.getString('method') || 'outros').toLowerCase()
-        const method = methodLabel[rawMethod] || 'outros'
+        const method = methodLabel.get(rawMethod) || 'outros'
         bucket.total += amount
         bucket.count += 1
         bucket.by_method[method] = (bucket.by_method[method] || 0) + amount
@@ -188,6 +177,10 @@ routerAdd(
         }
         return m
       })(),
+      applied_filters: {
+        course_id: courseId || null,
+        method: methodParam,
+      },
       courses: coursesOut,
     })
   },

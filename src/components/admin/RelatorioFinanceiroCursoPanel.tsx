@@ -2,7 +2,7 @@
 // Consome a rota admin real /backend/v1/financeiro/course-report (hook financeiro_course_report.js):
 // receita por curso na janela, por método (pix/cartão/boleto), ticket médio e export CSV.
 import { useCallback, useEffect, useState } from 'react'
-import { BarChart3, Download, FileText, Loader2, RefreshCw } from 'lucide-react'
+import { BarChart3, Download, FileText, Loader2, RefreshCw, Filter } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -11,10 +11,12 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { formatBRL } from '@/lib/utils'
+import pb from '@/lib/pocketbase/client'
 import {
   fetchCourseFinancialReport,
   type CourseReportData,
   type ReportPeriod,
+  type ReportMethod,
 } from '@/services/financeiroCursoReport'
 import { exportFinancialReportPdf } from '@/lib/pdfReport'
 
@@ -32,6 +34,18 @@ const METHOD_LABELS: Record<string, string> = {
   outros: 'Outros',
 }
 
+const METHOD_OPTIONS: { value: ReportMethod; label: string }[] = [
+  { value: 'todos', label: 'Todos os métodos' },
+  { value: 'pix', label: 'Pix' },
+  { value: 'cartao', label: 'Cartão' },
+  { value: 'boleto', label: 'Boleto' },
+]
+
+interface CourseOption {
+  id: string
+  title: string
+}
+
 export function RelatorioFinanceiroCursoPanel() {
   const { toast } = useToast()
   const [loading, setLoading] = useState(true)
@@ -40,6 +54,29 @@ export function RelatorioFinanceiroCursoPanel() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [courseId, setCourseId] = useState('')
+  const [method, setMethod] = useState<ReportMethod>('todos')
+  const [courses, setCourses] = useState<CourseOption[]>([])
+
+  useEffect(() => {
+    let alive = true
+    pb.collection('courses')
+      .getFullList({ fields: 'id,title', sort: 'title', requestKey: null })
+      .then((recs) => {
+        if (!alive) return
+        setCourses(
+          recs.map((r) => ({
+            id: r.id,
+            title: (r as unknown as { title?: string }).title || r.id,
+          })),
+        )
+      })
+      .catch(() => {
+        /* sem lista de cursos, o filtro fica com "Todos os cursos" */
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -47,6 +84,7 @@ export function RelatorioFinanceiroCursoPanel() {
       const res = await fetchCourseFinancialReport({
         courseId: courseId.trim() || undefined,
         period,
+        method,
         from: from || undefined,
         to: to || undefined,
       })
@@ -61,16 +99,29 @@ export function RelatorioFinanceiroCursoPanel() {
     } finally {
       setLoading(false)
     }
-  }, [courseId, period, from, to, toast])
+  }, [courseId, period, method, from, to, toast])
 
   useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period])
+  }, [period, method])
 
   function handleExportCsv() {
     if (!data) return
-    const header = 'Curso;Receita;Pagamentos;Ticket médio;Pix;Cartão;Boleto;Outros'
+    const filtros = [
+      data.period_label,
+      data.applied_filters?.course_id
+        ? 'Curso: ' +
+          (courses.find((c) => c.id === data.applied_filters.course_id)?.title ||
+            data.applied_filters.course_id)
+        : null,
+      data.applied_filters?.method && data.applied_filters.method !== 'todos'
+        ? 'Método: ' + (METHOD_LABELS[data.applied_filters.method] || data.applied_filters.method)
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+    const header = 'Curso;Receita;Pagamentos;Ticket médio;Pix;Cartão;Boleto;Outros;Filtros'
     const lines = data.courses.map((c) =>
       [
         '"' + (c.course_title || c.course_id).replace(/"/g, "'") + '"',
@@ -81,6 +132,7 @@ export function RelatorioFinanceiroCursoPanel() {
         (c.by_method.cartao || 0).toFixed(2).replace('.', ','),
         (c.by_method.boleto || 0).toFixed(2).replace('.', ','),
         (c.by_method.outros || 0).toFixed(2).replace('.', ','),
+        '"' + filtros.replace(/"/g, "'") + '"',
       ].join(';'),
     )
     const csv = '\uFEFF' + header + '\n' + lines.join('\n')
@@ -159,6 +211,46 @@ export function RelatorioFinanceiroCursoPanel() {
               </Button>
             </div>
           )}
+          <div className="flex items-center gap-1.5">
+            <Filter className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <div>
+              <Label htmlFor="rel-fin-curso" className="sr-only">
+                Filtrar por curso
+              </Label>
+              <select
+                id="rel-fin-curso"
+                aria-label="Filtrar por curso"
+                value={courseId}
+                onChange={(e) => setCourseId(e.target.value)}
+                className="h-9 rounded-lg border bg-background px-2 text-xs font-bold"
+              >
+                <option value="">Todos os cursos</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="rel-fin-metodo" className="sr-only">
+                Filtrar por método de pagamento
+              </Label>
+              <select
+                id="rel-fin-metodo"
+                aria-label="Filtrar por método de pagamento"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as ReportMethod)}
+                className="h-9 rounded-lg border bg-background px-2 text-xs font-bold"
+              >
+                {METHOD_OPTIONS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             {loading ? (
               <Loader2 className="mr-1 h-4 w-4 animate-spin" />

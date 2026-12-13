@@ -41,6 +41,15 @@ export function exportFinancialReportPdf(data: CourseReportData): void {
   doc.text('Gerado em ' + new Date().toLocaleString('pt-BR'), pageW - margin, y, { align: 'right' })
   y += 14
   doc.text('Período: ' + (data.period_label || '-'), margin, y)
+  const af = data.applied_filters
+  const filtrosExtra: string[] = []
+  if (af?.course_id) filtrosExtra.push('Curso aplicado no relatório')
+  if (af?.method && af.method !== 'todos') {
+    filtrosExtra.push('Método: ' + (METHOD_LABELS[af.method] || af.method))
+  }
+  if (filtrosExtra.length > 0) {
+    doc.text('Filtros: ' + filtrosExtra.join(' · '), pageW - margin, y, { align: 'right' })
+  }
   y += 20
 
   // Cards de totais (grade 2×2)

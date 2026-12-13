@@ -30,20 +30,25 @@ export interface CourseReportData {
     pending_amount: number
   }
   by_method: { pix: number; cartao: number; boleto: number; outros: number }
+  applied_filters?: { course_id: string | null; method: string }
   courses: CourseReportBucket[]
 }
 
 export type ReportPeriod = 'day' | 'week' | 'month' | 'custom'
 
+export type ReportMethod = 'todos' | 'pix' | 'cartao' | 'boleto'
+
 export async function fetchCourseFinancialReport(opts: {
   courseId?: string
   period: ReportPeriod
+  method?: ReportMethod
   from?: string // YYYY-MM-DD (period=custom)
   to?: string
 }): Promise<CourseReportData> {
   const params = new URLSearchParams()
   params.set('period', opts.period)
   if (opts.courseId) params.set('course_id', opts.courseId)
+  if (opts.method && opts.method !== 'todos') params.set('method', opts.method)
   if (opts.period === 'custom') {
     if (opts.from) params.set('from', opts.from)
     if (opts.to) params.set('to', opts.to)
