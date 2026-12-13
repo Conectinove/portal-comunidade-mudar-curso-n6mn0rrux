@@ -21,6 +21,7 @@ import {
   getPortalConfig,
   savePortalConfig,
   DEFAULT_PORTAL_CONFIG,
+  DEFAULT_PORTAL_PRINTED_MATERIALS,
   DEFAULT_ACCENT_COLOR,
   getBasePaletteState,
   type PortalGlobalConfig,
