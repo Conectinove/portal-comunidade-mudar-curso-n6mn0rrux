@@ -10,6 +10,8 @@ import {
   Upload,
   GraduationCap,
   Star,
+  Copy,
+  Search,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -30,6 +32,7 @@ import {
 } from '@/services/community'
 import { downloadCertificatePdf } from '@/lib/certificatePdf'
 import { dispatchSalaDeAulaShareToCrm } from '@/services/salaDeAulaCrmDispatch'
+import { duplicateCourse } from '@/services/courseDuplication'
 import type { ClassroomLessonRecord, LessonProgressRecord } from '@/types/community'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Suspense } from 'react'
@@ -81,6 +84,11 @@ const StandardizeCatalogModal = lazyWithRetry(() =>
 const CourseProgressModal = lazyWithRetry(() =>
   import('@/components/classroom/CourseProgressModal').then((m) => ({
     default: m.CourseProgressModal,
+  })),
+)
+const CourseSetupWizardModal = lazyWithRetry(() =>
+  import('@/components/classroom/CourseSetupWizardModal').then((m) => ({
+    default: m.CourseSetupWizardModal,
   })),
 )
 import { listCourses } from '@/services/community'
@@ -199,6 +207,15 @@ export default function SalaDeAula() {
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const [importLessonModalOpen, setImportLessonModalOpen] = useState(false)
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false)
+  // Assistente de configuração em modo edição (aberto preenchido com o curso ativo)
+  const [wizardOpen, setWizardOpen] = useState(false)
+  const [isDuplicating, setIsDuplicating] = useState(false)
+  // Busca e filtros da listagem de cursos (select + catálogo)
+  const [courseSearch, setCourseSearch] = useState('')
+  const [courseCategoryFilter, setCourseCategoryFilter] = useState('todas')
+  const [courseStatusFilter, setCourseStatusFilter] = useState<'todos' | 'publicado' | 'rascunho'>(
+    'todos',
+  )
 
   // Modais de edição e player
   const [courseSettingsModalOpen, setCourseSettingsModalOpen] = useState(false)
@@ -375,6 +392,52 @@ export default function SalaDeAula() {
     const updated = await updateCourseModule(moduleId, data)
     setCourseModules((prev) => prev.map((m) => (m.id === moduleId ? updated : m)))
   }
+
+  // Duplicar o curso ativo (curso + módulos + aulas) com slug único
+  const handleDuplicateCourse = async () => {
+    if (!activeCourse) return
+    setIsDuplicating(true)
+    try {
+      const result = await duplicateCourse(activeCourse.id)
+      toast.success(`Curso duplicado: "${result.course.title}"`, {
+        description: `${result.modulesCopied} módulo(s) e ${result.lessonsCopied} aula(s) copiados${
+          result.lessonsFailed > 0 ? ` · ${result.lessonsFailed} aula(s) falharam` : ''
+        }. Slug único: ${result.course.slug}.`,
+      })
+      await loadData()
+      setSelectedCourseId(result.course.id)
+    } catch {
+      toast.error('Não foi possível duplicar o curso. Tente novamente.')
+    } finally {
+      setIsDuplicating(false)
+    }
+  }
+
+  // Categorias disponíveis na listagem de cursos (campo category, com fallback track)
+  const courseCategories = useMemo(() => {
+    const list = allCourses
+      .map((c) => String((c as any).category || (c as any).track || '').trim())
+      .filter(Boolean)
+    return Array.from(new Set(list))
+  }, [allCourses])
+
+  // Cursos após busca + filtros (mantém o curso selecionado sempre visível)
+  const filteredCourseOptions = useMemo(() => {
+    const q = courseSearch.trim().toLowerCase()
+    const list = allCourses.filter((c) => {
+      if (q && !`${c.title} ${c.slug}`.toLowerCase().includes(q)) return false
+      const cat = String((c as any).category || (c as any).track || '').trim()
+      if (courseCategoryFilter !== 'todas' && cat !== courseCategoryFilter) return false
+      if (courseStatusFilter === 'publicado' && c.is_published === false) return false
+      if (courseStatusFilter === 'rascunho' && c.is_published !== false) return false
+      return true
+    })
+    if (selectedCourseId && !list.some((c) => c.id === selectedCourseId)) {
+      const sel = allCourses.find((c) => c.id === selectedCourseId)
+      if (sel) list.unshift(sel)
+    }
+    return list
+  }, [allCourses, courseSearch, courseCategoryFilter, courseStatusFilter, selectedCourseId])
 
   useEffect(() => {
     void loadData()
@@ -1268,6 +1331,48 @@ export default function SalaDeAula() {
         {/* Cabeçalho do Perfil do Aluno */}
         <StudentProfileHeader />
 
+        {/* Busca e filtros da listagem de cursos */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full">
+          <div className="relative flex-1 min-w-[180px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-violet-500 pointer-events-none" />
+            <input
+              type="text"
+              value={courseSearch}
+              onChange={(e) => setCourseSearch(e.target.value)}
+              placeholder="Buscar curso por nome…"
+              aria-label="Buscar curso por nome"
+              className="h-10 w-full rounded-full border border-violet-200 dark:border-violet-800 bg-background pl-9 pr-3 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-violet-400"
+            />
+          </div>
+          <select
+            value={courseCategoryFilter}
+            onChange={(e) => setCourseCategoryFilter(e.target.value)}
+            aria-label="Filtrar cursos por categoria"
+            className="h-10 rounded-full border border-violet-200 dark:border-violet-800 bg-background px-3 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-violet-400"
+          >
+            <option value="todas">Todas as categorias</option>
+            {courseCategories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+          {canManageCourse && (
+            <select
+              value={courseStatusFilter}
+              onChange={(e) =>
+                setCourseStatusFilter(e.target.value as 'todos' | 'publicado' | 'rascunho')
+              }
+              aria-label="Filtrar cursos por status de publicação"
+              className="h-10 rounded-full border border-violet-200 dark:border-violet-800 bg-background px-3 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-violet-400"
+            >
+              <option value="todos">Todos os status</option>
+              <option value="publicado">Publicados</option>
+              <option value="rascunho">Rascunhos</option>
+            </select>
+          )}
+        </div>
+
         {/* Barra de Seleção de Curso & Ações de Criação para Admin */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-2xl sm:rounded-3xl bg-card border border-violet-100 dark:border-violet-900/60 shadow-xs">
           <div className="flex items-center gap-3 min-w-0">
@@ -1282,7 +1387,7 @@ export default function SalaDeAula() {
                   onChange={(e) => handleSelectCourse(e.target.value)}
                   className="font-black text-sm sm:text-base text-foreground bg-transparent border-0 border-b-2 border-violet-400 dark:border-violet-600 focus:outline-none focus:ring-0 py-0.5 cursor-pointer"
                 >
-                  {allCourses.map((c) => (
+                  {filteredCourseOptions.map((c) => (
                     <option key={c.id} value={c.id} className="bg-background text-foreground">
                       {c.title} {c.slug === 'windows-11' ? '⭐ (Windows 11)' : ''}
                     </option>
@@ -1330,6 +1435,48 @@ export default function SalaDeAula() {
               >
                 <GraduationCap className="h-4 w-4 shrink-0 text-violet-600" />
                 <span className="whitespace-nowrap">Portal do Curso</span>
+              </Button>
+            )}
+
+            {activeCourse && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate(`/typing-lab?curso=${activeCourse.id}`)}
+                className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-cyan-300 dark:border-cyan-700 bg-cyan-50/50 dark:bg-cyan-950/30 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-100/60 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
+                title="Praticar digitação no Laboratório com os materiais deste curso"
+              >
+                <Keyboard className="h-4 w-4 shrink-0 text-cyan-600" />
+                <span className="whitespace-nowrap">Praticar no Lab</span>
+              </Button>
+            )}
+
+            {canManageCourse && activeCourse && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setWizardOpen(true)}
+                className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
+                title="Abrir o assistente de configuração preenchido com os dados deste curso"
+              >
+                <Edit2 className="h-4 w-4 shrink-0 text-violet-600" />
+                <span className="whitespace-nowrap">Editar Curso</span>
+              </Button>
+            )}
+
+            {canManageCourse && activeCourse && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDuplicating}
+                onClick={() => void handleDuplicateCourse()}
+                className="h-11 min-h-[44px] shrink-0 px-3.5 rounded-full border-fuchsia-300 dark:border-fuchsia-700 bg-fuchsia-50/50 dark:bg-fuchsia-950/30 text-fuchsia-800 dark:text-fuchsia-200 hover:bg-fuchsia-100/60 text-xs font-black gap-1.5 shadow-2xs whitespace-nowrap"
+                title="Criar uma cópia deste curso com módulos e aulas (slug único)"
+              >
+                <Copy className="h-4 w-4 shrink-0 text-fuchsia-600" />
+                <span className="whitespace-nowrap">
+                  {isDuplicating ? 'Duplicando…' : 'Duplicar'}
+                </span>
               </Button>
             )}
 
@@ -1395,6 +1542,24 @@ export default function SalaDeAula() {
             </Button>
           </div>
         </div>
+
+        {/* Assistente de Configuração do Curso (modo edição, preenchido com o curso ativo) */}
+        {wizardOpen && (
+          <Suspense fallback={null}>
+            <CourseSetupWizardModal
+              open={wizardOpen}
+              courseId={activeCourse?.id}
+              initialCourse={activeCourse ?? null}
+              onClose={() => setWizardOpen(false)}
+              onSaved={() => {
+                setWizardOpen(false)
+                toast.success('Alterações do curso salvas com sucesso!')
+                void loadData()
+              }}
+              canUseAi={perms.canCreateContent}
+            />
+          </Suspense>
+        )}
 
         {/* Toggle superior com as visões da Sala de Aula e Trilhas com IA */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-violet-100 pb-3 dark:border-violet-900/40">
