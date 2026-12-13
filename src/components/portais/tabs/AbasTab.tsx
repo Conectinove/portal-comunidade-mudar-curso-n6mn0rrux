@@ -1,6 +1,18 @@
 import React, { useEffect, useState } from 'react'
-import { GripVertical, ArrowUp, ArrowDown, MonitorPlay, Loader2 } from 'lucide-react'
+import {
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  MonitorPlay,
+  Loader2,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+  Check,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { getPortalConfig, savePortalConfig } from '@/services/portalConfigService'
@@ -30,6 +42,12 @@ export const AbasTab: React.FC<AbasTabProps> = ({
   const [overIndex, setOverIndex] = useState<number | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  // FRENTE 2: renomear / adicionar / remover abas
+  const [renamingIndex, setRenamingIndex] = useState<number | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [newLabel, setNewLabel] = useState('')
+  const [newPath, setNewPath] = useState('')
 
   const visibleCount = navigation.filter((item) => item.visible !== false).length
 
@@ -50,6 +68,53 @@ export const AbasTab: React.FC<AbasTabProps> = ({
     setOverIndex(null)
   }
 
+  const startRename = (index: number) => {
+    setRenamingIndex(index)
+    setRenameValue(navigation[index]?.label || '')
+    setFeedback(null)
+  }
+
+  const commitRename = () => {
+    const label = renameValue.trim()
+    if (renamingIndex === null || !label) return
+    const next = navigation.map((it, i) => (i === renamingIndex ? { ...it, label } : it))
+    onChange(next)
+    onDirty()
+    setRenamingIndex(null)
+    setRenameValue('')
+    setFeedback(null)
+  }
+
+  const addTab = () => {
+    const label = newLabel.trim()
+    const path = newPath.trim() || '/'
+    if (!label) return
+    const next = [
+      ...navigation,
+      {
+        id: `custom-${Date.now().toString(36)}`,
+        originalLabel: label,
+        label,
+        path,
+        visible: true,
+        order: navigation.length + 1,
+      },
+    ]
+    onChange(next)
+    onDirty()
+    setAdding(false)
+    setNewLabel('')
+    setNewPath('')
+    setFeedback(null)
+  }
+
+  const removeTab = (index: number) => {
+    const next = navigation.filter((_, i) => i !== index)
+    onChange(next)
+    onDirty()
+    setFeedback(null)
+  }
+
   const handleSave = async () => {
     setIsSaving(true)
     setFeedback(null)
@@ -60,10 +125,10 @@ export const AbasTab: React.FC<AbasTabProps> = ({
         ...current,
         navigation: navigation.map((item, i) => ({ ...item, order: i + 1 })),
       })
-      setFeedback({ kind: 'ok', text: 'Ordem das abas salva.' })
+      setFeedback({ kind: 'ok', text: 'Abas do portal salvas.' })
     } catch (err) {
-      console.error('[AbasTab] Falha ao salvar ordem das abas:', err)
-      setFeedback({ kind: 'error', text: 'Não foi possível salvar a ordem das abas.' })
+      console.error('[AbasTab] Falha ao salvar abas do portal:', err)
+      setFeedback({ kind: 'error', text: 'Não foi possível salvar as abas do portal.' })
     } finally {
       setIsSaving(false)
     }
@@ -82,7 +147,8 @@ export const AbasTab: React.FC<AbasTabProps> = ({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-bold text-muted-foreground">
-            Arraste pelo ícone ⠿ (ou use as setas) para reordenar as abas do portal.
+            Arraste pelo ícone ⠿ (ou use as setas) para reordenar; renomeie, adicione ou remova abas
+            do portal.
           </p>
           <Button size="sm" onClick={handleSave} disabled={isSaving || navigation.length === 0}>
             {isSaving ? (
@@ -91,10 +157,62 @@ export const AbasTab: React.FC<AbasTabProps> = ({
                 Salvando…
               </>
             ) : (
-              'Salvar ordem'
+              'Salvar abas'
             )}
           </Button>
         </div>
+
+        {/* FRENTE 2: adicionar nova aba */}
+        {adding ? (
+          <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-2.5">
+            <label htmlFor="abas-nova-label" className="block text-xs font-bold">
+              Título da nova aba
+            </label>
+            <Input
+              id="abas-nova-label"
+              value={newLabel}
+              onChange={(e) => setNewLabel(e.target.value)}
+              placeholder="Ex: Certificados"
+              className="h-8 text-xs"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') addTab()
+              }}
+            />
+            <label htmlFor="abas-nova-path" className="block text-xs font-bold">
+              Caminho (rota interna)
+            </label>
+            <Input
+              id="abas-nova-path"
+              value={newPath}
+              onChange={(e) => setNewPath(e.target.value)}
+              placeholder="/certificados"
+              className="h-8 text-xs font-mono"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') addTab()
+              }}
+            />
+            <div className="flex gap-2">
+              <Button size="sm" onClick={addTab} disabled={!newLabel.trim()}>
+                <Check className="mr-1 h-3.5 w-3.5" /> Adicionar
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setAdding(false)
+                  setNewLabel('')
+                  setNewPath('')
+                }}
+              >
+                <X className="mr-1 h-3.5 w-3.5" /> Cancelar
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)} className="w-full">
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> Adicionar nova aba
+          </Button>
+        )}
         {feedback && (
           <p
             role="status"
@@ -146,7 +264,23 @@ export const AbasTab: React.FC<AbasTabProps> = ({
                 >
                   <GripVertical className="h-4 w-4" />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.label}</span>
+                {renamingIndex === index ? (
+                  <Input
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitRename()
+                      if (e.key === 'Escape') setRenamingIndex(null)
+                    }}
+                    aria-label={`Novo título da aba ${item.label}`}
+                    className="h-7 flex-1 text-xs"
+                    autoFocus
+                  />
+                ) : (
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                    {item.label}
+                  </span>
+                )}
                 <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
                   {index + 1}
                 </span>
@@ -162,6 +296,50 @@ export const AbasTab: React.FC<AbasTabProps> = ({
                   aria-label={`Alternar visibilidade da aba ${item.label}`}
                 />
                 <div className="flex items-center gap-0.5">
+                  {renamingIndex === index ? (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 text-emerald-600"
+                        onClick={commitRename}
+                        disabled={!renameValue.trim()}
+                        aria-label={`Confirmar novo título da aba ${item.label}`}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0"
+                        onClick={() => setRenamingIndex(null)}
+                        aria-label="Cancelar renomeação"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0"
+                        onClick={() => startRename(index)}
+                        aria-label={`Renomear aba ${item.label}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 text-destructive"
+                        onClick={() => removeTab(index)}
+                        aria-label={`Remover aba ${item.label}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"

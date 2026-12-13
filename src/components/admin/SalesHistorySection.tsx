@@ -1,7 +1,7 @@
 /**
- * Histórico de Vendas — visão geral de TODAS as vendas confirmadas do portal.
- * Lê a coleção `course_payments` (status confirmed), expande aluno/curso e mostra
- * data, aluno, curso, valor, forma de pagamento + total acumulado.
+ * Histórico de Vendas — visão geral de TODOS os pagamentos do portal
+ * (course_payments: confirmados E pendentes), expande aluno/curso e mostra
+ * data, aluno, curso, valor, forma de pagamento, status + total recebido.
  * Reutiliza o serviço coursePayments.ts (mesmo padrão do painel de landings).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -29,6 +29,24 @@ const METHOD_LABELS: Record<string, string> = {
   pix: 'Pix',
   cartao: 'Cartão',
   boleto: 'Boleto',
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  confirmed: 'Pago',
+  pending: 'Pendente',
+  failed: 'Falhou',
+  refunded: 'Estornada',
+  canceled: 'Cancelada',
+  expired: 'Expirada',
+}
+
+const STATUS_STYLES: Record<string, string> = {
+  confirmed: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+  pending: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+  failed: 'border-destructive/30 bg-destructive/10 text-destructive',
+  refunded: 'border-slate-500/30 bg-slate-500/10 text-slate-600 dark:text-slate-300',
+  canceled: 'border-slate-500/30 bg-slate-500/10 text-slate-600 dark:text-slate-300',
+  expired: 'border-slate-500/30 bg-slate-500/10 text-slate-600 dark:text-slate-300',
 }
 
 function paymentDate(p: CoursePaymentRecord): string {
@@ -64,12 +82,12 @@ export function SalesHistorySection() {
     setLoading(true)
     try {
       const all = await listAllCoursePayments()
-      setPayments(all.filter((p) => p.status === 'confirmed'))
+      setPayments(all)
     } catch (err) {
       console.error('[SalesHistorySection] Erro ao carregar vendas:', err)
       toast({
         title: 'Erro ao carregar o histórico de vendas',
-        description: 'Não foi possível buscar os pagamentos confirmados no banco de dados.',
+        description: 'Não foi possível buscar os pagamentos no banco de dados.',
         variant: 'destructive',
       })
     } finally {
@@ -123,7 +141,8 @@ export function SalesHistorySection() {
               Histórico de Vendas
             </h2>
             <p className="text-xs text-muted-foreground">
-              Todas as vendas confirmadas do portal — ordenadas da mais recente para a mais antiga.
+              Todos os pagamentos do portal (pagos e pendentes) — do mais recente para o mais
+              antigo.
             </p>
           </div>
         </div>
@@ -144,12 +163,14 @@ export function SalesHistorySection() {
       <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-baseline gap-2">
           <TrendingUp className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-          <span className="text-xs font-bold text-muted-foreground">Total acumulado:</span>
+          <span className="text-xs font-bold text-muted-foreground">Total recebido:</span>
           <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
             {formatBrl(total)}
           </span>
           <span className="text-xs font-bold text-muted-foreground">
-            ({filtered.length} {filtered.length === 1 ? 'venda' : 'vendas'})
+            ({filtered.length} {filtered.length === 1 ? 'registro' : 'registros'} ·{' '}
+            {filtered.filter((p) => p.status === 'confirmed').length} pago
+            {filtered.filter((p) => p.status === 'confirmed').length === 1 ? '' : 's'})
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -182,18 +203,18 @@ export function SalesHistorySection() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Receipt className="h-10 w-10 text-emerald-500" />}
-          title="Nenhuma venda confirmada ainda"
+          title="Nenhum pagamento registrado ainda"
           description={
             payments.length > 0
-              ? 'Nenhuma venda no período/filtro selecionado — ajuste os filtros ou atualize.'
-              : 'Assim que os pagamentos forem confirmados no Asaas, aparecem aqui automaticamente.'
+              ? 'Nenhum pagamento no período/filtro selecionado — ajuste os filtros ou atualize.'
+              : 'Assim que os checkout forem gerados e confirmados no Asaas, aparecem aqui automaticamente.'
           }
           className="mt-4"
         />
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-xs">
-            <caption className="sr-only">Histórico de vendas confirmadas do portal</caption>
+            <caption className="sr-only">Histórico de pagamentos do portal</caption>
             <thead>
               <tr className="border-b text-[10px] font-black uppercase tracking-wide text-muted-foreground">
                 <th scope="col" className="px-2 py-2">
@@ -207,6 +228,9 @@ export function SalesHistorySection() {
                 </th>
                 <th scope="col" className="px-2 py-2">
                   Forma de pagamento
+                </th>
+                <th scope="col" className="px-2 py-2">
+                  Status
                 </th>
                 <th scope="col" className="px-2 py-2 text-right">
                   Valor
@@ -245,11 +269,19 @@ export function SalesHistorySection() {
                       </span>
                     </td>
                     <td className="px-2 py-2.5">
+                      <Badge variant="outline" className="text-[11px] font-bold">
+                        {METHOD_LABELS[p.method] || p.method || '—'}
+                      </Badge>
+                    </td>
+                    <td className="px-2 py-2.5">
                       <Badge
                         variant="outline"
-                        className="border-emerald-500/30 bg-emerald-500/10 text-[11px] font-bold text-emerald-700 dark:text-emerald-400"
+                        className={cn(
+                          'text-[11px] font-bold',
+                          STATUS_STYLES[p.status] || STATUS_STYLES.pending,
+                        )}
                       >
-                        {METHOD_LABELS[p.method] || p.method || '—'}
+                        {STATUS_LABELS[p.status] || p.status || '—'}
                       </Badge>
                     </td>
                     <td className="whitespace-nowrap px-2 py-2.5 text-right font-black text-foreground">

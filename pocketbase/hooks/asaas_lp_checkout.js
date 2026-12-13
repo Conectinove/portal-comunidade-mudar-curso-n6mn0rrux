@@ -18,9 +18,37 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
   const rawCpf = (body.cpf || body.student_cpf || '').toString()
   const cleanCpf = rawCpf.replace(/\D/g, '')
   const methodParam = (body.payment_method || 'pix').toString().toLowerCase()
+  // FRENTE 3: cartão com parcelamento (installmentCount/totalValue — Asaas).
+  const installmentsParam = parseInt(body.installments || body.installment_count || 1, 10) || 1
+  const installments = Math.min(12, Math.max(1, installmentsParam))
+  const cardHolderName = (body.card_holder_name || '').toString().trim()
+  const cardNumberDigits = (body.card_number || '').toString().replace(/\D/g, '')
+  const cardExpiryMonth = (body.card_expiry_month || '').toString().replace(/\D/g, '')
+  const cardExpiryYear = (body.card_expiry_year || '').toString().replace(/\D/g, '')
+  const cardCcv = (body.card_ccv || '').toString().replace(/\D/g, '')
+  const payerPostalCode = (body.postal_code || body.zip_code || '').toString().replace(/\D/g, '')
+  const payerAddressNumber = (body.address_number || '').toString().trim()
+  const payerPhone = (body.phone || '').toString().replace(/\D/g, '')
 
   if (!landingSlug) {
     return e.badRequestError('landing_slug é obrigatório.')
+  }
+  if (methodParam === 'cartao' || methodParam === 'cartão' || methodParam === 'credit_card') {
+    if (!cardHolderName || !cardNumberDigits || !cardExpiryMonth || !cardExpiryYear || !cardCcv) {
+      return e.badRequestError('Dados do cartão incompletos (número, validade, CVV e titular).')
+    }
+    if (cardNumberDigits.length < 13 || cardNumberDigits.length > 19) {
+      return e.badRequestError('Número do cartão inválido.')
+    }
+    if (!payerPostalCode || payerPostalCode.length < 8) {
+      return e.badRequestError('CEP do titular é obrigatório para pagamento com cartão.')
+    }
+    if (!payerAddressNumber) {
+      return e.badRequestError('Número do endereço é obrigatório para pagamento com cartão.')
+    }
+    if (payerPhone.length < 10) {
+      return e.badRequestError('Telefone do titular é obrigatório para pagamento com cartão.')
+    }
   }
   if (!studentName || studentName.length < 3) {
     return e.badRequestError('Nome completo é obrigatório (mínimo de 3 caracteres).')
@@ -238,8 +266,6 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
     return e.badRequestError('Não foi possível iniciar o pagamento no gateway. Tente novamente.')
   }
 
-  // 7. Cobrança no Asaas (PIX ou BOLETO; cartão segue como pix/boleto link aqui)
-  const billingType = methodParam === 'boleto' ? 'BOLETO' : 'PIX'
   const dueDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
   let asaasPaymentId = ''
   let invoiceUrl = ''
