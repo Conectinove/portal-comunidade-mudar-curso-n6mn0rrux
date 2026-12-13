@@ -88,6 +88,7 @@ import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
 import { FinancialDashboard } from '@/components/admin/FinancialDashboard'
 import RelatorioFinanceiroCursoPanel from '@/components/admin/RelatorioFinanceiroCursoPanel'
 import HistoricoPagamentosAlunoPanel from '@/components/admin/HistoricoPagamentosAlunoPanel'
+import AlunoQuickSearch from '@/components/admin/AlunoQuickSearch'
 import { RenovacoesPanel } from '@/components/admin/RenovacoesPanel'
 import { LembretesParcelasPanel } from '@/components/admin/LembretesParcelasPanel'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
@@ -2995,6 +2996,7 @@ export default function Gestao() {
         {/* ============================================================== */}
         {isAdmin && (
           <TabsContent value="dashboard-financeiro" className="space-y-6">
+            <AlunoQuickSearch />
             <FinancialDashboard />
             <RelatorioFinanceiroCursoPanel />
             <HistoricoPagamentosAlunoPanel />

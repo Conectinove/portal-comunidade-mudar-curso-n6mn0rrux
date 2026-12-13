@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   Plug,
   KeyRound,
+  Bell,
   Lock,
   Settings2,
   ShieldCheck,
@@ -59,6 +60,7 @@ import {
   CompliancePanel,
   AvancadoPanel,
 } from '@/components/admin/ConfiguracoesComplianceAvancadoPanels'
+import PushNotificationsPanel from '@/components/admin/PushNotificationsPanel'
 
 /* ============================== Navegação ============================== */
 
@@ -70,6 +72,7 @@ type SectionId =
   | 'alunos'
   | 'saques'
   | 'pessoais'
+  | 'push'
   | 'pedagogico'
   | 'carreiras'
   | 'integracoes'
@@ -122,6 +125,12 @@ const SECTIONS: SectionDef[] = [
     icon: Wallet,
     description:
       'Eventos da carteira de comissões do afiliado — solicitado, aprovado, pago e falhou.',
+  },
+  {
+    id: 'push',
+    label: 'Notificações Push',
+    icon: Bell,
+    description: 'Ativar notificações push do navegador neste dispositivo.',
   },
   {
     id: 'pessoais',
@@ -308,6 +317,7 @@ export default function Configuracoes() {
           {active === 'whatsapp' && <WhatsappAdminPanel />}
           {active === 'alunos' && <WhatsappStudentsPanel />}
           {active === 'saques' && <WhatsappWithdrawalsPanel />}
+          {active === 'push' && <PushNotificationsPanel />}
           {active === 'pessoais' && <PersonalNotificationsPanel />}
           {active === 'integracoes' && (
             <div className="space-y-4">

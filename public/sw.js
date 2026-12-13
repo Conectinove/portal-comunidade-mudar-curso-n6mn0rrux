@@ -38,6 +38,44 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+/* ============================== Web Push ============================== */
+/* Exibe a notificação enviada pelo backend (payload JSON {title, body, url}).
+   Sem payload (push simples), mostra um aviso padrão. */
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch (_) {
+    data = { title: 'Comunidade MudarCurso', body: event.data ? event.data.text() : '' }
+  }
+  const title = data.title || 'Comunidade MudarCurso'
+  const options = {
+    body: data.body || 'Você tem uma novidade no portal.',
+    icon: data.icon || '/pwa-icon.svg',
+    badge: '/favicon.svg',
+    tag: data.tag || 'push-' + Date.now(),
+    data: { url: data.url || '/comunidade' },
+  }
+  event.waitUntil(self.registration.showNotification(title, options))
+})
+
+/* Clique na notificação: foca a aba aberta (ou abre a URL de destino). */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = (event.notification.data && event.notification.data.url) || '/comunidade'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.navigate(target).catch(() => {})
+          return client.focus()
+        }
+      }
+      return self.clients.openWindow(target)
+    }),
+  )
+})
+
 self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return

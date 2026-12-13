@@ -147,12 +147,54 @@ export default function HistoricoPagamentosAlunoPanel() {
 
   const student = data && data.students.length > 0 ? data.students[0] : null
 
-  // Totais pago/pendente da lista carregada (critério de aceite da frente)
+  // ---- Frente 4: filtro por período (hoje/7/30 dias/mês atual/personalizado) ----
+  type PeriodoKey = 'todos' | 'hoje' | '7d' | '30d' | 'mes' | 'custom'
+  const [periodo, setPeriodo] = useState<PeriodoKey>('todos')
+  const [customDe, setCustomDe] = useState('')
+  const [customAte, setCustomAte] = useState('')
+
+  function periodoRange(): [number, number] | null {
+    const now = new Date()
+    const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+    switch (periodo) {
+      case 'hoje':
+        return [startOfDay(now), startOfDay(now) + 86_400_000 - 1]
+      case '7d':
+        return [startOfDay(now) - 6 * 86_400_000, now.getTime()]
+      case '30d':
+        return [startOfDay(now) - 29 * 86_400_000, now.getTime()]
+      case 'mes':
+        return [startOfDay(new Date(now.getFullYear(), now.getMonth(), 1)), now.getTime()]
+      case 'custom': {
+        if (!customDe || !customAte) return null
+        const de = new Date(customDe + 'T00:00:00').getTime()
+        const ate = new Date(customAte + 'T23:59:59.999').getTime()
+        if (Number.isNaN(de) || Number.isNaN(ate) || de > ate) return null
+        return [de, ate]
+      }
+      default:
+        return null
+    }
+  }
+
+  const range = periodoRange()
+
+  const filteredPayments = useMemo(() => {
+    const list = data?.payments || []
+    if (!range) return list
+    const [from, to] = range
+    return list.filter((p) => {
+      const t = new Date(p.date).getTime()
+      return !Number.isNaN(t) && t >= from && t <= to
+    })
+  }, [data, range])
+
+  // Totais pago/pendente da LISTA FILTRADA (critério de aceite da frente 4)
   const totals = useMemo(() => {
-    const paid = (data?.payments || []).filter((p) =>
+    const paid = filteredPayments.filter((p) =>
       ['confirmed', 'paid'].includes(String(p.status).toLowerCase()),
     )
-    const pending = (data?.payments || []).filter((p) =>
+    const pending = filteredPayments.filter((p) =>
       ['pending'].includes(String(p.status).toLowerCase()),
     )
     const sum = (list: PaymentItem[]) => list.reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
@@ -162,7 +204,16 @@ export default function HistoricoPagamentosAlunoPanel() {
       pendingCount: pending.length,
       pendingTotal: sum(pending),
     }
-  }, [data])
+  }, [filteredPayments])
+
+  const PERIODO_LABELS: { key: PeriodoKey; label: string }[] = [
+    { key: 'todos', label: 'Todos' },
+    { key: 'hoje', label: 'Hoje' },
+    { key: '7d', label: '7 dias' },
+    { key: '30d', label: '30 dias' },
+    { key: 'mes', label: 'Mês atual' },
+    { key: 'custom', label: 'Personalizado' },
+  ]
 
   return (
     <Card>
@@ -256,7 +307,69 @@ export default function HistoricoPagamentosAlunoPanel() {
                 </div>
               </div>
             )}
-            {data.payments.length > 0 && (
+            {/* ---- Frente 4: seletor de período + datas personalizadas ---- */}
+            <div className="space-y-2">
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Filtrar por período"
+              >
+                {PERIODO_LABELS.map((p) => (
+                  <Button
+                    key={p.key}
+                    type="button"
+                    size="sm"
+                    variant={periodo === p.key ? 'default' : 'outline'}
+                    onClick={() => setPeriodo(p.key)}
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+              {periodo === 'custom' && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <div>
+                    <label htmlFor="historico-custom-de" className="mb-1 block text-xs font-medium">
+                      De
+                    </label>
+                    <Input
+                      id="historico-custom-de"
+                      type="date"
+                      value={customDe}
+                      onChange={(e) => setCustomDe(e.target.value)}
+                      className="h-8 w-40 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="historico-custom-ate"
+                      className="mb-1 block text-xs font-medium"
+                    >
+                      Até
+                    </label>
+                    <Input
+                      id="historico-custom-ate"
+                      type="date"
+                      value={customAte}
+                      onChange={(e) => setCustomAte(e.target.value)}
+                      className="h-8 w-40 text-xs"
+                    />
+                  </div>
+                  {!range && (customDe || customAte) && (
+                    <p className="text-xs text-amber-600" role="status">
+                      Preencha as duas datas (de ≤ até) para filtrar.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+            {filteredPayments.length === 0 && data.payments.length > 0 && (
+              <p className="text-sm text-muted-foreground" role="status">
+                Nenhum pagamento no período selecionado.
+              </p>
+            )}
+            {filteredPayments.length > 0 && (
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-sm">
                   <caption className="sr-only">Pagamentos do aluno</caption>
@@ -280,7 +393,7 @@ export default function HistoricoPagamentosAlunoPanel() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.payments.map((it) => (
+                    {filteredPayments.map((it) => (
                       <tr key={it.id} className="border-b last:border-0">
                         <td className="whitespace-nowrap p-2">{fmtDate(it.date)}</td>
                         <td className="p-2">{it.course_title}</td>
