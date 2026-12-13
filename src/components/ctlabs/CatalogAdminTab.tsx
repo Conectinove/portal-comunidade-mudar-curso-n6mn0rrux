@@ -26,6 +26,7 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
+  BadgeCheck,
   Eye,
   EyeOff,
   LayoutTemplate,
@@ -49,6 +50,7 @@ export interface CatalogCourseFormValues {
   course_cover: string
   is_published: boolean
   is_destaque_home: boolean
+  included_in_plan: boolean
 }
 
 const EMPTY_FORM: CatalogCourseFormValues = {
@@ -59,6 +61,7 @@ const EMPTY_FORM: CatalogCourseFormValues = {
   course_cover: '',
   is_published: true,
   is_destaque_home: false,
+  included_in_plan: false,
 }
 
 function courseToForm(course: CatalogCourseRecord): CatalogCourseFormValues {
@@ -70,6 +73,7 @@ function courseToForm(course: CatalogCourseRecord): CatalogCourseFormValues {
     course_cover: course.course_cover || '',
     is_published: course.is_published !== false,
     is_destaque_home: course.is_destaque_home === true,
+    included_in_plan: course.included_in_plan === true,
   }
 }
 
@@ -188,10 +192,14 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
 
   const toggleField = async (
     course: CatalogCourseRecord,
-    field: 'is_published' | 'is_destaque_home',
+    field: 'is_published' | 'is_destaque_home' | 'included_in_plan',
   ) => {
     const currentValue =
-      field === 'is_published' ? course.is_published !== false : course.is_destaque_home === true
+      field === 'is_published'
+        ? course.is_published !== false
+        : field === 'included_in_plan'
+          ? course.included_in_plan === true
+          : course.is_destaque_home === true
     try {
       await admin.update(course.id, { [field]: !currentValue })
     } catch (err) {
@@ -346,6 +354,15 @@ export function CatalogAdminTab({ admin }: CatalogAdminTabProps) {
                     aria-label={`Alternar destaque de ${course.title}`}
                   />
                   <Star className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+                </label>
+                <label className="flex items-center gap-1.5 text-xs font-bold text-neutral-600 dark:text-neutral-300">
+                  <Switch
+                    checked={course.included_in_plan === true}
+                    onCheckedChange={() => void toggleField(course, 'included_in_plan')}
+                    aria-label={`Alternar inclusão no plano de ${course.title}`}
+                  />
+                  <BadgeCheck className="w-3.5 h-3.5 text-violet-600" aria-hidden="true" />
+                  <span className="hidden lg:inline">Plano</span>
                 </label>
 
                 <div className="flex items-center gap-1">

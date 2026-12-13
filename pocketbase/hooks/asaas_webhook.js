@@ -249,7 +249,7 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
           // Ambos em try/catch próprios: falha em um NÃO quebra matrícula nem o outro.
           // Disparados SOMENTE na transição para confirmed (webhook PAYMENT_RECEIVED/CONFIRMED
           // do Asaas) — eventos de reenvio do mesmo pagamento não duplicam mensagem.
-          if (coursePaymentWasConfirmed) {
+          if (coursePaymentWasConfirmed && !coursePaymentRec.getBool('receipt_sent')) {
             try {
               const nUserId = coursePaymentRec.getString('user')
               const nCourseId = coursePaymentRec.getString('course')
@@ -277,9 +277,12 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
                   ? 'Pix'
                   : payMethod === 'boleto'
                     ? 'Boleto bancário'
-                    : payMethod === 'cartao'
+                    : payMethod === 'cartao' || payMethod === 'credito'
                       ? 'Cartão de crédito'
                       : payMethod || 'Não informado'
+              // FRENTE 3: parcelas + cupom no corpo do recibo.
+              const payInstallments = coursePaymentRec.getInt('installments') || 1
+              const payCoupon = String(coursePaymentRec.getString('coupon_code') || '').trim()
 
               // Link de acesso: página de agradecimento /obrigado?token=<asaas_payment_id ou id>
               // (mesmo formato que a página Obrigado.tsx já aceita) + área do aluno.
@@ -315,7 +318,13 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
                       '<br>' +
                       '• Forma de pagamento: ' +
                       payMethodLabel +
+                      (payInstallments > 1 ? ' em ' + payInstallments + 'x' : ' (à vista)') +
                       '</p>' +
+                      (payCoupon
+                        ? '<p>• Cupom aplicado: <strong>' +
+                          payCoupon +
+                          '</strong> — desconto já aplicado no valor acima.</p>'
+                        : '') +
                       '<div style="text-align: center; margin: 24px 0 10px;"><a href="' +
                       obrigadoUrl +
                       '" style="background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 26px; border-radius: 9999px; display: inline-block; font-size: 14px;">Ver confirmação da compra</a></div>' +
@@ -339,6 +348,15 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
                   '[asaas-webhook] Falha ao enviar e-mail de confirmação (não bloqueia):',
                   mailErr,
                 )
+              }
+
+              // FRENTE 3: flag anti-duplicação receipt_sent — marca APÓS o envio
+              // bem-sucedido do recibo (re-confirmações do mesmo pagamento não reenviam).
+              try {
+                coursePaymentRec.set('receipt_sent', true)
+                $app.save(coursePaymentRec)
+              } catch (rsErr) {
+                console.warn('[asaas-webhook] Falha ao marcar receipt_sent (não bloqueia):', rsErr)
               }
 
               // ---- FRENTE 2: WhatsApp do owner via conectores Skip Cloud (modo owner).
@@ -419,6 +437,213 @@ routerAdd('POST', '/backend/v1/asaas/webhook', (c) => {
       }
     } catch (cpErr) {
       console.warn('[asaas-webhook] Erro ao buscar course_payments:', cpErr)
+    }
+
+    // 3.15 FRENTE 2b: assinatura do plano de cursos (R$ 49,90/mês). Ao confirmar o
+    // pagamento da assinatura, marca active em plan_subscriptions e libera matrícula
+    // em TODOS os cursos com included_in_plan = true. Nunca bloqueia o webhook.
+    try {
+      const subIdFromPayment = String(payment.subscription || payload.subscription || '')
+      if (subIdFromPayment) {
+        let planRec = null
+        try {
+          planRec = $app.findFirstRecordByFilter(
+            'plan_subscriptions',
+            'asaas_subscription_id = "' + subIdFromPayment.replace(/"/g, '') + '"',
+            '-created',
+          )
+        } catch (_) {}
+        if (!planRec && customerEmail) {
+          try {
+            planRec = $app.findFirstRecordByFilter(
+              'plan_subscriptions',
+              'email = "' + customerEmail.replace(/"/g, '') + '" && status != "canceled"',
+              '-created',
+            )
+          } catch (_) {}
+        }
+        if (planRec) {
+          let planUserId = planRec.getString('user') || ''
+          if (!planUserId && customerEmail) {
+            try {
+              const uMatch = $app.findRecordsByFilter(
+                'users',
+                'email = "' + customerEmail.replace(/"/g, '') + '"',
+                'created',
+                1,
+                0,
+              )
+              if (uMatch.length > 0) planUserId = uMatch[0].id
+            } catch (_) {}
+          }
+
+          if (isConfirmed) {
+            try {
+              if (planUserId && planRec.getString('user') !== planUserId) {
+                planRec.set('user', planUserId)
+              }
+              if (planRec.getString('status') !== 'active') {
+                planRec.set('status', 'active')
+              }
+              $app.save(planRec)
+              console.log('[asaas-webhook] Assinatura do plano ativada:', planRec.id)
+            } catch (pSaveErr) {
+              console.warn('[asaas-webhook] Erro ao ativar plan_subscriptions:', pSaveErr)
+            }
+
+            // Libera matrícula nos cursos inclusos no plano
+            if (planUserId) {
+              try {
+                const planCourses = $app.findRecordsByFilter(
+                  'courses',
+                  'included_in_plan = true',
+                  'created',
+                  500,
+                  0,
+                )
+                for (const pc of planCourses) {
+                  const pcId = pc.id
+                  try {
+                    const ceCol = $app.findCollectionByNameOrId('course_enrollments')
+                    let ceExists = false
+                    try {
+                      const ceFound = $app.findRecordsByFilter(
+                        'course_enrollments',
+                        'course = "' + pcId + '" && user = "' + planUserId + '"',
+                        'created',
+                        1,
+                        0,
+                      )
+                      ceExists = ceFound.length > 0
+                      if (ceExists) {
+                        const ce = ceFound[0]
+                        if (ce.getString('status') !== 'active') {
+                          ce.set('status', 'active')
+                          $app.save(ce)
+                        }
+                      }
+                    } catch (_) {}
+                    if (!ceExists) {
+                      const newCe = new Record(ceCol)
+                      newCe.set('course', pcId)
+                      newCe.set('user', planUserId)
+                      newCe.set('status', 'active')
+                      newCe.set('progress', 0)
+                      $app.save(newCe)
+                    }
+                  } catch (ceLoopErr) {
+                    console.warn('[asaas-webhook] matrícula plano (course_enrollments):', ceLoopErr)
+                  }
+                  try {
+                    const enrCol = $app.findCollectionByNameOrId('enrollments')
+                    let enrExists = false
+                    try {
+                      const enrFound = $app.findRecordsByFilter(
+                        'enrollments',
+                        'course = "' + pcId + '" && student = "' + planUserId + '"',
+                        'created',
+                        1,
+                        0,
+                      )
+                      enrExists = enrFound.length > 0
+                      if (enrExists) {
+                        const enr = enrFound[0]
+                        if (enr.getString('status') !== 'ativa') {
+                          enr.set('status', 'ativa')
+                          enr.set('payment_status', 'pago')
+                          $app.save(enr)
+                        }
+                      }
+                    } catch (_) {}
+                    if (!enrExists) {
+                      const newEnr = new Record(enrCol)
+                      newEnr.set('course', pcId)
+                      newEnr.set('student', planUserId)
+                      newEnr.set('status', 'ativa')
+                      newEnr.set('payment_status', 'pago')
+                      $app.save(newEnr)
+                    }
+                  } catch (enrLoopErr) {
+                    console.warn('[asaas-webhook] matrícula plano (enrollments):', enrLoopErr)
+                  }
+                }
+                console.log(
+                  '[asaas-webhook] Matrículas liberadas nos cursos inclusos para:',
+                  planUserId,
+                )
+              } catch (planCoursesErr) {
+                console.warn('[asaas-webhook] Erro ao listar cursos do plano:', planCoursesErr)
+              }
+
+              // E-mail de confirmação da assinatura do plano (recibo).
+              try {
+                let mailTo = customerEmail
+                let mailName = customerName
+                if (planUserId) {
+                  try {
+                    const pu = $app.findRecordById('users', planUserId)
+                    if (pu.getString('email')) mailTo = pu.getString('email')
+                    if (pu.getString('name')) mailName = pu.getString('name')
+                  } catch (_) {}
+                }
+                if (mailTo) {
+                  const planValue = Number(planRec.getInt('value') || 49.9)
+                  const planFmt = planValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })
+                  const planCoupon = String(planRec.getString('coupon_code') || '').trim()
+                  const planPayType = String(planRec.getString('payment_type') || '')
+                  const planPayLabel =
+                    planPayType === 'pix'
+                      ? 'Pix'
+                      : planPayType === 'boleto'
+                        ? 'Boleto bancário'
+                        : 'Cartão de crédito'
+                  const message = new MailerMessage()
+                  message.setFrom({
+                    address: $os.getenv('MAILER_FROM') || 'nao-responder@mudarcurso.com.br',
+                  })
+                  message.setTo([{ address: mailTo }])
+                  message.setSubject('✅ Assinatura do plano ativada — MudarCurso')
+                  message.setHtml(
+                    '<p>Olá' +
+                      (mailName ? ', ' + mailName : '') +
+                      '!</p>' +
+                      '<p>Recebemos o pagamento da sua <strong>assinatura do plano de cursos</strong> e ela já está ativa. 🎉</p>' +
+                      '<p>• Valor: R$ ' +
+                      planFmt +
+                      '/mês<br>' +
+                      '• Forma de pagamento: ' +
+                      planPayLabel +
+                      '<br>' +
+                      (planCoupon
+                        ? '• Cupom aplicado: <strong>' + planCoupon + '</strong><br>'
+                        : '') +
+                      '• Renovação automática: mensal</p>' +
+                      '<p>Os cursos inclusos no plano já estão liberados na sua conta.</p>' +
+                      '<p>Equipe MudarCurso</p>',
+                  )
+                  $app.newMailClient().send(message)
+                  console.log('[asaas-webhook] E-mail de assinatura do plano enviado:', mailTo)
+                }
+              } catch (planMailErr) {
+                console.warn('[asaas-webhook] Falha e-mail plano (não bloqueia):', planMailErr)
+              }
+            }
+          } else if (isOverdue && planRec.getString('status') === 'active') {
+            try {
+              planRec.set('status', 'canceled')
+              $app.save(planRec)
+              console.log(
+                '[asaas-webhook] Assinatura do plano cancelada por inadimplência:',
+                planRec.id,
+              )
+            } catch (pCancelErr) {
+              console.warn('[asaas-webhook] Erro ao cancelar plan_subscriptions:', pCancelErr)
+            }
+          }
+        }
+      }
+    } catch (planSubErr) {
+      console.warn('[asaas-webhook] Erro ao processar assinatura do plano:', planSubErr)
     }
 
     // 3.2 Assinatura Premium (R$ 29,90/mês) — ativa o Premium quando o pagamento

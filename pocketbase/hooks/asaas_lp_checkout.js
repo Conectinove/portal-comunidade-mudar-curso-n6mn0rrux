@@ -424,6 +424,7 @@ routerAdd('POST', '/backend/v1/asaas/lp-checkout', (e) => {
     paymentRecord.set('status', 'pending')
     paymentRecord.set('asaas_payment_id', asaasPaymentId)
     paymentRecord.set('asaas_customer_id', asaasCustomerId)
+    if (couponApplied) paymentRecord.set('coupon_code', couponApplied.code)
     if (invoiceUrl) paymentRecord.set('invoice_url', invoiceUrl)
     if (bankSlipUrl) paymentRecord.set('bank_slip_url', bankSlipUrl)
     if (bankSlipCode) paymentRecord.set('bank_slip_code', bankSlipCode)
