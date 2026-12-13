@@ -12,11 +12,10 @@ import {
   QrCode,
   FileText,
   Percent,
-  PlayCircle,
+  Wallet,
   CheckCircle2,
   XCircle,
   Clock,
-  Sparkles,
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -28,7 +27,7 @@ import { toast } from '@/hooks/use-toast'
 import {
   asaasIntegrationService,
   type AsaasIntegrationStatus,
-  type AsaasTestCheckoutResult,
+  type AsaasPixRealResult,
 } from '@/services/asaasIntegrationService'
 
 export function AsaasSalesFunnelConfigCard() {
@@ -37,7 +36,8 @@ export function AsaasSalesFunnelConfigCard() {
   const [copied, setCopied] = useState(false)
   const [status, setStatus] = useState<AsaasIntegrationStatus | null>(null)
   const [testingCheckout, setTestingCheckout] = useState(false)
-  const [testResult, setTestResult] = useState<AsaasTestCheckoutResult | null>(null)
+  const [pixResult, setPixResult] = useState<AsaasPixRealResult | null>(null)
+  const [pixCopied, setPixCopied] = useState(false)
 
   // Campos de configuração
   const [enablePix, setEnablePix] = useState(true)
@@ -91,38 +91,58 @@ export function AsaasSalesFunnelConfigCard() {
 
   const handleTestCheckout = async () => {
     setTestingCheckout(true)
-    setTestResult(null)
+    setPixResult(null)
+    setPixCopied(false)
     try {
-      const result = await asaasIntegrationService.testRealCheckout()
-      setTestResult(result)
-      if (result.success && result.valid) {
+      const result = await asaasIntegrationService.testPixReal()
+      setPixResult(result)
+      if (result.success) {
+        if (result.invoice_url) {
+          window.open(result.invoice_url, '_blank', 'noopener,noreferrer')
+        }
         toast({
-          title: 'Checkout Asaas validado com sucesso!',
-          description: result.message,
+          title: 'Pix de teste gerado!',
+          description:
+            result.message ||
+            'Escaneie o QR Code ou use o copia-e-cola para pagar R$ 1,00 de verdade.',
         })
       } else if (!result.configured) {
         toast({
           title: 'Chave ASAAS_API_KEY ausente',
-          description: 'Siga a instrução para cadastrar a chave no painel do Skip Cloud.',
+          description:
+            result.message ||
+            'Adicione o segredo ASAAS_API_KEY no painel do Skip Cloud para gerar o Pix.',
           variant: 'destructive',
         })
       } else {
         toast({
-          title: 'Falha no teste de checkout Asaas',
-          description: result.message,
+          title: 'Falha ao gerar o Pix de teste',
+          description: result.message || result.error || 'Erro desconhecido no Asaas.',
           variant: 'destructive',
         })
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha desconhecida'
       toast({
-        title: 'Erro ao testar checkout',
+        title: 'Erro ao gerar Pix de teste',
         description: msg,
         variant: 'destructive',
       })
     } finally {
       setTestingCheckout(false)
     }
+  }
+
+  const handleCopyPix = () => {
+    const payload = pixResult?.pix_copypaste || ''
+    if (!payload) return
+    navigator.clipboard.writeText(payload)
+    setPixCopied(true)
+    toast({
+      title: 'Código Pix copiado!',
+      description: 'Cole no app do seu banco para pagar os R$ 1,00 de teste.',
+    })
+    setTimeout(() => setPixCopied(false), 2500)
   }
 
   const handleSave = async () => {
@@ -199,7 +219,7 @@ export function AsaasSalesFunnelConfigCard() {
             {testingCheckout ? (
               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <PlayCircle className="h-3.5 w-3.5" />
+              <Wallet className="h-3.5 w-3.5" />
             )}
             Testar checkout real
           </Button>
@@ -217,21 +237,21 @@ export function AsaasSalesFunnelConfigCard() {
         </div>
       </div>
 
-      {/* Resultado do Teste de Checkout Real */}
-      {testResult && (
+      {/* Resultado do Teste REAL de Pix (cobrança persistida, pagável de verdade) */}
+      {pixResult && (
         <div
           className={`rounded-2xl border p-4 transition-all ${
-            testResult.success && testResult.valid
+            pixResult.success
               ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-500/10'
-              : !testResult.configured
+              : !pixResult.configured
                 ? 'border-amber-300 dark:border-amber-800 bg-amber-500/10'
                 : 'border-rose-300 dark:border-rose-800 bg-rose-500/10'
           }`}
         >
           <div className="flex items-start gap-3">
-            {testResult.success && testResult.valid ? (
+            {pixResult.success ? (
               <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-            ) : !testResult.configured ? (
+            ) : !pixResult.configured ? (
               <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
             ) : (
               <XCircle className="h-5 w-5 text-rose-600 dark:text-rose-400 mt-0.5 shrink-0" />
@@ -240,51 +260,93 @@ export function AsaasSalesFunnelConfigCard() {
             <div className="space-y-1.5 text-xs flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-sm font-black text-foreground">
-                  {testResult.success && testResult.valid
-                    ? '🎉 Checkout Asaas 100% Operacional e Válido'
-                    : !testResult.configured
+                  {pixResult.success
+                    ? '🎉 Pix de R$ 1,00 gerado — pague de verdade para testar o fluxo completo'
+                    : !pixResult.configured
                       ? '⚠️ Configuração Pendente: Adicionar Chave no Painel Skip Cloud'
-                      : '❌ Falha na Comunicação com Gateway Asaas'}
+                      : '❌ Falha ao gerar a cobrança Pix no Asaas'}
                 </strong>
 
                 <div className="flex items-center gap-1.5">
-                  {testResult.environment && (
+                  {pixResult.environment && (
                     <Badge variant="outline" className="text-[10px] uppercase font-bold">
-                      {testResult.environment}
+                      {pixResult.environment}
                     </Badge>
                   )}
-                  {testResult.latency_ms !== undefined && (
+                  {pixResult.asaas_payment_id && (
                     <Badge variant="secondary" className="text-[10px] font-mono gap-1">
                       <Clock className="h-3 w-3" />
-                      {testResult.latency_ms}ms
+                      {pixResult.asaas_payment_id}
                     </Badge>
                   )}
                 </div>
               </div>
 
-              <p className="text-muted-foreground leading-relaxed">{testResult.message}</p>
+              <p className="text-muted-foreground leading-relaxed">
+                {pixResult.message || pixResult.error}
+              </p>
 
-              {testResult.instruction && (
-                <div className="mt-2 p-2.5 rounded-xl bg-background/80 border border-border text-[11px] space-y-1">
-                  <span className="font-bold text-foreground flex items-center gap-1">
-                    <Sparkles className="h-3.5 w-3.5 text-violet-500" /> Passo a Passo para
-                    Ativação:
-                  </span>
-                  <p className="text-muted-foreground">{testResult.instruction}</p>
-                </div>
-              )}
-
-              {testResult.charge_test && (
-                <div className="text-[10px] text-muted-foreground pt-1 flex items-center gap-2">
-                  <span>Simulação de cobrança:</span>
-                  <Badge variant="outline" className="text-[10px]">
-                    {testResult.charge_test.status}
-                  </Badge>
-                  {testResult.charge_test.deleted_cleanly && (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                      ✓ Cobrança temporária excluída após validação (painel limpo)
-                    </span>
+              {pixResult.success && (pixResult.pix_qrcode_image || pixResult.pix_copypaste) && (
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-[auto,1fr] gap-3 items-start p-3 rounded-xl bg-background/80 border border-border">
+                  {pixResult.pix_qrcode_image && (
+                    <div className="flex flex-col items-center gap-1.5">
+                      <img
+                        src={pixResult.pix_qrcode_image}
+                        alt="QR Code Pix de R$ 1,00 para pagamento de teste"
+                        width={160}
+                        height={160}
+                        className="rounded-lg border bg-white p-1.5 h-40 w-40"
+                      />
+                      <span className="text-[10px] font-bold text-muted-foreground">
+                        Escaneie com o app do banco
+                      </span>
+                    </div>
                   )}
+                  <div className="space-y-2 min-w-0">
+                    <div>
+                      <Label className="text-[11px] font-bold text-foreground">
+                        Pix copia-e-cola
+                      </Label>
+                      <p className="mt-1 break-all rounded-lg bg-muted/60 border border-border p-2 font-mono text-[10px] leading-relaxed max-h-24 overflow-y-auto select-all">
+                        {pixResult.pix_copypaste || '(payload não disponível)'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleCopyPix}
+                        disabled={!pixResult.pix_copypaste}
+                        className="rounded-xl text-[11px] font-bold gap-1.5"
+                      >
+                        {pixCopied ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-600" /> Copiado!
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" /> Copiar código Pix
+                          </>
+                        )}
+                      </Button>
+                      {pixResult.invoice_url && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            window.open(pixResult.invoice_url, '_blank', 'noopener,noreferrer')
+                          }
+                          className="rounded-xl text-[11px] font-bold gap-1.5"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" /> Abrir fatura no Asaas
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                      A cobrança <strong>não é excluída</strong>: ela fica ativa no Asaas e, ao
+                      pagar, o webhook confirma a venda (course_payments → matrícula → avisos).
+                    </p>
+                  </div>
                 </div>
               )}
             </div>

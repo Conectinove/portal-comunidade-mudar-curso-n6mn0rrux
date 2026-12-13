@@ -37,6 +37,20 @@ export interface AsaasTestCheckoutResult {
   }
 }
 
+export interface AsaasPixRealResult {
+  success: boolean
+  configured: boolean
+  environment?: string
+  asaas_payment_id?: string
+  amount?: number
+  invoice_url?: string
+  pix_qrcode_image?: string
+  pix_copypaste?: string
+  message?: string
+  error?: string
+  logs?: string[]
+}
+
 export const asaasIntegrationService = {
   /**
    * Consulta o status real da chave Asaas e configurações salvas no Skip Cloud
@@ -119,6 +133,40 @@ export const asaasIntegrationService = {
         success: false,
         configured: false,
         error_code: 'CLIENT_NETWORK_ERROR',
+        message: `Não foi possível contactar o servidor: ${msg}`,
+      }
+    }
+  },
+
+  /**
+   * Teste REAL de pagamento Pix: cria cobrança PERSISTIDA de R$ 1,00 no Asaas
+   * (hook asaas_pix_real.js) e retorna QR Code + link pagável. Nada é excluído.
+   */
+  async testPixReal(): Promise<AsaasPixRealResult> {
+    try {
+      const baseUrl = pb.baseUrl || window.location.origin
+      const response = await fetch(`${baseUrl}/backend/v1/asaas/pix-test`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(pb.authStore.token ? { Authorization: `Bearer ${pb.authStore.token}` } : {}),
+        },
+      })
+
+      const data = (await response.json().catch(() => null)) as AsaasPixRealResult | null
+      if (data) return data
+      return {
+        success: false,
+        configured: false,
+        error: `HTTP_${response.status}`,
+        message: `Falha na requisição ao backend (HTTP ${response.status}).`,
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro de conexão'
+      return {
+        success: false,
+        configured: false,
+        error: 'CLIENT_NETWORK_ERROR',
         message: `Não foi possível contactar o servidor: ${msg}`,
       }
     }
