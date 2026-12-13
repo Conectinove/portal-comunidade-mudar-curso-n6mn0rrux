@@ -74,6 +74,7 @@ import { GestaoTrilhasTab } from '@/components/admin/GestaoTrilhasTab'
 import { GestaoFinanceiroTab } from '@/components/admin/GestaoFinanceiroTab'
 import { FinanceiroPeriodoCursoSection } from '@/components/admin/FinanceiroPeriodoCursoSection'
 import { SalesHistorySection } from '@/components/admin/SalesHistorySection'
+import { CourseMetricsDashboard } from '@/components/admin/CourseMetricsDashboard'
 import { GoogleAdsTrackerSection } from '@/components/admin/GoogleAdsTrackerSection'
 import { FacebookAdsTrackerSection } from '@/components/admin/FacebookAdsTrackerSection'
 import { ReportsAccessControlSection } from '@/components/admin/ReportsAccessControlSection'
@@ -301,6 +302,7 @@ export default function Gestao() {
         'asaas',
         'chat',
         'financeiro',
+        'metricas-cursos',
         'fluxo-caixa',
         'importar-cursos',
         'importar-alunos',
@@ -1619,7 +1621,7 @@ export default function Gestao() {
               value="desempenho-alunos"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
-              <BarChart3 className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              <BarChart3 className="h-4 w-4 text-emerald-500" />
               Desempenho
             </TabsTrigger>
           )}
@@ -1630,6 +1632,15 @@ export default function Gestao() {
             >
               <DollarSign className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
               Financeiro & Carnê
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="metricas-cursos"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <BarChart3 className="h-4 w-4 data-[state=active]:text-white" />
+              Métricas dos Cursos
             </TabsTrigger>
           )}
           {isAdminMaster && (
@@ -2955,6 +2966,12 @@ export default function Gestao() {
         {/* ============================================================== */}
         {/* ABA FLUXO DE CAIXA COMPLETO */}
         {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="metricas-cursos" className="space-y-6">
+            <CourseMetricsDashboard />
+          </TabsContent>
+        )}
+
         {isAdmin && (
           <TabsContent value="fluxo-caixa" className="space-y-6">
             <FluxoCaixaTab />
