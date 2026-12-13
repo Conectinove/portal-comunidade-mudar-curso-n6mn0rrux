@@ -91,6 +91,7 @@ import HistoricoPagamentosAlunoPanel from '@/components/admin/HistoricoPagamento
 import AlunoQuickSearch from '@/components/admin/AlunoQuickSearch'
 import { RenovacoesPanel } from '@/components/admin/RenovacoesPanel'
 import { LembretesParcelasPanel } from '@/components/admin/LembretesParcelasPanel'
+import { NotificacoesAgendadasPanel } from '@/components/admin/NotificacoesAgendadasPanel'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
 import { MudarCourseImporterTab } from '@/components/admin/MudarCourseImporterTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
@@ -3007,6 +3008,7 @@ export default function Gestao() {
           <TabsContent value="renovacoes-lembretes" className="space-y-6">
             <RenovacoesPanel />
             <LembretesParcelasPanel />
+            <NotificacoesAgendadasPanel />
           </TabsContent>
         )}
 

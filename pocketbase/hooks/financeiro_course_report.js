@@ -94,8 +94,22 @@ routerAdd(
       console.warn('[financeiro-report] erro ao ler course_payments: ' + err)
     }
 
+    // Rótulo legível por método bruto (bug corrigido: methodLabel era referenciada
+    // sem definição na resposta anterior — agora é um Map construído aqui dentro)
+    const methodLabelMap = new Map([
+      ['pix', 'pix'],
+      ['cartao', 'cartao'],
+      ['cartão', 'cartao'],
+      ['credit_card', 'cartao'],
+      ['credito', 'cartao'],
+      ['card', 'cartao'],
+      ['boleto', 'boleto'],
+      ['slip', 'boleto'],
+    ])
+
     // Agregação (lookup map construída com new Map — padrão do projeto)
     const byCourse = new Map()
+    const byCategory = new Map()
     let totalRevenue = 0
     let confirmedCount = 0
     let pendingCount = 0
@@ -121,7 +135,7 @@ routerAdd(
       const bucket = bucketFor(p.getString('course') || '_sem_curso')
       if (CONFIRMED.indexOf(status) !== -1) {
         const rawMethod = (p.getString('method') || 'outros').toLowerCase()
-        const method = methodLabel.get(rawMethod) || 'outros'
+        const method = methodLabelMap.get(rawMethod) || 'outros'
         bucket.total += amount
         bucket.count += 1
         bucket.by_method[method] = (bucket.by_method[method] || 0) + amount
@@ -136,23 +150,37 @@ routerAdd(
       }
     }
 
-    // Títulos dos cursos em lote
+    // Títulos dos cursos em lote + agregação de receita por courses.category
+    // (campo texto: 'Geral', 'Marketing', …). Sem curso → bucket 'Geral'.
     const coursesOut = []
     for (const [cid, b] of byCourse) {
       if (cid !== '_sem_curso') {
         try {
           const c = $app.findRecordById('courses', cid)
           b.course_title = c.getString('title') || cid
+          b.category = (c.getString('category') || '').trim() || 'Geral'
         } catch (_) {
           b.course_title = cid
+          b.category = 'Geral'
         }
       } else {
         b.course_title = 'Sem curso vinculado'
+        b.category = 'Geral'
       }
       b.average_ticket = b.count > 0 ? b.total / b.count : 0
       coursesOut.push(b)
+
+      const cat = b.category || 'Geral'
+      if (!byCategory.has(cat)) byCategory.set(cat, { category: cat, total: 0, count: 0 })
+      const catBucket = byCategory.get(cat)
+      catBucket.total += b.total
+      catBucket.count += b.count
     }
     coursesOut.sort((a, b) => b.total - a.total)
+
+    const byCategoryOut = []
+    for (const [, cb] of byCategory) byCategoryOut.push(cb)
+    byCategoryOut.sort((a, b) => b.total - a.total)
 
     return e.json(200, {
       success: true,
@@ -181,6 +209,7 @@ routerAdd(
         course_id: courseId || null,
         method: methodParam,
       },
+      byCategory: byCategoryOut,
       courses: coursesOut,
     })
   },
