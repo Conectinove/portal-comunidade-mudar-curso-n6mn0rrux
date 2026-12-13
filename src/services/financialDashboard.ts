@@ -36,6 +36,12 @@ export interface CourseBreakdown {
   count: number
 }
 
+export interface CategoryBreakdown {
+  category: string
+  total: number
+  count: number
+}
+
 export interface FinancialTotals {
   total_revenue: number
   month_revenue: number
@@ -50,6 +56,7 @@ export interface FinancialDashboardData {
   monthly: MonthlyRevenue[]
   byMethod: MethodBreakdown[]
   byCourse: CourseBreakdown[]
+  byCategory: CategoryBreakdown[]
   totals: FinancialTotals
 }
 
@@ -186,15 +193,18 @@ export async function fetchFinancialDashboard(months = 12): Promise<FinancialDas
     }
   }
 
-  // Resolve títulos de curso em lote (cache simples)
+  // Resolve títulos + categoria de curso em lote (cache simples)
   const courseIds = Array.from(courseMap.keys())
   const titleCache = new Map<string, string>()
+  const categoryCache = new Map<string, string>()
   for (const cid of courseIds) {
     try {
-      const rec = await pb.collection('courses').getOne(cid, { fields: 'id,title' })
+      const rec = await pb.collection('courses').getOne(cid, { fields: 'id,title,category' })
       titleCache.set(cid, (rec as { title?: string }).title || cid)
+      categoryCache.set(cid, (rec as { category?: string }).category || '')
     } catch (_) {
       titleCache.set(cid, cid)
+      categoryCache.set(cid, '')
     }
   }
   const byCourse = Array.from(courseMap.values())
@@ -202,11 +212,26 @@ export async function fetchFinancialDashboard(months = 12): Promise<FinancialDas
     .sort((a, b) => b.total - a.total)
     .slice(0, 8)
 
+  // Receita por categoria do curso (courses.category — texto livre)
+  const categoryMap = new Map<string, CategoryBreakdown>()
+  for (const c of courseMap.values()) {
+    const raw = (categoryCache.get(c.course_id) || '').trim()
+    const cat = raw || 'Sem categoria'
+    if (!categoryMap.has(cat)) {
+      categoryMap.set(cat, { category: cat, total: 0, count: 0 })
+    }
+    const catBucket = categoryMap.get(cat)!
+    catBucket.total += c.total
+    catBucket.count += c.count
+  }
+  const byCategory = Array.from(categoryMap.values()).sort((a, b) => b.total - a.total)
+
   return {
     payments: inWindow,
     monthly: monthKeys.map((k) => monthlyMap.get(k)!),
     byMethod: Array.from(methodMap.values()).sort((a, b) => b.total - a.total),
     byCourse: byCourse,
+    byCategory: byCategory,
     totals: {
       total_revenue: totalRevenue,
       month_revenue: monthRevenue,

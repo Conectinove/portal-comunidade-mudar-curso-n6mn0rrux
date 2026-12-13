@@ -204,6 +204,56 @@ export function FinancialDashboard() {
             </CardContent>
           </Card>
 
+          {/* Por categoria do curso (courses.category) */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-black">Receita por categoria do curso</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {(data?.byCategory || []).length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Nenhuma categoria com receita no período.
+                </p>
+              ) : (
+                <>
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={data?.byCategory || []}
+                          dataKey="total"
+                          nameKey="category"
+                          innerRadius={55}
+                          outerRadius={95}
+                          paddingAngle={3}
+                          label={(entry: { category?: string }) => entry.category || ''}
+                        >
+                          {(data?.byCategory || []).map((_, i) => (
+                            <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(value, name) => [formatBRL(Number(value)), String(name)]}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(data?.byCategory || []).map((c, i) => (
+                      <Badge key={c.category} variant="outline" className="gap-1.5">
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }}
+                        />
+                        {c.category} · {formatBRL(c.total)} ({c.count})
+                      </Badge>
+                    ))}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
           <div className="grid gap-4 lg:grid-cols-2">
             {/* Por método de pagamento */}
             <Card>

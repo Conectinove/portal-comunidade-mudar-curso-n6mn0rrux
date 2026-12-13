@@ -1,6 +1,8 @@
-// Painel de Histórico de Pagamentos por Aluno — Frente 3 (/gestao > Financeiro)
+// Painel de Histórico de Pagamentos por Aluno — Frente 2 (/gestao > Financeiro)
 // Lê a rota admin GET /backend/v1/financeiro/student-payment-history (busca do
-// servidor por nome/e-mail exato) e lista data/curso/método/status/valor.
+// servidor por nome/e-mail exato) e lista data/curso/método/status/valor/origem.
+// Filtro por período (hoje/7/30/mês atual/personalizado) + exportação CSV das
+// parcelas FILTRADAS (mesmo padrão de CSV do RelatorioFinanceiroCursoPanel).
 import { useEffect, useMemo, useState } from 'react'
 import pb from '@/lib/pocketbase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -107,35 +109,6 @@ export default function HistoricoPagamentosAlunoPanel() {
     }
   }
 
-  const exportCsv = useMemo(
-    () => () => {
-      if (!data || data.payments.length === 0) return
-      const header = ['Data', 'Curso', 'Método', 'Status', 'Parcelas', 'Cupom', 'Valor']
-      const lines = data.payments.map((it) =>
-        [
-          fmtDate(it.date),
-          it.course_title,
-          METHOD_LABELS[it.method] || it.method,
-          STATUS_LABELS[it.status] || it.status,
-          it.installments || 1,
-          it.coupon_code || '',
-          fmtBrl(it.amount),
-        ]
-          .map((cell) => '"' + String(cell).replace(/"/g, '""') + '"')
-          .join(';'),
-      )
-      const csv = '\uFEFF' + [header.join(';'), ...lines].join('\r\n')
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = 'historico-pagamentos-aluno.csv'
-      a.click()
-      URL.revokeObjectURL(url)
-    },
-    [data],
-  )
-
   useEffect(() => {
     return () => {
       setData(null)
@@ -147,7 +120,7 @@ export default function HistoricoPagamentosAlunoPanel() {
 
   const student = data && data.students.length > 0 ? data.students[0] : null
 
-  // ---- Frente 4: filtro por período (hoje/7/30 dias/mês atual/personalizado) ----
+  // ---- Filtro por período (hoje/7/30 dias/mês atual/personalizado) ----
   type PeriodoKey = 'todos' | 'hoje' | '7d' | '30d' | 'mes' | 'custom'
   const [periodo, setPeriodo] = useState<PeriodoKey>('todos')
   const [customDe, setCustomDe] = useState('')
@@ -187,9 +160,10 @@ export default function HistoricoPagamentosAlunoPanel() {
       const t = new Date(p.date).getTime()
       return !Number.isNaN(t) && t >= from && t <= to
     })
-  }, [data, range])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, periodo, customDe, customAte])
 
-  // Totais pago/pendente da LISTA FILTRADA (critério de aceite da frente 4)
+  // Totais pago/pendente da LISTA FILTRADA
   const totals = useMemo(() => {
     const paid = filteredPayments.filter((p) =>
       ['confirmed', 'paid'].includes(String(p.status).toLowerCase()),
@@ -206,6 +180,8 @@ export default function HistoricoPagamentosAlunoPanel() {
     }
   }, [filteredPayments])
 
+  // ---- Exportação CSV das parcelas FILTRADAS (mesmo padrão do relatório por curso:
+  //      BOM UTF-8 + separador ';' + vírgula decimal + aspas com escape) ----
   const PERIODO_LABELS: { key: PeriodoKey; label: string }[] = [
     { key: 'todos', label: 'Todos' },
     { key: 'hoje', label: 'Hoje' },
@@ -214,6 +190,35 @@ export default function HistoricoPagamentosAlunoPanel() {
     { key: 'mes', label: 'Mês atual' },
     { key: 'custom', label: 'Personalizado' },
   ]
+
+  function exportCsv() {
+    if (filteredPayments.length === 0) return
+    const periodLabel = PERIODO_LABELS.find((p) => p.key === periodo)?.label || 'Todos'
+    const customPart =
+      periodo === 'custom' && customDe && customAte ? ` (${customDe} a ${customAte})` : ''
+    const header = 'Data;Curso;Método;Status;Valor (R$);Origem;Aluno'
+    const aluno = ((student?.name || student?.email || '') + '').replace(/"/g, "'")
+    const lines = filteredPayments.map((p) =>
+      [
+        '"' + fmtDate(p.date).replace(/"/g, "'") + '"',
+        '"' + (p.course_title || '').replace(/"/g, "'") + '"',
+        '"' + (METHOD_LABELS[p.method] || p.method || '').replace(/"/g, "'") + '"',
+        '"' + (STATUS_LABELS[p.status] || p.status || '').replace(/"/g, "'") + '"',
+        (Number(p.amount) || 0).toFixed(2).replace('.', ','),
+        '"' + (p.origin || 'normal').replace(/"/g, "'") + '"',
+        '"' + aluno + '"',
+      ].join(';'),
+    )
+    const csv = '\uFEFF' + header + '\n' + lines.join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download =
+      'pagamentos-' + (aluno ? aluno.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'aluno') + '.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <Card>
@@ -255,7 +260,8 @@ export default function HistoricoPagamentosAlunoPanel() {
             type="button"
             variant="outline"
             onClick={exportCsv}
-            disabled={!data || data.payments.length === 0}
+            disabled={filteredPayments.length === 0}
+            aria-label="Exportar CSV das parcelas listadas"
           >
             <FileDown className="h-4 w-4" aria-hidden="true" />
             CSV
@@ -307,7 +313,7 @@ export default function HistoricoPagamentosAlunoPanel() {
                 </div>
               </div>
             )}
-            {/* ---- Frente 4: seletor de período + datas personalizadas ---- */}
+            {/* ---- Seletor de período + datas personalizadas ---- */}
             <div className="space-y-2">
               <div
                 className="flex flex-wrap items-center gap-1.5"
@@ -387,6 +393,9 @@ export default function HistoricoPagamentosAlunoPanel() {
                       <th scope="col" className="p-2 font-medium">
                         Status
                       </th>
+                      <th scope="col" className="p-2 font-medium">
+                        Origem
+                      </th>
                       <th scope="col" className="p-2 text-right font-medium">
                         Valor
                       </th>
@@ -402,6 +411,9 @@ export default function HistoricoPagamentosAlunoPanel() {
                           <Badge variant="outline" className={STATUS_STYLES[it.status] || ''}>
                             {STATUS_LABELS[it.status] || it.status}
                           </Badge>
+                        </td>
+                        <td className="p-2 text-xs text-muted-foreground">
+                          {it.origin || 'normal'}
                         </td>
                         <td className="p-2 text-right font-medium">{fmtBrl(it.amount)}</td>
                       </tr>
