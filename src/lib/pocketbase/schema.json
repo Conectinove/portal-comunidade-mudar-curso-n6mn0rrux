@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T21:11:49.239Z",
+  "generatedAt": "2026-12-13T21:17:11.977Z",
   "collections": [
     {
       "name": "users",
@@ -14881,6 +14881,12 @@
         },
         {
           "name": "channel_push",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "new_followers",
           "type": "bool",
           "required": false,
           "system": false

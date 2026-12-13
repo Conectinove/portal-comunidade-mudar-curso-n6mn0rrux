@@ -1,5 +1,6 @@
-/// Migração 1775000600 — coleção user_follows (FRENTE 1: seguir membros).
-/// follower = quem segue; following = quem é seguido. created p/ ordenação.
+// Migração 1775000612 — coleção user_follows (FRENTE 1: seguir membros).
+// follower = quem segue; following = quem é seguido. created p/ ordenação.
+// Idempotente: se a coleção já existe, só garante o campo de preferência.
 migrate(
   (app) => {
     let usersCol
@@ -8,6 +9,22 @@ migrate(
     } catch (_) {
       usersCol = null
     }
+    if (!usersCol) return
+
+    // Campo de preferência new_followers em user_notification_prefs (usado pelo hook de notificação)
+    try {
+      const prefsCol = app.findCollectionByNameOrId('user_notification_prefs')
+      if (!prefsCol.fields.getByName('new_followers')) {
+        prefsCol.fields.add(
+          new BoolField({
+            name: 'new_followers',
+          }),
+        )
+        app.save(prefsCol)
+      }
+    } catch (_) {
+      // coleção de preferências não existe ainda: hook faz fallback tolerante
+    }
 
     let followCol
     try {
@@ -15,7 +32,7 @@ migrate(
     } catch (_) {
       followCol = null
     }
-    if (!followCol && usersCol) {
+    if (!followCol) {
       followCol = new Collection({
         name: 'user_follows',
         type: 'base',
@@ -58,6 +75,16 @@ migrate(
       app.delete(followCol)
     } catch (_) {
       // já removida
+    }
+    try {
+      const prefsCol = app.findCollectionByNameOrId('user_notification_prefs')
+      const f = prefsCol.fields.getByName('new_followers')
+      if (f) {
+        prefsCol.fields.remove(f)
+        app.save(prefsCol)
+      }
+    } catch (_) {
+      // nada a remover
     }
   },
 )
