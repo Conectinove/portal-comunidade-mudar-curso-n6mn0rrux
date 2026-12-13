@@ -5,12 +5,19 @@
  * Reutiliza o serviço coursePayments.ts (mesmo padrão do painel de landings).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, GraduationCap, Receipt, RefreshCw, TrendingUp, User } from 'lucide-react'
+import { CalendarDays, GraduationCap, Receipt, RefreshCw, TrendingUp, User, X } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { CARD_BASE } from '@/lib/designTokens'
@@ -79,6 +86,7 @@ export function SalesHistorySection() {
   const [startDate, setStartDate] = useState(daysAgoIso(30))
   const [endDate, setEndDate] = useState(todayIso())
   const [search, setSearch] = useState('')
+  const [courseFilter, setCourseFilter] = useState<string>('all')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -101,6 +109,17 @@ export function SalesHistorySection() {
     void load()
   }, [load])
 
+  // Cursos que têm pelo menos um pagamento no histórico (base do filtro por curso)
+  const courseOptions = useMemo(() => {
+    const byId = new Map<string, { id: string; title: string }>()
+    for (const p of payments) {
+      const id = p.expand?.course?.id || p.course
+      if (!id || byId.has(id)) continue
+      byId.set(id, { id, title: p.expand?.course?.title || 'Curso removido' })
+    }
+    return Array.from(byId.values()).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'))
+  }, [payments])
+
   const filtered = useMemo(() => {
     // Relatório por período: data início/fim inclusivos (fim = 23:59:59 do dia)
     const startMs =
@@ -111,6 +130,10 @@ export function SalesHistorySection() {
 
     return payments
       .filter((p) => {
+        // Filtro por curso: compara pelo id do curso (expand ou campo cru)
+        if (courseFilter !== 'all' && (p.expand?.course?.id || p.course) !== courseFilter) {
+          return false
+        }
         if (startMs !== null || endMs !== null) {
           const d = new Date(paymentDate(p)).getTime()
           if (Number.isNaN(d)) return false
@@ -128,7 +151,7 @@ export function SalesHistorySection() {
         return true
       })
       .sort((a, b) => new Date(paymentDate(b)).getTime() - new Date(paymentDate(a)).getTime())
-  }, [payments, range, startDate, endDate, search])
+  }, [payments, range, startDate, endDate, search, courseFilter])
 
   // Totais do relatório: valor total, nº de vendas (pagas) e ticket médio
   const stats = useMemo(() => {
@@ -199,6 +222,37 @@ export function SalesHistorySection() {
           >
             Período
           </Button>
+          <Select value={courseFilter} onValueChange={setCourseFilter}>
+            <SelectTrigger
+              aria-label="Filtrar vendas por curso"
+              className="h-8 w-full rounded-full text-xs font-bold sm:w-56"
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <GraduationCap className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <SelectValue placeholder="Todos os cursos" />
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os cursos</SelectItem>
+              {courseOptions.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {courseFilter !== 'all' && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCourseFilter('all')}
+              className="h-8 rounded-full px-2 text-xs font-bold text-muted-foreground"
+              aria-label="Limpar filtro de curso"
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
           {range === 'period' && (
             <div className="flex flex-wrap items-center gap-2 rounded-full border bg-background/60 px-3 py-1">
               <Label
@@ -242,7 +296,7 @@ export function SalesHistorySection() {
       <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border bg-emerald-500/5 p-3">
           <dt className="text-[10px] font-black uppercase tracking-wide text-muted-foreground">
-            Valor total (pagos)
+            {courseFilter !== 'all' ? 'Valor total do curso (pagos)' : 'Valor total (pagos)'}
           </dt>
           <dd className="text-xl font-black text-emerald-600 dark:text-emerald-400">
             {formatBrl(stats.totalValue)}

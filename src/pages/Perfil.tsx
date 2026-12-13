@@ -51,6 +51,7 @@ import { ConnectorsSection } from '@/components/profile/ConnectorsSection'
 import { StudentCoursesProgressSection } from '@/components/community/StudentCoursesProgressSection'
 import { StudentCertificatesSection } from '@/components/community/StudentCertificatesSection'
 import { PlanSubscriptionCard } from '@/components/profile/PlanSubscriptionCard'
+import { PaymentHistorySection } from '@/components/profile/PaymentHistorySection'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 
@@ -467,6 +468,9 @@ export default function Perfil() {
 
       {/* Meu Plano — assinatura mensal + cursos inclusos (Frente 2) */}
       {activeTab === 'perfil' && <PlanSubscriptionCard />}
+
+      {/* Histórico de pagamentos do próprio aluno (course_payments, dono-only) */}
+      {activeTab === 'perfil' && <PaymentHistorySection />}
 
       {/* Segundo Cérebro — itens salvos no MagicAuthor (localStorage) */}
       {activeTab === 'perfil' && <SecondBrainSection />}
