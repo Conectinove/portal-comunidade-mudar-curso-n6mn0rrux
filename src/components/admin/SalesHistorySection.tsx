@@ -10,19 +10,19 @@ import { CalendarDays, GraduationCap, Receipt, RefreshCw, TrendingUp, User } fro
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { EmptyState, SkeletonCardRows } from '@/components/design/PortalPrimitives'
 import { CARD_BASE } from '@/lib/designTokens'
 import { cn } from '@/lib/utils'
 import { listAllCoursePayments, type CoursePaymentRecord } from '@/services/coursePayments'
 
-type RangeFilter = 'all' | '7d' | '30d' | '90d'
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10)
+}
 
-const RANGE_LABELS: Record<RangeFilter, string> = {
-  all: 'Tudo',
-  '7d': '7 dias',
-  '30d': '30 dias',
-  '90d': '90 dias',
+function daysAgoIso(days: number): string {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 }
 
 const METHOD_LABELS: Record<string, string> = {
@@ -75,7 +75,9 @@ export function SalesHistorySection() {
   const { toast } = useToast()
   const [payments, setPayments] = useState<CoursePaymentRecord[]>([])
   const [loading, setLoading] = useState(true)
-  const [range, setRange] = useState<RangeFilter>('all')
+  const [range, setRange] = useState<'all' | 'period'>('all')
+  const [startDate, setStartDate] = useState(daysAgoIso(30))
+  const [endDate, setEndDate] = useState(todayIso())
   const [search, setSearch] = useState('')
 
   const load = useCallback(async () => {
@@ -100,16 +102,20 @@ export function SalesHistorySection() {
   }, [load])
 
   const filtered = useMemo(() => {
-    const now = Date.now()
-    const daysMap: Record<Exclude<RangeFilter, 'all'>, number> = { '7d': 7, '30d': 30, '90d': 90 }
-    const cutoff = range === 'all' ? null : now - daysMap[range] * 24 * 60 * 60 * 1000
+    // Relatório por período: data início/fim inclusivos (fim = 23:59:59 do dia)
+    const startMs =
+      range === 'period' && startDate ? new Date(`${startDate}T00:00:00`).getTime() : null
+    const endMs =
+      range === 'period' && endDate ? new Date(`${endDate}T23:59:59.999`).getTime() : null
     const term = search.trim().toLowerCase()
 
     return payments
       .filter((p) => {
-        if (cutoff) {
+        if (startMs !== null || endMs !== null) {
           const d = new Date(paymentDate(p)).getTime()
-          if (Number.isNaN(d) || d < cutoff) return false
+          if (Number.isNaN(d)) return false
+          if (startMs !== null && d < startMs) return false
+          if (endMs !== null && d > endMs) return false
         }
         if (term) {
           const aluno = (p.expand?.user?.name || p.expand?.user?.email || '').toLowerCase()
@@ -122,12 +128,18 @@ export function SalesHistorySection() {
         return true
       })
       .sort((a, b) => new Date(paymentDate(b)).getTime() - new Date(paymentDate(a)).getTime())
-  }, [payments, range, search])
+  }, [payments, range, startDate, endDate, search])
 
-  const total = useMemo(
-    () => filtered.reduce((sum, p) => sum + (Number(p.amount) || 0), 0),
-    [filtered],
-  )
+  // Totais do relatório: valor total, nº de vendas (pagas) e ticket médio
+  const stats = useMemo(() => {
+    const confirmed = filtered.filter((p) => p.status === 'confirmed')
+    const totalValue = confirmed.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+    return {
+      totalValue,
+      salesCount: confirmed.length,
+      ticket: confirmed.length > 0 ? totalValue / confirmed.length : 0,
+    }
+  }, [filtered])
 
   return (
     <section className={cn(CARD_BASE, 'p-5')} aria-labelledby="sales-history-title">
@@ -165,27 +177,57 @@ export function SalesHistorySection() {
           <TrendingUp className="h-4 w-4 text-emerald-600" aria-hidden="true" />
           <span className="text-xs font-bold text-muted-foreground">Total recebido:</span>
           <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {formatBrl(total)}
-          </span>
-          <span className="text-xs font-bold text-muted-foreground">
-            ({filtered.length} {filtered.length === 1 ? 'registro' : 'registros'} ·{' '}
-            {filtered.filter((p) => p.status === 'confirmed').length} pago
-            {filtered.filter((p) => p.status === 'confirmed').length === 1 ? '' : 's'})
+            {formatBrl(stats.totalValue)}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {(Object.keys(RANGE_LABELS) as RangeFilter[]).map((r) => (
-            <Button
-              key={r}
-              type="button"
-              variant={range === r ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setRange(r)}
-              className="h-8 rounded-full text-xs font-bold"
-            >
-              {RANGE_LABELS[r]}
-            </Button>
-          ))}
+          <Button
+            type="button"
+            variant={range === 'all' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setRange('all')}
+            className="h-8 rounded-full text-xs font-bold"
+          >
+            Tudo
+          </Button>
+          <Button
+            type="button"
+            variant={range === 'period' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setRange('period')}
+            className="h-8 rounded-full text-xs font-bold"
+          >
+            Período
+          </Button>
+          {range === 'period' && (
+            <div className="flex flex-wrap items-center gap-2 rounded-full border bg-background/60 px-3 py-1">
+              <Label
+                htmlFor="vendas-inicio"
+                className="text-[10px] font-black text-muted-foreground"
+              >
+                Início
+              </Label>
+              <Input
+                id="vendas-inicio"
+                type="date"
+                value={startDate}
+                max={endDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-7 w-[128px] rounded-full border-0 bg-transparent px-1 text-xs"
+              />
+              <Label htmlFor="vendas-fim" className="text-[10px] font-black text-muted-foreground">
+                Fim
+              </Label>
+              <Input
+                id="vendas-fim"
+                type="date"
+                value={endDate}
+                min={startDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-7 w-[128px] rounded-full border-0 bg-transparent px-1 text-xs"
+              />
+            </div>
+          )}
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -195,6 +237,34 @@ export function SalesHistorySection() {
           />
         </div>
       </div>
+
+      {/* Totais do relatório (período ou tudo) */}
+      <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border bg-emerald-500/5 p-3">
+          <dt className="text-[10px] font-black uppercase tracking-wide text-muted-foreground">
+            Valor total (pagos)
+          </dt>
+          <dd className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+            {formatBrl(stats.totalValue)}
+          </dd>
+        </div>
+        <div className="rounded-2xl border bg-violet-500/5 p-3">
+          <dt className="text-[10px] font-black uppercase tracking-wide text-muted-foreground">
+            Nº de vendas
+          </dt>
+          <dd className="text-xl font-black text-violet-600 dark:text-violet-400">
+            {stats.salesCount}
+          </dd>
+        </div>
+        <div className="rounded-2xl border bg-amber-500/5 p-3">
+          <dt className="text-[10px] font-black uppercase tracking-wide text-muted-foreground">
+            Ticket médio
+          </dt>
+          <dd className="text-xl font-black text-amber-600 dark:text-amber-500">
+            {formatBrl(stats.ticket)}
+          </dd>
+        </div>
+      </dl>
 
       {loading ? (
         <div className="mt-4">

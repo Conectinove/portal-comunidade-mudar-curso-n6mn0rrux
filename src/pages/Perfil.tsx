@@ -50,6 +50,7 @@ import { SecondBrainSection } from '@/components/profile/SecondBrainSection'
 import { ConnectorsSection } from '@/components/profile/ConnectorsSection'
 import { StudentCoursesProgressSection } from '@/components/community/StudentCoursesProgressSection'
 import { StudentCertificatesSection } from '@/components/community/StudentCertificatesSection'
+import { PlanSubscriptionCard } from '@/components/profile/PlanSubscriptionCard'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
 
@@ -463,6 +464,9 @@ export default function Perfil() {
           Apps Conectados
         </button>
       </div>
+
+      {/* Meu Plano — assinatura mensal + cursos inclusos (Frente 2) */}
+      {activeTab === 'perfil' && <PlanSubscriptionCard />}
 
       {/* Segundo Cérebro — itens salvos no MagicAuthor (localStorage) */}
       {activeTab === 'perfil' && <SecondBrainSection />}

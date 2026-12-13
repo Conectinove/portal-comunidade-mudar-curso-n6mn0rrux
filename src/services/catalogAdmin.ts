@@ -18,6 +18,7 @@ export interface CatalogCourseRecord {
   active?: boolean
   is_published?: boolean
   is_destaque_home?: boolean
+  included_in_plan?: boolean
   sort_order?: number
   created?: string
   updated?: string
@@ -33,6 +34,7 @@ export interface CatalogCourseInput {
   active?: boolean
   is_published?: boolean
   is_destaque_home?: boolean
+  included_in_plan?: boolean
 }
 
 export class SlugConflictError extends Error {
@@ -112,6 +114,7 @@ export async function createCatalogCourse(input: CatalogCourseInput): Promise<Ca
       active: input.active ?? true,
       is_published: input.is_published ?? true,
       is_destaque_home: input.is_destaque_home ?? false,
+      included_in_plan: input.included_in_plan ?? false,
     },
     { requestKey: null },
   )
@@ -130,6 +133,7 @@ export async function updateCatalogCourse(
   if (input.active !== undefined) payload.active = input.active
   if (input.is_published !== undefined) payload.is_published = input.is_published
   if (input.is_destaque_home !== undefined) payload.is_destaque_home = input.is_destaque_home
+  if (input.included_in_plan !== undefined) payload.included_in_plan = input.included_in_plan
   if (input.slug !== undefined && input.slug.trim()) {
     const desired = slugify(input.slug)
     if (await slugExists(desired, id)) {
@@ -162,6 +166,7 @@ export async function duplicateCatalogCourse(
       active: course.active ?? true,
       is_published: course.is_published ?? true,
       is_destaque_home: course.is_destaque_home ?? false,
+      included_in_plan: course.included_in_plan === true,
       price: typeof course.price === 'number' ? course.price : undefined,
       instructor_name: (course.instructor_name as string) || '',
       course_level: (course.course_level as string) || '',
