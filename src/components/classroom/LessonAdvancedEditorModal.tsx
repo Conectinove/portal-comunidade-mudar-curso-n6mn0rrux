@@ -145,6 +145,10 @@ interface LessonAdvancedEditorModalProps {
   onClose: () => void
   onSaved: (updatedLesson: ClassroomLessonRecord) => void
   initialTab?: AdvancedEditorTab
+  /** Permissão de criação de conteúdo (professor/admin_master): libera MagicAuthor e IA em todas as abas */
+  canCreateContent?: boolean
+  courseTitle?: string
+  courseSlug?: string
 }
 
 export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps> = ({
@@ -154,6 +158,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   onClose,
   onSaved,
   initialTab = 'incorporar',
+  canCreateContent,
+  courseTitle,
+  courseSlug,
 }) => {
   const [activeTab, setActiveTab] = useState<AdvancedEditorTab>(initialTab)
   const [isDirty, setIsDirty] = useState(false)
@@ -183,6 +190,12 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
   const { user } = useAuth()
   // Gate efetivo: Admin Master (inclui 'admin' legado e master hardcoded por email)
   const isAdminMaster = isMasterAdmin(user)
+  // Gate canônico da edição avançada com IA: canCreateContent (professor OU admin),
+  // NÃO isAdminMaster — MagicAuthor e IA Master ficam disponíveis em todas as abas.
+  const canUseAdvancedEditor = canCreateContent ?? isAdminMaster
+  const effectiveCourseTitle = courseTitle || lessonCourse?.title || undefined
+  const effectiveCourseSlug =
+    courseSlug || lessonCourse?.slug || (lesson as any)?.course_slug || undefined
 
   // Modais de Galeria, Prévia Aluno e Salvar como Modelo
   const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false)
@@ -1838,8 +1851,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                 <span className="hidden sm:inline">Configuração do Laboratório</span>
               </Button>
 
-              {/* Botão Assistente IA Master (Admin Master) */}
-              {isAdminMaster && (
+              {/* Botão Assistente IA Master (disponível para quem pode criar conteúdo) */}
+              {canUseAdvancedEditor && (
                 <Button
                   type="button"
                   size="sm"
@@ -3633,8 +3646,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
                 </div>
               </div>
 
-              {/* Bloco de Destaque IA Master com Preview Editável */}
-              {isAdminMaster && (
+              {/* Bloco de Destaque IA Master com Preview Editável (canCreateContent) */}
+              {canUseAdvancedEditor && (
                 <div className="border-2 border-fuchsia-300 bg-gradient-to-r from-fuchsia-500/10 via-purple-500/10 to-violet-500/10 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-fuchsia-600 to-violet-600 text-white flex items-center justify-center font-bold shadow-md shadow-fuchsia-500/25 shrink-0">
@@ -5563,8 +5576,8 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         }}
       />
 
-      {/* Modal IA Master Assistant com Preview Editável */}
-      {isAdminMaster && (
+      {/* Modal IA Master Assistant com Preview Editável (gate canCreateContent) */}
+      {canUseAdvancedEditor && (
         <IaMasterAssistantModal
           open={iaMasterModalOpen}
           onOpenChange={setIaMasterModalOpen}
@@ -5601,7 +5614,9 @@ export const LessonAdvancedEditorModal: React.FC<LessonAdvancedEditorModalProps>
         onClose={() => setMagicAuthorOpen(false)}
         modules={editorModulesList}
         lessons={allLessons.length > 0 ? allLessons : [lesson]}
-        courseSlug={lessonCourse?.slug || (lesson as any).course_slug || undefined}
+        courseSlug={effectiveCourseSlug}
+        courseTitle={effectiveCourseTitle}
+        canCreateContent={canUseAdvancedEditor}
         targetLesson={lesson}
         onSave={(payload) => {
           // Atualiza os campos locais do Editor Avançado instantaneamente
