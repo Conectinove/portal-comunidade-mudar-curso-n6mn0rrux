@@ -33,6 +33,9 @@ import {
   type MobileNavStyle,
 } from '@/services/portalConfigService'
 import { MobileNavStyleThumb } from '@/components/navigation/MobileNav'
+import { Moon, Sun } from 'lucide-react'
+import { THEME_MODE_OPTIONS, type ThemeMode } from '@/contexts/ThemeContext'
+import { applyPortalThemeMode } from '@/lib/portalDarkMode'
 import { PortalLogoGalleryPanel } from '@/components/admin/PortalLogoGalleryPanel'
 import { GoogleAdsSettingsCard } from '@/components/admin/GoogleAdsSettingsCard'
 import { GoogleAnalyticsSettingsCard } from '@/components/admin/GoogleAnalyticsSettingsCard'
@@ -428,6 +431,40 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
       toast({
         title: 'Erro ao aplicar',
         description: err?.message || 'Falha ao gravar.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Modo claro/escuro: aplica imediatamente no <html> e persiste em appearance.themeMode
+  const handleThemeModeChange = async (mode: ThemeMode) => {
+    setConfig((prev) => ({
+      ...prev,
+      appearance: { ...prev.appearance, themeMode: mode },
+    }))
+    applyPortalThemeMode(mode)
+    setSaving(true)
+    try {
+      await savePortalConfig({
+        ...config,
+        appearance: { ...config.appearance, themeMode: mode },
+        printed_materials: { ...materialData },
+      })
+      toast({
+        title: 'Modo de tema aplicado!',
+        description:
+          mode === 'dark'
+            ? 'Portal em modo escuro para todos os usuários.'
+            : mode === 'light'
+              ? 'Portal em modo claro para todos os usuários.'
+              : 'Portal segue a preferência clara/escura do sistema de cada usuário.',
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Prévia aplicada — falha ao gravar',
+        description: err?.message || 'O modo está ativo neste navegador, mas não foi gravado.',
         variant: 'destructive',
       })
     } finally {
@@ -1077,6 +1114,58 @@ export const EdicaoAvancadaPortalModal: React.FC<EdicaoAvancadaPortalModalProps>
                         <div className="text-[10px] text-muted-foreground line-clamp-2 mt-0.5">
                           {t.description}
                         </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-xl border p-4 bg-muted/20 space-y-3">
+                <div>
+                  <h4 className="text-sm font-semibold flex items-center gap-2">
+                    <Moon className="w-4 h-4 text-indigo-600" />
+                    Modo Claro / Escuro do Portal
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Escolha como o portal alterna entre tema claro e escuro. O tema do usuário
+                    (preferência individual) continua respeitado quando o modo é "Sistema".
+                  </p>
+                </div>
+                <div
+                  className="grid grid-cols-3 gap-2.5"
+                  role="group"
+                  aria-label="Modo de tema do portal"
+                >
+                  {THEME_MODE_OPTIONS.map((opt) => {
+                    const currentMode = config.appearance?.themeMode || 'light'
+                    const isSelected = currentMode === opt.mode
+                    const modeDesc =
+                      opt.mode === 'dark'
+                        ? 'Portal inteiro em tema escuro.'
+                        : opt.mode === 'light'
+                          ? 'Portal inteiro em tema claro.'
+                          : 'Segue o claro/escuro do aparelho de cada usuário.'
+                    return (
+                      <button
+                        key={opt.mode}
+                        type="button"
+                        onClick={() => void handleThemeModeChange(opt.mode)}
+                        aria-pressed={isSelected}
+                        className={`text-left p-2.5 rounded-xl border transition-all ${
+                          isSelected
+                            ? 'border-indigo-600 bg-indigo-500/10 ring-1 ring-indigo-600'
+                            : 'hover:bg-muted/60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          {opt.mode === 'dark' ? (
+                            <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          <div className="text-xs font-bold">{opt.label}</div>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">{modeDesc}</div>
                       </button>
                     )
                   })}

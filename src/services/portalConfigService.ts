@@ -211,6 +211,7 @@ export interface PortalGlobalConfig {
     accentColor: string // Ex: #6B03ED
     colorTheme: ColorThemeKey
     defaultThemeMode: 'light' | 'dark' | 'system'
+    themeMode?: 'light' | 'dark' | 'system' // Modo de tema global do portal (modo escuro) — 0.0.1126
     heroStyle: 'padrao' | 'gradiente' | 'minimalista'
     basePalette?: ColorThemeKey | null // Paleta Visual Base escolhida (fonte da verdade; null = customizada)
   }
@@ -733,6 +734,11 @@ export function applyPortalConfigToDom(config: PortalGlobalConfig) {
       document.head.appendChild(link)
     }
   }
+
+  // Modo de tema global do portal (claro/escuro/sistema) — conecta ao ThemeContext existente
+  import('@/lib/portalDarkMode')
+    .then((m) => m.applyPortalThemeMode(config.appearance?.themeMode || 'light'))
+    .catch(() => {})
 
   // Injeção dinâmica do Google Analytics 4 (GA4)
   const gaId = config.analytics?.ga_measurement_id

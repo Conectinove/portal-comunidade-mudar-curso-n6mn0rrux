@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { PORTAL_THEME_MODE_EVENT } from '@/lib/portalDarkMode'
 import {
   COLOR_THEMES,
   applyColorTheme,
@@ -135,6 +136,21 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     applyColorTheme(accentColor)
   }, [accentColor])
+
+  // Sincroniza com o modo global do portal (Edição Avançada → Aparência →
+  // Modo Claro/Escuro): o evento dispara com o modo já gravado no localStorage
+  // (portalDarkMode.applyPortalThemeMode) e o provider adota esse modo.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ mode?: ThemeMode }>).detail
+      const mode = detail?.mode
+      if (mode === 'light' || mode === 'dark' || mode === 'system') {
+        setThemeModeState(mode)
+      }
+    }
+    window.addEventListener(PORTAL_THEME_MODE_EVENT, handler)
+    return () => window.removeEventListener(PORTAL_THEME_MODE_EVENT, handler)
+  }, [])
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setThemeModeState(mode)

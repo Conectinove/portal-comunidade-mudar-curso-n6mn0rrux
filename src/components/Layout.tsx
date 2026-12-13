@@ -272,6 +272,15 @@ export default function Layout() {
   // Navegação mobile avançada: cor de destaque salva na aba Aparência
   const mobileAccentColor = portalGlobalConfig?.appearance?.accentColor || undefined
 
+  // Modo claro/escuro do portal: sincroniza o ThemeContext com a config global
+  // (aplica a classe .dark no <html> a todos os usuários ao salvar)
+  useEffect(() => {
+    if (!portalGlobalConfig) return
+    import('@/lib/portalDarkMode')
+      .then((m) => m.syncPortalThemeMode(portalGlobalConfig))
+      .catch(() => {})
+  }, [portalGlobalConfig])
+
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [fabOpen, setFabOpen] = useState(false)

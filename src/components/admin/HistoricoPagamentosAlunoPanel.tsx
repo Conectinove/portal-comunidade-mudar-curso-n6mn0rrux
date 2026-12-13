@@ -147,6 +147,23 @@ export default function HistoricoPagamentosAlunoPanel() {
 
   const student = data && data.students.length > 0 ? data.students[0] : null
 
+  // Totais pago/pendente da lista carregada (critério de aceite da frente)
+  const totals = useMemo(() => {
+    const paid = (data?.payments || []).filter((p) =>
+      ['confirmed', 'paid'].includes(String(p.status).toLowerCase()),
+    )
+    const pending = (data?.payments || []).filter((p) =>
+      ['pending'].includes(String(p.status).toLowerCase()),
+    )
+    const sum = (list: PaymentItem[]) => list.reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
+    return {
+      paidCount: paid.length,
+      paidTotal: sum(paid),
+      pendingCount: pending.length,
+      pendingTotal: sum(pending),
+    }
+  }, [data])
+
   return (
     <Card>
       <CardHeader>
@@ -220,6 +237,26 @@ export default function HistoricoPagamentosAlunoPanel() {
             {data.payments.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhum pagamento encontrado.</p>
             ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="rounded-lg border bg-emerald-50 dark:bg-emerald-900/20 p-3">
+                  <p className="text-xs text-muted-foreground">
+                    Total pago ({totals.paidCount} pagamento(s))
+                  </p>
+                  <p className="text-lg font-semibold text-emerald-700 dark:text-emerald-300">
+                    {fmtBrl(totals.paidTotal)}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-amber-50 dark:bg-amber-900/20 p-3">
+                  <p className="text-xs text-muted-foreground">
+                    Total pendente ({totals.pendingCount} pagamento(s))
+                  </p>
+                  <p className="text-lg font-semibold text-amber-700 dark:text-amber-300">
+                    {fmtBrl(totals.pendingTotal)}
+                  </p>
+                </div>
+              </div>
+            )}
+            {data.payments.length > 0 && (
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-sm">
                   <caption className="sr-only">Pagamentos do aluno</caption>
