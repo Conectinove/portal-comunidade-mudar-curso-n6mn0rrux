@@ -1866,54 +1866,76 @@ export function LessonPlayerModal({
                     onClick={async () => {
                       if (!lesson) return
                       try {
-                        await pb
-                          .collection('classroom_lesson_progress')
-                          .create({
-                            user: user?.id,
-                            lesson: lesson.id,
-                            status: 'concluida',
+                        // Passa pela rota do servidor: XP + notificação + emissão
+                        // automática de certificado ao concluir 100% do curso
+                        // (idempotente; certificate_delivery=manual não emite aqui).
+                        const res = await pb
+                          .send('/backend/v1/classroom/progress', {
+                            method: 'POST',
+                            body: { lesson_id: lesson.id, status: 'concluida' },
                           })
                           .catch(async () => {
-                            const existing = await pb
+                            // Fallback: grava direto (sem XP/certificado) se a rota falhar
+                            await pb
                               .collection('classroom_lesson_progress')
-                              .getFirstListItem(`user = "${user?.id}" && lesson = "${lesson.id}"`, {
-                                requestKey: null,
-                              })
-                              .catch(() => null)
-                            if (existing) {
-                              await pb.collection('classroom_lesson_progress').update(existing.id, {
+                              .create({
+                                user: user?.id,
+                                lesson: lesson.id,
                                 status: 'concluida',
                               })
-                            }
-                          })
+                              .catch(async () => {
+                                const existing = await pb
+                                  .collection('classroom_lesson_progress')
+                                  .getFirstListItem(
+                                    `user = "${user?.id}" && lesson = "${lesson.id}"`,
+                                    {
+                                      requestKey: null,
+                                    },
+                                  )
+                                  .catch(() => null)
+                                if (existing) {
+                                  await pb
+                                    .collection('classroom_lesson_progress')
+                                    .update(existing.id, {
+                                      status: 'concluida',
+                                    })
+                                }
+                              })
 
-                        // Também garante sincronismo na tabela legada lesson_progress para relatórios de progresso
-                        if (user?.id) {
-                          await pb
-                            .collection('lesson_progress')
-                            .create({
-                              user: user.id,
-                              lesson: lesson.id,
-                              status: 'concluida',
-                            })
-                            .catch(async () => {
-                              const ex = await pb
+                            // Também garante sincronismo na tabela legada lesson_progress
+                            if (user?.id) {
+                              await pb
                                 .collection('lesson_progress')
-                                .getFirstListItem(
-                                  `user = "${user.id}" && lesson = "${lesson.id}"`,
-                                  {
-                                    requestKey: null,
-                                  },
-                                )
-                                .catch(() => null)
-                              if (ex) {
-                                await pb
-                                  .collection('lesson_progress')
-                                  .update(ex.id, { status: 'concluida' })
-                                  .catch(() => {})
-                              }
-                            })
-                        }
+                                .create({
+                                  user: user.id,
+                                  lesson: lesson.id,
+                                  status: 'concluida',
+                                })
+                                .catch(async () => {
+                                  const ex = await pb
+                                    .collection('lesson_progress')
+                                    .getFirstListItem(
+                                      `user = "${user.id}" && lesson = "${lesson.id}"`,
+                                      {
+                                        requestKey: null,
+                                      },
+                                    )
+                                    .catch(() => null)
+                                  if (ex) {
+                                    await pb
+                                      .collection('lesson_progress')
+                                      .update(ex.id, { status: 'concluida' })
+                                      .catch(() => {})
+                                  }
+                                })
+                            }
+                            return null
+                          })
+                        const certIssued =
+                          res &&
+                          typeof res === 'object' &&
+                          'certificate_issued' in res &&
+                          Boolean((res as { certificate_issued?: unknown }).certificate_issued)
 
                         await trackEngagementEvent({
                           eventType: 'lesson_completed',
@@ -1926,9 +1948,15 @@ export function LessonPlayerModal({
                           },
                         })
                         setIsLessonCompleted(true)
-                        toast.success(
-                          'Aula concluída com sucesso! Você já pode emitir seu certificado.',
-                        )
+                        if (certIssued) {
+                          toast.success(
+                            'Aula concluída — curso 100% finalizado! Seu certificado foi emitido e enviado por e-mail.',
+                          )
+                        } else {
+                          toast.success(
+                            'Aula concluída com sucesso! Você já pode emitir seu certificado.',
+                          )
+                        }
                         if (onProgressUpdated) onProgressUpdated()
                       } catch (cErr) {
                         console.warn('Erro ao concluir aula:', cErr)

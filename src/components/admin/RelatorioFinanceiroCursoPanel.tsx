@@ -2,7 +2,7 @@
 // Consome a rota admin real /backend/v1/financeiro/course-report (hook financeiro_course_report.js):
 // receita por curso na janela, por método (pix/cartão/boleto), ticket médio e export CSV.
 import { useCallback, useEffect, useState } from 'react'
-import { BarChart3, Download, Loader2, RefreshCw } from 'lucide-react'
+import { BarChart3, Download, FileText, Loader2, RefreshCw } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -16,6 +16,7 @@ import {
   type CourseReportData,
   type ReportPeriod,
 } from '@/services/financeiroCursoReport'
+import { exportFinancialReportPdf } from '@/lib/pdfReport'
 
 const PERIODS: { value: ReportPeriod; label: string }[] = [
   { value: 'day', label: 'Hoje' },
@@ -168,6 +169,14 @@ export function RelatorioFinanceiroCursoPanel() {
           </Button>
           <Button size="sm" onClick={handleExportCsv} disabled={!data || data.courses.length === 0}>
             <Download className="mr-1 h-4 w-4" /> CSV
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => data && exportFinancialReportPdf(data)}
+            disabled={!data}
+          >
+            <FileText className="mr-1 h-4 w-4" /> Exportar PDF
           </Button>
         </div>
       </CardHeader>

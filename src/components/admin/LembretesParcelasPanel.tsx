@@ -3,7 +3,7 @@
 //   GET  /backend/v1/financeiro/installments-due?window_days=N
 //   POST /backend/v1/financeiro/send-installment-reminders  (body: window_days)
 import { useCallback, useEffect, useState } from 'react'
-import { Bell, CalendarClock, MessageCircle, Send, AlertTriangle } from 'lucide-react'
+import { Bell, CalendarClock, MessageCircle, Send, AlertTriangle, Clock3 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -30,6 +30,23 @@ export function LembretesParcelasPanel() {
   const [sending, setSending] = useState(false)
   const [whatsappOk, setWhatsappOk] = useState<boolean | null>(null)
   const [whatsappDetail, setWhatsappDetail] = useState<string>('')
+  const [autoInfo, setAutoInfo] = useState<{ last_run: { at: string } | null } | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    pb.send('/backend/v1/financeiro/reminders-status', { method: 'GET' })
+      .then((res) => {
+        if (!alive) return
+        const d = res as { active?: boolean; last_run?: { at: string } | null }
+        if (d.active) setAutoInfo({ last_run: d.last_run || null })
+      })
+      .catch(() => {
+        /* silencioso — a rota manual continua funcionando sem o status */
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -110,6 +127,15 @@ export function LembretesParcelasPanel() {
           <CardTitle className="text-base font-black">
             Lembretes de parcelas por E-mail e WhatsApp
           </CardTitle>
+          {autoInfo && (
+            <Badge variant="secondary" className="gap-1 font-normal">
+              <Clock3 className="h-3 w-3" aria-hidden="true" />
+              Automático: diário · último envio{' '}
+              {autoInfo.last_run?.at
+                ? new Date(autoInfo.last_run.at).toLocaleString('pt-BR')
+                : 'ainda não ocorreu'}
+            </Badge>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <select

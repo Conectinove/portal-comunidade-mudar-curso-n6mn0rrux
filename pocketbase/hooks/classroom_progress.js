@@ -153,6 +153,16 @@ routerAdd(
                   0,
                 )
 
+                if (existingCert.length === 0 && deliveryMode === 'manual') {
+                  console.log(
+                    '[classroom_progress] Curso em certificate_delivery=manual — emissão automática pulada para ' +
+                      userId +
+                      '/' +
+                      courseId +
+                      ' (admin emite via /backend/v1/certificates/send).',
+                  )
+                }
+
                 if (existingCert.length === 0 && deliveryMode !== 'manual') {
                   // Obter dados do curso e usuário
                   let courseTitle = 'Curso Oficial'
