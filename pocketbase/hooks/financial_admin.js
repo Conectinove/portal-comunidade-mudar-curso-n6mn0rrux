@@ -1,0 +1,827 @@
+// Hook financeiro — Frentes 2 e 3 (Portal Comunidade MudarCurso)
+//
+// Rotas admin (exigem login + role admin/admin_master):
+//   GET  /backend/v1/financeiro/renewals-preview
+//   POST /backend/v1/financeiro/renew-enrollment
+//   GET  /backend/v1/financeiro/installments-due
+//   POST /backend/v1/financeiro/send-installment-reminders
+// Cron diário 07:00: financeiro_lembretes_diario (silencioso sem whatsapp_config).
+//
+// Convenções do projeto (JSVM v0.23+): toda a lógica DENTRO de cada callback
+// (declarações de topo não são visíveis nos callbacks); filtros/sort/limit
+// literais no findRecordsByFilter; sem e.requestInfo().pathParams; $os.getenv
+// para segredos. WhatsApp só envia com whatsapp_config (owner_number +
+// phone_number_id) preenchida; sem config → loga aviso e pula sem quebrar.
+
+routerAdd(
+  'GET',
+  '/backend/v1/financeiro/renewals-preview',
+  (e) => {
+    const ADMIN_ROLES = ['admin', 'admin_master']
+    const role = ((e.auth && e.auth.getString('role')) || '').trim()
+    if (!e.auth || !e.auth.id || ADMIN_ROLES.indexOf(role) === -1) {
+      return e.json(403, { success: false, message: 'Acesso restrito à administração.' })
+    }
+
+    const items = []
+    let active = []
+    try {
+      active = $app.findRecordsByFilter(
+        'enrollments',
+        'payment_status != "cancelada"',
+        '-created',
+        60,
+        0,
+      )
+    } catch (err) {
+      console.warn('[financeiro] erro ao ler enrollments (renováveis): ' + err)
+    }
+
+    for (const enr of active) {
+      const courseId = enr.getString('course') || ''
+      let courseTitle = ''
+      let coursePrice = 0
+      try {
+        const course = $app.findRecordById('courses', courseId)
+        courseTitle = course.getString('title')
+        coursePrice = course.getFloat('price') || 0
+      } catch (_) {}
+
+      // Última cobrança confirmada/pendente desta matrícula (para valor e status)
+      let lastPayment = null
+      try {
+        const pays = $app.findRecordsByFilter(
+          'course_payments',
+          'enrollment = "' + enr.id + '"',
+          '-created',
+          1,
+          0,
+        )
+        if (pays.length > 0) lastPayment = pays[0]
+      } catch (_) {}
+
+      const currentDue = enr.get('due_date')
+      items.push({
+        enrollment_id: enr.id,
+        student_name: enr.getString('student_name') || 'Aluno',
+        course_id: courseId,
+        course_title: courseTitle || 'Curso',
+        amount: lastPayment ? Number(lastPayment.get('amount')) || 0 : coursePrice,
+        due_date: currentDue || null,
+        payment_status: enr.getString('payment_status') || '',
+        last_renewal_at: enr.get('last_renewal_at') || null,
+        renewals_count: Number(enr.get('renewals_count')) || 0,
+        has_pending_renewal: lastPayment ? lastPayment.getString('status') === 'pending' : false,
+      })
+    }
+
+    return e.json(200, { success: true, items: items })
+  },
+  $apis.requireAuth(),
+)
+
+routerAdd(
+  'POST',
+  '/backend/v1/financeiro/renew-enrollment',
+  (e) => {
+    const ADMIN_ROLES = ['admin', 'admin_master']
+    const role = ((e.auth && e.auth.getString('role')) || '').trim()
+    if (!e.auth || !e.auth.id || ADMIN_ROLES.indexOf(role) === -1) {
+      return e.json(403, { success: false, message: 'Acesso restrito à administração.' })
+    }
+
+    const body = e.requestInfo().body || {}
+    const enrollmentId = (body.enrollment_id || '').toString().trim()
+    const months = Math.max(1, Math.min(24, parseInt(body.months || 1, 10) || 1))
+    const methodInput = (body.method || 'pix').toString().toLowerCase()
+    if (!enrollmentId) {
+      return e.json(400, { success: false, message: 'O campo enrollment_id é obrigatório.' })
+    }
+
+    let enrollment = null
+    try {
+      enrollment = $app.findRecordById('enrollments', enrollmentId)
+    } catch (_) {
+      return e.json(404, { success: false, message: 'Matrícula não encontrada.' })
+    }
+
+    const status = (enrollment.getString('payment_status') || '').toLowerCase()
+    if (status === 'cancelada' || status === 'cancelled' || status === 'canceled') {
+      return e.json(400, {
+        success: false,
+        message: 'Matrícula cancelada não pode ser renovada. Reabra-a antes de renovar.',
+      })
+    }
+
+    const courseId = enrollment.getString('course') || ''
+    let course = null
+    try {
+      course = $app.findRecordById('courses', courseId)
+    } catch (_) {
+      course = null
+    }
+    if (!course) {
+      return e.json(404, { success: false, message: 'Curso da matrícula não encontrado.' })
+    }
+
+    const coursePrice = course.getFloat('price') || 0
+    if (coursePrice <= 0) {
+      return e.json(400, {
+        success: false,
+        message: 'Curso sem preço definido — defina o preço do curso antes de renovar.',
+      })
+    }
+
+    const asaasApiKey = ($os.getenv('ASAAS_API_KEY') || '').trim()
+    if (!asaasApiKey || asaasApiKey.length < 10) {
+      return e.json(400, {
+        success: false,
+        message: 'Asaas não configurado no servidor (ASAAS_API_KEY ausente).',
+      })
+    }
+    const asaasEnv = ($os.getenv('ASAAS_ENV') || 'production').trim()
+    const asaasBaseUrl =
+      asaasEnv === 'sandbox' ? 'https://sandbox.asaas.com/api/v3' : 'https://api.asaas.com/v3'
+
+    const studentName = enrollment.getString('student_name') || 'Aluno'
+    const studentEmail = enrollment.getString('student_email') || ''
+    const cleanCpf = (enrollment.getString('student_cpf') || '').replace(/\D/g, '')
+
+    // Localiza (ou cria) o pagante no Asaas
+    let asaasCustomerId = enrollment.getString('asaas_customer_id') || ''
+    if (!asaasCustomerId && studentEmail) {
+      try {
+        const s1 = $http.send({
+          url: asaasBaseUrl + '/customers?email=' + encodeURIComponent(studentEmail),
+          method: 'GET',
+          headers: { access_token: asaasApiKey },
+          timeout: 15,
+        })
+        if (s1.json?.data && s1.json.data.length > 0) asaasCustomerId = s1.json.data[0].id
+      } catch (err) {
+        console.warn('[financeiro] busca de customer por email falhou: ' + err)
+      }
+    }
+    if (!asaasCustomerId && cleanCpf) {
+      try {
+        const s2 = $app ? null : null
+        const s3 = $http.send({
+          url: asaasBaseUrl + '/customers?cpfCnpj=' + encodeURIComponent(cleanCpf),
+          method: 'GET',
+          headers: { access_token: asaasApiKey },
+          timeout: 15,
+        })
+        if (s3.json?.data && s3.json.data.length > 0) asaasCustomerId = s3.json.data[0].id
+      } catch (err) {
+        console.warn('[financeiro] busca de customer por cpf falhou: ' + err)
+      }
+    }
+    if (!asaasCustomerId) {
+      try {
+        const custRes = $http.send({
+          url: asaasBaseUrl + '/customers',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            access_token: asaasApiKey,
+          },
+          body: JSON.stringify({
+            name: studentName,
+            email: studentEmail,
+            cpfCnpj: cleanCpf || undefined,
+            notificationDisabled: false,
+          }),
+          timeout: 20,
+        })
+        if (custRes.statusCode >= 200 && custRes.statusCode < 300) {
+          asaasCustomerId = custRes.json?.id || ''
+        }
+      } catch (err) {
+        console.warn('[financeiro] criação de customer falhou: ' + err)
+      }
+    }
+    if (!asaasCustomerId) {
+      return e.json(502, {
+        success: false,
+        message: 'Não foi possível localizar/criar o pagante no Asaas.',
+      })
+    }
+
+    // Cobrança de renovação (vencimento em 7 dias)
+    const dueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    let asaasBillingType = 'PIX'
+    let internalMethod = 'pix'
+    if (methodInput === 'boleto' || methodInput === 'bank_slip') {
+      asaasBillingType = 'BOLETO'
+      internalMethod = 'boleto'
+    } else if (
+      methodInput === 'cartao' ||
+      methodInput === 'credit_card' ||
+      methodInput === 'cartão'
+    ) {
+      asaasBillingType = 'CREDIT_CARD'
+      internalMethod = 'cartao'
+    }
+
+    let asaasPaymentId = ''
+    let invoiceUrl = ''
+    let errorDetail = ''
+    try {
+      const payRes = $http.send({
+        url: asaasBaseUrl + '/payments',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          access_token: asaasApiKey,
+        },
+        body: JSON.stringify({
+          customer: asaasCustomerId,
+          billingType: asaasBillingType,
+          value: coursePrice,
+          dueDate: dueDate,
+          description:
+            'Renovação de matrícula: ' +
+            course.getString('title') +
+            ' — Portal Comunidade MudarCurso',
+          postalService: false,
+        }),
+        timeout: 20,
+      })
+      if (payRes.statusCode >= 200 && payRes.statusCode < 300) {
+        asaasPaymentId = payRes.json?.id || ''
+        invoiceUrl = payRes.json?.invoiceUrl || ''
+      } else {
+        errorDetail =
+          (payRes.json?.errors && payRes.json.errors[0] && payRes.json.errors[0].description) ||
+          'HTTP ' + payRes.statusCode
+      }
+    } catch (err) {
+      console.warn('[financeiro] erro Asaas na renovação: ' + err)
+      errorDetail = 'Falha de comunicação com o Asaas.'
+    }
+
+    if (!asaasPaymentId) {
+      return e.json(502, {
+        success: false,
+        message: 'Não foi possível gerar a cobrança de renovação no Asaas: ' + errorDetail,
+      })
+    }
+
+    // Registra em course_payments marcada como renovação (origin='renewal', mig 1775001000)
+    const paymentsCol = $app.findCollectionByNameOrId('course_payments')
+    const paymentRec = new Record(paymentsCol)
+    paymentRec.set('user', enrollment.getString('student'))
+    paymentRec.set('course', courseId)
+    paymentRec.set('enrollment', enrollment.id)
+    paymentRec.set('amount', coursePrice)
+    paymentRec.set('currency', 'BRL')
+    paymentRec.set('method', internalMethod)
+    paymentRec.set('status', 'pending')
+    paymentRec.set('origin', 'renewal')
+    paymentRec.set('attempts', 1)
+    paymentRec.set('asaas_payment_id', asaasPaymentId)
+    paymentRec.set('asaas_customer_id', asaasCustomerId)
+    if (invoiceUrl) paymentRec.set('invoice_url', invoiceUrl)
+    paymentRec.set(
+      'metadata',
+      JSON.stringify({
+        reason: 'enrollment_renewal',
+        enrollment_id: enrollment.id,
+        student_name: studentName,
+        student_email: studentEmail,
+        months: months,
+      }),
+    )
+    $app.save(paymentRec)
+
+    // Registra a renovação na matrícula (campos novos da migração 1775001000)
+    try {
+      enrollment.set('last_renewal_at', new Date().toISOString())
+      enrollment.set('renewals_count', (Number(enrollment.get('renewals_count')) || 0) + 1)
+      const currentDue = enrollment.get('due_date')
+      const baseDue = currentDue ? new Date(currentDue).getTime() : Date.now()
+      const newDue = Math.max(Date.now(), baseDue) + months * 30 * 24 * 60 * 60 * 1000
+      enrollment.set('due_date', new Date(newDue).toISOString())
+      if (asaasPaymentId) enrollment.set('asaas_payment_id', asaasPaymentId)
+      $app.save(enrollment)
+    } catch (errUpd) {
+      console.warn('[financeiro] falha ao atualizar matrícula após renovação: ' + errUpd)
+    }
+
+    return e.json(200, {
+      success: true,
+      message: 'Renovação gerada! Cobrança Asaas criada e matrícula atualizada.',
+      payment_id: paymentRec.id,
+      asaas_payment_id: asaasPaymentId,
+      invoice_url: invoiceUrl,
+      enrollment_due_date: enrollment.get('due_date'),
+    })
+  },
+  $apis.requireAuth(),
+)
+
+routerAdd(
+  'GET',
+  '/backend/v1/financeiro/installments-due',
+  (e) => {
+    const ADMIN_ROLES = ['admin', 'admin_master']
+    const role = ((e.auth && e.auth.getString('role')) || '').trim()
+    if (!e.auth || !e.auth.id || ADMIN_ROLES.indexOf(role) === -1) {
+      return e.json(403, { success: false, message: 'Acesso restrito à administração.' })
+    }
+    const q = e.requestInfo().query || {}
+    let windowDays = parseInt(q.window_days || 3, 10) || 3
+    if (windowDays < 0 || windowDays > 30) windowDays = 3
+
+    const now = Date.now()
+    const limitMs = now + windowDays * 24 * 60 * 60 * 1000
+    const results = []
+    let enrollments = []
+    try {
+      enrollments = $app.findRecordsByFilter(
+        'enrollments',
+        'payment_status != "cancelada"',
+        '-created',
+        500,
+        0,
+      )
+    } catch (err) {
+      console.warn('[financeiro] erro ao ler enrollments (parcelas): ' + err)
+    }
+
+    for (const enr of enrollments) {
+      const installmentDataRaw = enr.getString('installment_data') || ''
+      let schedule = []
+      try {
+        const parsed = installmentDataRaw ? JSON.parse(installmentDataRaw) : []
+        if (Array.isArray(parsed)) schedule = parsed
+      } catch (_) {
+        schedule = []
+      }
+      if (schedule.length === 0) {
+        const count = Number(enr.get('installment_count')) || 0
+        const value = Number(enr.get('installment_value')) || 0
+        if (count > 0 && value > 0) {
+          const base = new Date(enr.get('created') || Date.now()).getTime()
+          for (let i = 0; i < count; i++) {
+            schedule.push({
+              number: i + 1,
+              due_date: new Date(base + i * 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+              value: value,
+            })
+          }
+        }
+      }
+      if (schedule.length === 0) continue
+
+      for (const inst of schedule) {
+        if (!inst || inst.paid) continue
+        const dueRaw = inst.due_date || inst.dueDate || ''
+        if (!dueRaw) continue
+        const dueMs = new Date(dueRaw).getTime()
+        if (isNaN(dueMs)) continue
+        if (dueMs < now - 24 * 60 * 60 * 1000) continue
+        if (dueMs > limitMs) continue
+        let courseTitle = 'Curso'
+        try {
+          const course = $app.findRecordById('courses', enr.getString('course'))
+          courseTitle = course.getString('title')
+        } catch (_) {}
+        results.push({
+          enrollment_id: enr.id,
+          student_name: enr.getString('student_name') || 'Aluno',
+          student_phone: (enr.getString('student_phone') || '').replace(/\D/g, ''),
+          course_id: enr.getString('course') || '',
+          course_title: courseTitle,
+          installment_number: Number(inst.number) || 0,
+          amount: Number(inst.value) || Number(enr.get('amount')) || 0,
+          due_date: dueRaw,
+          reminder_sent_at: enr.get('last_reminder_sent_at') || null,
+        })
+        break
+      }
+    }
+
+    // Estado do WhatsApp (só leitura — nada é enviado aqui)
+    let waConfigured = false
+    let waReason = null
+    try {
+      const recs = $app.findRecordsByFilter(
+        'app_settings',
+        "key = 'whatsapp_config'",
+        '-created',
+        1,
+        0,
+      )
+      if (recs.length > 0) {
+        const raw = recs[0].getString('value') || ''
+        const parsed = raw ? JSON.parse(raw) : null
+        const owner = ((parsed && parsed.owner_number) || '').toString().trim()
+        const phoneId = ((parsed && parsed.phone_number_id) || '').toString().trim()
+        const token = ($os.getenv('WHATSAPP_TOKEN') || '').trim()
+        if (!owner || !phoneId) {
+          waConfigured = false
+          waReason = 'whatsapp_config incompleta (owner_number/phone_number_id)'
+        } else if (!token) {
+          waConfigured = false
+          waReason = 'WHATSAPP_TOKEN não configurado no servidor'
+        } else {
+          waConfigured = true
+        }
+      } else {
+        waReason = 'whatsapp_config ausente'
+      }
+    } catch (err) {
+      waReason = 'whatsapp_config ilegível: ' + err
+    }
+
+    return e.json(200, {
+      success: true,
+      window_days: windowDays,
+      items: results,
+      whatsapp_configured: waConfigured,
+      whatsapp_reason: waReason,
+    })
+  },
+  $apis.requireAuth(),
+)
+
+routerAdd(
+  'POST',
+  '/backend/v1/financeiro/send-installment-reminders',
+  (e) => {
+    const ADMIN_ROLES = ['admin', 'admin_master']
+    const role = ((e.auth && e.auth.getString('role')) || '').trim()
+    if (!e.auth || !e.auth.id || ADMIN_ROLES.indexOf(role) === -1) {
+      return e.json(403, { success: false, message: 'Acesso restrito à administração.' })
+    }
+    const body = e.requestInfo().body || {}
+    let windowDays = parseInt(body.window_days || 3, 10) || 3
+    if (windowDays < 0 || windowDays > 30) windowDays = 3
+
+    const now = Date.now()
+    const limitMs = now + windowDays * 24 * 60 * 60 * 1000
+    const due = []
+    let enrollments = []
+    try {
+      enrollments = $app.findRecordsByFilter(
+        'enrollments',
+        'payment_status != "cancelada"',
+        '-created',
+        500,
+        0,
+      )
+    } catch (err) {
+      console.warn('[financeiro] erro ao ler enrollments (disparo): ' + err)
+    }
+
+    for (const enr of enrollments) {
+      const installmentDataRaw = enr.getString('installment_data') || ''
+      let schedule = []
+      try {
+        const parsed = installmentDataRaw ? JSON.parse(installmentDataRaw) : []
+        if (Array.isArray(parsed)) schedule = parsed
+      } catch (_) {
+        schedule = []
+      }
+      if (schedule.length === 0) {
+        const count = Number(enr.get('installment_count')) || 0
+        const value = Number(enr.get('installment_value')) || 0
+        if (count > 0 && value > 0) {
+          const base = new Date(enr.get('created') || Date.now()).getTime()
+          for (let i = 0; i < count; i++) {
+            schedule.push({
+              number: i + 1,
+              due_date: new Date(base + i * 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+              value: value,
+            })
+          }
+        }
+      }
+      if (schedule.length === 0) continue
+
+      for (const inst of schedule) {
+        if (!inst || inst.paid) continue
+        const dueRaw = inst.due_date || inst.dueDate || ''
+        if (!dueRaw) continue
+        const dueMs = new Date(dueRaw).getTime()
+        if (isNaN(dueMs)) continue
+        if (dueMs < now - 24 * 60 * 60 * 1000) continue
+        if (dueMs > limitMs) continue
+        due.push({
+          enrollment_id: enr.id,
+          student_name: enr.getString('student_name') || 'Aluno',
+          student_phone: (enr.getString('student_phone') || '').replace(/\D/g, ''),
+          course_id: enr.getString('course') || '',
+          installment_number: Number(inst.number) || 0,
+          amount: Number(inst.value) || Number(enr.get('amount')) || 0,
+          due_date: dueRaw,
+          reminder_sent_at: enr.get('last_reminder_sent_at') || null,
+        })
+        break
+      }
+    }
+
+    if (due.length === 0) {
+      return e.json(200, {
+        success: true,
+        sent: 0,
+        skipped: 0,
+        message: 'Nenhuma parcela a vencer na janela de ' + windowDays + ' dia(s).',
+      })
+    }
+
+    // Carrega e valida a config do WhatsApp (padrão do projeto: sem config → avisa e pula)
+    let waCfg = null
+    let waReason = null
+    try {
+      const recs = $app.findRecordsByFilter(
+        'app_settings',
+        "key = 'whatsapp_config'",
+        '-created',
+        1,
+        0,
+      )
+      if (recs.length > 0) {
+        const raw = recs[0].getString('value') || ''
+        const parsed = raw ? JSON.parse(raw) : null
+        const owner = ((parsed && parsed.owner_number) || '').toString().trim()
+        const phoneId = ((parsed && parsed.phone_number_id) || '').toString().trim()
+        const token = ($os.getenv('WHATSAPP_TOKEN') || '').trim()
+        if (!owner || !phoneId) {
+          waReason = 'whatsapp_config incompleta (owner_number/phone_number_id)'
+        } else if (!token) {
+          waReason = 'WHATSAPP_TOKEN não configurado no servidor'
+        } else {
+          waCfg = { phoneId: phoneId, token: token }
+        }
+      } else {
+        waReason = 'whatsapp_config ausente'
+      }
+    } catch (err) {
+      waReason = 'whatsapp_config ilegível: ' + err
+    }
+
+    if (!waCfg) {
+      console.warn('[financeiro] lembretes NÃO enviados: ' + waReason)
+      return e.json(200, {
+        success: false,
+        sent: 0,
+        skipped: due.length,
+        whatsapp_configured: false,
+        whatsapp_reason: waReason,
+        message:
+          'WhatsApp não configurado (' +
+          waReason +
+          '). Configure em /gestao → Configurações → Integrações. Nenhum lembrete foi enviado.',
+      })
+    }
+
+    function fmtBrlLocal(v) {
+      return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',')
+    }
+    function fmtDateLocal(d) {
+      const dt = new Date(d)
+      return (
+        String(dt.getDate()).padStart(2, '0') +
+        '/' +
+        String(dt.getMonth() + 1).padStart(2, '0') +
+        '/' +
+        dt.getFullYear()
+      )
+    }
+
+    let sent = 0
+    let skipped = 0
+    let lastError = ''
+    for (const item of due) {
+      if (!item.student_phone) {
+        skipped++
+        continue
+      }
+      let courseTitle = 'seu curso'
+      try {
+        const course = $app.findRecordById('courses', item.course_id)
+        courseTitle = course.getString('title')
+      } catch (_) {}
+
+      const msg =
+        'Olá, ' +
+        item.student_name +
+        '! Passando para lembrar que a parcela ' +
+        (item.installment_number || 1) +
+        ' do curso "' +
+        courseTitle +
+        '" no valor de ' +
+        fmtBrlLocal(item.amount) +
+        ' vence em ' +
+        fmtDateLocal(item.due_date) +
+        '.' +
+        ' Qualquer dúvida, responda esta mensagem. 💙'
+
+      let ok = false
+      let sendErr = ''
+      try {
+        const res = $http.send({
+          url:
+            'https://graph.facebook.com/v20.0/' + encodeURIComponent(waCfg.phoneId) + '/messages',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + waCfg.token,
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            to: item.student_phone,
+            type: 'text',
+            text: { body: msg },
+          }),
+          timeout: 20,
+        })
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          ok = true
+        } else {
+          sendErr =
+            'HTTP ' +
+            res.statusCode +
+            (res.json && res.json.error && res.json.error.message
+              ? ': ' + res.json.error.message
+              : '')
+        }
+      } catch (err) {
+        sendErr = String(err)
+      }
+
+      if (ok) {
+        sent++
+        try {
+          const enr = $app.findRecordById('enrollments', item.enrollment_id)
+          enr.set('last_reminder_sent_at', new Date().toISOString())
+          $app.save(enr)
+        } catch (errSave) {
+          console.warn('[financeiro] falha ao marcar lembrete enviado: ' + errSave)
+        }
+      } else {
+        skipped++
+        lastError = sendErr || 'erro desconhecido'
+        console.warn(
+          '[financeiro] falha ao enviar lembrete p/ ' + item.student_phone + ': ' + lastError,
+        )
+      }
+    }
+
+    return e.json(200, {
+      success: sent > 0,
+      sent: sent,
+      skipped: skipped,
+      whatsapp_configured: true,
+      message:
+        sent > 0
+          ? sent + ' lembrete(s) enviado(s) por WhatsApp (' + skipped + ' pulado(s)).'
+          : 'Nenhum lembrete enviado. Último erro: ' + lastError,
+    })
+  },
+  $apis.requireAuth(),
+)
+
+// ---------- Cron diário 07:00 (silencioso sem whatsapp_config) ----------
+cronAdd('financeiro_lembretes_diario', '0 7 * * *', () => {
+  const now = Date.now()
+  const limitMs = now + 3 * 24 * 60 * 60 * 1000
+  let waCfg = null
+  try {
+    const recs = $app.findRecordsByFilter(
+      'app_settings',
+      "key = 'whatsapp_config'",
+      '-created',
+      1,
+      0,
+    )
+    if (recs.length > 0) {
+      const raw = recs[0].getString('value') || ''
+      const parsed = raw ? JSON.parse(raw) : null
+      const owner = ((parsed && parsed.owner_number) || '').toString().trim()
+      const phoneId = ((parsed && parsed.phone_number_id) || '').toString().trim()
+      const token = ($os.getenv('WHATSAPP_TOKEN') || '').trim()
+      if (owner && phoneId && token) {
+        waCfg = { phoneId: phoneId, token: token }
+      }
+    }
+  } catch (_) {
+    waCfg = null
+  }
+  if (!waCfg) return // sem config → não faz nada, sem erro
+
+  let enrollments = []
+  try {
+    enrollments = $app.findRecordsByFilter(
+      'enrollments',
+      'payment_status != "cancelada"',
+      '-created',
+      500,
+      0,
+    )
+  } catch (_) {
+    return
+  }
+
+  for (const enr of enrollments) {
+    const installmentDataRaw = enr.getString('installment_data') || ''
+    let schedule = []
+    try {
+      const parsed = installmentDataRaw ? JSON.parse(installmentDataRaw) : []
+      if (Array.isArray(parsed)) schedule = parsed
+    } catch (_) {
+      schedule = []
+    }
+    if (schedule.length === 0) {
+      const count = Number(enr.get('installment_count')) || 0
+      const value = Number(enr.get('installment_value')) || 0
+      if (count > 0 && value > 0) {
+        const base = new Date(enr.get('created') || Date.now()).getTime()
+        for (let i = 0; i < count; i++) {
+          schedule.push({
+            number: i + 1,
+            due_date: new Date(base + i * 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+            value: value,
+          })
+        }
+      }
+    }
+    if (schedule.length === 0) continue
+
+    for (const inst of schedule) {
+      if (!inst || inst.paid) continue
+      const dueRaw = inst.due_date || inst.dueDate || ''
+      if (!dueRaw) continue
+      const dueMs = new Date(dueRaw).getTime()
+      if (isNaN(dueMs)) continue
+      if (dueMs < now - 24 * 60 * 60 * 1000) continue
+      if (dueMs > limitMs) continue
+      const lastSent = enr.get('last_reminder_sent_at')
+      if (lastSent && Date.now() - new Date(lastSent).getTime() < 24 * 60 * 60 * 1000) continue
+
+      const studentPhone = (enr.getString('student_phone') || '').replace(/\D/g, '')
+      if (!studentPhone) continue
+
+      let courseTitle = 'seu curso'
+      try {
+        const course = $app.findRecordById('courses', enr.getString('course'))
+        courseTitle = course.getString('title')
+      } catch (_) {}
+
+      function fmtBrlCron(v) {
+        return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',')
+      }
+      function fmtDateCron(d) {
+        const dt = new Date(d)
+        return (
+          String(dt.getDate()).padStart(2, '0') +
+          '/' +
+          String(dt.getMonth() + 1).padStart(2, '0') +
+          '/' +
+          dt.getFullYear()
+        )
+      }
+
+      const msg =
+        'Olá, ' +
+        (enr.getString('student_name') || 'Aluno') +
+        '! Lembrete: a parcela ' +
+        (Number(inst.number) || 1) +
+        ' do curso "' +
+        courseTitle +
+        '" no valor de ' +
+        fmtBrlCron(Number(inst.value) || Number(enr.get('amount')) || 0) +
+        ' vence em ' +
+        fmtDateCron(dueRaw) +
+        '. Qualquer dúvida, responda esta mensagem. 💙'
+
+      try {
+        const res = $http.send({
+          url:
+            'https://graph.facebook.com/v20.0/' + encodeURIComponent(waCfg.phoneId) + '/messages',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + waCfg.token,
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            to: studentPhone,
+            type: 'text',
+            text: { body: msg },
+          }),
+          timeout: 20,
+        })
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          try {
+            enr.set('last_reminder_sent_at', new Date().toISOString())
+            $app.save(enr)
+          } catch (_) {}
+        }
+      } catch (_) {}
+      break // uma parcela por matrícula por rodada
+    }
+  }
+})

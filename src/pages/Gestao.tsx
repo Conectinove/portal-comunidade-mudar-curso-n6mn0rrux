@@ -84,6 +84,9 @@ import { PainelPresencaTab } from '@/components/admin/PainelPresencaTab'
 import AdminJornadaAcompanhamentoTab from '@/components/admin/AdminJornadaAcompanhamentoTab'
 import { AdminMatriculasTab } from '@/components/admin/matriculas/AdminMatriculasTab'
 import { FluxoCaixaTab } from '@/components/admin/matriculas/FluxoCaixaTab'
+import { FinancialDashboard } from '@/components/admin/FinancialDashboard'
+import { RenovacoesPanel } from '@/components/admin/RenovacoesPanel'
+import { LembretesParcelasPanel } from '@/components/admin/LembretesParcelasPanel'
 import { ImportarAlunosTab } from '@/components/admin/matriculas/ImportarAlunosTab'
 import { MudarCourseImporterTab } from '@/components/admin/MudarCourseImporterTab'
 import { FunilConversaoTab } from '@/components/admin/matriculas/FunilConversaoTab'
@@ -1645,6 +1648,24 @@ export default function Gestao() {
           )}
           {isAdminMaster && (
             <TabsTrigger
+              value="dashboard-financeiro"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <BarChart3 className="h-4 w-4 text-emerald-500 data-[state=active]:text-white" />
+              Dashboard Financeiro
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
+              value="renovacoes-lembretes"
+              className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
+            >
+              <RefreshCw className="h-4 w-4 text-pink-500 data-[state=active]:text-white" />
+              Renovações & Lembretes
+            </TabsTrigger>
+          )}
+          {isAdminMaster && (
+            <TabsTrigger
               value="fluxo-caixa"
               className="rounded-xl font-black text-xs gap-1.5 py-2.5 shrink-0 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white"
             >
@@ -2955,6 +2976,19 @@ export default function Gestao() {
         {/* ============================================================== */}
         {/* ABA 5: ÁREA FINANCEIRA & PAGAMENTOS (ASAAS, KPIS, COBRANÇAS)   */}
         {/* ============================================================== */}
+        {isAdmin && (
+          <TabsContent value="dashboard-financeiro" className="space-y-6">
+            <FinancialDashboard />
+          </TabsContent>
+        )}
+
+        {isAdmin && (
+          <TabsContent value="renovacoes-lembretes" className="space-y-6">
+            <RenovacoesPanel />
+            <LembretesParcelasPanel />
+          </TabsContent>
+        )}
+
         {isAdmin && (
           <TabsContent value="financeiro" className="space-y-6">
             <SalesHistorySection />
