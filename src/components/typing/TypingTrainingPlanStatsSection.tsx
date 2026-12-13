@@ -152,26 +152,22 @@ function PlanStatsRow({
 export default function TypingTrainingPlanStatsSection({ userId, refreshKey }: Props) {
   const [loading, setLoading] = useState(true)
   const [mine, setMine] = useState<TrainingPlanWithStats[]>([])
-  const [shared, setShared] = useState<TrainingPlanWithStats[]>([])
   const [classes, setClasses] = useState<ClassOption[]>([])
   const [sharingId, setSharingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!userId) {
       setMine([])
-      setShared([])
       setClasses([])
       setLoading(false)
       return
     }
     setLoading(true)
-    const [myPlans, sharedPlans, myClasses] = await Promise.all([
+    const [myPlans, myClasses] = await Promise.all([
       fetchMyTrainingPlans(userId),
-      fetchSharedTrainingPlans(userId),
       listMyClasses(userId),
     ])
     setMine(myPlans)
-    setShared(sharedPlans)
     setClasses(myClasses)
     setLoading(false)
   }, [userId])
@@ -207,7 +203,7 @@ export default function TypingTrainingPlanStatsSection({ userId, refreshKey }: P
     )
   }
 
-  if (mine.length === 0 && shared.length === 0) {
+  if (mine.length === 0) {
     return (
       <PortalCard className="p-4" aria-label="Estatísticas por plano">
         <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
@@ -241,18 +237,6 @@ export default function TypingTrainingPlanStatsSection({ userId, refreshKey }: P
             sharing={sharingId === p.id}
           />
         ))}
-
-        {shared.length > 0 && (
-          <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-              <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              Planos da turma
-            </p>
-            {shared.map((p) => (
-              <PlanStatsRow key={p.id} plan={p} isOwner={false} />
-            ))}
-          </div>
-        )}
       </div>
     </PortalCard>
   )
