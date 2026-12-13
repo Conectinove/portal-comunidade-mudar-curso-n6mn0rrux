@@ -1,26 +1,10 @@
-// Serviço do Dashboard Financeiro (/gestao) — Frente 1
-// Lê course_payments (coleção 0214) diretamente via pb (PocketBase client) e agrega
-// client-side: receita por mês, por método de pagamento, por curso + totais no topo.
+// Serviço do Dashboard Financeiro (/gestao) — FRENTE 3
+// Fonte primária: agregação SERVIDOR-side (hook financial_dashboard.js, rota
+// GET /backend/v1/financeiro/dashboard?months=N) — receita por mês/método/curso
+// e por CATEGORIA calculadas no backend sobre course_payments + courses.category.
+// Fallback: agregação client-side (para admins sem acesso à rota ou instâncias
+// sem o hook) mantendo o mesmo shape.
 import pb from '@/lib/pocketbase/client'
-
-export interface CoursePaymentRecord {
-  id: string
-  amount: number
-  currency: string
-  method: string
-  status: string
-  created: string
-  course: string
-  user: string
-  origin: string
-}
-
-export interface MonthlyRevenue {
-  month: string // "2026-01"
-  label: string // "jan/26"
-  total: number
-  count: number
-}
 
 export interface MethodBreakdown {
   method: string
@@ -52,8 +36,8 @@ export interface FinancialTotals {
 }
 
 export interface FinancialDashboardData {
-  payments: CoursePaymentRecord[]
-  monthly: MonthlyRevenue[]
+  source: 'server' | 'client'
+  monthly: { month: string; label: string; total: number; count: number }[]
   byMethod: MethodBreakdown[]
   byCourse: CourseBreakdown[]
   byCategory: CategoryBreakdown[]
@@ -103,26 +87,60 @@ function lastNMonths(n: number): string[] {
   return keys
 }
 
-export async function fetchFinancialDashboard(months = 12): Promise<FinancialDashboardData> {
-  const all: CoursePaymentRecord[] = []
+interface ServerDashboardPayload {
+  totals: FinancialTotals
+  monthly: { month: string; label: string; total: number; count: number }[]
+  byMethod: MethodBreakdown[]
+  byCourse: CourseBreakdown[]
+  byCategory: CategoryBreakdown[]
+}
+
+async function fetchFromServer(months: number): Promise<FinancialDashboardData | null> {
+  try {
+    const res = await pb.send<ServerDashboardPayload>(
+      '/backend/v1/financeiro/dashboard?months=' + months,
+      { method: 'GET' },
+    )
+    if (!res || !res.totals) return null
+    return {
+      source: 'server',
+      monthly: res.monthly || [],
+      byMethod: res.byMethod || [],
+      byCourse: res.byCourse || [],
+      byCategory: res.byCategory || [],
+      totals: res.totals,
+    }
+  } catch (_) {
+    return null
+  }
+}
+
+// ---- Fallback client-side (mesma regra da janela e dos status) ----
+interface ClientPaymentRecord {
+  amount: number
+  method: string
+  status: string
+  created: string
+  course: string
+}
+
+async function fetchClientSide(months: number): Promise<FinancialDashboardData> {
+  const all: ClientPaymentRecord[] = []
   let page = 1
-  const perPage = 200
-  // Pagina por created DESC até cobrir a janela de meses pedida
   let done = false
   while (!done && page <= 15) {
-    const res = await pb.collection('course_payments').getList(page, perPage, {
+    const res = await pb.collection('course_payments').getList(page, 200, {
       sort: '-created',
-      fields: 'id,amount,currency,method,status,created,course,user,origin',
+      fields: 'id,amount,method,status,created,course',
     })
-    const items = (res.items || []) as unknown as CoursePaymentRecord[]
+    const items = (res.items || []) as unknown as ClientPaymentRecord[]
     all.push(...items)
     const oldest = items.length > 0 ? items[items.length - 1].created : null
-    if (!res.total_items || res.total_items <= page * perPage) done = true
+    if (!res.total_items || res.total_items <= page * 200) done = true
     else if (oldest) {
-      const oldestMs = new Date(oldest).getTime()
       const cutoff = new Date()
       cutoff.setMonth(cutoff.getMonth() - months)
-      if (oldestMs < cutoff.getTime()) done = true
+      if (new Date(oldest).getTime() < cutoff.getTime()) done = true
       else page++
     } else done = true
   }
@@ -134,11 +152,13 @@ export async function fetchFinancialDashboard(months = 12): Promise<FinancialDas
   const inWindow = all.filter((p) => new Date(p.created).getTime() >= cutoff.getTime())
 
   const monthKeys = lastNMonths(months)
-  const monthlyMap = new Map<string, MonthlyRevenue>()
+  const monthlyMap = new Map<
+    string,
+    { month: string; label: string; total: number; count: number }
+  >()
   for (const k of monthKeys) {
     monthlyMap.set(k, { month: k, label: monthLabel(k), total: 0, count: 0 })
   }
-
   const methodMap = new Map<string, MethodBreakdown>()
   const courseMap = new Map<string, CourseBreakdown>()
 
@@ -152,9 +172,7 @@ export async function fetchFinancialDashboard(months = 12): Promise<FinancialDas
   for (const p of inWindow) {
     const amount = Number(p.amount) || 0
     const status = (p.status || '').toLowerCase()
-    const confirmed =
-      status === 'pago' || status === 'confirmed' || status === 'paid' || status === 'received'
-    if (confirmed) {
+    if (status === 'confirmed') {
       totalRevenue += amount
       confirmedCount++
       const key = monthKey(p.created)
@@ -164,16 +182,13 @@ export async function fetchFinancialDashboard(months = 12): Promise<FinancialDas
         m.count++
       }
       if (key === nowKey) monthRevenue += amount
-
       const rawMethod = (p.method || 'outros').toLowerCase()
       const label = METHOD_LABELS[rawMethod] || rawMethod
-      if (!methodMap.has(label)) {
-        methodMap.set(label, { method: rawMethod, label: label, total: 0, count: 0 })
-      }
+      if (!methodMap.has(label))
+        methodMap.set(label, { method: rawMethod, label, total: 0, count: 0 })
       const mb = methodMap.get(label)!
       mb.total += amount
       mb.count++
-
       if (p.course) {
         if (!courseMap.has(p.course)) {
           courseMap.set(p.course, {
@@ -187,51 +202,37 @@ export async function fetchFinancialDashboard(months = 12): Promise<FinancialDas
         cb.total += amount
         cb.count++
       }
-    } else if (status === 'pendente' || status === 'pending' || status === 'awaiting_payment') {
+    } else if (status === 'pending') {
       pendingCount++
       pendingAmount += amount
     }
   }
 
-  // Resolve títulos + categoria de curso em lote (cache simples)
-  const courseIds = Array.from(courseMap.keys())
-  const titleCache = new Map<string, string>()
-  const categoryCache = new Map<string, string>()
-  for (const cid of courseIds) {
-    try {
-      const rec = await pb.collection('courses').getOne(cid, { fields: 'id,title,category' })
-      titleCache.set(cid, (rec as { title?: string }).title || cid)
-      categoryCache.set(cid, (rec as { category?: string }).category || '')
-    } catch (_) {
-      titleCache.set(cid, cid)
-      categoryCache.set(cid, '')
-    }
-  }
-  const byCourse = Array.from(courseMap.values())
-    .map((c) => ({ ...c, course_title: titleCache.get(c.course_id) || c.course_id }))
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 8)
-
-  // Receita por categoria do curso (courses.category — texto livre)
+  // Categoria resolvida em lote também no fallback
   const categoryMap = new Map<string, CategoryBreakdown>()
+  const byCourse: CourseBreakdown[] = []
   for (const c of courseMap.values()) {
-    const raw = (categoryCache.get(c.course_id) || '').trim()
-    const cat = raw || 'Sem categoria'
-    if (!categoryMap.has(cat)) {
-      categoryMap.set(cat, { category: cat, total: 0, count: 0 })
+    let category = ''
+    try {
+      const rec = await pb.collection('courses').getOne(c.course_id, { fields: 'id,category' })
+      category = (rec as { category?: string }).category || ''
+    } catch {
+      /* intentionally ignored */
     }
-    const catBucket = categoryMap.get(cat)!
-    catBucket.total += c.total
-    catBucket.count += c.count
+    byCourse.push(c)
+    const cat = category.trim() || 'Sem categoria'
+    if (!categoryMap.has(cat)) categoryMap.set(cat, { category: cat, total: 0, count: 0 })
+    const bucket = categoryMap.get(cat)!
+    bucket.total += c.total
+    bucket.count += c.count
   }
-  const byCategory = Array.from(categoryMap.values()).sort((a, b) => b.total - a.total)
 
   return {
-    payments: inWindow,
+    source: 'client',
     monthly: monthKeys.map((k) => monthlyMap.get(k)!),
     byMethod: Array.from(methodMap.values()).sort((a, b) => b.total - a.total),
-    byCourse: byCourse,
-    byCategory: byCategory,
+    byCourse: byCourse.sort((a, b) => b.total - a.total).slice(0, 8),
+    byCategory: Array.from(categoryMap.values()).sort((a, b) => b.total - a.total),
     totals: {
       total_revenue: totalRevenue,
       month_revenue: monthRevenue,
@@ -241,4 +242,10 @@ export async function fetchFinancialDashboard(months = 12): Promise<FinancialDas
       payments_count: confirmedCount,
     },
   }
+}
+
+export async function fetchFinancialDashboard(months = 12): Promise<FinancialDashboardData> {
+  const fromServer = await fetchFromServer(months)
+  if (fromServer) return fromServer
+  return fetchClientSide(months)
 }

@@ -93,6 +93,11 @@ export function FinancialDashboard() {
             <RefreshCw className={'h-4 w-4' + (loading ? ' animate-spin' : '')} />
             Atualizar
           </Button>
+          {data && (
+            <Badge variant="outline" className="text-[10px] font-bold">
+              {data.source === 'server' ? 'agregado no servidor' : 'agregado no navegador'}
+            </Badge>
+          )}
         </div>
       </div>
 
